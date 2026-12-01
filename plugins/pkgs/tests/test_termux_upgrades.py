@@ -93,6 +93,11 @@ elif name=='pkg':
         print('[*] (1) https://mirror.invalid/termux-main: ok')
         print('Picking mirror: (0) /fixture/mirror')
         sys.stdout.flush(); time.sleep(float(os.environ.get('TEST_STAGE_DELAY','0')))
+    if os.environ.get('TEST_APT_UNMET'):
+        print('The following packages have unmet dependencies:')
+        print(' virglrenderer-android : Depends: virglrenderer-bin but it is not installed')
+        print("E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).",file=sys.stderr)
+        sys.exit(100)
     if os.environ.get('TEST_APT_FAIL'):
         print('Error: None of the mirrors are accessible',file=sys.stderr)
         sys.exit(int(os.environ['TEST_APT_FAIL']))
@@ -147,6 +152,60 @@ else: raise SystemExit('unexpected native invocation: '+name)
             result = self.invoke('up')
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertRegex(result.stdout, r'npm:?\s+complete')
+
+    def test_unmet_dependencies_report_the_package_and_native_hint(self):
+        self.fake_apt()
+        config = self.home/'config/pkgs/config.json'
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({'output': 'styled'}))
+        with patch.dict(os.environ, TEST_APT_UNMET='1', COLUMNS='120'):
+            compact = self.invoke('up', '--manager', 'apt')
+            raw = self.invoke('up', '--manager', 'apt', '--raw')
+            config.write_text(json.dumps({'output': 'auto'}))
+            redirected = self.invoke('up', '--manager', 'apt')
+        relation = 'virglrenderer-android : Depends: virglrenderer-bin but it is not installed'
+        self.assertEqual(compact.returncode, 100)
+        self.assertIn('failed (exit 100)', compact.stdout)
+        self.assertIn(relation, compact.stderr)
+        self.assertIn("Try 'apt --fix-broken install'", compact.stderr)
+        self.assertNotIn('updated', compact.stdout.lower())
+        self.assertEqual(raw.returncode, 100)
+        self.assertIn('The following packages have unmet dependencies:\n '+relation+'\n', raw.stdout)
+        self.assertIn("E: Unmet dependencies. Try 'apt --fix-broken install'", raw.stderr)
+        self.assertEqual((redirected.returncode, redirected.stdout, redirected.stderr),
+                         (raw.returncode, raw.stdout, raw.stderr))
+
+    def test_unmet_dependency_context_is_bounded_in_either_stream_order(self):
+        relation = 'broken:arm64 : Depends: library (>= 2) but 1 is installed'
+        hint = "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages."
+        for hint_first in (True, False):
+            with self.subTest(hint_first=hint_first):
+                out, err = io.StringIO(), io.StringIO()
+                summary = upgrade_output.Output('apt', self.cfg)
+                summary.begin(['apt-get', 'upgrade'])
+                with patch('sys.stdout', out), patch('sys.stderr', err):
+                    summary.line('E: earlier detail', '\n', err)
+                    summary.line('E: another detail', '\n', err)
+                    if hint_first: summary.line(hint, '\n', err)
+                    for text in (relation, relation, 'another : Depends: library', 'third : Breaks: fourth'):
+                        summary.line(text, '\n', out)
+                    if not hint_first: summary.line(hint, '\n', err)
+                    summary.result(100)
+                self.assertEqual(err.getvalue().count(relation), 1)
+                self.assertIn("Try 'apt --fix-broken install'", err.getvalue())
+                self.assertNotIn('another :', err.getvalue())
+                self.assertIn('4 more diagnostic lines', err.getvalue())
+
+    def test_dependency_context_does_not_carry_into_a_failed_hook(self):
+        summary = upgrade_output.Output('apt', self.cfg)
+        summary.begin(['pkg', 'upgrade'])
+        summary.line('old : Depends: library', '\n', sys.stdout)
+        summary.begin(['after-upgrade'])
+        with patch('sys.stdout', io.StringIO()), patch('sys.stderr', new_callable=io.StringIO) as err:
+            summary.line('E: hook failed', '\n', err)
+            summary.result(1)
+        self.assertIn('hook failed', err.getvalue())
+        self.assertNotIn('Depends:', err.getvalue())
 
     def test_fragmented_mirror_phases_prompts_and_repository_transition(self):
         meter = Mock(); out = io.StringIO()

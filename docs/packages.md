@@ -65,6 +65,13 @@ On Termux, `pkg` remains the native frontend for the backend selected by `TERMUX
 
 Compact Termux APT progress shows `Checking mirrors`, `Updating repositories`, then the normal upgrade/download/install stages as native events arrive. Routine mirror URLs, probe results and index chatter stay hidden; genuine prompts and bounded errors remain visible. `--raw` and ordinary redirected output retain native details, and dry-run only prints planned commands. Updated names still require an observed installed-version change.
 
+When an APT upgrade fails on an unmet dependency, the compact result shows the package, its
+required dependency and APT's repair hint when available. If the previous upgrade
+failed while unpacking a package, check APT's transaction log for the original
+dpkg error before applying the hint. A file already owned by another installed
+package can block the same repair. On Termux, the log is
+`$PREFIX/var/log/apt/term.log`.
+
 Selected global npm upgrades use `npm install --global -- NAME ...`. This updates
 the selected packages without `npm update --global` rechecking unrelated installed
 platform-specific aliases, such as Codex's Linux ARM64 companion on Android.
@@ -72,6 +79,14 @@ Project-scoped upgrades still use `npm update`. Skip policies and replacement
 recipes keep their behavior; ordinary npm batches do not receive `--force`.
 
 Automatic unnamed global npm upgrades first query eligible ordinary targets with bounded `npm outdated --json --global -- NAME ...`, then install only packages whose native wanted version differs from the installed version. Already-current packages are not reinstalled, preserving their script receipts. This applies to bare `up` and unnamed `up --manager npm --global`, including dry-run's read-only checks. Failed queries stop that manager's default installation rather than becoming empty success. Explicit named upgrades and project operations retain their behavior. A nonempty manager upgrade recipe bypasses filtering; per-package recipes and pins stay outside the ordinary query and retain their configured execution.
+
+Native `npm outdated` can report the same package once per dependent. `pkgs up`
+and `pkgs upls` use the wanted version for the directly installed package in
+the selected scope. Entries reported only for
+nested dependencies are omitted. If the ordinary report leaves the direct
+dependency unclear, pkgs requests npm's detailed report for the affected names.
+With older npm versions, pkgs can consult the locally installed dependency tree
+to identify the direct record. Ambiguous or malformed records fail the npm query.
 
 On Linux and WSL, non-root APT, pacman, DNF and XBPS transactions run through sudo. If authentication is required, type the password at sudo's terminal prompt. Progress pauses for authentication and can resume when the package manager reports activity. Arch helpers paru and yay handle their own elevation and can prompt more than once, so progress stays paused while the helper runs. Without a controlling terminal, pkgs invokes sudo with `-n`: an authorized command can run, and a password requirement fails promptly. Termux runs its package manager directly.
 

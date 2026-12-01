@@ -39,7 +39,15 @@ class PackageIntegration(unittest.TestCase):
         path.write_text('#!'+sys.executable+'\n'+'''import os,json,sys
 from pathlib import Path
 p=Path(os.environ['TEST_DB']);data=json.loads(p.read_text());a=sys.argv[1:]
-if a[0]=='ls':print(json.dumps({'dependencies':{k:{'version':v} for k,v in data.items()}}))
+root=p.parent/'prefix/lib'
+if a[0]=='ls':
+    deps={k:{'version':v} for k,v in data.items()}
+    inventory={'dependencies':deps}
+    if '--long' in a:
+        inventory.update(name='lib',path=str(root),_dependencies=dict.fromkeys(deps,'*'))
+        for name in deps:
+            deps[name]['path']=str(root/'node_modules'/name)
+    print(json.dumps(inventory))
 elif a[0]=='install':
     if Path(os.environ['TEST_CONFIG']).exists():raise SystemExit('configuration applied before packages')
     data.update({n:'1' for n in a[a.index('--')+1:]});p.write_text(json.dumps(data))
@@ -55,8 +63,7 @@ else:raise SystemExit(9)
             path=self.repo/'profiles'/name;path.mkdir(parents=True)
             (path/'profile.json').write_text(json.dumps({'schema':1,'id':name,'settings':{},'files':{}}))
 
-    @unittest.skipIf(os.name=='nt','Termux pkg fixture; Windows retains its native managers')
-    def test_termux_bulk_upgrade_aliases_and_mirror_output_on_all_surfaces(self):
+    def fake_termux_apt(self):
         calls = self.home/'pkg-calls.jsonl'
         self.env.update(TERMUX_VERSION='fixture', TERMUX_APP_PACKAGE_MANAGER='apt',
                         PREFIX=str(self.home/'prefix'), TEST_PKG_CALLS=str(calls),
@@ -75,11 +82,21 @@ elif Path(sys.argv[0]).name=='pkg':
     print('[*] (1) https://fixture.invalid: ok')
     print('Picking mirror: (0) /fixture/mirror')
     print('Hit:1 https://fixture.invalid stable InRelease')
+    if os.environ.get('TEST_PKG_BROKEN'):
+        print('The following packages have unmet dependencies:')
+        print(' virglrenderer-android : Depends: virglrenderer-bin but it is not installed',flush=True)
+        print("E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).",file=sys.stderr)
+        raise SystemExit(100)
     print('All packages are up to date.')
 else: raise SystemExit('unexpected manager invocation')
 '''
         for name in ('pkg','apt','apt-cache','dpkg-query'):
             path=self.repo/'bin'/name;path.write_text(script);path.chmod(0o755)
+        return calls
+
+    @unittest.skipIf(os.name=='nt','Termux pkg fixture; Windows retains its native managers')
+    def test_termux_bulk_upgrade_aliases_and_mirror_output_on_all_surfaces(self):
+        calls = self.fake_termux_apt()
         for alias in ('up','upgrade'):
             results = [self.call(argv) for argv in self.surfaces('pkgs',[alias,'--dry-run'])]
             self.assertTrue(all(result == results[0] for result in results))
@@ -101,6 +118,29 @@ else: raise SystemExit('unexpected manager invocation')
             results = [self.call(argv) for argv in self.surfaces('pkgs',['up',*(['--raw'] if mode=='raw' else [])])]
             self.assertTrue(all(result == results[0] for result in results))
             self.assertIn(b'[*] (1) https://fixture.invalid: ok',results[0][0])
+
+    @unittest.skipIf(os.name=='nt','Termux pkg fixture')
+    def test_apt_upgrade_shows_unmet_dependency_on_all_surfaces(self):
+        self.fake_termux_apt()
+        self.env['TEST_PKG_BROKEN'] = '1'
+        relation = b'virglrenderer-android : Depends: virglrenderer-bin but it is not installed'
+        for width in (40, 80, 120):
+            self.env['COLUMNS'] = str(width)
+            for argv in self.surfaces('pkgs', ['up']):
+                out, err, _ = self.call(argv, code=1)
+                self.assertIn(b'failed (exit 100)', out)
+                diagnostic = b' '.join(err.split())
+                self.assertIn(relation, diagnostic)
+                self.assertIn(b'apt --fix-broken install', diagnostic)
+                self.assertNotIn(b'fixture.invalid', out + err)
+        for args in (['up', '--raw'], ['up']):
+            if '--raw' not in args:
+                self.env.pop('DOTS_MENU_CAPTURE')
+            for argv in self.surfaces('pkgs', args):
+                out, err, _ = self.call(argv, code=1)
+                self.assertIn(b'The following packages have unmet dependencies:\n ' + relation + b'\n', out)
+                self.assertIn(b"E: Unmet dependencies. Try 'apt --fix-broken install' with no packages "
+                              b"(or specify a solution).\n", err)
 
     def test_manifest_surfaces_and_static_completion(self):
         path=self.document(['hello'])
@@ -234,7 +274,12 @@ else:raise SystemExit(9)"""))
 if a[0]=='outdated':
     assert a==['outdated','--json','--global','--','hello','current'],a
     if os.environ.get('TEST_QUERY_FAILURE'):raise SystemExit('fixture query failure')
-    print(json.dumps({n:{'current':data[n],'wanted':'1'} for n in a[a.index('--')+1:] if data[n]!='1'}))
+    rows = {}
+    if data['hello'] != '1':
+        row = dict(current=data['hello'], wanted='1', latest='1', location=str(root/'node_modules/hello'))
+        rows['hello'] = [dict(row, dependent='builder'), dict(row, dependent='lib')]
+    print(json.dumps(rows))
+    sys.exit(1 if rows else 0)
 elif a[0]=='ls':"""))
         config = Path(self.env['XDG_CONFIG_HOME'])/'pkgs/config.json'
         config.parent.mkdir(parents=True, exist_ok=True)
@@ -551,8 +596,16 @@ else:sys.exit(99)
     def test_update_list_alias_surfaces_and_menu_routes(self):
         fake=self.repo/'bin/npm'
         fake.write_text('#!'+sys.executable+'\n'+'''import json,sys
-if sys.argv[1]=='ls':print('{"dependencies":{"hello":{"version":"1.0"}}}')
-elif sys.argv[1]=='outdated':print('{"hello":{"current":"1.0","wanted":"2.0"}}');sys.exit(1)
+from pathlib import Path
+root = Path.home()/'prefix/lib'
+location = str(root/'node_modules/hello')
+if sys.argv[1]=='ls':
+    assert '--long' in sys.argv
+    print(json.dumps(dict(name='lib', path=str(root), _dependencies={'hello':'*'},
+                          dependencies={'hello':{'version':'1.0','path':location}})))
+elif sys.argv[1]=='outdated':
+    print(json.dumps({'hello':dict(current='1.0', wanted='2.0', latest='2.0', dependent='lib', location=location)}))
+    sys.exit(1)
 else:sys.exit(99)
 ''');fake.chmod(0o755)
         outputs=[]
@@ -560,7 +613,10 @@ else:sys.exit(99)
             for command in self.surfaces('pkgs',[*alias,'--manager','npm','--global','--json']):
                 outputs.append(self.call(command)[0])
         self.assertTrue(all(value==outputs[0] for value in outputs))
-        self.assertEqual(json.loads(outputs[0])['groups'][0]['packages'][0]['candidate'],'2.0')
+        listing = json.loads(outputs[0])
+        self.assertEqual(listing['schema'], 1)
+        self.assertEqual(listing['groups'][0]['packages'],
+                         [{'name':'hello', 'current':'1.0', 'candidate':'2.0'}])
         import menu_cli
         actions={a.id:a for a in menu_cli.FAMILIES['pkgs']}
         self.assertEqual(actions['upgradable'].route,('pkgs','upgrade'))

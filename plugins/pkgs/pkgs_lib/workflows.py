@@ -83,6 +83,8 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
     skipped = []
     policy = cfg.get('policies', {}).get(backend.name, {})
     backend.automatic_upgrade = action == 'upgrade' and not explicit
+    npm_updates = (backend.name == 'npm' and backend.global_scope and backend.automatic_upgrade
+                   and not policy.get('upgrade'))
     backend.update_system = (backend.name == 'gem' and backend.automatic_upgrade and
                              cfg.get('upgrade', {}).get('gem_system', True) and
                              'replace' not in policy.get('upgrade', {}))
@@ -95,7 +97,7 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
         elif action == 'upgrade' and (not names or backend.name == 'go'):
             expand = backend.name not in SYSTEM or bool(policy.get('skip') or policy.get('packages'))
             if expand:
-                rows = scopes.inventory(backend, owned=backend.name == 'pip' and bulk)
+                rows = scopes.inventory(backend, owned=backend.name == 'pip' and bulk, npm_updates=npm_updates)
                 if preparation: preparation.credit(1, 3)
                 if backend.name == 'go': backend.go_rows = [p for p, _, _ in rows]
                 if backend.name == 'go' and names:
@@ -112,8 +114,7 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
             names, blocked = policies.selected(cfg, backend.name, names, override=override, explicit=explicit)
             skipped += [dict(package=n, reason='skipped by policy') for n in blocked]
             if blocked and not names and not backend.update_system: return Plan(backend, action, skipped=skipped)
-        if (backend.name == 'npm' and backend.global_scope and backend.automatic_upgrade
-                and not policy.get('upgrade')):
+        if npm_updates:
             # Installing an already-current global package replaces its files and
             # invalidates completed-script receipts. Recipes own their semantics.
             from . import outdated

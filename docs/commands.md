@@ -776,6 +776,12 @@ Debug human reports use nested trees. `startup` adds `--view tree` (with `sequen
 
 ## Blastoff and pkgs
 
+When an APT upgrade fails on an unmet dependency, the compact result names
+the package and dependency and includes APT's repair hint when available. When npm reports several
+dependents for one package, `pkgs upls` and automatic global `pkgs up` use the
+wanted version for the directly installed package in the selected scope.
+See [package upgrades](packages.md#upgrade-and-scope).
+
 Termux APT bulk `pkgs up` / `dots pkgs up` uses `pkg --check-mirror upgrade --fix-missing -y`, with one forced mirror check across native recipe groups. Compact progress summarizes mirror checks and repository refresh; raw output retains the native details. Termux pacman keeps `pkg upgrade --noconfirm`. Named targets, replacements and non-Termux managers retain their prior behavior. See [upgrade scope](packages.md#upgrade-and-scope) for missing archives, backend selection and mirror opt-out.
 
 Go upgrades query latest module versions and run `go install PACKAGE@latest` only

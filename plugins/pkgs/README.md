@@ -28,6 +28,9 @@ See [package workflows](../../docs/packages.md) for scopes, queries and recipes.
 
 Termux APT bulk upgrades use `pkg --check-mirror upgrade --fix-missing -y`, combining forced mirror checking, index refresh and upgrade in one native invocation. Compact output summarizes mirror/repository progress; `--raw` retains details. Missing archives can remain held back. Termux pacman keeps its own pkg upgrade flags; named targets and replacement recipes retain their existing behavior. Forced mirror probes can add time and do not select mirrors by download speed.
 
+When an APT upgrade fails on an unmet dependency, the compact result shows the package and its
+required dependency alongside APT's repair hint when available.
+
 Requirements: Bash 4+, Python 3.9+, and an installed supported package manager.
 Interactive pickers also require fzf 0.48+. Native completions target Bash 4+,
 Zsh 5.8+, and Fish 3.6+.
@@ -195,7 +198,11 @@ Pip progress includes the package, native download bytes (pip 25.1+), build stag
 and elapsed silence after 15 seconds without output. Silence does not end a build.
 Global npm upgrades use targeted installs so unrelated platform-specific aliases
 do not block ordinary packages; project upgrades retain native update semantics.
-Automatic unnamed global upgrades query native wanted versions and skip already-current ordinary packages. Explicit targets and custom recipes retain their execution semantics; failed version queries stop default installation. See [upgrade scope](../../docs/packages.md#upgrade-and-scope).
+Automatic unnamed global upgrades query the wanted version of each eligible
+direct package. When npm lists several dependents, the update report and
+automatic upgrade use the direct dependency record. Failed version queries stop
+default installation. Explicit targets and custom recipes retain their execution
+semantics. See [upgrade scope](../../docs/packages.md#upgrade-and-scope).
 Compact npm progress shows metadata, fetched packages and install-script stages,
 plus elapsed silence. Native logging flags/environment override its info default;
 registry URLs and script commands stay out of the progress line.

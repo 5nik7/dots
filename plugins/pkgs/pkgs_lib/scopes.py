@@ -110,9 +110,9 @@ def gem_versions(rows):
     return rows
 
 
-def inventory(backend, *, roots=False, owned=False, portable=False):
+def inventory(backend, *, roots=False, owned=False, portable=False, npm_updates=False):
     if backend.name == 'pip': return pip_rows(backend, roots=roots, owned=owned)
-    rows = backend.installed()
+    rows = backend.installed(npm_updates=True) if npm_updates else backend.installed()
     if backend.name == 'gem': rows = gem_versions(rows)
     if backend.name == 'uv-tool' and portable:
         result = query(['uv','tool','list','--show-version-specifiers','--show-extras','--show-with'])
