@@ -225,7 +225,7 @@ POSIX theme architecture. Execution supports Linux, WSL and Termux capability
 boundaries; unsupported POSIX platforms report skipped execution. GTK 3 requires
 `gtk-launch` plus an existing GTK 3 config directory; Qt6ct requires `qt6ct` plus
 its config directory. Missing optional apps skip without installing anything.
-Native Windows plugin execution is deferred. Native Termux fixture tests with
+Native Windows runs local PowerShell hooks and supplies independent [Windows accent and Explorer background plugins](theme-plugins.md#windows-accent-and-explorer-background). WSL uses its own POSIX plugin selection. Native Termux fixture tests with
 stub apps do not establish live GTK/Qt appearance or desktop reload behavior.
 
 ## Shared Bash/Zsh interactive adapters

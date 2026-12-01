@@ -160,6 +160,8 @@ Windots' bat entry remains unmapped because its source is absent; the root bat r
 
 ## State, publication and recovery
 
+From Windows PowerShell 5.1 or PowerShell 7, use the [Windows color plugins](theme-plugins.md#windows-accent-and-explorer-background) to synchronize the system accent and an eligible Explorer backdrop independently. Both consume the published native palette.
+
 Existing Windows state remains `%LOCALAPPDATA%/dots`, or `$XDG_STATE_HOME/dots` when set. There is no automatic migration to `dots/state`. Dots settings use the Windows profile in the checkout; `%APPDATA%/dots` (or explicit XDG) remains the legacy migration source and user-theme location. Application paths are resolved independently. Native Windows and WSL must use separate checkouts/state; no Windows/WSL path translation or cross-boundary links occur.
 
 Links remain the default. The shared installer does not elevate, enable Developer Mode, silently copy or traverse unknown reparse points. The standalone bootstrap offers Developer Mode separately with explicit authorization and UAC; ordinary -Yes does not approve that setting. Missing link privileges fail during approved preparation before live replacement. File replacement, connectors and active theme pointers use retained journals; recovery and undo use `dots files history`, `recover` and `undo`. Modified generated commands and post-apply drift require review. Native Windows flushes files/journals, without claiming POSIX directory-fsync or power-loss guarantees.

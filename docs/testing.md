@@ -825,6 +825,8 @@ changes. Syntax/ShellCheck, Markdown links and `git diff --check` remain require
 Report native Termux separately from simulated platform skips and desktop fixtures.
 Live GTK/Qt visual behavior and native Windows execution require separate evidence.
 
+On native Windows, run `python -B tools/test_native_cli.py NativeCLI.test_windows_color_plugins_use_published_palette` to exercise plugin selection, preview, theme set and refresh with isolated desktop substitutes. Run `python -B tools/test_windows_explorer_colors.py` for Windhawk rule updates, interrupted writes, drift checks and restoration against an in-memory registry. Live accent readback and Explorer folder/taskbar appearance are tracked in the [Windows color integration results](../plans/theme-plugins.md#windows-color-integration).
+
 ### Termux automatic tmux startup
 
 When the optional Androidots test checkout is available, run its `tests/test_termux_bar.py` for mocked launcher identity and guard regressions. Run `python3 -B tools/test_termux_autostart.py` for native Bash/Zsh PTYs and a private tmux server: separate tabs, project switching without nesting, default reattachment, surviving detach, final-pane `exit`/`q` closing the outer shell, multiple panes and project switches, another tab surviving, server-loss fallback, reload idempotence, startup guards and launcher failure fallback. Identity/discovery in these PTYs is simulated with owned procfs files and a stub script; this is not proof of actual Android app startup. No real Termux process discovery, Android APIs, live shell initialization or live tmux changes are used.

@@ -26,6 +26,7 @@ PATTERN = re.compile(r'([0-9]+)-([a-z][a-z0-9-]*)\.(?:sh|ps1)\Z')
 BUNDLED = {'gtk': ('gtk-launch', 'gtk-3.0'), 'qt6ct': ('qt6ct', 'qt6ct'), 'starship': ('starship', None)}
 
 from profile_config import config_path
+from windows_colors import ROLES as WINDOWS_COLORS
 
 
 def roots():
@@ -74,6 +75,8 @@ def discover(config, selected):
             match = PATTERN.fullmatch(path.name)
             if not match:
                 continue
+            if origin == 'bundled' and match[2] in WINDOWS_COLORS and os.name != 'nt':
+                continue
             identity = origin + '/' + path.name
             row = {'name': match[2], 'origin': origin, 'file': path.name,
                    'path': str(path), 'order': int(match[1]), 'identity': identity,
@@ -109,6 +112,8 @@ def availability(row, config):
     if native_hook and not (os.environ.get('DOTS_POWERSHELL') or shutil.which('pwsh') or shutil.which('powershell')):
         return 'unavailable', 'missing dependency: PowerShell'
     if row['origin'] == 'bundled':
+        if row['name'] in WINDOWS_COLORS:
+            return 'available', ''
         command, directory = BUNDLED[row['name']]
         if not shutil.which(command):
             return 'unavailable', 'missing optional app: ' + command
@@ -258,7 +263,7 @@ def run(rows, config, state, reason):
 
 def inspect(rows, config, state):
     try:
-        generation, _ = published(state)
+        generation, palette = published(state)
         palette_problem = ''
     except (ValueError, OSError) as error:
         generation, palette_problem = None, str(error)
@@ -277,6 +282,10 @@ def inspect(rows, config, state):
             if row['origin'] == 'bundled' and generation and row['availability'] == 'available':
                 from plugin_apps import prepare
                 try:
+                    if row['name'] in WINDOWS_COLORS:
+                        from windows_colors import inspect as inspect_color
+                        inspect_color(row, state, palette)
+                        continue
                     changed, _, _, _, _ = prepare(row['name'], config, state, generation)
                     row['targets'] = [str(path) for path in changed]
                     row['checks'].append('Would update: ' + ', '.join(row['targets']) if changed else 'App files unchanged')
@@ -327,13 +336,18 @@ def main(argv=None, reason=None):
         parser.error('--json is available for list, doctor and run')
     home, config, state = roots()
     if action == '__app':
-        if not os.environ.get('DOTS_THEME_PLUGIN_RUNNING') or opt.name not in BUNDLED:
+        if not os.environ.get('DOTS_THEME_PLUGIN_RUNNING') or (opt.name not in BUNDLED and
+                not (os.name == 'nt' and opt.name in WINDOWS_COLORS)):
             raise ValueError('internal app adapter requires a plugin run')
         from plugin_apps import apply
-        generation, _ = published(state)
+        generation, palette = published(state)
         if str(generation) != os.environ.get('DOTS_THEME_DIR'):
             raise ValueError('published theme changed during plugin run')
-        print(json.dumps(apply(opt.name, config, state, generation)))
+        if opt.name in WINDOWS_COLORS:
+            from windows_colors import apply as apply_color
+            print(json.dumps(apply_color(opt.name, state, palette)))
+        else:
+            print(json.dumps(apply(opt.name, config, state, generation)))
         return 0
     if action in ('run', '__automatic', 'enable', 'disable') and os.environ.get('DOTS_THEME_PLUGIN_RUNNING'):
         raise ValueError('recursive theme plugin mutation is refused; read-only commands are allowed')

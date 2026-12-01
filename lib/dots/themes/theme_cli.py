@@ -250,6 +250,14 @@ def publication(themes, identity, dry=False, verbose=False, refresh=False):
         with stages.step('Prepare theme publication'):
             if os.environ.get('DOTS_THEME_PLUGIN_RUNNING'): raise ValueError('recursive theme publication from a plugin is refused')
             ui, events = Presentation(), OperationOutput(verbose)
+            if dry and os.name == 'nt':
+                from plugins import selection
+                from windows_colors import ROLES, target
+                _, selected = selection(themes.config.parent)
+                palette = themes.load(identity)
+                for name in ROLES:
+                    enabled = 'enabled' if name in selected['enabled'] else 'disabled'
+                    ui.detail(name, target(name, palette) + ' (' + enabled + ')')
             validate_pointers(themes)
             active, token = themes.state / 'current/theme', themes.state / 'themes/current'
             parents_safe(active); parents_safe(token)

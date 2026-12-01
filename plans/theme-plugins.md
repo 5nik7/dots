@@ -4,6 +4,8 @@
 
 ## Design
 
+The original POSIX implementation and its measurements are recorded below. The native [Windows color plugins](../docs/theme-plugins.md#windows-accent-and-explorer-background) extend the existing per-profile plugin selection with two independently enabled integrations.
+
 - Add `dots theme plugins` help and list/enable/disable/run/doctor routes using static command metadata and read-only name completion. All plugins default disabled; selections live in XDG config, not scripts.
 - Discover numeric-prefix Bash files only in the bundled directory and the explicit user `dots/hooks/theme-set.d` directory. Reject ambiguous names. Never discover hooks in downloaded themes.
 - Run once from the shared publisher after commit, including unchanged explicit refresh. Load the published normalized palette JSON; export documented Dots and no-hash compatibility variables. Independent Bash children, failure isolation, recursion refusal, nonblocking locks, clean JSON, and shared presentation/progress are required.
@@ -27,6 +29,21 @@ Read-only reference: `~/src/shellscript/theme-hook-plugin-manager`, revision `d2
 Remote plugin installation, self-update, upstream uninstall behavior, GTK 4, native Windows execution and live desktop visual acceptance. No live theme activation, hook enablement, packages, commits or pushes during development.
 
 ## Evidence
+
+### Windows color integration
+
+- Use the published palette's `accent` for Windows personalization and `background` for Explorer. The native PowerShell 5.1 and 7 launchers share the same publisher. Termux, Linux and WSL use their own plugin catalogs.
+- Configuration uses the existing profile selection for both names. The existing plugin menu and name completion provide discovery. The Theme set and refresh previews show the two native targets using the existing dry-run presentation.
+- Core setup already supplies the theme runner. Windhawk and its Translucent Windows mod are optional pre-existing dependencies for the Explorer feature. The user guide belongs under Themes and Theme plugins. No README change needed because installation and first use of Dots are unchanged.
+- Verify that an unchanged accent causes no reapplication. For Explorer, measure the folder content in both Details and icon views, focused and unfocused. Keep the accent fixed while comparing the taskbar before and after. Restore the prior Explorer settings if the folder color or taskbar preservation check fails.
+
+Native Windows 11 build 26300, Catppuccin Mocha: the enabled accent plugin changed the effective system accent from `#0078D4` to `#CBA6F7`. Windows' UISettings readback matched, and a repeat plugin run reported the target as unchanged. The saved `.theme` file referenced a stale wallpaper, so the adapter set the accent preference directly. It preserved the desktop theme selection.
+
+Two full native refreshes passed with a stale process-only `YAZI_CONFIG_HOME` override omitted for those invocations. The second kept generation `g.67dcfe43514641249234f83da0c67df3`, the accent receipt paths and modification times, and the desktop wallpaper path. It reported both the theme and the target accent unchanged. Three native integration checks, including refresh hook coverage for PowerShell 5.1 and 7, and four isolated Explorer registry cases passed.
+
+The Explorer target was `#1E1E2E`. The installed Windhawk Translucent Windows mod uses machine-wide settings that were read-only to the Dots process. The Explorer plugin stayed disabled. The ordinary folder pixels and taskbar comparison remain unverified on this host.
+
+### Original POSIX plugin tests
 
 Native Termux / Android ARM64, 2026-09-29. All runtime tests used disposable HOME/XDG/repository roots; desktop commands were stubs. No source installer, package manager, live theme/hook activation, commit or push was performed.
 

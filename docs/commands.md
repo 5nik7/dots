@@ -609,6 +609,8 @@ Androidots provides `termux-wifi-status`, `termux-cell-status`, `termux-notifica
 
 ## Unified theme entry points
 
+On native Windows, `dots theme set ID --dry-run` and `dots theme refresh --dry-run` preview the target Windows accent and Explorer background. The existing [theme plugin commands](themes.md#windows-accent-and-file-explorer) manage selection for each one.
+
 `theme` is equivalent to `dots theme`. In addition to existing full-ID routes,
 `dots theme FAMILY [FLAVOR] [show | set | COLOR [FORMAT]]` is implemented. Generated
 `FAMILY` commands forward to this route; bare commands show usage and bare flavors

@@ -1,0 +1,2 @@
+& $env:DOTS_THEME_PLUGIN_PYTHON -B $env:DOTS_THEME_PLUGIN_MANAGER __app windows-explorer
+exit $LASTEXITCODE

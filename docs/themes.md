@@ -37,6 +37,17 @@ Removing a connector does not undo a user's scheme selection. Native desktop
 rendering/reload remains a separate acceptance gate; template parsing is not
 visible consumer evidence.
 
+## Windows accent and File Explorer
+
+On native Windows, `dots theme refresh --dry-run` shows the palette's accent and background and whether each Windows plugin is enabled. To make the Windows accent follow Dots, run:
+
+```powershell
+dots theme plugins enable windows-accent
+dots theme plugins run windows-accent
+```
+
+The first command saves your choice. The second applies the current published palette. Future theme changes and explicit refreshes use the same selection. File Explorer has a separate, opt-in `windows-explorer` plugin for systems with Windhawk Translucent Windows. See [Windows color plugins](theme-plugins.md#windows-accent-and-explorer-background) for folder coverage and recovery.
+
 ## Tmux
 
 The optional [Codex weekly quota](tmux.md#codex-weekly-quota) uses bold theme green/yellow/orange/red according to remaining percentage, with independent Config span overrides. It precedes right-aligned Gitmux with a configurable `·` in `lighter_background`, retaining the row background.
@@ -588,14 +599,18 @@ directory and refresh the Dots theme.
 
 Dots renders `default/themed/rainmeter.inc.tpl` into each generation as
 `rainmeter.inc`: a Rainmeter `[Variables]` section with `Dots_<role>` values
-(`background`, `foreground`, `accent`, `muted`, the named colors and
-`color0`–`color15`) as `RRGGBB` without `#`. No connector is needed; skins
+(`background`, `foreground`, `accent`, `muted`, `cursor`, the named colors,
+their `bright_` variants and `color0`–`color15`) as `RRGGBB` without `#`,
+plus `Dots_theme_id`, `Dots_theme_family` and `Dots_theme_flavor` (`default`
+when the theme has no flavor). Templates can use the same identity through
+the `theme_id`, `theme_family` and `theme_flavor` tokens. No connector is needed; skins
 include `%LOCALAPPDATA%\dots\current\theme\rainmeter.inc` directly, which
 always follows the active generation.
 
 The [5ui7e](../profiles/windows/rainmeter/5ui7e) clock uses it when its
 settings window's color source is **Dots**. The skin watches the file and
-refreshes itself after `dots theme set` or `dots theme refresh`, so Dots does
+refreshes itself within a few seconds after `dots theme set` or `dots theme
+refresh`, and its settings window shows the theme family and flavor, so Dots does
 not start or reload Rainmeter. Override `rainmeter.inc.tpl` in the personal
 `themed` directory for custom variables.
 

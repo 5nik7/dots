@@ -501,6 +501,41 @@ class NativeCLI(unittest.TestCase):
             self.assertFalse(companion.exists())
 
     @unittest.skipUnless(os.name == 'nt', 'requires native Windows symlink targets')
+    def test_windows_color_plugins_use_published_palette(self):
+        shutil.copytree(ROOT / 'themes/nord', self.repo / 'themes/nord')
+        shutil.copytree(ROOT / 'default', self.repo / 'default')
+        # Replace both desktop backends before any invocation, including doctor.
+        lib = self.repo / 'lib/dots'
+        (lib / 'windows_accent.ps1').write_text(
+            "param($Action,$StateDirectory,$Color)\n"
+            "$file = Join-Path $env:HOME accent.txt\n"
+            "$current = if (Test-Path $file) { [IO.File]::ReadAllText($file) }\n"
+            "$changed = $Action -eq 'apply' -and $current -ne $Color\n"
+            "if ($changed) { [IO.File]::WriteAllText($file,$Color) }\n"
+            "@{color=$current;changed=$changed} | ConvertTo-Json -Compress\n")
+        (lib / 'windows_explorer_colors.py').write_text(
+            "import json, os, sys\nfrom pathlib import Path\n"
+            "if 'apply' in sys.argv:\n"
+            "    Path(os.environ['HOME'], 'explorer.txt').write_text(sys.argv[-1])\n"
+            "print(json.dumps({'changed': True, 'writable': True}))\n")
+        for name in ('windows-accent', 'windows-explorer'):
+            self.command('theme', 'plugins', 'enable', name)
+        preview = self.command('theme', 'set', 'nord', '--dry-run').stdout
+        self.assertIn('windows-accent', preview)
+        self.assertIn('windows-explorer', preview)
+        self.assertFalse((self.home / 'accent.txt').exists())
+        self.assertFalse((self.home / 'explorer.txt').exists())
+        self.command('theme', 'set', 'nord')
+        palette = json.loads((self.home / 'state/dots/current/theme/palette.json').read_text())
+        for file, role in [('accent.txt', 'accent'), ('explorer.txt', 'background')]:
+            self.assertEqual((self.home / file).read_text(), palette['colors'][role].upper())
+        self.command('theme', 'plugins', 'disable', 'windows-explorer')
+        (self.home / 'explorer.txt').unlink()
+        self.assertIn('Unchanged ' + palette['colors']['accent'].upper(),
+                      self.command('theme', 'refresh').stdout)
+        self.assertFalse((self.home / 'explorer.txt').exists())
+
+    @unittest.skipUnless(os.name == 'nt', 'requires native Windows symlink targets')
     def test_powershell_refresh_runs_plugin_on_unchanged_generation(self):
         shutil.copytree(ROOT / 'themes/nord', self.repo / 'themes/nord')
         shutil.copytree(ROOT / 'default', self.repo / 'default')

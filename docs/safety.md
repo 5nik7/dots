@@ -276,6 +276,8 @@ Receipt identity/digest evidence overrides older journals; otherwise only the la
 
 ## Theme Application and Source Expansion
 
+The native [Windows color plugins](theme-plugins.md#windows-accent-and-explorer-background) operate after publication. The accent adapter records the prior accent for recovery. The Explorer adapter requires write access to the installed Translucent Windows mod's machine settings, records the original Explorer rule, and checks its managed fields when applying or restoring them. Disabling either plugin stops subsequent synchronization. Each has its own restoration procedure.
+
 Decision 0008 expands the earlier theme-state publisher to the stable active link
 and application connectors documented in [themes](themes.md). Flat profiles declare generated sources and eligible destinations. A correct Yazi flavor directory link stays in place. To migrate an earlier split flavor, preflight checks that the directory contains only `flavor.toml` and `tmtheme.xml` and both point to their expected stable artifacts. A changed child or an additional entry blocks replacement. The transaction retains the previous layout for rollback. Complete app outputs and bat caches are generated before pointer publication. Preflight refuses unexpected state objects and other real connector directories. Existing connector files
 or links are backed up in the generation journal, flushed and rechecked before

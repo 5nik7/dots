@@ -183,6 +183,8 @@ Interactive shell initialization supplies `esc`/`ESC` as the single escape chara
 
 Both template renderers expose derived `git_added_tmtheme`, `git_deleted_tmtheme` and `git_modified_tmtheme` values from the resolved Git foreground roles. Hex colors pass through; `reset` becomes the resolved theme foreground because tmTheme foreground properties require a concrete RGB color. These are template-only tokens, not new palette fields or exported Git roles. The existing Git tokens retain their meanings. See [the shared syntax template](themes.md).
 
+Both renderers also expose the template-only identity tokens `theme_id` (the generation's theme identity), `theme_family` (`family` from `theme.toml`, defaulting to the identity) and `theme_flavor` (`flavor` from `theme.toml`, defaulting to `default`). They are text, not colors, and add no palette fields. See [Rainmeter](themes.md#rainmeter-on-windows).
+
 ### Compiled Bat inputs
 
 Publication and inactive setup use a separate fingerprint combining theme inputs

@@ -211,7 +211,28 @@ Bundled updates arrive with normal Dots source updates. Remote plugin installati
 self-update, upstream uninstall behavior and automatic restoration on disable
 are not implemented. The bundled GTK and Qt6ct integrations run on Termux, Linux
 and WSL. On native Windows the runner supports PowerShell hooks and the bundled
-Starship adapter. Desktop appearance requires separate live acceptance.
+Starship and Windows color adapters. Desktop appearance requires separate live acceptance.
+
+### Windows accent and Explorer background
+
+Native Windows supplies two independent plugins. Each runs when selected in the active Windows profile. Preview the target colors and selections with `dots theme refresh --dry-run`. Use `dots theme plugins doctor NAME --json` to inspect an adapter and its requirements.
+
+- `windows-accent` reads the effective system accent for the current Windows user. It selects manual colorization when needed, applies the palette's `accent` and checks the RGB value through Windows. The setter uses a private Windows interface and checks the exact x64 `uxtheme.dll` hash before writing. A Windows update can therefore require a compatibility update in Dots. The adapter changes the color preference independently of the wallpaper and desktop theme file.
+- `windows-explorer` uses the palette's `background` for an opaque backdrop via an `explorer.exe` rule in Windhawk Translucent Windows. The mod must already be installed and enabled, and the calling process needs write access to its machine settings. Explorer shares a process with the taskbar. Before keeping the plugin enabled, compare a blank area in ordinary folders in Details and icon views, focused and unfocused. Compare the taskbar with the accent held constant. If either check fails, disable the plugin and restore the previous rule.
+
+For an Explorer trial, run `dots theme plugins enable windows-explorer` followed by `dots theme plugins run windows-explorer`. Each Windows color plugin reports its own transaction directory after a change. Disable the relevant plugin before restoring its receipt, so the next refresh respects your choice. From the Dots source checkout, substitute the directory printed by the matching plugin. The accent receipt retains the previous color preference, automatic colorization setting, accent palette and Desktop Window Manager colors. Restore it with:
+
+```powershell
+dots theme plugins disable windows-accent
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\lib\dots\windows_accent.ps1 -Action Restore -StateDirectory 'DIRECTORY_FROM_RUN'
+```
+
+To restore the original Windhawk Explorer rule:
+
+```powershell
+dots theme plugins disable windows-explorer
+python -B .\lib\dots\windows_explorer_colors.py --action restore --state-directory 'DIRECTORY_FROM_RUN'
+```
 
 ### Starship and Blastoff: `starship`
 
