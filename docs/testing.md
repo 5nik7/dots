@@ -1275,6 +1275,7 @@ Run `python3 -B tools/test_bundled_app_cores.py pkgs` for the package core, incl
 `plugins/pkgs/tests/test_sudo_transactions.py` exercises native terminal prompting with fake sudo and package managers. Check that retries keep the prompt visible, credentials stay off the captured streams, and detaching or interrupting the command returns the expected status. Real Linux and WSL sudo policies require separate native checks. RubyGems fixtures replay the private-file warnings through the package planner and public entry points and compare compact success, failure and raw output.
 
 `plugins/pkgs/tests/test_termux_upgrades.py` covers forced mirror checks once per native plan, APT/pacman routing and mismatch refusal, missing-download flags, policy/explicit-target boundaries, native failure/opt-out, changed-version summaries and intermediate overall percentages during single- and multi-manager upgrades in private 40/80/120-column terminals. Integration fixtures exercise both command forms and aliases with fake pkg; they never select live mirrors or upgrade host packages. The direct APT fallback, Linux/WSL argument behavior and raw output are fixture evidence, not native desktop acceptance.
+Unmet-dependency fixtures check the package relation, native remedy and exit 100 when the two output streams arrive in either order.
 `python3 -B tools/test_pkgs_publish.py` exercises manifest updates in both Git
 frontends with fake managers and temporary local remotes. Its portable WinGet fixture checks that a large inventory prepares the Windows manifest with one bridge request, preserves manual choices and blocks on a failed scope query. Wiki integration also
 covers manifest-before-source-before-wiki publication. Test profile defaults,
@@ -1344,6 +1345,7 @@ backend. RubyGems fixtures exercise a runtime that disables self-updates with em
 verified repeats, reinstalls, missing artifacts, content drift during approval,
 corrupt receipts and noninteractive behavior.
 They also cover parent/dependency rebuild ordering, final metadata/fingerprint/storage failures and failed/interrupted batches. `test_npm_updates.py` covers automatic global candidate filtering, current-only plans, explicit/project/custom-recipe boundaries, policy/source exclusions and malformed/failed native queries. The integration suite exercises repeated automatic upgrades and dry-run on standalone/Dots/shared-controller aliases at 40/80/120 columns, retaining raw/redirected results and query failures.
+The npm fixtures include several dependents sharing one direct package and a separate outdated nested copy of a current direct package. Check the native wanted version and the number of direct targets in both the listing and upgrade plan.
 
 Pip output cases cover native byte counts, unknown totals, package/stage changes,
 partial build messages, elapsed silence without terminating the process, progress

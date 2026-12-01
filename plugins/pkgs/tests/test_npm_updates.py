@@ -1,6 +1,7 @@
 """Automatic global npm upgrades avoid reinstalls; explicit recipes keep control."""
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import test_workflows as fixtures
@@ -74,17 +75,102 @@ class NpmUpdates(unittest.TestCase):
                 workflows.plan(Backend('npm', True), 'upgrade', [], self.cfg)
         transaction.assert_not_called()
 
+    def npm_package(self, name='tool', spec='*'):
+        root = self.home/'global prefix'/'lib'
+        return Package(name, '1.0.0', details={'npm_root': str(root),
+                       'npm_path': str(root/'node_modules'/name), 'npm_spec': spec})
+
+    def edge(self, package, parent, wanted, **fields):
+        return {'current': package.version, 'wanted': wanted, 'latest': '2.0.0',
+                'dependent': parent, 'location': package.details['npm_path'], **fields}
+
+    def test_global_shared_copy_collapses_matching_edges_without_another_query(self):
+        package = self.npm_package('sharp')
+        data = {'sharp': [self.edge(package, parent, '2.0.0') for parent in ('colorthief', 'colorthief-cli', 'lib')]}
+        with patch.object(outdated, 'fetch', return_value=json.dumps(data)) as fetch:
+            self.assertEqual(outdated.candidates(Backend('npm', True), [package]),
+                             [dict(name='sharp', current='1.0.0', candidate='2.0.0')])
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_different_physical_copy_is_ignored_even_as_a_single_object(self):
+        package = self.npm_package('sharp')
+        nested = Path(package.details['npm_root'])/'node_modules/parent/node_modules/sharp'
+        data = {'sharp': self.edge(package, 'parent', '2.0.0', location=str(nested))}
+        with patch.object(outdated, 'fetch', return_value=json.dumps(data)) as fetch:
+            self.assertEqual(outdated.candidates(Backend('npm', True), [package]), [])
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_disagreeing_global_wildcard_edges_require_native_root_evidence(self):
+        package = self.npm_package()
+        root = self.edge(package, 'lib', '2.0.0')
+        other = self.edge(package, 'parent', '1.1.0')
+        short = {'tool': [root, other]}
+        detailed = {'tool': [dict(other, dependedByLocation='node_modules/parent'),
+                             dict(root, dependedByLocation='')]}
+        with patch.object(outdated, 'fetch', side_effect=map(json.dumps, [short, detailed])) as fetch:
+            self.assertEqual(outdated.candidates(Backend('npm', True), [package]),
+                             [dict(name='tool', current='1.0.0', candidate='2.0.0')])
+        self.assertEqual(fetch.call_count, 2)
+        for bad in (short, {}, {'error': {'code': 'ENOTCACHED'}}):
+            with self.subTest(bad=bad), patch.object(outdated, 'fetch', side_effect=map(json.dumps, [short, bad])):
+                with self.assertRaises(Error): outdated.candidates(Backend('npm', True), [package])
+
+    def test_legacy_long_rows_use_one_local_parent_name_check(self):
+        packages = [self.npm_package(name, spec='^1') for name in ('a','b')]
+        short = {p.name:self.edge(p, 'lib', '1.1.0') for p in packages}
+        long = {k:dict(edge, type='dependencies') for k, edge in short.items()}
+        tree = '\n'.join([packages[0].details['npm_root'], *(p.details['npm_path'] for p in packages)])
+        with patch.object(outdated, 'fetch', side_effect=[json.dumps(short),json.dumps(long),tree]) as fetch:
+            rows = outdated.candidates(Backend('npm'), packages)
+        self.assertEqual([r['candidate'] for r in rows], ['1.1.0','1.1.0'])
+        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual(fetch.call_args.args[0][:4], ['npm','ls','--all','--parseable'])
+        linked = self.home/'link'
+        target = self.home/'other'/'lib'
+        target.mkdir(parents=True)
+        linked.symlink_to(target, target_is_directory=True)
+        collision = Path(packages[0].details['npm_path'])/'node_modules/lib'
+        for problem in (collision, linked):
+            with patch.object(outdated,'fetch',side_effect=[json.dumps(short),json.dumps(long),tree+'\n'+str(problem)]):
+                with self.assertRaisesRegex(Error, 'distinguish'): outdated.candidates(Backend('npm'), packages)
+
+    def test_invalid_inventory_shapes_fail_normally(self):
+        for data in ([], {'dependencies':[]}, {'dependencies':{'tool':None}}, {'_dependencies':7}):
+            with patch('pkgs_lib.backends.run', return_value=json.dumps(data)):
+                with self.assertRaises(Error): Backend('npm',True).installed(npm_updates=True)
+
+    def test_ambiguous_shared_paths_use_one_detailed_query_and_root_wanted(self):
+        # A dependency can share the root's name and the direct package's path.
+        a, b = self.npm_package('a', '^1'), self.npm_package('b', '^1')
+        direct = self.edge(a, 'lib', '1.1.0')
+        nested = self.edge(a, 'lib', '2.0.0')
+        other = self.edge(b, 'lib', '2.0.0')
+        short = {'a': [nested, direct], 'b': other}
+        long = {'a': [dict(nested, dependedByLocation='node_modules/lib'), dict(direct, dependedByLocation='')],
+                'b': dict(other, dependedByLocation='node_modules/lib')}
+        for global_scope in (True, False):
+            with patch.object(outdated, 'fetch', side_effect=map(json.dumps, [short, long])) as fetch:
+                self.assertEqual(outdated.candidates(Backend('npm', global_scope), [a, b]),
+                                 [dict(name='a', current='1.0.0', candidate='1.1.0')])
+            self.assertEqual(fetch.call_args_list[-1].args[0][-4:], ['--long', '--', 'a', 'b'])
+            self.assertEqual(fetch.call_count, 2)
+
     def test_native_query_targets_wanted_version_and_rejects_invalid_metadata(self):
         backend = Backend('npm', True); backend.operation_env = {'fixture': 'environment'}
-        data = {'tool': {'current': '1.0.0', 'wanted': '1.1.0', 'latest': '2.0.0'}}
+        package = self.npm_package(spec='^1')
+        edge = self.edge(package, 'lib', '1.1.0', dependedByLocation='')
+        data = {'tool': edge}
         with patch.object(outdated, 'fetch', return_value=json.dumps(data)) as fetch:
-            self.assertEqual(outdated.candidates(backend, [Package('tool', '1.0.0')]),
+            self.assertEqual(outdated.candidates(backend, [package]),
                              [{'name': 'tool', 'current': '1.0.0', 'candidate': '1.1.0'}])
         fetch.assert_called_once_with(['npm', 'outdated', '--json', '--global', '--', 'tool'],
                                       allowed=(0, 1), env=backend.operation_env)
-        for value in ([], {'error': {}}, {'tool': None}, {'tool': {}}, {'tool': {'current': '1.0.0', 'wanted': 7}}):
+        for value in ([], {'error': {}}, {'tool': None}, {'tool': []}, {'tool': {}}, {'tool': [edge, None]},
+                      {'tool': {**edge, 'wanted': 7}}, {'tool': {**edge, 'current': '9.0.0'}},
+                      {'tool': {**edge, 'location': '/unexpected'}},
+                      {'tool': [edge, {**edge, 'wanted': '1.2.0'}]}):
             with self.subTest(value=value), patch.object(outdated, 'fetch', return_value=json.dumps(value)):
-                with self.assertRaises(Error): outdated.candidates(backend, [Package('tool', '1.0.0')])
+                with self.assertRaises(Error): outdated.candidates(backend, [package])
 
 
 if __name__ == '__main__': unittest.main()

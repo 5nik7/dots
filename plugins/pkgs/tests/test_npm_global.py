@@ -17,7 +17,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pkgs_lib.backends import Backend
 from pkgs_lib import streams, upgrade_output, npm_scripts, workflows, outdated
-from pkgs_lib.common import Package
+from pkgs_lib import backends
 
 NPM = shutil.which('npm')
 NODE = shutil.which('node')
@@ -98,7 +98,8 @@ class GlobalNpm(unittest.TestCase):
                     if self.path=='/'+target:
                         version={**package,'dist':dict(tarball=f'http://127.0.0.1:{self.server.server_port}'+tarball,
                                                        shasum=hashlib.sha1(blob).hexdigest())}
-                        body=json.dumps(dict(name=target,versions={'2.0.0':version},**{'dist-tags':{'latest':'2.0.0'}})).encode()
+                        versions={'1.1.0':dict(version,version='1.1.0'),'2.0.0':version}
+                        body=json.dumps(dict(name=target,versions=versions,**{'dist-tags':{'latest':'2.0.0'}})).encode()
                     elif self.path==tarball:body=blob
                     else:self.send_error(404);return
                     self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
@@ -119,17 +120,29 @@ class GlobalNpm(unittest.TestCase):
                 broken=subprocess.run([*npm,'update',*common,'--',target],cwd=root,env=env,capture_output=True,text=True,timeout=30)
                 self.assertNotEqual(broken.returncode,0,broken.stdout+broken.stderr)
                 self.assertIn('EBADPLATFORM',broken.stderr)
+                parent = modules/'fixture-parent'
+                parent.mkdir()
+                manifest = dict(name=parent.name,version='1.0.0',dependencies={target:'*'})
+                (parent/'package.json').write_text(json.dumps(manifest))
+                responses = []
                 def plan():
-                    installed=json.loads((modules/target/'package.json').read_text())['version']
                     def query(argv, **kwargs):
                         self.assertEqual(argv,['npm','outdated','--json','--global','--',target])
-                        return subprocess.run([*npm,'outdated',*common,'--json','--',target],
-                                              cwd=root,env=env,capture_output=True,text=True,timeout=30)
+                        response = subprocess.run([*npm,'outdated',*common,'--json','--',target],
+                                                  cwd=root,env=env,capture_output=True,text=True,timeout=30)
+                        responses.append(json.loads(response.stdout))
+                        return response
+                    def inventory(argv, **kwargs):
+                        self.assertEqual(argv,['npm','ls','--depth=0','--json','--global','--long'])
+                        return subprocess.run([*npm,'ls',*common,'--depth=0','--json','--long'],
+                                              cwd=root,env=env,capture_output=True,text=True,timeout=30,check=True).stdout
                     with patch.dict(os.environ,env,clear=True), \
-                         patch.object(workflows.scopes,'inventory',return_value=[(Package(target,installed),'global','')]), \
+                         patch.object(backends,'run',side_effect=inventory), \
                          patch.object(outdated,'query',side_effect=query):
-                        return workflows.plan(Backend('npm',True),'upgrade',[],{'output':'raw'})
+                        cfg = {'output':'raw', 'policies':{'npm':{'skip':[foreign, parent.name]}}}
+                        return workflows.plan(Backend('npm',True),'upgrade',[],cfg)
                 command=plan().commands[0]
+                self.assertEqual({r['dependent'] for r in responses[-1][target]}, {'lib', parent.name})
                 self.assertEqual(command,['npm','install','--global','--',target])
                 streams.npm_progress_environment(command,env)
                 fixed=subprocess.run([*npm,command[1],*common,*command[3:]],cwd=root,env=env,capture_output=True,text=True,timeout=30)
@@ -143,12 +156,18 @@ class GlobalNpm(unittest.TestCase):
                 self.assertEqual(quiet.returncode,0,quiet.stderr)
                 self.assertEqual(quiet.stderr,'')
                 self.assertEqual(json.loads((modules/target/'package.json').read_text())['version'],'2.0.0')
+                nested = parent/'node_modules'/target
+                nested.mkdir(parents=True)
+                (nested/'package.json').write_text(json.dumps(dict(name=target, version='1.0.0')))
+                manifest['dependencies'][target] = '^1.0.0'
+                (parent/'package.json').write_text(json.dumps(manifest))
                 def identity():
                     return [(p.stat().st_ino,p.stat().st_mtime_ns,p.stat().st_ctime_ns)
                             for p in (modules/target,modules/target/'package.json')]
                 before=identity()
                 current=plan()
                 self.assertEqual(current.commands,[])
+                self.assertEqual(responses[-1][target]['location'], str(nested))
                 with patch.object(streams,'run') as install,patch.object(npm_scripts,'approve') as approve:
                     self.assertEqual(workflows.apply(current,{'output':'raw'}),0)
                 install.assert_not_called();approve.assert_not_called()

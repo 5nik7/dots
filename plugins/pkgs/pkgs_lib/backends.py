@@ -91,7 +91,7 @@ class Backend:
             # With no positive evidence, let gem enforce its own protections.
             return False
 
-    def installed(self):
+    def installed(self, *, npm_updates=False):
         n = self.name
         if n == 'go':
             from .go_tools import installed
@@ -122,13 +122,30 @@ class Backend:
             return rows
         if n == 'npm':
             args = ['npm', 'ls', '--depth=0', '--json'] + (['--global'] if self.global_scope else [])
-            data = json.loads(run(args, allowed=(0, 1)))
+            if npm_updates:
+                args.append('--long')
+            data = json.loads(run(args, allowed=(0, 1), env=getattr(self, 'operation_env', None)))
+            if not isinstance(data, dict) or not isinstance(data.get('dependencies', {}), dict):
+                raise Error('invalid npm installed package inventory')
             if 'dependencies' not in data and data.get('error'):
                 raise Error(clean(data['error']))
-            return [Package(k, v.get('version', ''), installed=True, installed_version=v.get('version', ''),
-                            details={'disabled_reason': 'linked or source install; retain original source'}
-                                    if v.get('link') or str(v.get('resolved','')).startswith(('file:', 'git:', 'git+', 'github:')) else {})
-                    for k, v in data.get('dependencies', {}).items() if not v.get('missing')]
+            specs = data.get('_dependencies', {}) if npm_updates else {}
+            if not isinstance(specs, dict):
+                raise Error('invalid npm dependency specifications')
+            rows = []
+            for name, item in data.get('dependencies', {}).items():
+                if not isinstance(item, dict):
+                    raise Error('invalid npm installed package metadata')
+                if item.get('missing'):
+                    continue
+                details = {}
+                if item.get('link') or str(item.get('resolved','')).startswith(('file:', 'git:', 'git+', 'github:')):
+                    details['disabled_reason'] = 'linked or source install; retain original source'
+                if npm_updates:
+                    details.update(npm_path=item.get('path'), npm_root=data.get('path'), npm_spec=specs.get(name))
+                version = item.get('version', '')
+                rows.append(Package(name, version, installed=True, installed_version=version, details=details))
+            return rows
         if n == 'pip':
             return [Package(p['name'], p['version'], installed=True, installed_version=p['version'])
                     for p in json.loads(run([sys.executable, '-m', 'pip', 'list', '--format=json', '--disable-pip-version-check']))]

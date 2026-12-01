@@ -55,13 +55,15 @@ class UpdateCommands(unittest.TestCase):
             'apt': 'Listing...\nhello/stable 2.0 aarch64 [upgradable from: 1.0]\n',
             'pacman': 'hello 1.0 -> 2.0\n', 'paru': 'hello 1.0 -> 2.0\n', 'yay':'hello 1.0 -> 2.0\n',
             'dnf': 'hello\t2.0\n', 'xbps': 'hello-2.0 update aarch64 repo 200 100\n',
-            'npm': '{"hello":{"current":"1.0","wanted":"2.0","latest":"3.0"}}',
+            'npm': json.dumps({'hello': {'current':'1.0','wanted':'2.0','latest':'3.0','dependent':'project',
+                                        'dependedByLocation':'','location':str(self.home/'node_modules/hello')}}),
             'pip': '[{"name":"hello","version":"1.0","latest_version":"2.0"}]',
             'uv-tool': 'hello v1.0 [latest: 2.0]\n- hello\n', 'gem': 'hello (1.0 < 2.0)\n',
         }
         for manager,text in fixtures.items():
             with self.subTest(manager=manager), patch.object(outdated,'query',return_value=subprocess.CompletedProcess([],1 if manager=='npm' else 0,text,'')) as run:
-                rows = outdated.candidates(Backend(manager,manager=='npm'),[Package('hello','1.0',installed=True)])
+                package = Package('hello','1.0',installed=True,details={'npm_path':str(self.home/'node_modules/hello')})
+                rows = outdated.candidates(Backend(manager,manager=='npm'),[package])
                 self.assertEqual(rows,[dict(name='hello',current='1.0',candidate='2.0')])
                 argv = run.call_args.args[0]
                 if manager == 'xbps': self.assertEqual(argv,['xbps-install','-un'])
@@ -120,8 +122,11 @@ class UpdateCommands(unittest.TestCase):
         fake.write_text('#!'+sys.executable+'\n'+'''import sys,json,os
 args=sys.argv[1:]
 with open(os.environ['TEST_CALLS'],'a') as f:f.write(json.dumps(args)+'\\n')
-if args[0]=='ls': print('{"dependencies":{"hello":{"version":"1.0"}}}')
-elif args[0]=='outdated': print('{"hello":{"current":"1.0","wanted":"2.0"}}');sys.exit(1)
+root=os.path.join(os.environ['HOME'],'lib');path=os.path.join(root,'node_modules','hello')
+if args[0]=='ls':
+    print(json.dumps({'path':root,'_dependencies':{'hello':'*'},'dependencies':{'hello':{'version':'1.0','path':path}}}))
+elif args[0]=='outdated':
+    print(json.dumps({'hello':{'current':'1.0','wanted':'2.0','latest':'2.0','dependent':'lib','location':path}}));sys.exit(1)
 else: sys.exit(99)
 ''')
         for spelling in (['upls'],['upgrade','ls'],['upgrade','--list']):

@@ -16,6 +16,8 @@ ROUTINE = re.compile(r'^(?:\(?Reading |Building dependency|Calculating |Get:|Hit
                      r'Resolved |Prepared |Installed |Nothing to upgrade|\s*\d+%)')
 ERROR = re.compile(r'^(?:npm (?:error|ERR!)\s*|E:\s*|dpkg(?:-deb)?:\s*(?:fatal )?error\b[: ]*|(?:error|fatal|failed)\b[: ]*)', re.I)
 WARNING = re.compile(r'^(?:npm (?:warn|WARN)\s*|W:\s*|warning\b[: ]*|warn\b[: ]*)', re.I)
+APT_DEPENDENCY = re.compile(r'^[a-z0-9][a-z0-9.+-]*(?::[a-z0-9-]+)?\s*:\s+'
+                            r'(?:Depends|Pre-?Depends|Breaks|Conflicts):\s+\S')
 STAGES = {'install': 'Installing', 'upgrade': 'Upgrading', 'uninstall': 'Removing'}
 NPM_NOTICES = re.compile(r'^npm warn (?:using --force Recommended protections disabled\.|'
                         r'install-scripts \.npmrc allow-scripts setting is being ignored because '
@@ -153,8 +155,10 @@ class Output:
         self.command_work = None
         self.apt_packages = None
         self.count_pacman = False
-        self.pkg_apt = False
+        self.apt_program = ''
         self.apt_phase = ''
+        self.apt_dependency = ''
+        self.apt_extra_dependencies = 0
 
     def begin_bundler_validation(self):
         self.bundler_validation = BundlerValidation()
@@ -194,11 +198,13 @@ class Output:
             argv = argv[2:] if argv[1:2] in (['-n'], ['--non-interactive']) else argv[1:]
         program = re.split(r'[/\\]', argv[0])[-1] if argv else ''
         counted = self.command_work is not None and self.action == 'upgrade'
-        self.apt_packages = (AptPackageProgress() if counted and self.manager == 'apt'
-                             and program in ('apt', 'apt-get', 'pkg') else None)
+        self.apt_program = (program if self.manager == 'apt' and self.action == 'upgrade'
+                            and program in ('apt', 'apt-get', 'pkg') else '')
+        self.apt_packages = AptPackageProgress() if counted and self.apt_program else None
         self.count_pacman = counted and self.manager == 'pacman' and program in ('pacman', 'pkg')
-        self.pkg_apt = self.manager == 'apt' and self.action == 'upgrade' and program == 'pkg'
-        self.apt_phase = 'repositories' if self.pkg_apt else ''
+        self.apt_phase = 'repositories' if self.apt_program == 'pkg' else ''
+        self.apt_dependency = ''
+        self.apt_extra_dependencies = 0
         if self.pending: self.pending.begin(command)
         self.transferred, self.total = 0, 0
         self.native_done, self.native_total = 0, 0
@@ -250,7 +256,7 @@ class Output:
 
     def apt_stage(self, text):
         """Observe pkg's native phases without exposing its mirror probe list."""
-        if not self.pkg_apt: return False
+        if self.apt_program != 'pkg': return False
         if text in ('Checking availability of current mirror:', 'Testing the available mirrors:'):
             self.apt_phase, self.stage = 'mirrors', 'Checking mirrors'
         elif self.apt_phase == 'mirrors' and (
@@ -421,6 +427,11 @@ class Output:
         if not ending or PROMPT.search(text):
             self.prompt(text, stream, ending)
             return
+        if self.apt_program and APT_DEPENDENCY.match(text):
+            # The package relation and APT's final error can arrive on different pipes.
+            if not self.apt_dependency: self.apt_dependency = text
+            elif self.apt_dependency != text: self.apt_extra_dependencies += 1
+            return
         if not self.tail or self.tail[-1] != text: self.tail.append(text)
         event = self.pip_stage(text) or self.npm_stage(text) or self.native_stage(text)
         if event: self.tick()
@@ -434,7 +445,12 @@ class Output:
             rows = ((self.command_errors if error else self.command_warnings) if self.command_active
                     else self.errors if error else self.warnings)
             if value not in rows:
-                if len(rows) < 2: rows.append(value)
+                if error and self.apt_program and value.startswith('Unmet dependencies.'):
+                    rows.insert(0, value)
+                    if len(rows) > 2:
+                        rows.pop()
+                        self.extra += 1
+                elif len(rows) < 2: rows.append(value)
                 elif self.command_active: self.command_extra += 1
                 else: self.extra += 1
         elif self.progress is not None and not event:
@@ -467,9 +483,13 @@ class Output:
             packages(self.cfg, 'Failed', [name+' (exit '+str(code)+')' for name, code in self.failed])
         if self.pending: self.pending.result(self.cfg)
         fallback = (['--raw shows full failure output.'] if self.pip_steps else list(self.tail)[-2:]) if rc else []
-        messages = [(s, 'error') for s in (self.errors or fallback)]
         warnings = list(self.warnings)
         extra = self.extra + (self.success_extra if not rc else 0)
+        details = self.errors or fallback
+        if rc and self.apt_dependency:
+            details = [self.apt_dependency, *self.errors[:1]]
+            extra += self.apt_extra_dependencies + max(0, len(self.errors)-1)
+        messages = [(s, 'error') for s in details]
         if rc and self.bundler_validation:
             restored = [sample for sample in self.bundler_validation.samples if sample not in warnings][:2-len(warnings)]
             warnings.extend(restored)

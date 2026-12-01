@@ -1,5 +1,57 @@
 # Package workflows
 
+## npm direct dependency updates and APT failure details (2026-12-01)
+
+For automatic global npm upgrades and the read-only update listing, resolve
+each installed package's direct dependency record when npm returns a single
+object or multiple records. Match native inventory and request detailed npm
+metadata only for unresolved names. Exclude nested-only candidates and preserve
+query failures for malformed or conflicting direct records. When older npm
+versions omit the dependent's location, consult the local dependency tree
+within the same query budget.
+
+Compact APT upgrade failures prioritize the unsatisfied dependency and APT's own repair
+hint. A file collision requires a separate decision about which package to keep.
+The Termux profile retains the Mesa Zink renderer and disables the conflicting
+Android renderer for future restores.
+
+**Integration.** The existing package upgrade and update-list menus call the
+shared planner. No configuration integration change needed because existing
+output preferences control diagnostic detail. The same command grammar serves
+all six completion adapters. Bootstrap, Windows app destinations and the root
+README's installation and first commands need no changes. The family owner is
+`dots-pkgs-maintenance`.
+
+**Verification.** Entry-point fixtures check the exact npm JSON candidate list
+and record which packages the native install receives. APT fixtures check the
+native stdout and stderr lines under `--raw` and ordinary redirection.
+Private Termux terminals at 40, 80 and 120 columns displayed both
+`virglrenderer-android` and its missing `virglrenderer-bin` dependency, plus
+APT's repair hint. Both `pkgs up` and `dots pkgs up` reported native exit 100
+and returned bulk exit 1. Native Linux and WSL package sessions and Windows
+PowerShell 5.1/7 regression checks remain pending. Windows package operations
+use WinGet.
+
+On the affected Termux installation, `dpkg --audit` returned no outstanding
+work after removal of `virglrenderer-android` and configuration of the pending
+packages. APT's simulated check and full upgrade both succeeded with zero
+changes. Mesa Zink still owns `virgl_test_server`, and `angle-android` remains
+installed.
+
+On Termux with npm 12.2.3 and its cached registry data, the global listing
+reported one candidate, `sharp 0.35.5 → 0.35.6`. The global Dots upgrade dry-run
+selected `sharp` and the configured Codex recipe. Two online checks timed out
+while the registry returned HTTP 403 responses. The successful listing and
+dry-run used `npm_config_offline=true`.
+
+The package core ran 299 tests on Termux with 296 passes and one native skip.
+Two legacy tests also failed on the unmodified checkout at `3c13359`. Completion
+migration retained its old file, and the standalone installer's copied runtime
+could not import `help_adapters`. The bundled application and report suites passed
+with one skip each. Package integration passed 20 of 21 tests. The unmodified
+checkout reproduced the remaining failure. With Go missing, setup stops during
+preparation and reports the package stage as `preview`. The test expects `incomplete`.
+
 ## WinGet inventory during Git publication (2026-11-26)
 
 WinGet export previously launched two exact-ID processes per eligible package under one 45-second manager deadline. The Windows adapter now queries the verified community catalog for each installed scope and joins the results to the installed records by ID. A failed or truncated scope query stops the update. The existing per-ID checks remain available for modules without the catalog factory.

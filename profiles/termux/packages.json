@@ -157,7 +157,7 @@
         },
         {
           "name": "bat",
-          "observed_version": "0.26.1-1",
+          "observed_version": "0.27.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -248,7 +248,7 @@
         },
         {
           "name": "cargo-binstall",
-          "observed_version": "1.28.0",
+          "observed_version": "1.29.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -262,7 +262,7 @@
         },
         {
           "name": "ccache",
-          "observed_version": "4.14.3",
+          "observed_version": "4.14.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -276,7 +276,7 @@
         },
         {
           "name": "chromium-host-tools",
-          "observed_version": "158.0.8127.36",
+          "observed_version": "158.0.8127.88",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -311,7 +311,7 @@
         },
         {
           "name": "command-not-found",
-          "observed_version": "3.5.0-21",
+          "observed_version": "3.5.0-22",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -514,7 +514,7 @@
         },
         {
           "name": "fastfetch",
-          "observed_version": "2.71.0",
+          "observed_version": "2.72.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -570,7 +570,7 @@
         },
         {
           "name": "flex",
-          "observed_version": "2.7.9",
+          "observed_version": "2.7.13",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -633,7 +633,7 @@
         },
         {
           "name": "gh",
-          "observed_version": "2.105.0",
+          "observed_version": "2.106.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -654,7 +654,7 @@
         },
         {
           "name": "git-delta",
-          "observed_version": "0.22.0",
+          "observed_version": "0.23.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -766,7 +766,7 @@
         },
         {
           "name": "gradle",
-          "observed_version": "1:9.9.2",
+          "observed_version": "1:9.9.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1053,7 +1053,7 @@
         },
         {
           "name": "libffi",
-          "observed_version": "3.8.1",
+          "observed_version": "3.8.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1424,7 +1424,7 @@
         },
         {
           "name": "mise",
-          "observed_version": "2026.11.14",
+          "observed_version": "2026.11.16",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1438,7 +1438,7 @@
         },
         {
           "name": "mpd",
-          "observed_version": "0.24.20",
+          "observed_version": "0.25",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1571,14 +1571,14 @@
         },
         {
           "name": "oh-my-posh",
-          "observed_version": "33.4.0",
+          "observed_version": "33.4.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "ollama",
-          "observed_version": "0.40.18",
+          "observed_version": "0.40.19",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1830,7 +1830,7 @@
         },
         {
           "name": "python",
-          "observed_version": "3.14.10",
+          "observed_version": "3.14.10-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1956,7 +1956,7 @@
         },
         {
           "name": "rofi",
-          "observed_version": "2.1.1",
+          "observed_version": "2.1.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1984,21 +1984,21 @@
         },
         {
           "name": "rumdl",
-          "observed_version": "0.3.6",
+          "observed_version": "0.3.10",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "rust",
-          "observed_version": "1.100.0-1",
+          "observed_version": "1.100.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "rust-analyzer",
-          "observed_version": "20261123",
+          "observed_version": "20261130",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2054,7 +2054,7 @@
         },
         {
           "name": "selene",
-          "observed_version": "0.32.0",
+          "observed_version": "0.33.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2082,7 +2082,7 @@
         },
         {
           "name": "sqlite",
-          "observed_version": "3.54.1-1",
+          "observed_version": "3.54.1-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2215,14 +2215,14 @@
         },
         {
           "name": "termux-api",
-          "observed_version": "0.60.0",
+          "observed_version": "0.60.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "termux-api-static",
-          "observed_version": "0.60.0",
+          "observed_version": "0.60.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2579,7 +2579,7 @@
         },
         {
           "name": "vim",
-          "observed_version": "9.2.1400",
+          "observed_version": "9.2.1400-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2589,7 +2589,8 @@
           "observed_version": "1.3.0-1",
           "pin": null,
           "selection": "explicit",
-          "enabled": true
+          "enabled": false,
+          "reason": "Retain virglrenderer-mesa-zink. The Android wrapper requires virglrenderer-bin, which ships files owned by the Mesa Zink package."
         },
         {
           "name": "virglrenderer-mesa-zink",
@@ -2642,7 +2643,7 @@
         },
         {
           "name": "which",
-          "observed_version": "2.25",
+          "observed_version": "2.26",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2789,7 +2790,7 @@
         },
         {
           "name": "xxd",
-          "observed_version": "9.2.1400",
+          "observed_version": "9.2.1400-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2929,7 +2930,7 @@
         },
         {
           "name": "ghostty",
-          "observed_version": "1.4.0",
+          "observed_version": "1.4.0-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3129,7 +3130,7 @@
         },
         {
           "name": "sharp",
-          "observed_version": "0.35.5",
+          "observed_version": "0.35.6",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3287,7 +3288,7 @@
         },
         {
           "name": "pylint",
-          "observed_version": "4.1.4",
+          "observed_version": "4.1.5",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3316,7 +3317,7 @@
         },
         {
           "name": "typer",
-          "observed_version": "0.29.2",
+          "observed_version": "0.29.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3490,7 +3491,7 @@
         },
         {
           "name": "lxml",
-          "observed_version": "6.1.3",
+          "observed_version": "6.2.1",
           "pin": null,
           "selection": "explicit",
           "enabled": false,
@@ -3549,7 +3550,7 @@
         },
         {
           "name": "platformdirs",
-          "observed_version": "4.14.8",
+          "observed_version": "4.14.9",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3710,7 +3711,7 @@
         },
         {
           "name": "shtab",
-          "observed_version": "1.13.0",
+          "observed_version": "1.14.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3844,7 +3845,7 @@
         },
         {
           "name": "rope",
-          "observed_version": "1.15.2",
+          "observed_version": "1.16.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3859,6 +3860,34 @@
         {
           "name": "packaging",
           "observed_version": "26.4",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "astroid",
+          "observed_version": "4.4.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "httpx",
+          "observed_version": "0.29.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "msgpack",
+          "observed_version": "1.2.4",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "pydantic",
+          "observed_version": "2.14.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3922,7 +3951,7 @@
         },
         {
           "name": "github.com/charmbracelet/glow",
-          "observed_version": "v1.5.1",
+          "observed_version": "v1.5.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true

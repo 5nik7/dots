@@ -1,5 +1,7 @@
 """Read-only update queries. Never execute transactions or configured recipes."""
 import json
+from functools import cache
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -26,6 +28,110 @@ def semver(value):
             tuple((0, int(p)) if p.isdigit() else (1, p) for p in (pre or '').split('.')))
 
 
+def npm_root_label(root):
+    folder = Path(root)
+    return folder.parent.name+'/'+folder.name if folder.parent.name.startswith('@') else folder.name
+
+
+def npm_wanted(package, value, *, global_scope, detailed, legacy_root):
+    """Resolve the root's dependency edge. None requests its detailed native rows."""
+    records = value if isinstance(value, list) else [value]
+    fields = ('current', 'wanted', 'latest', 'location', 'dependent')
+    if not records or any(not isinstance(row, dict) or
+                          not all(isinstance(row.get(k), str) and row[k] for k in fields) or
+                          not Path(row['location']).is_absolute() for row in records):
+        raise Error('invalid npm update metadata for '+package.name)
+
+    path = package.details.get('npm_path')
+    if not isinstance(path, str) or not Path(path).is_absolute():
+        raise Error('npm installed path unavailable for '+package.name)
+    path = Path(path)
+    current = package.installed_version or package.version
+    installed = [row for row in records if Path(row['location']) == path]
+    if any(row['current'] != current for row in installed):
+        raise Error('npm installed version changed for '+package.name)
+
+    root = package.details.get('npm_root')
+    if detailed or any('dependedByLocation' in row for row in records):
+        if all(isinstance(row.get('dependedByLocation'), str) for row in records):
+            direct = [row for row in records if row['dependedByLocation'] == '' or
+                      (global_scope and row['dependedByLocation'] == row['dependent'] == 'global')]
+        elif detailed and all('dependedByLocation' not in row and row.get('type') in
+                              ('dependencies','devDependencies','optionalDependencies','peerDependencies')
+                              for row in records):
+            label = legacy_root(root)
+            direct = [row for row in records if row['dependent'] == label]
+            if installed and not direct:
+                raise Error('npm did not identify the direct dependency for '+package.name)
+        else:
+            raise Error('npm dependent location unavailable for '+package.name)
+        if any(Path(row['location']) != path for row in direct):
+            raise Error('npm installed path changed for '+package.name)
+        wanted = {row['wanted'] for row in direct}
+        if len(wanted) > 1:
+            raise Error('conflicting npm root update metadata for '+package.name)
+        return next(iter(wanted), current)
+
+    if not installed:
+        return current
+    if global_scope and package.details.get('npm_spec') == '*' and isinstance(root, str) and Path(root).is_absolute():
+        # For an ordinary global '*' dependency npm resolves wanted and latest
+        # with the same range. A matching record at the direct installation
+        # remains valid even if another dependent has the root's display name.
+        label = npm_root_label(root)
+        versions = {row['latest'] for row in records} | {row['wanted'] for row in installed}
+        if len(versions) == 1 and any(row['dependent'] == (label or 'global') for row in installed):
+            return versions.pop()
+    return None
+
+
+def npm_candidates(backend, packages):
+    selected = {p.name: p for p in packages}
+    scope = ['--global'] if backend.global_scope else []
+    env = getattr(backend, 'operation_env', None)
+
+    @cache
+    def legacy_root(root):
+        # Older npm long JSON identifies the parent by name only. A single
+        # complete local tree can prove that name is unique for the whole batch.
+        if not isinstance(root, str) or not Path(root).is_absolute() or not npm_root_label(root):
+            raise Error('npm dependency root unavailable')
+        label = npm_root_label(root)
+        raw = fetch(['npm', 'ls', '--all', '--parseable', *scope, '--depth=Infinity', '--no-json', '--no-long', '--no-link',
+                     '--include=prod', '--include=dev', '--include=optional', '--include=peer'], env=env)
+        root_path = Path(root)
+        paths = {Path(line) for line in raw.splitlines()}
+        if root_path not in paths or not all(path.is_absolute() for path in paths):
+            raise Error('npm dependency tree unavailable')
+        for path in paths - {root_path}:
+            try:
+                linked_label = npm_root_label(path.resolve(strict=True)) if path.is_symlink() else None
+            except (OSError, RuntimeError) as error:
+                raise Error('npm linked dependency could not be verified') from error
+            if label in (npm_root_label(path), linked_label):
+                raise Error('npm cannot distinguish the root from another dependent')
+        if not all(p.details.get('npm_path') and Path(p.details['npm_path']) in paths for p in packages):
+            raise Error('npm dependency tree changed during lookup')
+        return label
+
+    def read(names, *, detailed=False):
+        args = ['npm', 'outdated', '--json', *scope, *(['--long'] if detailed else []), '--', *names]
+        data = json.loads(fetch(args, allowed=(0, 1), env=env))
+        if not isinstance(data, dict) or 'error' in data:
+            raise Error('npm outdated failed: '+clean(data)[:600])
+        return {name: npm_wanted(selected[name], data[name], global_scope=backend.global_scope,
+                                 detailed=detailed, legacy_root=legacy_root) for name in names if name in data}
+
+    wanted = read(selected)
+    ambiguous = [name for name, version in wanted.items() if version is None]
+    if ambiguous:
+        resolved = read(ambiguous, detailed=True)
+        if len(resolved) != len(ambiguous):
+            raise Error('npm update metadata changed during lookup')
+        wanted.update(resolved)
+    return wanted
+
+
 def candidates(backend, installed, *, on_checked=None):
     """Return name/current/candidate records from a manager's native query."""
     manager = backend.name
@@ -41,12 +147,8 @@ def candidates(backend, installed, *, on_checked=None):
                 add(package.name, package.installed_version, package.version)
     elif manager == 'npm':
         # Explicit names avoid querying policy-skipped aliases as registry names.
-        data = json.loads(fetch(['npm','outdated','--json', *(['--global'] if backend.global_scope else []),
-                                 '--', *current], allowed=(0, 1), env=getattr(backend,'operation_env',None)))
-        if not isinstance(data, dict) or 'error' in data: raise Error('npm outdated failed: '+clean(data)[:600])
-        for name, item in data.items():
-            if not isinstance(item, dict): raise Error('invalid npm update metadata')
-            add(name, item.get('current'), item.get('wanted'))
+        for name, wanted in npm_candidates(backend, installed).items():
+            add(name, current[name], wanted)
     elif manager == 'pip':
         data = json.loads(fetch([sys.executable,'-m','pip','list','--outdated','--format=json','--disable-pip-version-check']))
         for item in data: add(item['name'], item['version'], item['latest_version'])
@@ -113,7 +215,7 @@ def candidates(backend, installed, *, on_checked=None):
 
 
 def inspect(backend, args, cfg, *, bulk=False):
-    inventory = scopes.inventory(backend, owned=backend.name == 'pip' and bulk)
+    inventory = scopes.inventory(backend, owned=backend.name == 'pip' and bulk, npm_updates=backend.name == 'npm')
     names = validate_names(args.names, backend.name)
     selected = {policies.identity(n, backend.name) for n in names}
     identities = lambda p: {policies.identity(p.name, backend.name), p.details.get('binary', '')} | (
