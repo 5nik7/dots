@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# dots:summary=Save, edit, remove, open and pick global or profile bookmarks
+# dots:usage=[edit [TARGET] | --edit [TARGET] | --add URL | --remove TARGET | --open TARGET | --pick] [--url URL] [--name NAME] [--icon GLYPH] [--global | --profile] [--inline | --popup]
+# dots:option=--add|-a|string|Save an HTTPS bookmark
+# dots:option=--save||string|Save an HTTPS bookmark
+# dots:option=--edit|-e|string|Edit a saved name or URL, or pick a bookmark interactively
+# dots:option=--url||string|Set a new HTTPS address when editing
+# dots:option=--name||string|Set the bookmark name (empty clears the name when editing)
+# dots:option=--icon||string|Set a bookmark glyph (empty restores the automatic site icon)
+# dots:option=--open|-o|string|Open a saved name or URL in the browser
+# dots:option=--remove|-r|string|Remove a saved name or URL
+# dots:option=--pick||flag|Find and open a saved bookmark (default action)
+# dots:option=--popup||flag|Use a tmux popup for the picker or editor
+# dots:option=--inline||flag|Use the current terminal for the picker or editor
+# dots:option=--global||flag|Use the checkout-wide bookmarks
+# dots:option=--profile||flag|Use the active profile bookmarks
+# dots:option=--help|-h|flag|Show bookmark usage
+# dots:example=dots www bookmarks --open dots
+# dots:example=dots www bookmarks --add example.com --name Example --icon '★'
+# dots:example=dots www bookmarks --edit Example --url https://example.org
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/www_cli.py" bookmarks "$@"

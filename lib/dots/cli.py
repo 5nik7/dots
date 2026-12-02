@@ -132,6 +132,10 @@ def complete(root, directories, words, *, display_types=False):
         todo_complete([*previous[1:], current], standalone=previous[0] == '__todo_standalone',
                       display_types=display_types)
         return 0
+    if previous[:1] == ['www']:
+        from www_completion import complete as www_complete
+        www_complete(root, [*previous[1:], current], display_types=display_types)
+        return 0
     if previous[:1] == ['bak']:
         from bak_completion import complete as bak_complete
         bak_complete([*previous[1:], current], display_types=display_types)
@@ -175,8 +179,15 @@ def complete(root, directories, words, *, display_types=False):
         if stem == 'git-submodule' and path.parent.resolve() == (LIB.parents[1] / 'bin').resolve():
             mode = '--complete-typed' if display_types else '--complete'
             return controller('git/submodule.py', ['--frontend=native', mode, *previous[2:], current])
-    rows = catalog(directories)
     stem, path, consumed = resolve(directories, previous)
+    if not help_context and path in (root/'bin/dots-debug-command', root/'bin/dots-debug-path'):
+        arguments = previous[consumed:]
+        before = arguments[:arguments.index('--')] if '--' in arguments else arguments
+        if stem == 'debug-command' or any(word in ('-s', '--short') for word in before):
+            from debug.completion import complete as debug_complete
+            debug_complete(root, stem.removeprefix('debug-'), [*arguments, current], display_types=display_types)
+            return 0
+    rows = catalog(directories)
     metadata = read(path.with_suffix('.meta') if path.suffix == '.exe' else path) if path else None
     if previous and previous[0] in BUILTINS:
         metadata = read(LIB / 'metadata' / (previous[0] + '.meta'))
@@ -207,6 +218,13 @@ def complete(root, directories, words, *, display_types=False):
             from wiki import Reader, manifest
             pages=manifest(Reader(root))['pages']
             for value in dict.fromkeys(row['id' if kind=='wiki-page' else 'section'] for row in pages): add(value)
+        elif kind == 'wiki-heading' and positionals:
+            from wiki import heading_candidates
+            try:
+                for value, description in heading_candidates(root, positionals[0], '--source' in option_values):
+                    add(value, description)
+            except (OSError, ValueError):
+                pass
         elif kind in ('file-resource', 'file-repository', 'file-resource-or-path', 'file-app', 'file-category'):
             if kind == 'file-resource-or-path':
                 paths = int(any(flag in option_values for flag in ('-s','--source'))) + int(any(flag in option_values for flag in ('-t','--target')))
@@ -237,6 +255,12 @@ def complete(root, directories, words, *, display_types=False):
                      value_candidates(root,positionals[0] if positionals else '',current,option_values.get('--profile')))
             for value,description in choices:
                 if not any(c in value+description for c in '\t\r\n'):suggestions.append(('candidate',value,description))
+        elif kind in ('config-list-filter', 'config-list-app'):
+            from config_completion import list_candidates
+            for value, description in list_candidates(root, kind, current, positionals,
+                    app=option_values.get('--app'), profile=option_values.get('--profile'),
+                    defaults='--defaults' in option_values):
+                add(value, description)
         elif kind == 'dots-setting':
             from environment import inspect
             for key in inspect(root)['values']: add(key)
@@ -537,6 +561,7 @@ def main(argv=None):
     if parts[0] == 'wttr': return controller('wttr/cli.py', [*parts[1:], *rest])
     if parts == ['location']: return controller('windows_location.py', rest)
     if parts[0] == 'profile': return controller('profiles.py', [*parts, *rest])
+    if parts[0] == 'www': return controller('www_cli.py', [*parts[1:], *rest])
     if parts[0] == 'wiki': return controller('wiki.py', [*parts[1:], *rest])
     if parts[:2] == ['git','wiki']: return controller('wiki_git.py', [*parts[2:], *rest])
     if parts[0] == 'keys': return controller('keys_cli.py', [*parts[1:], *rest])

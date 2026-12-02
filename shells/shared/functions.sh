@@ -15,6 +15,43 @@ elif builtin shopt -q expand_aliases; then
   builtin shopt -u expand_aliases
 fi
 
+# Read the shipped route header. Starting the CLI here would inspect PATH and
+# load Python at every interactive startup, even if path is never used.
+_dots_short_path_available() {
+  local route=$DOTS/bin/dots-debug-path executable line entry remaining lines=0
+  [[ -f $route && -r $route && -x $route ]] || return 1
+  if [[ -n ${ZSH_VERSION:-} ]]; then
+    builtin whence -p python3 >/dev/null || return 1
+    executable=${commands[dots]-}
+  else
+    builtin type -P python3 >/dev/null || return 1
+    executable=${BASH_CMDS[dots]-}
+    remaining=${PATH-}:
+    while [[ ! $executable && $remaining ]]; do
+      entry=${remaining%%:*}
+      remaining=${remaining#*:}
+      if [[ -f ${entry:-.}/dots && -x ${entry:-.}/dots ]]; then executable=${entry:-.}/dots; fi
+    done
+  fi
+  [[ $executable -ef $DOTS/bin/dots ]] || return 1
+  while (( lines < 64 )) && IFS= read -r line; do
+    (( ++lines ))
+    case $line in
+      '# dots:option=--short|-s|flag|'*) return 0 ;;
+      '#'*|'') ;;
+      *) break ;;
+    esac
+  done < "$route"
+  return 1
+}
+
+_dots_debug_which() {
+  case ${1-} in
+    -a|--all|-s|--source|-e|--edit|-h|--help) dots debug command "$@" ;;
+    *) dots debug command --all "$@" ;;
+  esac
+}
+
 # Default to the Git worktree's name/root; explicit names retain the caller's cwd.
 # Inside tmux switch the current client instead of nesting another client.
 t() {

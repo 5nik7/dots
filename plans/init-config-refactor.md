@@ -115,6 +115,18 @@ Four follow-up Todo milestones cover audit repairs, unified Config storage, star
 
 Termux tests exercised fresh and repeat installation, uninstall, old Fish directory-link migration and restoration, checkout relocation, independent personal links, offline and concurrent bootstrap, a read-only cache, profile changes, first-use completion, editor keys, FZF and published theme reload. A WSL fixture exercised install and uninstall. Native desktop Linux, WSL, and Windows PowerShell 5.1 and 7 still require their own startup, keyboard and installation runs. The Windows-specific tests cover the PowerShell entry, ACLs, acquisition and timeouts. Image protocols depend on the terminal. The local renderer tests cover command choice and literal selection.
 
+## Final interactive PATH cleanup
+
+The personal interactive configurations finish PATH setup with an ordered directory check. Only the session environment is updated. The first valid spelling keeps its position, including a valid relative path or directory symlink. This uses native shell operations at startup and requires no new setting, command, installer option or README entry. [PATH cleanup at startup](../docs/shell-init.md#path-cleanup-at-startup)
+
+Termux's .NET package appends `~/.dotnet/tools` even on a machine without global tools. The Dots tool-path setup checks for an executable launcher before later hooks capture PATH. Isolated Bash and Zsh login tests cover the package's runtime and extraction settings, mise activation, and reloading after the first launcher is installed or the last is removed. Generated-hook checks cover Bash, Zsh, Fish, Nushell and Xonsh on Termux.
+
+With one stale .NET entry among 19 PATH entries and other tests running, removing it cost about 4.8 ms in Bash and 3.5 ms in Zsh over the previous directory check. These are medians from five paired batches of 250 calls. In an isolated Zsh login using the installed package script and mise, the first command and the following prompt both saw the expected PATH before and after refreshing newly installed or removed tools.
+
+On Termux the first external command inherited the filtered PATH in Bash, Zsh, Fish, Nushell and Xonsh. Nushell's installed and linked entries also passed with directories added by a generated first-prompt hook. Isolated filtering took approximately 0.76 ms in Bash, 1.00 ms in Zsh, 2.44 ms in Fish and 2.26 ms in Nushell for 19 entries, and 0.13 ms in Xonsh for 21 entries.
+
+Warm first-input medians before and after the change were 235/235 ms for Bash, 148/154 ms for Zsh and 802/790 ms for Xonsh across three paired runs. Seven-pair rechecks measured 139/121 ms for Fish and 372/373 ms for Nushell. Every session accepted a second command and completed a directory with Tab. Cold timings varied across launches. Native Windows PowerShell 5.1/7, Linux and WSL runtime acceptance remain pending.
+
 ## Final paired measurements
 
 All times are Termux medians in milliseconds. Each row compares the frozen pre-audit source with the follow-up checkout in disposable homes using the same installed entry and native executable. Cold columns use three independent application caches. Warm rechecks use seven alternating pairs per shell. The command column times a second accepted command. Tab and cd waits for the directory change. The uv column waits for the completed command to print its version. Samples overlapped other local tests, and some initial trials overlapped compilation. Compare the two sides of each row within its own run.

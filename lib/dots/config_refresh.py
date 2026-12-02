@@ -50,7 +50,7 @@ def affected(before, after):
 
 
 def explain(key, root=None, selected=None, defaults=False, app=None, *, _style=None, _published=None, _active=None):
-    from config_keys import internal
+    from config_keys import identity_reference, internal
     key=internal(key)
     style = _style or Styles(root, selected, defaults=defaults)
     group, _, name = key.partition('.')
@@ -99,6 +99,9 @@ def explain(key, root=None, selected=None, defaults=False, app=None, *, _style=N
             details['resolved_color']=style.color(fields.get(field,resolved['value']), 'default' if field=='bg' else 'foreground')
             if str(resolved['value']).startswith('palette.') and resolved['value'][8:] not in style.native_palette:
                 details['fallback']='Palette name unavailable; inherited semantic or terminal default'
+            resolved = dict(resolved, value=identity_reference(resolved['value']), declarations=[
+                dict(entry, value=identity_reference(entry['value'])) for entry in resolved['declarations']
+            ])
         rows.append(dict(app=consumer,supported=consumer in choices,refresh=status,**details,**resolved))
     from config_keys import canonical as public_key
     return dict(schema=1,key=public_key(key),profile='defaults' if defaults else style.selected['current'],consumers=rows)
@@ -386,7 +389,7 @@ def after_save(root, before):
         if not changed:
             old_apps = before.get('config', {}).get('apps', {})
             new_apps = after.get('config', {}).get('apps', {})
-            invocation = [dict(app=app, status='next invocation') for app in ('git','files')
+            invocation = [dict(app=app, status='next invocation') for app in ('git','files','config')
                           if old_apps.get(app) != new_apps.get(app)]
             if not invocation:
                 for app, status in (('clipboard','next invocation or watcher poll'), ('wiki','next invocation or popup'),
@@ -418,7 +421,7 @@ def preview_save(root, plan):
         changes=affected(before,after)
         if changes==['completion']:
             return dict(schema=1,status='preview',consumers=changes,reason='Next Zsh prompt and completion; no theme publication or reload')
-        for app in ('git','files'):
+        for app in ('git','files','config'):
             if before['config'].get('apps',{}).get(app) != after['config'].get('apps',{}).get(app):
                 changes.append(app)
         old_bar = before['config'].get('apps', {}).get('yazi', {}).get('tab_bar')
@@ -437,7 +440,7 @@ def preview_save(root, plan):
             if 'yazi' not in changes:
                 changes.append('yazi')
         immediate = ('apps.cli.progress','apps.cli.markdown_viewer','apps.git.view',
-                     'apps.files','apps.files.list_view','apps.files.group_by_status')
+                     'apps.files','apps.files.list_view','apps.files.group_by_status','apps.config','apps.config.list_view')
         if plan.items and all(item.get('key') in immediate for item in plan.items):
             return dict(schema=1,status='preview',consumers=changes,reason='Next invocation or popup; no theme publication or reload')
         if before['config'].get('apps',{}).get('clipboard') != after['config'].get('apps',{}).get('clipboard'):

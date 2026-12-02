@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# dots:summary=Read a wiki page or canonical source
-# dots:usage=PAGE [--source] [--raw]
+# dots:summary=Read a wiki page or one of its headings
+# dots:usage=PAGE [HEADING] [--source] [--raw]
 # dots:option=--source||flag|Read the canonical source document
 # dots:option=--raw||flag|Print exact Markdown bytes
 # dots:argument=1|wiki-page|Wiki page ID
+# dots:argument=2|wiki-heading|Heading text or #anchor within the page
+# dots:example=dots wiki show Neovim 'Inspect and set up safely'
 WIKI_LIB=$(cd -- "${BASH_SOURCE[0]%/*}/../lib/dots" && pwd) || exit
 exec python3 -B "$WIKI_LIB/wiki.py" show "$@"

@@ -25,6 +25,7 @@ class Action:
     icon: str = '󰈔'
     tool: str = ''
     submenu: str = ''
+    prompt: str = ''
 
 
 def group(name, icon, *, route=None, tool=''):
@@ -43,11 +44,20 @@ def leaves(family, names):
     return tuple(Action(name, name, (*family.split('/'), name)) for name in names.split())
 
 
+BOOKMARK_PICKER = Action('bookmarks', 'bookmarks', ('www', 'bookmarks'), ('--pick',),
+                         kind='popup', icon='󰃀')
+ADD_BOOKMARK = Action('add-bookmark', 'add bookmark', ('www', 'bookmarks'), ('--add',),
+                      icon='󰃂', prompt='Bookmark URL (HTTPS)')
+EDIT_BOOKMARK = Action('edit-bookmark', 'edit bookmark', ('www', 'bookmarks', 'edit'),
+                       kind='popup', icon='󰏫')
+
 ACTIONS = (
     Action('projects', 'projects', ('menu', 'projects'), kind='terminal', icon='󰉋'),
     Action('wttr', 'weather', ('wttr', 'browse'), kind='popup', icon=''),
     Action('todo', 'todo', ('todo', 'browse'), kind='popup', icon='󰄬'),
     Action('bak', 'backups', ('bak', 'browse'), kind='terminal', icon='󰁯'),
+    BOOKMARK_PICKER,
+    group('www', '󰖟'),
     Action('config', 'config', ('config', 'browse'), kind='popup', icon='󰒓'),
     group('clipboard', '󰅌'),
     group('cleanup', '󰃢'),
@@ -61,6 +71,14 @@ ACTIONS = (
     Action('env', 'env', ('env',), icon='󰒓'),
 )
 FAMILIES = {
+    'www': (
+        Action('current', 'open current repository or Google', ('www',), kind='terminal', icon='󰖟'),
+        Action('open', 'open URL', ('www',), ('--open',), kind='terminal', icon='󰌷', prompt='Open HTTPS URL'),
+        Action('search', 'search Google', ('www',), ('--search',), kind='terminal', icon='󰍉', prompt='Search Google'),
+        BOOKMARK_PICKER,
+        ADD_BOOKMARK,
+        EDIT_BOOKMARK,
+    ),
     'cleanup': (Action('run', 'review ordinary cleanup', ('cleanup', 'run'), kind='terminal'),
                 Action('scan', 'scan cleanup candidates', ('cleanup', 'scan')),
                 Action('groups', 'cleanup groups', ('cleanup', 'groups')),
@@ -192,7 +210,7 @@ def entry(root, action, *, windows=None):
         reason = 'Theme commands require Python 3.11 or newer'
     if action.route[0] == 'wttr' and sys.version_info < (3, 11):
         reason = 'Weather commands require Python 3.11 or newer'
-    key = {'wttr':'weather.title', 'todo':'status.todo', 'config':'files.configuration', 'keys':'navigation.keys', 'tmux':'navigation.session', 'files':'files.directory', 'git':'git.repository', 'wiki':'menu.wiki', 'help':'navigation.help'}.get(action.id, 'menu.'+action.id)
+    key = {'wttr':'weather.title', 'todo':'status.todo', 'config':'files.configuration', 'keys':'navigation.keys', 'tmux':'navigation.session', 'files':'files.directory', 'git':'git.repository', 'wiki':'menu.wiki', 'help':'navigation.help', 'edit-bookmark':'navigation.edit'}.get(action.id, 'menu.'+action.id)
     if action.route[0] == 'wiki': key = 'menu.wiki'
     return Entry(action.id, action.label, description, not reason, reason, style_icon(key, action.icon),key)
 
@@ -277,8 +295,38 @@ def invoke(root, action, context):
         if selected.id != 'sync':
             raise ValueError('invalid sync confirmation')
         kind = 'terminal'
-    code = run_action(dots_argv([*action.route, *action.options], root=root), kind=kind,
+    arguments = [*action.route, *action.options]
+    if action.prompt:
+        from menu_input import prompt
+        try:
+            value = prompt('', action.prompt, context, back=True)
+            if value is None:
+                return False
+            if action == ADD_BOOKMARK:
+                from www_cli import normalize_url
+                arguments.append(normalize_url(value))
+                name = prompt('', 'Bookmark name (optional)', context, back=True)
+                if name is None:
+                    return False
+                if name.strip():
+                    arguments.append('--name=' + name)
+                icon = prompt('', 'Bookmark icon (blank for automatic)', context, back=True)
+                if icon is None:
+                    return False
+                if icon.strip():
+                    arguments.append('--icon=' + icon)
+            elif value.strip():
+                arguments.extend(['--', value])
+            else:
+                return False
+        except (EOFError, KeyboardInterrupt):
+            return False
+    code = run_action(dots_argv(arguments, root=root), kind=kind,
                       context=context, title='dots ' + ' '.join(action.route))
+    if action == EDIT_BOOKMARK and code == 2:
+        # The interactive editor already displayed its validation failure in the
+        # invoking client. The launcher still reports failures to start the child.
+        return False
     # Output readers and hosted terminal failures already display their status.
     if code not in (0, 130) and (kind == 'popup' or context is None and kind in ('terminal', 'document')):
         show_message('The workflow failed.', context=context, title=action.label, code=code)

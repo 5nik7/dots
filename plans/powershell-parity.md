@@ -1,5 +1,7 @@
 # Native PowerShell parity
 
+The [browser command](www.md) uses native HTTPS association on Windows and a separate Windows interop adapter on WSL. PowerShell 5.1/7 console completion, inline FZF selection and live default-browser handoff remain native acceptance checks.
+
 Native 5.1 and 7 keyboard acceptance for the colored Tab picker, repeated Dots completion and Vi cursor restoration is recorded in the [PowerShell profile plan](powershell-profile.md#native-completion-and-vi-cursor).
 
 Full-width progress bars, Config glyph/style fields, package-manager colors and `dots debug demo` share the Python implementation on native Windows. Demo fixtures require no Bash, real package manager or Git operation. The existing native debug dispatcher handles the new route; no app destination changes are needed. Native Windows PowerShell 5.1/7 resize, animation interruption and launcher handoff remain pending; Termux controller tests are not native Windows evidence.
@@ -25,6 +27,15 @@ The approved target is the existing first-party command surface on Bash
 Bash, MSYS2 or WSL dependencies on Windows.
 
 ## Delivery and acceptance
+
+For [app-scoped Config List](config-discovery.md#app-scoped-config-list), exercise the positional app, `--app NAME`, combined types, shell completion and JSON in Windows PowerShell 5.1 and PowerShell 7. The report reads the selected profile's existing configuration locations. The Termux native-controller fixture exercises the shared route and leaves native console acceptance pending.
+
+For [Config List layouts](config-discovery.md#config-list-display), check `--tree`, `--classic`, the `--view` choices, and a profile-specific `apps.config.list_view` in both Windows PowerShell engines. Compare console output at 40, 80 and 120 columns, an ordinary pipe, an explicitly requested plain tree and JSON.
+
+For compact PATH and command inspection, native Windows acceptance includes
+5.1 and 7 function lookup, PATHEXT ordering, Unicode source viewing, opening
+an editable file with terminal input, and completing the shortcuts. The tests
+and Termux evidence are recorded in the [debug plan](profile-debug.md#compact-path-and-command-inspection).
 
 The configurable-help follow-up adds shared token roles, root tagline/synopsis/global-option parity, one batched native preference read, and Python-free built-in defaults. Specialized Python help and parser-error usage share the same styles. Application destinations remain unchanged. Native Windows PowerShell 5.1/7, light/dark terminals and 40/80/120-column visual acceptance are named pending checks; the owner accepts completion of the local implementation with those checks recorded separately. See [the help plan](usage-help.md).
 

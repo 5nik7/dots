@@ -47,7 +47,8 @@
           "labels": "auto",
           "width": 20
         }
-      }
+      },
+      "icon": "󰉋"
     },
     "wiki": {
       "settings": {
@@ -144,6 +145,11 @@
     "git": {
       "settings": {
         "view": "default"
+      }
+    },
+    "config": {
+      "settings": {
+        "list_view": "tree"
       }
     },
     "files": {
@@ -284,7 +290,8 @@
             "fg": "accent"
           }
         }
-      }
+      },
+      "icon": "󰍉"
     },
     "nvim": {
       "settings": {
@@ -360,7 +367,8 @@
           "section_separator_left": "",
           "section_separator_right": ""
         }
-      }
+      },
+      "icon": ""
     },
     "tmux": {
       "settings": {
@@ -663,7 +671,8 @@
           "open": "",
           "question": ""
         }
-      }
+      },
+      "icon": ""
     },
     "clipboard": {
       "settings": {
@@ -984,6 +993,27 @@
           }
         }
       }
+    },
+    "all": {
+      "icon": "󰌌"
+    },
+    "bash": {
+      "icon": ""
+    },
+    "kitty": {
+      "icon": "󰄛"
+    },
+    "powershell": {
+      "icon": ""
+    },
+    "television": {
+      "icon": "󰔂"
+    },
+    "zsh": {
+      "icon": ""
+    },
+    "codex": {
+      "icon": ""
     }
   },
   "colors": {
@@ -1080,19 +1110,6 @@
     }
   },
   "icons": {
-    "applications": {
-      "all": "󰌌",
-      "bash": "",
-      "fzf": "󰍉",
-      "kitty": "󰄛",
-      "nvim": "",
-      "powershell": "",
-      "television": "󰔂",
-      "tmux": "",
-      "yazi": "󰉋",
-      "zsh": "",
-      "codex": ""
-    },
     "files": {
       "archive": "󰀼",
       "audio": "󰈣",
@@ -1223,6 +1240,17 @@
       "sunset": "󰖚",
       "title": "",
       "units": ""
+    },
+    "www": {
+      "bitbucket": "",
+      "bookmark": "󰖟",
+      "github": "󰊤",
+      "gitlab": "",
+      "reddit": "",
+      "stackoverflow": "",
+      "termux": "",
+      "wikipedia": "",
+      "youtube": ""
     }
   }
 }

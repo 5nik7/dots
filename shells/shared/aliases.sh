@@ -7,6 +7,13 @@ alias c=clear q=exit h=history g=git
 alias gcm='git commit -m' gcam='git commit -a -m' gcad='git commit -a --amend'
 alias 'p:'='printf "%s\n" "${PATH//:/$'"'\n'"'}"'
 alias path='printf "%s\n" "${PATH//:/$'"'\n'"'}"'
+if _dots_short_path_available; then
+  alias path='dots debug path -s'
+elif [[ -n ${ZSH_VERSION:-} && ( ${DOTS_PLATFORM:-} == termux || ${DOTS_PLATFORM:-} == wsl ) && -r ${zsh[profile_local]:-} ]]; then
+  # These profile hooks supply spath after the shared aliases load.
+  alias path='spath "$(echo -e ${PATH//:/\\n})"'
+fi
+alias pth=path whch=_dots_debug_which
 alias rmr='rm -fvr' d8="date '+%-I:%M %p'" get=httpGet
 alias decompress='tar -xzf' color_codes=palette
 alias ..='cd ..' ...='cd ../..' ....='cd ../../..' .....='cd ../../../..'

@@ -95,6 +95,7 @@ if test "$DOTS_PLATFORM" != windows; and test -d "$manuals"; and not contains --
     set -gx --path MANPATH "$manuals:$MANPATH"
 end
 status is-interactive; or return 0
+source "$DOTS/lib/dots/shell/debug-command.fish"
 if not set -q FZF_DEFAULT_OPTS; and not set -q FZF_DEFAULT_OPTS_FILE
     set -g _DOTS_VISUAL_FZF_BASE "--bind=ctrl-x:toggle-preview --preview-window=right:hidden:50% --preview='_dots-fzf-preview --selection {f}'"
     set -gx FZF_DEFAULT_OPTS "$_DOTS_VISUAL_FZF_BASE"
@@ -232,7 +233,7 @@ _dots_fish_theme; or printf 'dots: theme artifact unavailable; run theme refresh
 if test $_dots_option_DOTS_INIT_COMPLETION = 1
     source "$DOTS/lib/dots/completion/fish"
 else
-    set -l names dots theme todo fonts nf bak dots-bak
+    set -l names dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command
     if test -r "$_DOTS_STATE/themes/commands/current/names"
         while read -l name
             set -a names "$name"

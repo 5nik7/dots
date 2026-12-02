@@ -4,7 +4,7 @@ from pathlib import Path
 import os
 
 from cli_preferences import VIEWS, git_view
-from resources import cells, wrap
+from resources import cells, wrap_spans
 
 
 def arguments(parser):
@@ -62,7 +62,7 @@ def file_role(xy):
 def guide_foreground(ui):
     from style_config import current
     styles = current() if ui.color else None
-    return styles.git_guide_foreground() if styles else '90'
+    return styles.guide_foreground() if styles else '90'
 
 
 @lru_cache(maxsize=128)
@@ -139,7 +139,7 @@ class GitView:
         self.header_prefix = column + (self.end if last else self.fork) + ' '
         self.gutter = column + ('  ' if last else self.vertical + ' ')
 
-    def header(self, row, label=None):
+    def header(self, row, label=None, *, status_summary=False):
         ui = self.ui
         path = Path(row['path'])
         label = str(path) if self.full_paths else label or path.name
@@ -176,11 +176,13 @@ class GitView:
             spans.append(('  ' + state, self.role(state)))
         ui._spans(spans, prefix=[(self.header_prefix, self.guide)],
                   continuation_prefix=[(self.body_prefix, self.guide)])
-        notes = []
+        notes = self.status_fields(row) if status_summary else []
         if row.get('pointer_changed'): notes.append(('Pointer', 'differs from parent index'))
         if row.get('reason'): notes.append(('Reason', row['reason']))
         if notes:
-            self.fields_box(notes, gutter=self.gutter, styles={'Pointer': self.role('modified'), 'Reason': '93'})
+            styles = {'Pointer': self.role('modified'), 'Reason': '93'}
+            if status_summary: styles['Status'] = self.role(state)
+            self.fields_box(notes, gutter=self.gutter, styles=styles)
 
     def box(self, row):
         ui = self.ui
@@ -198,28 +200,32 @@ class GitView:
                         styles={'Root': ui.resources.match_style('', kind='dir')[0]})
 
     def fields_box(self, fields, *, gutter='', ui=None, styles=None):
-        """Draw a group of inert labeled values on the destination stream."""
+        styles = styles or {}
+        rows = [(key, [(value, styles.get(key))]) for key, value in fields]
+        self.fields_box_spans(rows, gutter=gutter, ui=ui)
+
+    def fields_box_spans(self, fields, *, gutter='', ui=None):
+        """Draw labeled values with independently styled text inside the box."""
         ui = ui or self.ui
         guide = self.guide if ui is self.ui else guide_foreground(ui)
-        styles = styles or {}
-        fields = [(key, ui.clean(value)) for key, value in fields]
-        if not fields: return
-        labels = max(len(key) for key, _ in fields)
+        rows = [(key, [(ui.clean(text), style) for text, style in spans]) for key, spans in fields]
+        if not rows: return
+        labels = max(len(key) for key, _ in rows)
         available = ui.width - cells(gutter) - labels - 6
         if available < 2:
-            for key, value in fields:
-                ui._spans([(key + ' ', '94'), (value, styles.get(key))], [(gutter, guide)],
+            for key, spans in rows:
+                ui._spans([(key + ' ', '94'), *spans], [(gutter, guide)],
                           continuation_prefix=[(gutter, guide)])
             return
-        width = min(available, max(cells(value) for _, value in fields))
+        width = min(available, max(sum(cells(text) for text, _ in spans) for _, spans in rows))
         tl, tr, bl, br, rule = '┌', '┐', '└', '┘', '─'
         edge = rule * (labels + width + 4)
         ui.emit(ui.paint_guide(gutter + tl + edge + tr, guide))
-        for key, value in fields:
-            style = styles.get(key)
-            for line in wrap(value, width):
+        for key, spans in rows:
+            for line, pieces in wrap_spans(spans, width):
+                painted = ''.join(ui.paint(text, style) if style else text for text, style in pieces)
                 ui.emit(ui.paint_guide(gutter + self.vertical + ' ', guide) + ui.paint(key.ljust(labels), '94') +
-                        '  ' + (ui.paint(line, style) if style else line) + ' ' * (width - cells(line) + 1) + ui.paint_guide(self.vertical, guide))
+                        '  ' + painted + ' ' * (width - cells(line) + 1) + ui.paint_guide(self.vertical, guide))
                 key = ''
         ui.emit(ui.paint_guide(gutter + bl + edge + br, guide))
 
@@ -264,10 +270,26 @@ class GitView:
         self.fields_box(fields, gutter='  ', styles={'Path': style})
 
     def status(self, row, label=None):
-        self.header(row, label)
-        if self.mode != 'short' and (self.mode == 'verbose' or Path(row['path']) == self.root) and row.get('status') not in ('missing', 'blocked'):
-            self.box(row)
-        self.file_list(row['path'], row.get('files', []))
+        files = row.get('files', [])
+        expanded = self.mode == 'verbose' or (self.mode == 'default' and Path(row['path']) == self.root)
+        observed = bool(files) or row['status'] not in ('missing', 'blocked')
+        self.header(row, label, status_summary=expanded and observed)
+        self.file_list(row['path'], files)
+
+    @staticmethod
+    def status_fields(row):
+        staged = unstaged = untracked = conflicts = 0
+        for file in row['files']:
+            xy = file['xy']
+            if xy in CONFLICTS:
+                conflicts += 1
+            elif xy == '??':
+                untracked += 1
+            elif xy != '!!':
+                staged += xy[0] != ' '
+                unstaged += xy[1] != ' '
+        return [('Status', row['status']), ('Staged', staged), ('Unstaged', unstaged),
+                ('Untracked', untracked), ('Conflicts', conflicts)]
 
     @staticmethod
     def groups(files):

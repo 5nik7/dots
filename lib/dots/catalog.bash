@@ -25,8 +25,8 @@ dots_builtin_metadata() {
 dots_type_valid() {
   local value
   case $1 in
-    flag|string|file|directory|todo-id|todo-tag) return 0 ;;
-    theme|flavor|palette-color|color-format|file-resource|file-resource-or-path|file-repository|file-app|file-category|git-submodule|theme-id|file-color-key|theme-color|anodize-theme|anodize-user-theme|theme-plugin|theme-file|theme-app|dots-setting|config-key|config-value|profile-id|profile-import|wiki-page|wiki-section) return 0 ;;
+    flag|string|file|directory|todo-id|todo-tag|config-list-filter|config-list-app) return 0 ;;
+    theme|flavor|palette-color|color-format|file-resource|file-resource-or-path|file-repository|file-app|file-category|git-submodule|theme-id|file-color-key|theme-color|anodize-theme|anodize-user-theme|theme-plugin|theme-file|theme-app|dots-setting|config-key|config-value|profile-id|profile-import|wiki-page|wiki-section|wiki-heading) return 0 ;;
     choice:*|list:*)
       [[ ${1#*:} && $1 != *, && $1 != *,,* ]] || return 1
       local -a values=()

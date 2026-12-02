@@ -36,6 +36,16 @@ class Queries(unittest.TestCase):
             self.assertEqual(self.call(entry, '-s', '--json'), self.call(entry, 'status', '-s', '--json'))
             self.call(entry, '--host', '--https', code=2)
 
+    def test_info_box_keeps_repository_metadata(self):
+        for entry in self.entries:
+            for mode in ('default', 'verbose'):
+                info = self.call(entry, 'info', '--no-wiki', '--view', mode).decode()
+                first_box = info.split('┌', 1)[1].split('└', 1)[0]
+                labels = [line.split()[1] for line in first_box.splitlines() if line.startswith('│ ') and line[2:3].isalpha()]
+                self.assertEqual(labels[:6], ['Host', 'Protocol', 'Remote', 'Upstream', 'Owner', 'Root'])
+                self.assertEqual('HEAD' in labels, mode == 'verbose')
+                self.assertNotIn('Conflicts', labels)
+
     def test_git_help_starts_with_one_blank_line_in_human_views(self):
         env = dict(self.f.env, DOTS=str(fixture.PROJECT), DOTS_COLOR='never', DOTS_ICONS='never')
         for entry in self.entries:
@@ -64,13 +74,14 @@ class Queries(unittest.TestCase):
                                         env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 lines = result.stdout.splitlines()
-                self.assertEqual(sum('Protocol' in line for line in lines), 1)
+                self.assertEqual(sum('Conflicts' in line for line in lines), 1)
+                self.assertFalse(any('Protocol' in line for line in lines))
                 self.assertTrue(any('changed.txt' in line for line in lines))
                 self.assertTrue(any('child' in line and '' in line for line in lines))
-                # Compare the repository identity and metadata independently of
-                # the different fixture path lengths and status diagnostics.
-                reports.append([line.strip() for line in lines if any(
-                    label in line for label in ('Host ', 'Protocol ', 'Remote ', 'Upstream ', 'Owner '))])
+                first = next(i for i, line in enumerate(lines) if line.startswith('│┌'))
+                last = next(i for i, line in enumerate(lines) if line.startswith('│└'))
+                reports.append(lines[first:last+1])
+                self.assertIn('Untracked  1', '\n'.join(reports[-1]))
             self.assertEqual(*reports)
 
     def test_sibling_wiki(self):

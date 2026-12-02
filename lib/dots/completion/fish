@@ -1,12 +1,59 @@
 # No catalog is read until Fish requests completion.
 function __dots_complete_fish
-    set -l words (commandline -opc)
-    set -l current (commandline -ct)
-    set -a words "$current"
-    set -l key_position 0
-    set -l route $words[2..-2]
-    while test (count $route) -gt 0; and string match -qr '^--(color|icons)=' -- "$route[1]"
-        set -e route[1]
+    builtin set -l words (builtin commandline -opc)
+    builtin set -l current (builtin commandline -ct)
+    builtin set -a words "$current"
+    builtin set -l key_position 0
+    builtin set -l route $words[2..-2]
+    while builtin test (builtin count $route) -gt 0; and builtin string match -qr '^--(color|icons)=' -- "$route[1]"
+        builtin set -e route[1]
+    end
+    if builtin test "$words[1]" = whch; or begin
+        builtin test "$words[1]" = dots; and builtin test "$route[1]" = debug; and builtin test "$route[2]" = command
+    end
+        builtin set -l names (builtin functions --names --all)
+        # Looking up metadata may execute an autoload file. Classify only
+        # matching functions without a disk or embedded autoload candidate.
+        builtin set -l autoload_files $fish_function_path/*.fish $fish_function_path/.*.fish (builtin status list-files functions 2>/dev/null)
+        builtin set -l autoload_names
+        if builtin set -q autoload_files[1]
+            builtin set autoload_names (builtin string match -rv -- '[[:cntrl:]\x{85}\x{2028}\x{2029}]' $autoload_files |
+                builtin string replace --filter --regex '^.*/(.*)\.fish\z' '$1')
+        end
+        builtin set -l prefix (builtin string escape --style=regex -- "$current")
+        builtin set -l root "$DOTS"
+        if builtin test -z "$root"
+            builtin set -l cli (command -s dots); or return
+            builtin set root (builtin path dirname -- (builtin path dirname -- (builtin path resolve -- "$cli")))
+        end
+        builtin source "$root/lib/dots/shell/debug-alias.fish"
+        builtin set -l function_names
+        builtin set -l alias_names
+        for name in (builtin string match -r -- '^'$prefix'.*' $names)
+            builtin string match -q '*/*' -- "$name"; and continue
+            builtin string match -qr -- '[[:cntrl:]\x{85}\x{2028}\x{2029}]' "$name"; and continue
+            if builtin contains -- "$name" $autoload_names
+                builtin set -a function_names "$name"
+                continue
+            end
+            builtin set -l metadata (builtin functions --details --verbose -- "$name")
+            builtin test "$metadata[2]" = n/a; and continue
+            if builtin test "$metadata[1]" = '-'; and _dots_fish_alias_declaration "$name" $metadata >/dev/null
+                builtin set -a alias_names "$name"
+            else
+                builtin set -a function_names "$name"
+            end
+        end
+        builtin set -fx _DOTS_DEBUG_FUNCTION_NAMES (builtin string join \n -- $function_names | builtin string collect)
+        builtin set -fx _DOTS_DEBUG_ALIAS_NAMES (builtin string join \n -- $alias_names | builtin string collect)
+        builtin set -l cursor (builtin math (builtin count $words) - 1)
+        for record in (command dots __complete fish $cursor -- $words 2>/dev/null)
+            builtin set -l fields (builtin string split \t -- "$record")
+            if builtin test "$fields[1]" = candidate
+                builtin printf '%s\t%s\n' "$fields[2]" "$fields[3]"
+            end
+        end
+        return
     end
     if test "$words[1]" = dots; and test (count $route) -ge 2; and test "$route[1]" = config; and contains -- "$route[2]" get set unset explain
         set key_position 1
@@ -59,7 +106,7 @@ function __dots_complete_fish
         end
     end
 end
-for name in dots theme todo fonts nf bak dots-bak codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
+for name in dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
     complete -c $name -f -a '(__dots_complete_fish)'
 end
 set -l theme_state "$HOME/.local/state"

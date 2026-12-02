@@ -1,5 +1,15 @@
 # Implemented Data Contracts
 
+## Web bookmarks
+
+The checkout's `bookmarks.json` holds global bookmarks. The active profile directory's `bookmarks.json` holds that profile's bookmarks. A missing file supplies an empty scope. For example, the global catalog ships with this entry.
+
+```json
+{"schema": 1, "bookmarks": [{"url": "https://github.com/5nik7/dots", "name": "dots"}]}
+```
+
+`url` is an HTTPS address. Both `name` and `icon` are optional strings. The `icon` field stores up to 64 printable characters and supports Nerd Font private-use glyphs. Clearing the override removes the field, so the URL and the current `icons.www` preferences select the icon again. Each scope enforces unique URLs and names. Reads combine both scopes and keep their identities distinct. A direct lookup matching both scopes requires `--global` or `--profile`. Edits preserve the entry's scope and position and use guarded file transactions. [Bookmark commands](shell-utils.md#web-links-and-bookmarks)
+
 ## Human Git and progress preferences
 
 Typed `apps.git.view` (`default|short|verbose`, default `default`) and `apps.cli.progress` (`none|spinner|bar|both`, default `both`) live in the existing Config store and inherit the immediate profile/parent/shared-default chain. Null/unset removes a profile override. They are next-invocation preferences, separate from Git operation events and theme publication. Compiled shell settings carry validated literal projections and invalidate when their source preferences or reader change. No new Git JSON schema, event suppression, persistent progress state or separate preference store is introduced. Two-row progress hierarchy, reserved work shares and current-step measurements are transient presentation state governed by the [progress contract](presentation.md#operation-progress). [Git output selection](git.md#output-views) defines terminal/redirected behavior.
@@ -338,7 +348,7 @@ marks resources that no longer need optional-source acquisition.
 
 Profile `settings` maps registered shell names to validated strings and `files.backup` to a boolean. Profile `files` accepts an ordered array with local IDs, rooted source paths and one target per row. The catalog qualifies IDs using source ownership. `${PROFILE}` resolves at the declaring layer, `${DOTS}` at the checkout, and `${THEME}` at the native state directory’s stable `current/theme` pointer. A child overrides individual qualified IDs in their inherited positions and appends new IDs in declaration order. Platform restrictions and historical IDs live in the core registry. Hand-written flat rows can introduce new IDs. The shipped `theme:yazi` mapping declares `${THEME}/yazi` with strategy `directory-link`. The two generated files remain individually inspectable with `dots theme files`. Legacy grouped manifests retain whole-owner array inheritance. See [file mappings](files.md#ownership-and-formats).
 
-Preference schema 2 uses one `config.json` per layer. The shared groups are `settings`, `colors` and `icons`. Application objects in `apps` group their fields under `settings`, `formatting`, `colors` and `icons`. A missing profile override inherits from the parent, then from shared defaults. An empty unified document remains authoritative over older declarations in the same layer. The structural profile manifest owns environment declarations and file mappings. Native application adapters retain their own files. Schema 1 and mixed-layout resolution, preview, migration and undo are described in [preference files and appearance import](configuration.md#preference-files-and-appearance-import).
+Preference schema 2 uses one `config.json` per layer. The shared groups are `settings`, `colors` and `icons`. Application objects in `apps` group their fields under `settings`, `formatting`, `colors` and `icons`. For a supported application, `apps.ID.icon` holds its shared glyph and `apps.ID.colors.FIELD` sets the glyph style. FZF uses `apps.fzf.colors.icon.FIELD` for every glyph style field because its native slots already own the direct color names. Renderer objects own the supported per-application overrides in their `icons` and `colors.icons` groups. See [application identities](configuration.md#application-identities) for the keys and compatibility projections. A missing profile override inherits from the parent, then from shared defaults. An empty unified document remains authoritative over older declarations in the same layer. The structural profile manifest owns environment declarations and file mappings. Native application adapters retain their own files. Schema 1 and mixed-layout resolution, preview, migration and undo are described in [preference files and appearance import](configuration.md#preference-files-and-appearance-import).
 
 Environment JSON remains version 1 with `values.NAME.value` and `source`, adding
 `group`, inherited-match status, sensitivity, defaults and PATH contribution
@@ -492,8 +502,7 @@ Generated profile variables and native maps come from `profile_environment.py`. 
 Visual precedence is layer-first: defaults, inherited parents, selected profile;
 within a layer, general fields precede surface fields and canonical feature fields. Canonical Todo/Fonts/Wiki/Menu fields apply to both reports and selectors. Color attributes
 merge separately, including explicit false. Empty icon strings override inherited
-glyphs. `applications.codex` is canonical and `navigation.codex` is an alias,
-with canonical declarations winning at equal layer/app specificity. The supported
+glyphs. `apps.codex.icon` owns the glyph previously addressed as `icons.applications.codex` or `icons.navigation.codex`. Its tmux and CLI overrides inherit within their respective scopes. The supported
 binding catalog governs new edits/completion; existing unsupported declarations
 remain readable and removable. Explicit process settings retain their existing
 precedence; this rule concerns icons/colors.
@@ -618,6 +627,10 @@ existing envelope. Human fallback samples and their source annotations do not
 alter serialized values: a null Config override remains null in JSON and Get.
 The report never adds native application options to the Config key namespace.
 
+An app-scoped `config list` JSON report adds `app` and places the selected application's canonical fields directly in `config`. An explicit category selection adds `categories` using the normalized names. Omitting categories or selecting `all` returns the complete app report. The `icons` type can include both the app’s own `icon` and its consumer-specific `icons` map. For example, the glyph for the Keys menu's All row is `config.icon` when the selected app is `all`. See [app-scoped List](configuration.md#list-one-applications-configuration).
+
+`apps.config.list_view` accepts `tree` (shipped default) or `classic`. A per-invocation layout option overrides the effective preference for the terminal report. Both views serialize a given JSON selection identically. See [List layout and redirection](configuration.md#choose-the-list-layout).
+
 `config_keys.py` owns bounded translations between public paths and existing
 consumer vocabularies. Discovery and new writes use canonical paths; readers
 accept legacy paths. Native adapters, environment/file identities and literal
@@ -627,9 +640,7 @@ its same-layer legacy alias; layer precedence remains stronger than specificity.
 paths. Tmux's public window path is `colors.apps.tmux.windows`, with `alert` as
 the public attention state. See [configuration discovery](configuration.md#canonical-keys-and-completion).
 
-Color values retain semantic names, literal hex, `palette.NAME`, or global
-`colors.ROLE.fg`/`.bg` references. References cannot target application paths or
-non-color fields. Unknown global references and cycles fail validation. Missing
+Color values can be semantic names, literal hex, `palette.NAME`, or references to shared foreground and background fields. These include `colors.ROLE.fg`/`.bg` and [shared application glyph colors](configuration.md#application-identities). Unknown references and cycles fail validation. Missing
 native palette names retain their stored spelling and fall back to an inherited
 semantic color, then the terminal default when no inherited color exists.
 Semantic and native palette namespaces remain distinct even when names collide.
@@ -707,7 +718,7 @@ after the installed plugin selects and filters the group.
 
 ### Codex quota component preferences
 
-The `codex_usage` tmux component uses the existing `apps.tmux`, `formatting.apps.tmux`, `colors.apps.tmux` and `icons.apps.tmux` contracts; see the [complete control table](tmux.md#codex-weekly-quota). Timing values are bounded integers, the maximum stale age must be at least the refresh interval, and thresholds require `orange_at < yellow_at < green_at` within 0–100. Its percentage width is 0–20 cells. The literal `formatting.apps.tmux.codex_usage.git_separator` and corresponding color role control the separator before an adjacent visible Git component; empty hides it. Default placement is main right before Git and indicators; explicit component lists remain authoritative. The optional icon inherits `applications.codex` and accepts empty to hide. Config discovery, previews and completion do not invoke aistat. The existing schema-1 published preferences projection carries the settings; no new state-store schema is introduced.
+The `codex_usage` tmux component uses the existing `apps.tmux`, `formatting.apps.tmux`, `colors.apps.tmux` and `icons.apps.tmux` contracts; see the [complete control table](tmux.md#codex-weekly-quota). Timing values are bounded integers, the maximum stale age must be at least the refresh interval, and thresholds require `orange_at < yellow_at < green_at` within 0–100. Its percentage width is 0–20 cells. The literal `formatting.apps.tmux.codex_usage.git_separator` and corresponding color role control the separator before an adjacent visible Git component; empty hides it. Default placement is main right before Git and indicators; explicit component lists remain authoritative. The optional icon inherits the Codex identity glyph resolved for tmux and accepts an empty string to hide it. Config discovery, previews and completion do not invoke aistat. The existing schema-1 published preferences projection carries the settings; no new state-store schema is introduced.
 
 Quota snapshots use the existing private widget-cache envelope with only `remaining_percent` as provider value. The cache identity includes home, executable identity and metadata for aistat's `~/.codex/auth.json` owner. No credentials or account identifiers are retained. Only one active account and its exact `seven_day` limit are accepted; booleans, nonfinite numbers and values outside 0–100 are invalid. An identity change during acquisition discards the result. Successful reads never transfer across an observed authentication-file change.
 

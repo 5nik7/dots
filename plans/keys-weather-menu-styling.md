@@ -16,7 +16,7 @@ Shared `menus.choose` gains an internal opt-in `preserve_row_styles` argument fo
 
 - Primary owners: `dots-keys-maintenance` and `dots-wttr-maintenance`, with menu, configuration and CLI presentation support.
 - Menu assessment: **update** both existing families' selectors; no new route or launcher.
-- Configuration assessment: **update** actual consumers of `colors.apps.menu.{icon,label,description}`, `colors.icons.*`, `icons.applications.*`, and `colors.apps.menu.entries["MENU:ENTRY"]`; add only the five missing glyph roles above. Existing Config CLI/popup/explain/completion and validation expose supported fields.
+- Configuration assessment: **update** actual consumers of `colors.apps.menu.{icon,label,description}`, `colors.icons.*`, `apps.APP.icon`, and `colors.apps.menu.entries["MENU:ENTRY"]`; add only the five missing glyph roles above. Existing Config CLI/popup/explain/completion and validation expose supported fields.
 - Storage, precedence and refresh remain owned by the current configuration controllers. No schema migration, second settings store or native weather configuration change.
 - Both Bash and native PowerShell use the shared controllers. Native Windows keeps its terminal FZF path, existing app/config/cache destinations and separate state; no Bash/WSL dependency or tmux equivalent is introduced.
 - Preserve dirty source and wiki work. No installation, live reload, publication, commit or push is authorized by this implementation.

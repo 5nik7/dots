@@ -119,7 +119,7 @@ def constraints(group,name):
                     syntax='One printable single-cell glyph'+('; empty hides the surround' if part in ('left','right') else '')+'; reset inherits')
     if group=='icons':return dict(type='string',syntax='Up to 64 printable characters; empty hides the icon; reset inherits')
     if name.rsplit('.',1)[-1] in ATTRIBUTES:return dict(type='boolean',choices=[True,False],syntax='Reset a profile override to inherit')
-    return dict(type='color',syntax='Semantic role, #RRGGBB, palette.NAME or global colors.ROLE.fg/bg reference; reset inherits')
+    return dict(type='color',syntax='Semantic role, #RRGGBB, palette.NAME or shared .fg/.bg configuration reference; reset inherits')
 
 
 def known_keys(group,styles):

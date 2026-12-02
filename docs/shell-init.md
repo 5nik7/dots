@@ -54,6 +54,29 @@ source ($nu.default-config-dir | path join 'dots-init.nu')
 
 The generated file pins the checkout's path. Regenerate it after moving that checkout. Ordinary edits to the referenced configuration are picked up without regenerating it. The generated file is machine-local and must not be committed. See [Nushell's configuration rules](https://www.nushell.sh/book/configuration) for parse-time source paths.
 
+## PATH and command shortcuts
+
+In the repository's interactive shell configurations, `pth` lists PATH and
+`pth TEXT` highlights matching text. Bash, Zsh, PowerShell and Xonsh also
+provide `path`. Fish and Nushell use `pth` alongside their native `path`
+commands. When the short diagnostic is unavailable, the shortcuts use the
+shell's plain PATH listing.
+
+`whch NAME` shows the active alias or function, followed by every directory
+shown by `pth` with same-name executables marked. `whch -s NAME` shows the
+alias declaration, function definition or script. `whch -e NAME` opens its
+source file when the shell can identify one.
+Open a fresh Dots shell to load updated shortcuts. See
+[short PATH listings and command sources](debug.md#short-path-listings-and-command-sources).
+
+### PATH cleanup at startup
+
+The personal Bash, Zsh, Fish, Nushell, Xonsh and PowerShell configurations clean up the session's PATH after loading the profile and tool hooks. The first spelling of each existing directory wins and the surviving directories keep their search order. A trailing separator counts as the same entry. On Windows, comparison also ignores case and accepts either slash. A symlink to a directory is valid, and its name stays distinct from the target's name.
+
+Regular files, broken symlinks and missing directories drop out. Relative entries are checked against the shell's working directory and keep their spelling. Empty entries are dropped where the shell exposes them. Fish represents an empty component as `.`, which stays usable as the current directory. The check runs during personal startup. If a tool creates a directory later, its setup can add it to the current session, or the next shell can pick it up from the configuration.
+
+On Termux, the system login profile still sources `$PREFIX/etc/profile.d/dotnet.sh` for the .NET runtime settings. Dots keeps `~/.dotnet/tools` on PATH only while it contains an executable tool at its top level. An empty directory or the SDK's `.store` directory alone does not qualify. After installing or removing a global tool, open a new shell or run `rlp` in Bash or Zsh to refresh PATH.
+
 ## User-local manuals
 
 On Termux, Linux and WSL, Dots-managed Bash, Zsh, Fish, Nushell and Xonsh include `~/.local/share/man` in `MANPATH` when that directory exists. This makes installed plugin manuals available through commands such as `man git-it`. Startup preserves existing search entries and their order. An initially empty or unset `MANPATH` retains the system manual directories through the trailing colon.

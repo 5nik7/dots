@@ -168,3 +168,66 @@ shared-controller and Termux private-terminal checks are not Windows evidence.
 All 1297 relative Markdown links and whitespace checks pass. Local Wiki build
 9d31ca5782dd4853b83a1790f1ac537d checks healthy. No consumer reload or publication
 is required for this display-only change; it applies on the next Config opening.
+
+## Application identity migration
+
+The working checkout exposed 199 `applications` leaves for each base profile. Eleven were shared glyphs. The other leaves represented 11 CLI glyph overrides, the Codex tmux glyph override, 88 shared color fields and 88 CLI color overrides. Each of the four shipped schema-2 documents round-tripped before migration. The audit found no other pair of advertised leaves resolving to the same owner. Termux explicitly selected the Markdown viewer `leaf` and Yazi `hide_in_tmux=false` in separate edits. Both declarations retain their Termux scope when shared defaults change.
+
+Use [application identities](../docs/configuration.md#application-identities) for glyphs, colors and consumer overrides. Each layer keeps its declarations, including empty glyphs, false attributes and individually inherited colors. Legacy key requests, aggregate JSON and generated consumer records keep their compatible values. Explicit key migration compares consumer output, retains undo and reports contradictory spellings with their source before writing.
+
+The Config family owns this update to existing preferences. Its list, browser, editor and existing shell completion providers expose the canonical keys. The root launcher already contains Config. Checkout setup already ships these preference sources. The root README continues to cover initial setup and command discovery.
+
+Acceptance covers scalar and grouped reads through Bash and the native controller, old key spellings, owner-specific resets, references, raw/JSON output, canonical discovery, the Keys selector and generated tmux visuals. Migration fixtures cover split TOML and schema-2 JSON, conflict refusal, repeat apply, stale guards and undo. Native Windows PowerShell 5.1/7, including paths under a Windows checkout, and native Linux/WSL terminal behavior require separate runs.
+
+In the first migration pass, the intermediate identity spellings passed in a temporary checkout through both Bash and the native Python command controller on Termux. They checked the shared glyph and foreground, CLI bold, a Termux-only tmux glyph and its reset to the shared value. The same run checked the earlier Codex and Neovim glyph names and Neovim’s independently empty native icon map. Manual freshness, the 322-command catalog, Markdown links, the Config skill and the local wiki passed their checks. The local wiki export updated seven pages and its inventory, and a repeat preview showed no changes.
+
+In that pass, the 199 original leaves matched their replacements in shared defaults and each of the four shipped profile contexts. All 995 comparisons preserved both the resolved value and its source file. The canonical catalog and Config browser values passed independent checks across the same 995 cases. Each profile passed `config check`, and the all-profile key migration preview returned an empty operation list.
+
+Termux verification passed the Keys suite (7), Config live suite (17, plus 3 focused reruns), native Codex toast configuration suite (6) and style configuration suite (10). Browse passed all 15 cases and completion passed all 10, including native Bash, Zsh, Fish and fzf-tab insertion. Discovery (17), Config menu (23), and the combined unified migration, preferences and private tmux layout suites (35 distinct cases) passed across the initial runs and reruns. The typed Config suite passed 23 distinct cases, including the Yazi override. Its default table and test now agree with the pre-migration shared and Termux value of `hide_in_tmux=false`.
+
+
+### Direct application and renderer keys
+
+The final names remove the intermediate `identity` and `overrides` branches. Use `apps.codex.icon` and `apps.codex.colors.fg` for the shared Codex glyph and its foreground. The CLI glyph and style use `apps.cli.icons.codex` and `apps.cli.colors.icons.codex.fg`. Tmux uses `apps.tmux.icons.codex`.
+
+Checking the proposed addresses against the existing owners and app/type aliases for all four shipped profiles found two occupied leaves. FZF’s native foreground and background occupy `apps.fzf.colors.fg` and `apps.fzf.colors.bg`. All eight glyph style fields therefore use `apps.fzf.colors.icon.FIELD`. The native map retains its ordinary group reads, edits and resets. Neovim’s own glyph map remains `apps.nvim.icons`. The [migration table](../docs/configuration.md#application-identities) covers both older layouts.
+
+The documented direct reads, writes, overrides and resets passed in an isolated Termux checkout through Bash and the native Python controller. A separate fixture set FZF’s native foreground to blue and its glyph foreground to orange. Resetting the native group restored its foreground and preserved the orange glyph. A mixed native/glyph group edit was refused. Unqualified Codex color, CLI icon and tmux icon group saves targeted shared preferences, and the native Codex TOML retained its original bytes. The direct names also passed the Neovim map check. The local wiki passed its freshness check after rebuilding.
+
+The final comparison against the original Git baseline checked all 199 direct fields in shared defaults and each of the four shipped profiles. All 995 resolved values and source paths matched. Independent checks found the corresponding 995 direct catalog keys and verified the Config browser rows and their values. `dots config check` passed for Termux, Linux, WSL and Windows in this checkout. The all-profile key migration preview returned an empty operation list.
+
+On Termux, the final names passed the five focused namespace cases, 36 preference and migration cases, 17 discovery cases, 15 browsing cases and 10 completion cases. The typed controls, live configuration, styles and Codex toast suites also passed. The Keys selector rendered the configured `apps.all.colors.fg` on its All icon. Private tmux clients exercised the Config picker and the Keys and Weather menus at 40, 80 and 120 columns.
+
+## App-scoped Config List
+
+List accepts one app plus any combination of categories, with `--app NAME` available for names that are also categories. Use the existing Config owners for effective fields, native data, profile/default selection and redaction. With an app selected, JSON identifies the app and returns its fields directly in `config`. Category-only commands retain their aggregate contract. Bash, the native PowerShell adapter and shell completion share the selector vocabulary. See [usage and examples](../docs/configuration.md#list-one-applications-configuration).
+
+The Config family owns this read-only selection. The existing Config browser already supports app and type navigation, and List reuses the shared terminal presentation controls. The options apply to one invocation, so the feature needs no saved setting. Existing checkout setup and the root README already expose Config. Delivery covers static metadata, the generated manual and the local wiki.
+
+Acceptance covers app-only output, repeated and singular category names, option positions, ambiguous names, explicit scope and errors. Compare both frontends’ JSON, unscoped output, native-owned fields and completion. Verify human output in narrow terminals. Native Windows PowerShell 5.1/7 and native Linux and WSL terminal sessions require independent acceptance. This inspection reads each installation’s existing destinations.
+
+In a temporary Termux checkout, the Bash entry point and native Python controller produced identical JSON for 11 documented selections. The checks covered tmux with and without filters, singular names around `--app`, app and global uses of `all` and `files`, app-scoped `apps` and `profile`, and shared defaults.
+
+The All-row report fit 40-, 80- and 120-column private Termux terminals in both plain and colored output. All nine manual tests passed, and the generated manual matched the command catalog. The documentation check passed 1,620 relative links. The local wiki refreshed six pages and its inventory, passed its freshness check and returned an empty repeat preview.
+
+Eight existing list forms kept byte-identical JSON and terminal output across 16 before-and-after comparisons. The app reports for all 32 apps in the isolated active profile rendered at 40, 80 and 120 columns. Bash, Zsh and Fish inserted `--app=files` in private terminals. Nu, Xonsh and PowerShell returned the same insertion through the shared completion controller.
+
+## Config List display
+
+Add a typed `apps.config.list_view` preference with a shipped value of `tree` and a second choice of `classic`. The Config family's terminal report reads the effective preference for the selected profile or shared defaults. A one-call layout option takes precedence. Both layouts must cover the full report, selected categories, individual apps and combinations of an app and types. Ordinary redirected output keeps its existing format. An explicit tree request on a pipe produces the plain tree. Every layout must produce the same JSON for the same selection.
+
+Value coloring in tree and classic List uses the active theme and existing CLI label, accent and muted roles. The [Config guide](../docs/configuration.md#choose-the-list-layout) lists each type's color. No configuration integration change or menu change is needed. The existing menu fallback opens the same report renderer.
+
+Both layouts emphasize the selected profile name in bold. Whole-list and app-filtered report headers use the selected profile's own alias when available, including its parentheses in the bold CLI accent. Wrapped aliases retain that style on each line.
+
+Terminal List now uses the shared delayed progress display while reading configuration and formatting the report. Both frontends use the existing CLI progress preference, environment override, glyphs and styles. App filtering counts the groups actually read, and both layouts report section formatting. The completed report prints after progress clears. The Config menu's report fallback uses the same route; captured output, JSON and redirects stay quiet.
+
+Update Config's existing report, static options and completions, generated manual, user guide and local wiki. The Config browser already offers the typed preference, and its interactive List picker provides searchable keys and details. The report used when the picker is unavailable follows the terminal layout. The shared checkout defaults already feed both the Bash entry point and the native PowerShell controller. Installation steps and the root README's first commands therefore need no change.
+
+Acceptance covers both option spellings per layout, invalid and conflicting options, shared and profile overrides and reset, redirection, JSON, and plain and colored terminals at 40, 80 and 120 columns. Check values and fallback annotations with global, app and combined category selections, using a temporary checkout for all edits. Native PowerShell 5.1/7, native Linux and WSL console rendering require separate verification.
+
+In an isolated Termux checkout, Bash and the native Python controller both saved the shared choice, overrode it in the selected profile and restored the inherited choice on reset. Across 24 private-terminal runs, each frontend rendered both layouts at 40, 80 and 120 columns in color and plain text. The requested app fields fit each width. Both frontends produced identical JSON across the two view flags and no flag. Ordinary pipes retained their prior layout, and the explicit tree forms produced the same plain tree. A separate terminal fixture with FZF unavailable rendered the browser fallback in each saved layout.
+
+All nine manual tests passed, and the generated manual is current. Static metadata validated 322 commands. The source documentation check passed 1,625 links in 184 files. The local wiki refreshed seven pages and its inventory, passed its freshness check and returned an empty repeat preview.
+
+The Config List suite passed all 11 cases, and Config browsing passed all 15. Across five global and app filter selections, ten classic terminal/redirected comparisons and ten JSON comparisons matched the pre-change bytes. The aggregate `config` and `apps.config` reads keep their existing file mappings alongside `list_view`.

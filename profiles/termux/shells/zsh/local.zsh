@@ -2,6 +2,8 @@
 
 export ZSH_SYSTEM_CLIPBOARD_METHOD="termux"
 
+zstyle ':completion:*:*:codex-termux:*' dots-colors yes
+
 zvm_config() {
   ZVM_SYSTEM_CLIPBOARD_ENABLED=true
   ZVM_CLIPBOARD_COPY_CMD='termux-clipboard-set'
@@ -43,8 +45,6 @@ spath() {
 alias rlt='termux-reload-settings'
 
 alias upd="pkg update && pkg upgrade -y"
-
-alias path='spath "$(echo -e ${PATH//:/\\n})"'
 
 alias "p:"='spath "$(echo $PATH | tr ":"  "\n")"'
 

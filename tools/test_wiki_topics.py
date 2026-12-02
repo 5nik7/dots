@@ -40,6 +40,8 @@ class Topics(WikiFixture):
         text='# Guide\n\n## Café `value`\n\n```sh\n## fake\n~~~\n```\n\n## Café `value`\n\n### Nested\n\n## Other\n'
         rows=headings(text)
         self.assertEqual([r['anchor'] for r in rows], ['guide','café-value','café-value-1','nested','other'])
+        self.assertEqual([r['heading'] for r in headings('## Using C#\n## Using C# ###\n')],
+                         ['Using C#', 'Using C#'])
         (self.root/'docs/guide.md').write_text(text+'\nLiteral $(touch NOT-RUN) and [regex].\n')
         doc=json.loads(self.cli('search','$(touch NOT-RUN)','--topics','--json').stdout)
         self.assertTrue(doc['items'])
@@ -58,6 +60,48 @@ class Topics(WikiFixture):
         self.assertEqual(self.cli('show','Guide','--raw',env=decorated).stdout.encode(),data)
         path.write_text('stale generated text')
         self.assertTrue(json.loads(self.cli('search','hello','--topics','--json').stdout)['items'])
+
+    def test_show_heading_exact_scope_and_document(self):
+        guide = self.root / 'docs/guide.md'
+        exported_body = '## Hello world\n\n[Home](Home)\n\n### Child\n\nNested.\n\n'
+        last_section = '## Last heading\n\n---\n\nAfter a real horizontal rule.\n'
+        guide.write_text('# Guide\n\n' + exported_body.replace('(Home)', '(home.md)') + last_section)
+        self.build()
+        self.assertEqual(self.cli('show', 'Guide', 'hELLO wORLD').stdout, exported_body)
+        self.assertEqual(self.cli('show', 'Guide', '#last-heading', '--raw').stdout, last_section)
+        command = self.cli('show', 'Commands', 'dots sample').stdout
+        self.assertTrue(command.startswith('## dots sample\n'))
+        self.assertNotIn('[Command wrappers]', command)
+        self.cli('show', 'Commands', 'dots sample', '--source', code=1)
+
+        # The source has moved on from the export and ends without a newline.
+        exact = b'## Source only\r\n\r\nTrailing spaces  \r\n\r\n~~~md\r\n## Not a heading\r\n~~~'
+        guide.write_bytes(b'# Guide\r\n\r\n' + exact)
+        for source, titles in ((False, ['Hello world', 'Child', 'Last heading']), (True, ['Source only'])):
+            candidates = wiki.heading_candidates(self.root, 'Guide', source=source)
+            self.assertEqual([value for value, _ in candidates], titles)
+        data = subprocess.run([sys.executable, '-B', str(ROOT / 'lib/dots/wiki.py'),
+                               'show', '--source', 'Guide', 'Source only', '--raw'],
+                              env=self.env, capture_output=True, check=True)
+        self.assertEqual(data.stdout, exact)
+        self.assertEqual(self.cli('show', 'Guide', 'Source only', code=1).stdout, '')
+        self.assertEqual(self.cli('show', 'Guide', '--source', 'Not a heading', code=1).stdout, '')
+        self.remove_owned_wiki()
+        self.assertTrue(self.cli('show', '--source', 'Guide', '#source-only').stdout.startswith('## Source only'))
+
+    def test_show_repeated_headings_require_an_anchor(self):
+        (self.root / 'docs/guide.md').write_text(
+            '# Guide\n## One\n### Café\nFirst.\n## Two\n### CAFÉ\nSecond.\n## #42 notes\nIssue.\n')
+        ambiguous = self.cli('show', 'Guide', 'Café', '--source', code=1)
+        self.assertEqual(ambiguous.stdout, '')
+        for fragment in ('#café', '#café-1'):
+            self.assertIn(fragment, ambiguous.stderr)
+        self.assertEqual(self.cli('show', 'Guide', '#café', '--source').stdout, '### Café\nFirst.\n')
+        self.assertEqual(self.cli('show', 'Guide', '#café-1', '--source').stdout, '### CAFÉ\nSecond.\n')
+        self.assertEqual(self.cli('show', 'Guide', '#42 NOTES', '--source').stdout, '## #42 notes\nIssue.\n')
+        unknown = self.cli('show', 'Guide', 'Absent', '--source', code=1)
+        self.assertIn('Guide', unknown.stderr)
+        self.assertEqual(unknown.stdout, '')
 
     def test_section_reader_full_page_back_cancel_and_no_optional_tools(self):
         from wiki_browser import browse, pick
@@ -92,6 +136,9 @@ class Topics(WikiFixture):
             result=subprocess.run(frontend+['wiki','search','hello','--topics','--json'],env=self.env,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(json.loads(result.stdout)['items'][0]['page'],'Guide')
+            shown = subprocess.run([*frontend, 'wiki', 'show', 'Guide', 'Hello world', '--source'],
+                                   env=self.env, capture_output=True, check=True)
+            self.assertTrue(shown.stdout.startswith(b'## Hello world'))
         native=[sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete']
         for route,flag in [('search','--topics'),('browse','--query')]:
             p=subprocess.run(native+['wiki',route,'--'],env=self.env,capture_output=True,text=True)

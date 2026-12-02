@@ -1,5 +1,6 @@
 """Exercise ordered profile-local code in the normal native prompt."""
 from pathlib import Path
+import json
 import os
 import shutil
 import subprocess
@@ -21,6 +22,110 @@ def record(shell, stage):
 
 @unittest.skipIf(os.name == 'nt', 'Native Windows hooks are exercised by test_powershell_init.py')
 class ProfileHooks(unittest.TestCase):
+    def test_termux_login_dotnet_tools_and_warm_reload(self):
+        for shell in ('bash', 'zsh'):
+            if not executable(shell):
+                continue
+            with self.subTest(shell=shell), interactive_fixture(ROOT, shell, installed=True) as prepared:
+                env, home, argv, _ = prepared
+                prefix = home/'prefix/usr'
+                snippets = prefix/'etc/profile.d'
+                snippets.mkdir(parents=True)
+                env.update(PREFIX=str(prefix), TERMUX__PREFIX=str(prefix), TERMUX_VERSION='fixture')
+                tools = home/'.dotnet/tools'
+                before, after = home/'.dotnet/tools-other', home/'after package'
+                before.mkdir(parents=True)
+                after.mkdir()
+                commands = Path(env['PATH'])
+                (commands/'ln').symlink_to(executable('ln'))
+                env['PATH'] += os.pathsep + str(before)
+                package = snippets/'dotnet.sh'
+                package_text = '''export DOTNET_ROOT="$PREFIX/lib/dotnet"
+export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$XDG_CACHE_HOME/dotnet_bundle_extract"
+export PATH="$PATH:$HOME/.dotnet/tools"
+printf 'sourced\\n' >> "$HOME/package-runs"
+'''
+                package.write_text(package_text)
+                # Model Termux's global login order without reading the host's
+                # /etc/profile. Its Bash path also sources the user's rc.
+                (prefix/'etc/profile').write_text('''. "$PREFIX/etc/profile.d/dotnet.sh"
+export PATH="$PATH:$HOME/after package"
+if [ -n "${BASH_VERSION:-}" ]; then . "$HOME/.bashrc"; fi
+''')
+                if shell == 'bash':
+                    shutil.copy2(ROOT/'shells/bash/.bash_profile', home/'.bash_profile')
+                    flags = ['--noprofile', '--norc', '--login', '-ic']
+                    login = '. "$PREFIX/etc/profile"; . "$HOME/.bash_profile"; '
+                else:
+                    (home/'.zprofile').write_text('. "$PREFIX/etc/profile"\n')
+                    flags, login = ['-dlic'], ''
+                mise = commands/'mise'
+                mise.write_text(f'#!{executable("sh")}\n' + '''[ "$1" = activate ] || exit 1
+printf '%s\\n' "$PATH" > "$HOME/mise-input"
+printf '%s\\n' 'export __MISE_ORIG_PATH="$PATH"'
+''')
+                mise.chmod(0o700)
+                (home/'snapshot.py').write_text(
+                    'import json, os, sys\n'
+                    'print(json.dumps([sys.argv[1], os.getenv("DOTS_PLATFORM"), os.getenv("DOTNET_ROOT"),\n'
+                    '                  os.getenv("DOTNET_BUNDLE_EXTRACT_BASE_DIR"), os.get_exec_path(), sys.argv[2]]))\n')
+                exercise = home/'exercise'
+                exercise.write_text('''snapshot() {
+    python3 "$HOME/snapshot.py" "$1" "$(command -v fixture-dotnet-tool)" >> "$HOME/observed"
+}
+snapshot login
+if [ -z "${PREINSTALLED:-}" ]; then
+    fixture_tools="$HOME/.dotnet/tools"
+    mkdir "$fixture_tools"
+    rlp >/dev/null && snapshot empty || exit 1
+    mkdir "$fixture_tools/.store"
+    printf 'touch "$HOME/executed"\\n' > "$fixture_tools/.store/real-tool"
+    chmod +x "$fixture_tools/.store/real-tool"
+    touch "$fixture_tools/readme"
+    ln -s "$HOME/missing" "$fixture_tools/dangling"
+    rlp >/dev/null && snapshot metadata || exit 1
+    ln -s .store/real-tool "$fixture_tools/fixture-dotnet-tool"
+    rlp >/dev/null && snapshot installed || exit 1
+    rlp >/dev/null && snapshot repeated || exit 1
+    rm "$fixture_tools/fixture-dotnet-tool"
+    rlp >/dev/null && snapshot removed || exit 1
+fi
+''')
+                tool = tools/'fixture-dotnet-tool'
+                for preinstalled in (False, True):
+                    if preinstalled:
+                        tool.symlink_to('.store/real-tool')
+                        env['PREINSTALLED'] = '1'
+                        # The package also appends its own spelling at login.
+                        env['PATH'] += os.pathsep + str(tools) + '/'
+                    observed = home/'observed'
+                    observed.write_text('')
+                    proc = subprocess.run([argv[0], *flags, login + '. "$HOME/exercise"'],
+                                          cwd=home, env=env, capture_output=True, text=True, timeout=45)
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    rows = [json.loads(line) for line in observed.read_text().splitlines()]
+                    self.assertEqual([row[0] for row in rows], ['login'] if preinstalled else
+                                     ['login', 'empty', 'metadata', 'installed', 'repeated', 'removed'])
+                    for stage, platform, dotnet_root, cache, entries, found in rows:
+                        with self.subTest(stage=stage, preinstalled=preinstalled):
+                            self.assertEqual((platform, dotnet_root, cache),
+                                             ('termux', str(prefix/'lib/dotnet'),
+                                              str(Path(env['XDG_CACHE_HOME'])/'dotnet_bundle_extract')))
+                            present = preinstalled or stage in ('installed', 'repeated')
+                            self.assertEqual(sum(Path(p) == tools for p in entries), int(present))
+                            self.assertEqual(Path(found) if found else None, tool if present else None)
+                            self.assertEqual([p for p in entries if p in (str(before), str(after))],
+                                             [str(before), str(after)])
+                            if preinstalled:
+                                self.assertLess(entries.index(str(before)), entries.index(str(tools) + '/'))
+                                self.assertLess(entries.index(str(tools) + '/'), entries.index(str(after)))
+                    captured = (home/'mise-input').read_text().strip().split(os.pathsep)
+                    self.assertEqual(sum(Path(p) == tools for p in captured), int(preinstalled))
+                    self.assertEqual((home/'package-runs').read_text().splitlines(),
+                                     ['sourced'] * (1 + int(preinstalled)))
+                    self.assertFalse((home/'executed').exists())
+                    self.assertEqual(package.read_text(), package_text)
+
     def test_zsh_shipped_defaults_once_on_fresh_migrated_and_personal_homes(self):
         if not executable('zsh'):
             self.skipTest('Zsh unavailable')
@@ -127,18 +232,39 @@ print -r -- "$PERL5LIB" "$PERL_LOCAL_LIB_ROOT" "$aliases[edit]"
             family = 'nushell' if shell == 'nu' else shell
             with (repo/'shells'/family/f'interactive.{ext}').open('a') as body:
                 body.write('\n' + record(shell, 'shared'))
+            first = str(home/'bin [α]') + '/'
+            alias = home/'linked bin'
+            Path(first).mkdir()
+            alias.symlink_to(first, target_is_directory=True)
+            (home/'relative-bin').mkdir()
+            (home/'plain-file').touch()
+            (home/'broken-link').symlink_to(home/'missing-bin')
+            entries = [first, 'missing-bin', 'relative-bin', first.rstrip('/'), str(alias),
+                       'plain-file', 'broken-link', 'relative-bin', './relative-bin', first]
+            env['FIXTURE_ENTRIES'] = os.pathsep.join(entries)
+            prepend = {
+                'fish': 'set -gx PATH (string split : -- "$FIXTURE_ENTRIES") $PATH',
+                'nu': '$env.PATH = (($env.FIXTURE_ENTRIES | split row (char esep)) ++ $env.PATH)',
+                'xonsh': "$PATH = $FIXTURE_ENTRIES.split(':') + list($PATH)",
+            }.get(shell, 'export PATH="$FIXTURE_ENTRIES:$PATH"')
+            with (repo/'profiles/wsl/shells'/f'local.{ext}').open('a') as late_hook:
+                late_hook.write(prepend + '\n')
+            (home/'inspect-path.py').write_text(
+                'import json, os\nfrom pathlib import Path\n'
+                'Path("observed-path").write_text(json.dumps(os.environ["PATH"].split(os.pathsep)))\n'
+                'print("COMPLETE_" + os.environ["DOTS_PLATFORM"])\n')
             session = Session(env, home, argv=argv)
             try:
                 if shell == 'xonsh':
                     wait_for_output(session, b'\x1b[?2004h')
                 # The resulting value cannot be present in terminal input echo.
-                command = {'nu': "print ('COMPLETE_' + $env.DOTS_PLATFORM)",
-                           'xonsh': "print('COMPLETE_' + $DOTS_PLATFORM)"}.get(
-                               shell, """printf 'COMPLETE_%s\\n' "$DOTS_PLATFORM" """)
-                session.send(command + '\r')
+                session.send('python3 inspect-path.py\r')
                 wait_for_output(session, b'COMPLETE_wsl')
                 self.assertEqual((home/'stages').read_text().splitlines(),
                                  ['init-linux', 'init-wsl', 'shared', 'local-linux', 'local-wsl'])
+                observed = json.loads((home/'observed-path').read_text())
+                self.assertEqual([entry for entry in observed if entry in entries],
+                                 [first, 'relative-bin', str(alias), './relative-bin'])
             finally:
                 session.send('exit\r')
                 try:

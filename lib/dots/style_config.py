@@ -8,6 +8,7 @@ import stat
 
 from profile_config import checkout, context
 from style_catalog import APPS, canonical, split, ALIASES as ICON_ALIASES
+from config_keys import identity_reference
 
 LIMIT = 2 * 1024 * 1024
 NAME = re.compile(r'[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*\Z')
@@ -105,7 +106,7 @@ def validate(group, values):
             elif field not in ('fg','bg') or not isinstance(value, str) or not (
                     value in ANSI or value in ALIASES or value in ('reset','default') or re.fullmatch('#[a-fA-F0-9]{6}', value)
                     or re.fullmatch(r'palette\.[A-Za-z0-9_-]+',value)
-                    or re.fullmatch(r'colors\.(?!apps\.)[a-z][a-z0-9_.]*\.(?:fg|bg)',value)):
+                    or re.fullmatch(r'colors\.(?!apps\.)[a-z][a-z0-9_.]*\.(?:fg|bg)',identity_reference(value, public=False))):
                 raise ValueError('colors require a palette role or #RRGGBB: ' + key)
         else: raise ValueError('unknown style group')
 
@@ -140,7 +141,7 @@ class Styles:
             self.values[group], self.sources[group] = values, sources
             self.layers[group] = layers
         for value in self.values['colors'].values():
-            if isinstance(value,str) and value.startswith('colors.'):
+            if isinstance(value,str) and identity_reference(value, public=False).startswith('colors.'):
                 self.color(value)
 
     def path(self, group):
@@ -174,7 +175,8 @@ class Styles:
             candidates=sorted(dict.fromkeys(candidates),key=lambda k:k.startswith(('apps.todo.','apps.fonts.','apps.wiki.','apps.menu.','apps.pkgs.')))
             for key in candidates:
                 if key in values:
-                    declarations.append(dict(key=group+'.'+key,value=values[key],source=path))
+                    source_key = values.origins.get(key, group+'.'+key)
+                    declarations.append(dict(key=source_key,value=values[key],source=path))
         winner = declarations[-1] if declarations else {}
         result=dict(value=winner.get('value'), source=winner.get('source'), declarations=declarations)
         self._resolved[cache_key]=result
@@ -209,6 +211,7 @@ class Styles:
         return self._native_palette or {}
 
     def color(self, value, fallback='foreground', _seen=()):
+        value = identity_reference(value, public=False)
         if isinstance(value,str) and value.startswith('colors.'):
             if value in _seen:raise ValueError('color reference cycle: '+' -> '.join((*_seen,value)))
             resolved=self.resolve('colors',value[7:])
@@ -268,9 +271,9 @@ class Styles:
         self._codes[code] = result
         return result
 
-    def git_guide_foreground(self):
+    def guide_foreground(self):
         palette = self.palette
-        swatch = palette.get('dark_foreground') if isinstance(palette, dict) else None
+        swatch = palette.get('lighter_background') if isinstance(palette, dict) else None
         if isinstance(swatch, str) and re.fullmatch('#[0-9a-fA-F]{6}', swatch):
             return self.sgr_color(swatch)
         return '90'
@@ -279,7 +282,7 @@ class Styles:
         for key in self.icon_names():
             yield '__icon.'+key, self.icon(key, app='cli'), 'style'
         for code in ROLES: yield '__color.'+code, self.code(code), 'style'
-        yield '__color.git_guide', self.git_guide_foreground(), 'style'
+        yield '__color.git_guide', self.guide_foreground(), 'style'
         from progress_preferences import ROLES as PROGRESS_ROLES, fields
         for role in PROGRESS_ROLES:
             yield '__color.progress.'+role, self.sgr_fields(fields(self, role)), 'style'
@@ -293,7 +296,8 @@ class Styles:
 
     def startup_inputs(self, controls=None):
         from files.file_platform import state_root
-        paths = {Path(__file__), Path(__file__).with_name('style_catalog.py'),Path(__file__).with_name('config_keys.py')}
+        paths = {Path(__file__), Path(__file__).with_name('style_catalog.py'),
+                 Path(__file__).with_name('config_keys.py'), Path(__file__).parent/'keys'/'model.py'}
         palette = state_root()/'current/theme/palette.json'
         if palette.is_file(): paths.add(palette)
         paths.add(Path(__file__).with_name('config_namespace.py'))

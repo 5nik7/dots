@@ -184,6 +184,37 @@ class InitTests(unittest.TestCase):
 
     def test_bash_environment(self): self.assert_environment('bash')
 
+    def test_termux_dotnet_tools_in_generated_hooks(self):
+        prefix = str(self.home/'owned prefix/usr')
+        self.env.update(PREFIX=prefix, TERMUX__PREFIX=prefix, TERMUX_VERSION='fixture')
+        directory = self.home/'.dotnet/tools'
+        directory.mkdir(parents=True)
+        launcher = directory/'fixture-tool'
+        sibling = self.home/'.dotnet/tools-backups'
+        sibling.mkdir()
+        inherited = self.env['PATH'] + os.pathsep + str(sibling)
+        probe = """python3 -c 'import os, json; print(json.dumps(os.get_exec_path()))'"""
+        available = [shell for shell in SHELLS if executable('pwsh' if shell == 'powershell' else shell)]
+        hooks = {shell: self.generated(shell) for shell in available}
+        for stage in ('empty', 'installed', 'removed', 'other-platform'):
+            if stage == 'installed':
+                launcher.touch()
+                launcher.chmod(0o700)
+            elif stage == 'removed':
+                launcher.unlink()
+            elif stage == 'other-platform':
+                self.env['PREFIX'] = self.env['TERMUX__PREFIX'] = str(self.home/'other-prefix')
+            # An empty tools directory can arrive from a Termux login with a
+            # trailing slash. Installing the first tool must also work without it.
+            self.env['PATH'] = inherited if stage in ('installed', 'other-platform') else (
+                inherited + os.pathsep + str(directory) + '/')
+            expected = stage in ('installed', 'other-platform')
+            for shell, hook in hooks.items():
+                with self.subTest(shell=shell, stage=stage):
+                    entries = json.loads(self.shell(shell, hook + probe).stdout)
+                    self.assertEqual(sum(Path(p) == directory for p in entries), int(expected))
+                    self.assertIn(str(sibling), entries)
+
     def test_existing_tool_directories_share_precedence_and_keep_caller_paths(self):
         gobin = self.home/'custom go'
         cargo = self.home/'custom cargo'

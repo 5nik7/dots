@@ -483,7 +483,7 @@ except SelectionEvent as event:print(json.dumps([row.key,field.key,event.action]
                 try:
                     self.receive(self.first[1],b'Alt-F:');time.sleep(.2);os.write(self.first[1],b'\r')
                     self.receive(self.first[1],b'.bold');time.sleep(.2);os.write(self.first[1],b'\r')
-                    self.receive(self.first[1],b'icons.');time.sleep(.2);os.write(self.first[1],b'\x1bf')
+                    self.receive(self.first[1],b'apps.all.icon');time.sleep(.2);os.write(self.first[1],b'\x1bf')
                     output,error=process.communicate(timeout=15)
                     self.assertEqual(process.returncode,0,output+error)
                     self.assertEqual(json.loads(output),['colors.apps.todo.field.alias.value','colors.apps.todo.field.alias.value.bold','filter'])
@@ -679,7 +679,9 @@ raise SystemExit(config_cli.main(['browse','--client',os.environ['CLIENT'],'--qu
         os.write(self.first[1],b'never');time.sleep(.2);os.write(self.first[1],b'\r')
         self.receive(self.first[1],b'Proposed')
         os.write(self.first[1],b'\r')  # The initial review choice is Cancel.
-        self.receive(self.first[1],b'DOTS_COLOR')
+        # The query is drawn before the new picker can accept Enter. Wait for
+        # the selected setting's preview after returning from Cancel.
+        self.receive(self.first[1],b'Built-in')
         path=self.root/'profiles'/self.platform/'profile.json'
         self.assertEqual(json.loads(path.read_text())['settings'],{})
         os.write(self.first[1],b'\r');self.receive(self.first[1],b'Edit value')

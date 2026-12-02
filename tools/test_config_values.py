@@ -81,6 +81,37 @@ class Values(fixtures.ProfileConfig):
             self.run_config('set',key,value,'--no-refresh',code=1)
             self.assertEqual(self.path.read_bytes(),before)
 
+    def test_config_list_view_choices_inheritance_and_reset(self):
+        from config_menu import Inventory
+        from config_values import candidates
+
+        key = 'apps.config.list_view'
+        row = Inventory(self.root, self.platform).find(key)
+        self.assertEqual(row.value, 'tree')
+        self.assertIn('dots config list', row.description)
+        self.assertEqual(row.constraints['choices'], ['tree', 'classic'])
+        self.assertIn(key, keys(self.root))
+        self.assertEqual(candidates(self.root, key), ['tree', 'classic'])
+        self.assertEqual(candidates(self.root, 'apps.files.list_view'), ['short', 'default', 'verbose'])
+        for owner, invalid in ((key, 'short'), ('apps.files.list_view', 'classic')):
+            self.run_config('set', owner, invalid, '--no-refresh', code=1)
+
+        leaf = self.root/'profiles/linux/distros/fixture'
+        leaf.mkdir(parents=True)
+        (leaf/'profile.json').write_text(json.dumps(dict(schema=1, id='linux/fixture', files=[])))
+        self.run_config('set', key, 'classic', '--profile', 'linux', '--no-refresh')
+        child = ('--profile', 'linux/fixture')
+        explanation = json.loads(self.run_config('explain', key, *child, '--json').stdout)
+        self.assertEqual(explanation['value'], 'classic')
+        self.assertEqual(explanation['consumer'], 'config')
+        self.assertEqual(explanation['activation'], 'next invocation')
+        self.assertEqual(explanation['source'], str(self.root/'profiles/linux/config.json'))
+        self.run_config('set', key, 'tree', *child, '--no-refresh')
+        self.assertEqual(self.run_config('get', key, *child, native=True).stdout, 'tree\n')
+        self.run_config('unset', key, *child, '--no-refresh')
+        self.assertEqual(self.run_config('get', key, *child).stdout, 'classic\n')
+        self.assertEqual(self.run_config('get', key, '--defaults').stdout, 'tree\n')
+
     def test_files_list_preferences_discovery_review_and_activation(self):
         from config_menu import Draft, Inventory
         from config_transfer import portable
@@ -127,7 +158,7 @@ class Values(fixtures.ProfileConfig):
         from config_values import candidates, validate_value
 
         branch = 'apps.yazi.tab_bar'
-        expected = dict(hide_in_tmux=True, only_with_multiple_tabs=True, labels='auto', width=20)
+        expected = dict(hide_in_tmux=False, only_with_multiple_tabs=True, labels='auto', width=20)
         self.assertEqual(json.loads(self.run_config('get', branch, '--json').stdout)['value'], expected)
         output = io.StringIO()
         with patch('config_cli.Styles', side_effect=AssertionError('Yazi setup read loaded unrelated styles')), \
@@ -164,8 +195,8 @@ class Values(fixtures.ProfileConfig):
         self.assertIn('yazi', affected(before, after))
 
         self.run_config('set', branch + '.width', '0', '--defaults')
-        self.run_config('set', branch + '.hide_in_tmux', 'false')
-        expected.update(labels='number', width=0, hide_in_tmux=False)
+        self.run_config('set', branch + '.hide_in_tmux', 'true')
+        expected.update(labels='number', width=0, hide_in_tmux=True)
         self.assertEqual(json.loads(self.run_config('get', branch, '--json', native=True).stdout)['value'], expected)
         self.run_config('unset', labels)
         self.assertEqual(self.run_config('get', labels).stdout, 'auto\n')

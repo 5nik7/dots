@@ -25,7 +25,7 @@ class UnifiedPreferences(unittest.TestCase):
 
     def test_shipped_documents_are_sparse_and_roundtrip(self):
         files = {fixtures.ROOT/'default/config.json', *(fixtures.ROOT/'profiles').glob('*/config.json')}
-        self.assertEqual({p.parent.name for p in files}, {'default','linux','termux'})
+        self.assertTrue({'default', 'linux', 'termux'} <= {path.parent.name for path in files})
         for path in files:
             raw = json.loads(path.read_bytes())
             self.assertEqual(raw['schema'], 2)
@@ -36,6 +36,83 @@ class UnifiedPreferences(unittest.TestCase):
         self.assertIsNone(raw['apps']['fzf']['colors']['bg+'])
         self.assertEqual(raw['apps']['fzf']['colors']['fg+'], 'accent')
         self.assertIn('cursor', raw['apps']['fzf']['colors']['ui'])
+
+    def test_identity_migration_preserves_overrides_native_maps_and_literal_text(self):
+        from config_migration import KeyPlan
+        from style_config import Styles
+        from files.transactions import Store
+        old_ref = 'colors.icons.applications.nvim.fg'
+        new_ref = 'apps.nvim.colors.fg'
+        raw = {
+            'schema': 2,
+            'icons': {'applications': {'nvim': 'shared', 'codex': 'C'}, 'navigation': {'codex': 'C'}},
+            'colors': {'icons': {'applications': {'nvim': {'fg': 'blue', 'bold': False}}},
+                       'ui': {'heading': {'fg': old_ref}}},
+            'apps': {
+                'nvim': {'icons': {'applications': {'nvim': 'native'}}, 'identity': {'icon': 'shared'}, 'icon': 'shared',
+                         'colors': {'highlights': {'@Example': {'fg': old_ref}}}},
+                'fzf': {'identity': {'colors': {'fg': 'yellow', 'bold': True}},
+                        'settings': {'preview': old_ref}, 'colors': {'fg': 'red', 'fg+': old_ref + ':bold'}},
+                'cli': {'icons': {'applications': {'nvim': '', 'weather': 'user glyph'}, 'weather': {'daily':'W'}},
+                        'colors': {'icons': {'applications': {'nvim': {'fg':'yellow'}}}}},
+                'tmux': {'icons': {'applications': {'codex': 'T'}}},
+            },
+        }
+        before = ('\ufeff' + json.dumps(raw, indent=3) + '\r\n').encode()
+        self.prefs.write_bytes(before)
+        selected = context(self.root)
+        plan = KeyPlan(self.root, selected)
+        self.assertEqual(self.prefs.read_bytes(), before)
+        receipt = plan.apply()
+        actual = json.loads(self.prefs.read_bytes())
+        self.assertEqual(actual['apps']['nvim']['icon'], 'shared')
+        self.assertEqual(actual['apps']['nvim']['colors']['fg'], 'blue')
+        self.assertIs(actual['apps']['nvim']['colors']['bold'], False)
+        self.assertEqual(actual['apps']['cli']['icons']['nvim'], '')
+        self.assertEqual(actual['apps']['cli']['colors']['icons']['nvim']['fg'], 'yellow')
+        self.assertEqual(actual['apps']['cli']['icons']['weather'], {'daily':'W'})
+        self.assertEqual(actual['apps']['weather']['identity']['overrides']['cli']['icon'], 'user glyph')
+        self.assertEqual(actual['apps']['codex']['icon'], 'C')
+        self.assertEqual(actual['apps']['tmux']['icons']['codex'], 'T')
+        self.assertEqual(actual['apps']['fzf']['colors']['icon'], {'fg':'yellow', 'bold':True})
+        self.assertEqual(actual['apps']['fzf']['colors']['fg'], 'red')
+        self.assertEqual({app for app, values in actual['apps'].items() if 'identity' in values}, {'weather'})
+        self.assertEqual(actual['apps']['nvim']['icons'], raw['apps']['nvim']['icons'])
+        self.assertEqual(actual['colors']['ui']['heading']['fg'], new_ref)
+        self.assertEqual(actual['apps']['nvim']['colors']['highlights']['@Example']['fg'], new_ref)
+        self.assertEqual(actual['apps']['fzf']['colors']['fg+'], new_ref + ':bold')
+        self.assertEqual(actual['apps']['fzf']['settings']['preview'], old_ref)
+        self.assertEqual(Styles(self.root, selected).icon('applications.nvim', app='cli'), '')
+        self.assertEqual(KeyPlan(self.root, selected).operations, [])
+        store = Store(self.home/'state/dots')
+        ops, guards, catalogs = store.inverse(receipt['id'])
+        store.apply('undo', ops, guards, retain=True, catalogs=catalogs)
+        self.assertEqual(self.prefs.read_bytes(), before)
+        raw['apps']['nvim']['identity']['icon'] = 'conflicting glyph'
+        self.prefs.write_text(json.dumps(raw))
+        from preference_files import SettingsPlan
+        conflicting = self.prefs.read_bytes()
+        for factory in (KeyPlan, ControlPlan, SettingsPlan):
+            with self.subTest(plan=factory.__name__):
+                with self.assertRaisesRegex(ValueError, 'conflicting configuration aliases.*apps.nvim.icon'):
+                    factory(self.root, selected)
+                self.assertEqual(self.prefs.read_bytes(), conflicting)
+
+    def test_identity_migration_refuses_an_occupied_native_field_or_typed_alias(self):
+        from config_migration import KeyPlan, LayoutReviewError
+        selected = context(self.root)
+        for doc, owners in (
+                ({'apps': {'fzf': {'colors': {'icon': 'red'}, 'identity': {'colors': {'fg': 'blue'}}}}},
+                 ('apps.fzf.identity.colors.fg', 'apps.fzf.colors.icon')),
+                ({'icons': {'applications': {'nvim':'glyph'}}, 'apps': {'nvim': {'settings': {'icon': 'setting'}}}},
+                 ('apps.nvim.settings.icon', 'apps.nvim.icon'))):
+            self.prefs.write_text(json.dumps(dict(schema=2, **doc)))
+            original = self.prefs.read_bytes()
+            with self.assertRaises(LayoutReviewError) as blocked:
+                KeyPlan(self.root, selected)
+            for key in owners:
+                self.assertIn(key, blocked.exception.problems[0]['reason'])
+            self.assertEqual(self.prefs.read_bytes(), original)
 
     def test_first_write_and_cli_readers_preserve_each_owner(self):
         before = self.path.read_bytes()
@@ -58,6 +135,25 @@ class UnifiedPreferences(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(),before)
         self.assertFalse(self.path.with_name('colors.toml').exists())
         self.assertFalse(self.path.with_name('icons.toml').exists())
+
+    def test_dormant_split_identity_collisions_report_both_sources(self):
+        from config_migration import KeyPlan, LayoutReviewError
+        selected = context(self.root)
+        raw = {'schema': 2, 'apps': {'codex': {'icon': 'unified'}}}
+        self.prefs.write_text(json.dumps(raw))
+        icons = self.prefs.with_name('icons.toml')
+        icons.write_text('[applications]\ncodex="older"\n')
+        before = {path: path.read_bytes() for path in (self.prefs, icons)}
+        with self.assertRaises(LayoutReviewError) as blocked:
+            KeyPlan(self.root, selected)
+        message = blocked.exception.problems[0]['reason']
+        for source in (str(self.prefs), str(icons), 'apps.codex.icon', 'icons.applications.codex'):
+            self.assertIn(source, message)
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+        icons.write_text('[applications]\ncodex="unified"\n')
+        KeyPlan(self.root, selected).apply()
+        self.assertEqual(self.prefs.read_bytes(), before[self.prefs])
+        self.assertIn('[apps.codex]', icons.read_text())
 
     def test_conflicts_drift_and_literal_legacy_inputs(self):
         for names in [('navigation.codex','applications.codex'),

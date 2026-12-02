@@ -103,8 +103,21 @@ TOOL_PATHS = (
 )
 
 
-def tool_paths(context):
-    seen = set()
+def termux_dotnet_tools(context, platform):
+    """Return the tools path Termux may export and whether it contains a launcher."""
+    if platform != 'termux' or not context.get('HOME'):
+        return None, False
+    directory = str(Path(context['HOME']) / '.dotnet/tools')
+    try:
+        with os.scandir(directory) as entries:
+            runnable = any(os.access(entry.path, os.X_OK) and os.path.isfile(entry.path) for entry in entries)
+            return directory, runnable
+    except OSError:
+        return directory, False
+
+
+def tool_paths(context, unavailable=None):
+    seen = {Path(unavailable)} if unavailable else set()
     for placement, variable, relative in TOOL_PATHS:
         base = context.get(variable)
         if base:
@@ -170,7 +183,8 @@ def inspect(root):
     for relative in ('bin', 'scripts'):
         path = root / relative
         if path.is_dir(): paths.append(dict(path=str(path), source='checkout'))
-    for _, path, source in tool_paths(context):
+    dotnet, runnable = termux_dotnet_tools(context, facts['platform'])
+    for _, path, source in tool_paths(context, None if runnable else dotnet):
         paths.append(dict(path=path, source=source))
     from mise_shims import resolve as shim_directory
     shim = shim_directory(context, facts['platform'] == 'windows')
@@ -178,7 +192,10 @@ def inspect(root):
         paths.append(dict(path=str(shim), source='mise'))
     if values['DOTS_INIT_COMMANDS']['value'] == '1':
         paths.append(dict(path=str(state_root() / 'themes/commands/current/bin'), source='theme-commands'))
-    for row in paths: row['present'] = row['path'] in os.environ.get('PATH', '').split(os.pathsep)
+    inherited_paths = set(os.environ.get('PATH', '').split(os.pathsep))
+    if runnable and any(entry.rstrip('/') == dotnet for entry in inherited_paths):
+        inherited_paths.add(dotnet)
+    for row in paths: row['present'] = row['path'] in inherited_paths
     values['THEMESCMD'] = dict(value=str(root / ('bin/theme.ps1' if os.name == 'nt' else 'bin/theme')), source='checkout')
     values['THEMESBIN'] = dict(value=str(state_root() / 'themes/commands/current/bin'), source='resolved')
     values['THEME'] = dict(value=str(state_root() / 'current/theme'), source='resolved', group='Current theme')

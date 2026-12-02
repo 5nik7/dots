@@ -86,6 +86,8 @@ bin-release/
 # Profile configuration mutation locks are local runtime state.
 /profiles/**/profile.lock
 /profiles/**/config.lock
+/bookmarks.lock
+/profiles/**/bookmarks.lock
 
 # Transaction locks for repository style preferences
 /default/*.lock

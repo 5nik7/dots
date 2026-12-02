@@ -3,6 +3,32 @@ import os
 import shutil
 
 
+def prune_path(env):
+    """Prune this shell's effective PATH after its last personal hook."""
+    original = env.get('PATH', ())
+    seen = set()
+    removed = []
+    for index, entry in enumerate(original):
+        spelling = os.fsdecode(entry)
+        key = os.path.normcase(spelling)
+        trimmed = key.rstrip(os.sep)
+        if trimmed != key:
+            # Keep the drive root distinct from a drive-relative path.
+            root = not trimmed or (os.name == 'nt' and trimmed.endswith(':'))
+            key = trimmed + os.sep if root else trimmed
+        if not spelling or key in seen or not os.path.isdir(spelling):
+            removed.append(index)
+        else:
+            seen.add(key)
+    if removed:
+        # EnvPath iteration can expand variables. Copy the native list to
+        # retain the original spellings, then publish the change once.
+        kept = original + []
+        for index in reversed(removed):
+            del kept[index]
+        env['PATH'] = kept
+
+
 def activate(session, events):
     ctx, env = session.ctx, session.env
     ready = ctx.get('_dots_xonsh_tools', ())

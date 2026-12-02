@@ -1,5 +1,7 @@
 # Testing Work Guide
 
+For `www` changes, run the [browser and bookmark checks](../../docs/testing.md#shared-shell-utilities) with a disposable checkout, home and state root. Substitute recording openers for Android, Linux, WSL and Windows, and use private clients for FZF and fzf-tab.
+
 For PowerShell Tab or Vi-mode changes, run the [native profile and picker checks](../../docs/testing.md#native-powershell-parity) with each installed engine. Exercise actual keystrokes in an isolated console for replacement, cancellation, prompt redraw and return from a full-screen editor.
 
 Help/usage changes use `python3 -B tools/test_help_presentation.py` and `python3 -B tools/test_help_adapters.py` alongside the affected Bash/native CLI, Config and family suites. Keep literal syntax spans, destination-specific stdout/stderr color policy, plain/data bytes, missing-profile bootstrap help and addressed branding covered in owned roots. See [help verification](../../docs/testing.md#bash-command-framework).
@@ -287,6 +289,7 @@ For shortcut naming, also run `tools/test_theme_command_names.py` with Python, t
 ## Dots shell environment
 
 For Dots environment changes, run `python3 -B tools/test_shell_environment.py -v` and affected shell-init/theme tests in small sequential batches. Do not use the real home or personal shell startup to validate integration-only hooks.
+For personal PATH cleanup, use the late-hook cases in `tools/test_shell_profile_hooks.py`, `tools/test_nu_optional_tools.py` and `tools/test_powershell_init.py`. Compare the PATH exported to the first command, including the order and spelling of surviving entries.
 For `dots env` presentation, retain the owned PTY, control-character and exact
 scalar/JSON/redirected-output cases; run the dispatcher suite for shared UI changes.
 
@@ -366,6 +369,10 @@ For profile/debug changes, run `python3 -B tools/test_profile_debug.py` with
 owned roots. `dots debug startup --live` is not an automated acceptance test;
 use disposable fixtures. Record diagnostic overhead separately from ordinary
 startup, and native PowerShell evidence separately from controller fixtures.
+For compact PATH, command source, or shortcut changes, run the three
+[focused debug suites](../../docs/testing.md#profiledebug-diagnostics) and
+the affected shell completion cases. Use an editor substitute that records
+literal arguments in the fixture.
 
 For retired environment variables or platform file-ID compatibility, run `python3 -B tools/test_platform_retirement.py` and the affected shell/file suites sequentially. Follow the [retirement checks](../../docs/testing.md#retired-environment-and-platform-file-ids); never use live receipts as fixtures.
 
@@ -411,7 +418,7 @@ For core registry/profile environment changes, run `tools/test_profile_backend.p
 
 Font workflow verification: `python3 -B tools/test_font_workflows.py` uses owned homes/checkouts and mocked registration for installed-font copying, migration, partial retention, preferences, exact Restore and failure rollback.
 
-Visual configuration changes additionally run `tools/test_config_live.py` and affected style/config/menu/theme/shell suites sequentially. Never let fixture refresh discover or activate the developer’s real consumers; use private tmux sockets and mocked non-tmux adapters.
+For changes to application glyphs or their public keys, run `tools/test_config_identity.py` to check the old spellings, new writes and native-map boundaries. Visual configuration changes additionally run `tools/test_config_live.py` and affected style/config/menu/theme/shell suites sequentially. Never let fixture refresh discover or activate the developer’s real consumers; use private tmux sockets and mocked non-tmux adapters.
 
 For application/formatting configuration changes, use the focused [configuration coverage checks](../../docs/testing.md#configuration-coverage-checks), then the affected consumer suites. Native weather edits must retain comments/unknown fields and pass native validation; tree-list tests must prove context ancestors cannot mutate goals.
 

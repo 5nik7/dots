@@ -538,6 +538,38 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
         self.assertEqual(stages.split(',')[1:],
                          [*('init-' + name for name in names), 'shared', *('local-' + name for name in names)])
 
+    def test_late_path_cleanup_keeps_first_spelling_and_order(self):
+        first_dir = self.home / 'bin [α]'
+        first_dir.mkdir()
+        first = str(first_dir) + os.sep
+        (self.home / 'relative-bin').mkdir()
+        (self.home / 'plain-file').touch()
+        entries = [first, 'missing-bin', 'relative-bin', str(first_dir), '', 'plain-file',
+                   '.' + os.sep + 'relative-bin', 'relative-bin']
+        expected = [first, 'relative-bin', '.' + os.sep + 'relative-bin']
+        link = self.home / 'linked-bin'
+        try:
+            link.symlink_to(first_dir, target_is_directory=True)
+        except OSError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) != 1314:
+                raise
+        else:
+            (self.home / 'broken-link').symlink_to(self.home/'missing-bin', target_is_directory=True)
+            entries.extend(['linked-bin', 'broken-link', 'linked-bin'])
+            expected.append('linked-bin')
+        if os.name == 'nt':
+            entries.append(str(first_dir).upper().replace('\\', '/'))
+        self.env['FIXTURE_PATH'] = os.pathsep.join(entries)
+        for platform in ('windows', 'linux', 'wsl'):
+            folder = self.repo/'profiles'/platform/'shells'
+            folder.mkdir()
+            (folder/'local.ps1').write_text('$env:PATH = $env:FIXTURE_PATH\n')
+        (self.repo/'shells/powershell/interactive.ps1').write_text('')
+        entry = literal(self.repo/'shells/powershell/profile.ps1')
+        result = self.run_interactive(f'. {entry}; [Console]::Write($env:PATH)')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(os.pathsep), expected)
+
     def test_lean_startup_and_repeat_preserve_prompt_exit_and_paths(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(

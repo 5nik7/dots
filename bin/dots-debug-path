@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # dots:summary=Explain PATH order and executable shadowing
-# dots:usage=[COMMAND] [--history] [--entry PATH] [--live|--isolated] [OPTIONS]
+# dots:usage=[COMMAND] [--history] [--entry PATH] [--live|--isolated] [OPTIONS] | --short [QUERY]
 # dots:option=--json||flag|Print versioned JSON
-# dots:argument=1|string|Executable name to locate
+# dots:argument=1|string|Executable name to locate, or a literal PATH search in short mode
+# dots:option=--short|-s|flag|Print one directory per line and highlight matching text
 # dots:option=--history||flag|Show chronological PATH changes
 # dots:option=--entry||directory|Filter a PATH entry
 # dots:option=--shell||choice:bash,zsh,powershell|Select native shell

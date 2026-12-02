@@ -45,7 +45,7 @@ def --env _dots-direnv-init [] {
 
 # The early profile may select native tools. Generate only installed selections,
 # after local configuration has established PATH, and keep session code in memory.
-def --env _dots-prepare-tools [] {
+def _dots-tool-plan [] {
     let request = ($env.dots_shell_tools? | default [])
     if ($request | is-empty) { return }
     let selected = if ($request | describe) == string { $request | split words } else { $request }
@@ -58,6 +58,44 @@ def --env _dots-prepare-tools [] {
     let result = (_dots-python -B ($env.DOTS | path join lib/dots/shell/nu_tools.py) ...$names)
     if $result.exit_code != 0 { return }
     let data = ($result.stdout | from json)
-    $env.config.hooks.pre_prompt = ($data.hooks ++ $env.config.hooks.pre_prompt)
-    $env._DOTS_NU_TOOLS = {pid: $nu.pid, loaded: ($done ++ $data.loaded)}
+    {hooks: $data.hooks, loaded: ($done ++ $data.loaded)}
+}
+
+def --env _dots-prune-path [] {
+    let windows = $nu.os-info.name == 'windows'
+    mut seen = []
+    mut kept = []
+    for entry in $env.PATH {
+        if $entry == '' { continue }
+        let spelling = if $windows { $entry | str replace --all '\' '/' | str lowercase } else { $entry }
+        let key = if $windows and $spelling =~ '^[a-z]:/+$' {
+            ($spelling | str substring 0..<2) + '/'
+        } else {
+            $spelling | str replace --regex '(?s)(.)/+\z' '$1'
+        }
+        if $key in $seen { continue }
+        # Expand only for the directory check. Keep the original relative or symlink spelling.
+        let directory = (try { ($env.PWD | path join $entry | path expand --strict | path type) == 'dir' } catch { false })
+        if $directory {
+            $seen = ($seen | append $key)
+            $kept = ($kept | append $entry)
+        }
+    }
+    if ($kept | length) != ($env.PATH | length) {
+        $env.PATH = $kept
+    }
+}
+
+# Both linked and installed personal startup call this after the last local.nu.
+def --env _dots-prepare-tools [] {
+    let plan = (_dots-tool-plan)
+    if ($plan.hooks? | is-empty) {
+        _dots-prune-path
+        return
+    }
+    # The tool hooks can change PATH on the first prompt. Their existing
+    # one-shot cleanup also removes this final hook before the second prompt.
+    let finish = "# dots optional integration\n_dots-prune-path"
+    $env.config.hooks.pre_prompt = ($plan.hooks ++ $env.config.hooks.pre_prompt ++ [$finish])
+    $env._DOTS_NU_TOOLS = {pid: $nu.pid, loaded: $plan.loaded}
 }

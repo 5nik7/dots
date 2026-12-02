@@ -31,9 +31,18 @@ def parser():
         if name=='check':s.add_argument('--only',choices=('platform','profiles','commands','startup','environment'))
         if name=='path':
             s.add_argument('command',nargs='?');s.add_argument('--history',action='store_true');s.add_argument('--entry')
+            s.add_argument('-s','--short',action='store_true',help='List PATH directories and highlight optional literal text')
             s.set_defaults(detail='files',changes='path',file=[],name=[],show_values=[],view='tree',min_ms=0)
         if name=='record':s.add_argument('operation',choices=('start','stop','status'),nargs='?',default='status')
-        if name=='command':s.add_argument('words',nargs=argparse.REMAINDER)
+        if name=='command':
+            lookup=s.add_mutually_exclusive_group()
+            for short,mode,help_text in (
+                ('-a','all','Show matching aliases and functions, then every PATH directory with matching executable names'),
+                ('-s','source','Print the selected alias declaration, function definition or executable source'),
+                ('-e','edit','Open the selected source file in your editor'),
+            ):
+                lookup.add_argument(short,'--'+mode,dest='lookup',action='store_const',const=mode,help=help_text)
+            s.add_argument('words',nargs=argparse.REMAINDER)
         if name in ('startup','path','cache','record'):
             s.add_argument('--shell',choices=('bash','zsh','powershell','fish') if name=='cache' else ('bash','zsh','powershell'))
         if name in ('startup','path'):
@@ -52,8 +61,22 @@ def parser():
 
 
 def main(argv=None):
+    argv=list(sys.argv[1:] if argv is None else argv)
     p=parser();args=p.parse_args(argv)
     root=Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2]).resolve()
+    if args.action=='path' and args.short:
+        options=argv[1:argv.index('--')] if '--' in argv else argv[1:]
+        if any(word.startswith('-') and word not in ('-s','--short','-') for word in options):
+            p.error('--short accepts optional search text alone (use -- before text starting with a dash)')
+        from debug.compact import short_path
+        return short_path(args.command)
+    if args.action=='command' and args.lookup:
+        words=args.words[1:] if args.words[:1]==['--'] else args.words
+        from debug.compact import command_basename, shell_command
+        if (args.json or len(words)!=1 or not words[0] or
+                (not command_basename(words[0]) and os.environ.get('DOTS_DEBUG_ALIAS_NAME') != words[0])):
+            p.error('--'+args.lookup+' requires one command name and does not accept --json')
+        return shell_command(root,args.lookup,words[0])
     if args.action=='demo':
         from debug.demo import run as run_demo
         return run_demo(args,p,root)

@@ -1,4 +1,4 @@
-# Capture only when dots keys is invoked; ordinary dispatch stays native.
+# Capture caller state for key inspection and explicit debug command modes.
 _dots_keys_snapshot() {
   local _dots_keys_map
   if [[ -n ${ZSH_VERSION:-} ]]; then
@@ -32,6 +32,25 @@ if ! typeset -f dots >/dev/null || [[ ${_DOTS_KEYS_WRAPPER:-0} == 1 ]]; then
         *) _dots_keys_route=$_dots_keys_arg; break ;;
       esac
     done
+    if [[ $_dots_keys_route == debug && ( ${2-} == command || ${1-} == --* ) ]]; then
+      # Read the inspector literally even if the user has aliased a word in
+      # its implementation. The inspection itself sees the caller's options.
+      local _dots_alias_mode='' _dots_debug_load_status=0
+      if [[ -n ${ZSH_VERSION:-} ]]; then
+        if [[ -o aliases ]]; then _dots_alias_mode=zsh; builtin unsetopt aliases; fi
+      elif builtin shopt -q expand_aliases; then
+        _dots_alias_mode=bash
+        builtin shopt -u expand_aliases
+      fi
+      builtin source "$DOTS/lib/dots/shell/debug-command.bash" || _dots_debug_load_status=$?
+      case $_dots_alias_mode in
+        zsh) builtin setopt aliases ;;
+        bash) builtin shopt -s expand_aliases ;;
+      esac
+      (( _dots_debug_load_status == 0 )) || return "$_dots_debug_load_status"
+      _dots_debug_command "$@"
+      return $?
+    fi
     local _dots_keys_value='' _dots_keys_seen=0
     for _dots_keys_arg in "$@"; do
       if [[ $_dots_keys_seen == 0 ]]; then

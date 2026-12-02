@@ -10,6 +10,10 @@ def main(arguments=None):
         args.pop(0)
     if not args:
         return 0
+    if args[0] == 'www':
+        from www_completion import checkout, complete as www_complete
+        www_complete(checkout(), args[1:], display_types=typed)
+        return 0
     for kind, value, description in complete(args[0], args[1:]):
         row = [kind, value, description]
         if typed:

@@ -4,8 +4,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
-from urllib.parse import quote, urlencode, urlsplit, urlunsplit
-import webbrowser
+from urllib.parse import quote, urlsplit
 
 from utility_runtime import ToolExit, capture, execute, require, words
 from utility_options import publish_text
@@ -18,43 +17,6 @@ def http_get(arguments):
         except ToolExit: continue
         return execute([program, *prefix, *arguments])
     raise ToolExit(1, 'requires a native curl, wget, HTTPie or fetch executable')
-
-
-def remote_url(remote):
-    remote = remote.strip().removesuffix('.git').rstrip('/')
-    match = re.fullmatch(r'[^/@:]+@([^/:]+):(.+)', remote)
-    if match: return 'https://' + match[1] + '/' + match[2]
-    parsed = urlsplit(remote)
-    if parsed.scheme in ('http', 'https', 'ssh', 'git') and parsed.hostname:
-        host = '[' + parsed.hostname + ']' if ':' in parsed.hostname else parsed.hostname
-        # HTTP(S) remotes name their browser port. SSH/Git ports belong to
-        # their transport and must not be reused for the HTTPS destination.
-        if parsed.scheme in ('http', 'https') and parsed.port is not None:
-            host += ':' + str(parsed.port)
-        return urlunsplit(('https', host, parsed.path, '', ''))
-    raise ValueError('Git remote has no supported web address')
-
-
-def browser_url(arguments):
-    arguments = list(arguments)
-    if arguments and arguments[0] in (':', '-q', '--query', '-s', '--search', '-g', '--google'):
-        return 'https://www.google.com/search?' + urlencode({'q': ' '.join(arguments[1:])}) if len(arguments) > 1 else 'https://google.com'
-    if arguments:
-        value = ' '.join(arguments)
-    else:
-        value = ''
-        try:
-            if capture('git', ['rev-parse', '--is-inside-work-tree']).strip() == b'true':
-                value = remote_url(capture('git', ['remote', 'get-url', 'origin']).decode('utf-8'))
-        except (ToolExit, ValueError):
-            pass
-        value = value or os.environ.get('WWW') or 'https://google.com'
-    if value.lower().startswith('http://'): raise ValueError('www requires HTTPS')
-    if '://' not in value: value = 'https://' + value
-    parsed = urlsplit(value)
-    if parsed.scheme.lower() != 'https' or not parsed.hostname or any(ord(char) < 32 for char in value):
-        raise ValueError('expected an HTTPS web address')
-    return value
 
 
 class Cheat:
@@ -212,8 +174,4 @@ def cheat(arguments):
 
 def main(name, arguments):
     if name == 'httpGet': return http_get(arguments)
-    if name == 'www':
-        if not webbrowser.open(browser_url(arguments)):
-            raise ToolExit(1, 'the native browser could not be opened')
-        return 0
     return cheat(arguments)

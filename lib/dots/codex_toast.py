@@ -1,5 +1,6 @@
 """Data-only schema shared by the Codex worker and toast Config bindings."""
 import re
+from config_keys import identity_reference
 
 FIELDS = dict(fg='toast_foreground', bg='toast_background',
               position='toast_gravity', short='toast_short', bg_opacity='toast_background_opacity')
@@ -17,8 +18,8 @@ def validate(field, value):
     elif field == 'bg_opacity':
         if type(value) is not int or not 0<=value<=100: raise ValueError('toast bg_opacity requires an integer 0..100 percent')
     elif not isinstance(value, str) or len(value)>128 or not re.fullmatch(
-            r'#[0-9a-fA-F]{6}|(?!default$|reset$)[a-z_]+|palette\.[A-Za-z0-9_-]+|colors\.(?!apps\.)[a-z][a-z0-9_.]*\.(?:fg|bg)', value):
-        raise ValueError('toast color requires a palette role, palette.NAME, global colors.ROLE.fg/bg or #RRGGBB')
+            r'#[0-9a-fA-F]{6}|(?!default$|reset$)[a-z_]+|palette\.[A-Za-z0-9_-]+|colors\.(?!apps\.)[a-z][a-z0-9_.]*\.(?:fg|bg)', identity_reference(value, public=False)):
+        raise ValueError('toast color requires a palette role, palette.NAME, a shared .fg/.bg configuration reference or #RRGGBB')
 
 
 def values(options):
@@ -35,7 +36,7 @@ def constraints(key):
     elif field=='position': result.update(type='string', choices=['top','middle','bottom'])
     elif field=='bg_opacity': result.update(type='integer', examples=[0,25,50,75,100], syntax='Integer 0..100 percent; 0 is transparent, 100 is opaque')
     else: result.update(type='color', examples=['warning','dark_background','#89b4fa'],
-                        syntax='Published palette role, palette.NAME, global colors.ROLE.fg/bg or #RRGGBB')
+                        syntax='Published palette role, palette.NAME, shared .fg/.bg configuration reference or #RRGGBB')
     return result
 
 
@@ -46,6 +47,7 @@ def background(rgb, opacity):
 
 
 def color(value, palette, root, fallback):
+    value = identity_reference(value, public=False)
     if re.fullmatch('#[0-9a-fA-F]{6}', value): return value
     if value.startswith(('colors.', 'palette.')):
         try:

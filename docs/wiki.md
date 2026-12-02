@@ -4,11 +4,22 @@ Dots keeps canonical documentation in its main repository and exports a navigabl
 
 ## Reading and navigation
 
-`dots wiki` shows grouped navigation, checkout/branch and freshness. `list --section NAME` filters pages. `show PAGE` reads a generated page; `show PAGE --source` reads its canonical source. Terminal text uses the shared [Markdown viewer preference](configuration.md#markdown-viewer); redirected text and `--raw` remain exact bytes. `search QUERY` performs literal, case-insensitive content search with page/line references; `--titles` restricts it to page titles. `browse` reads current source guides offline and offers pages, their heading sections, and a Whole page choice. `browse --query QUERY` selects ranked source topics. It uses the same FZF menu rows, colors, popup sizing and cyclic Up/Down navigation as other Dots menus (or a numbered terminal picker without FZF), then opens the chosen content in the shared scrollable reader: arrows/Page Up/Down or mouse, `/` to search and `q` or Escape to return. Without less it uses a read-only FZF line browser (Enter/Escape returns). When launched from `dots menu` in tmux, the selector closes first, then a fitted reader opens on the same client. Closing the reader restores the previous page, section or search-results menu with its query and selection; Escape goes back one selector level and Ctrl-C exits browsing. Short documents use compact popups; long pages reach the 90% height cap and remain scrollable. Direct terminal `show` renders without adding a pager; `--raw` and redirected output retain their exact bytes.
+`dots wiki` shows grouped navigation, checkout/branch and freshness. `list --section NAME` filters pages. `show PAGE` reads the whole exported page. Add a heading to print that section, including its subsections, up to the next heading of the same or higher level. Add `--source` to read the current canonical document. The generated command reference is available from the export.
+
+```sh
+dots wiki show Neovim 'Inspect and set up safely'
+dots wiki show --source Neovim '#inspect-and-set-up-safely'
+```
+
+After the page ID and a space, press Tab to complete a heading from the selected document. Zsh fzf-tab inserts the full heading as one argument. Heading text matches case-insensitively. Repeated titles and titles starting with `-` or `#` complete to their individual `#anchor` values. Typing an ambiguous title lists its matching anchors on stderr. Quote anchors when entering them by hand. Direct terminal output uses the shared Markdown viewer. Redirection and `--raw` write the original page or section bytes. The final section ends before the generated Wiki footer. [Markdown viewer preference](configuration.md#markdown-viewer)
+
+`search QUERY` performs literal, case-insensitive content search with page/line references. `--titles` restricts it to page titles. `browse` reads current source guides offline. After choosing a page, **Whole page** comes first, followed by the headings in document order and **Back**. Section labels start below the page title. For example, the first heading in **Neovim (nvim)** is **Inspect and set up safely**.
+
+`browse --query QUERY` selects ranked source topics. It uses the shared FZF menus with cyclic Up/Down navigation or a numbered terminal picker when FZF is unavailable. In the scrollable reader, use the arrows, Page Up/Down or mouse to move, `/` to search and `q` or Escape to return. Without less it uses a read-only FZF line browser (Enter/Escape returns). When launched from `dots menu` in tmux, the selector closes first, then a fitted reader opens on the same client. Closing the reader restores the previous page, section or search-results menu with its query and selection. Escape goes back one selector level and Ctrl-C exits browsing. Short documents use compact popups. Long pages reach the 90% height cap and remain scrollable.
 
 `open [PAGE]` opens the GitHub page (Home by default); `--print-url` prints its URL without opening anything. `path [PAGE]` prints the exact local checkout/page path; `--source` selects its canonical source. `edit PAGE` opens the source through VISUAL, EDITOR or an installed editor, without shell evaluation. The generated command reference has multiple metadata sources and cannot be edited as one document.
 
-Overview, list, search, check, build and init support `--json`. No-match searches exit 1. Invalid or unavailable pages return a diagnostic; use `list` to discover exact, case-sensitive IDs. Help and completion read static metadata and page definitions without executing extensions.
+Overview, list, search, check, build and init support `--json`. No-match searches and unknown or ambiguous headings exit 1. Use `list` to discover exact, case-sensitive page IDs. Page completion reads the manifest. Heading completion reads the selected page.
 
 ## Wiki search and topic browsing
 
@@ -37,7 +48,7 @@ Every Wiki report uses shared color/icon policy and CLI spacing, with semantic s
 | `apps.wiki.search_snippets` | `true` | Show matching text in literal/topic reports and topic picker descriptions. |
 | `apps.wiki.search_urls` | `true` | Show GitHub heading URLs in topic reports. |
 | `apps.wiki.menu_descriptions` | `true` | Show page categories and topic snippets in selectors. |
-| `apps.wiki.section_breadcrumbs` | `true` | Show heading ancestry in section selectors; false shows the individual heading. |
+| `apps.wiki.section_breadcrumbs` | `true` | Show parent section headings below the page title. Set to `false` to show only the individual heading. |
 | `apps.wiki.reader` | `auto` | `auto` follows `apps.cli.markdown_viewer`; `plain` keeps the legacy sanitized Markdown override without an external renderer. |
 | `formatting.apps.wiki.row_gap` | `1` | Integer `0..4` blank lines between report records. |
 

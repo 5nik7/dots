@@ -1,7 +1,7 @@
 # Debugging Dots
 
-`dots debug` lists diagnostics and examples in a nested tree. Human reports use depth markers, resource icons, semantic colors and wrapped paths, with ASCII/plain fallbacks. Inspection never sources a cache,
-executes a discovered command, repairs configuration, or activates a profile.
+`dots debug` lists diagnostics and examples in a nested tree. Detailed reports use depth markers, resource icons, semantic colors and wrapped paths, with ASCII/plain fallbacks. Inspection never sources a cache,
+executes the command being inspected, repairs configuration, or activates a profile.
 
 ```sh
 dots debug check
@@ -26,6 +26,79 @@ reported as needing verification/preparation. A valid report covers recorded
 input metadata; the native loader additionally checks its own shell version and
 runtime guards. `check` treats malformed caches as failures and reports ordinary
 staleness as a need for normal startup preparation.
+
+## Short PATH listings and command sources
+
+```sh
+dots debug path -s
+pth bin
+whch python3
+whch -s ll
+whch --source my_function
+whch --edit my_function
+```
+
+`dots debug path -s [TEXT]` (also `--short`) prints one directory per line in
+PATH order, including repeated entries. It displays the home directory as `~`
+and the Termux installation prefix as `/usr`. Existing directories use theme
+blue and missing directories use theme red. A search keeps every row and
+highlights every literal, case-sensitive match in bold bright green. Use
+`pth -- -bin` to highlight text beginning with a dash. Ordinary pipes get
+plain path lines.
+
+| Shortcut | Full command | Result |
+|---|---|---|
+| `whch NAME` | `dots debug command --all NAME` (`-a`) | Show the active shell alias or function above the full PATH. Append the requested name to each directory containing a matching executable. |
+| `whch -s NAME` | `dots debug command --source NAME` | Show the selected alias declaration, function definition, or complete text of the first executable. The terminal viewer uses `bat` or `batcat` when available. Plain output uses `cat` or native streaming. |
+| `whch -e NAME` | `dots debug command --edit NAME` | Open the selected source file using `VISUAL`, then `EDITOR`, then an available platform editor. A known definition line is passed to editors that support it. |
+
+For example, this is the output of `whch bat` when `bat` exists in the second and fourth directories.
+
+```text
+~/dots/bin
+~/.local/bin/bat
+~/go/bin
+/usr/bin/bat
+```
+
+Directories without a matching executable appear dim blue if they exist and dim red if they are missing. Directories containing a match appear in normal blue. The selected basename is bold bright green. Later matching basenames use the theme foreground. If nothing matches, the full PATH still goes to stdout and a warning goes to stderr.
+
+For example, if you define `alias ll='ls -la'` in Bash or Zsh, `whch ll` shows
+`ll (shell alias)` first. The PATH rows still search for executables named
+`ll`. Use `whch -s ll` to see the declaration, including its arguments.
+Inspection never runs the expansion. In Zsh, quote a global alias name
+(for example, `whch -s 'G'`) to pass its literal name to the inspector.
+
+`whch -e NAME` opens an alias's defining file when the shell identifies it.
+Nushell can identify file-backed aliases. Bash, Zsh and PowerShell retain the
+binding without its declaration location, so editing gives a warning. Tab
+completion offers names from the current session.
+
+The interactive shell supplies its own alias and function information. A standalone POSIX
+executable sees the inherited PATH. A function defined at the prompt appears
+as a session function. Its definition can be displayed if the shell retains the
+text. Xonsh can show definitions loaded from files and reports unavailable
+source for prompt definitions it cannot recover. In compiled Bash/Zsh startup,
+the inspector maps known definitions back to their authored files.
+
+Fish can run top-level code when asked about an autoloadable function. The
+inspector identifies a possible autoload file without sourcing it, labels it as
+a candidate, and can display a single self-contained declaration. Editing
+requires a confirmed defining file. This also protects a session override that
+shares its name with an autoload file. Fish's `alias` command creates a wrapper
+function. Dots recognizes the live wrapper and shows its alias declaration.
+An alias saved with `alias --save` follows the same rules as other autoload files.
+In Xonsh, `whch -s` shows the assignment for a token-list or command-string
+alias. A Python callable used as an alias uses function source inspection.
+
+Listing requires no viewer or editor. Viewing a file requires readable text.
+Editing requires a writable regular text file. A binary, an unresolved source,
+or a session function without a file produces a warning when the requested
+operation needs that file. An unsuccessful lookup returns 1 and an invalid
+invocation returns 2. The short listing and explicit command modes are human
+views. Use the existing detailed reports for JSON, PATH history, or startup
+trace options. Use `dots debug command -- ROUTE [ARG ...]` to explain Dots
+route dispatch. See [shell shortcuts](shell-init.md#path-and-command-shortcuts).
 
 ## Mock output gallery
 
@@ -141,7 +214,7 @@ clock adjustments do not produce an elapsed measurement.
 
 ## Output and self-tests
 
-Diagnostic reports support `--json`; recording start/stop instead emit exact native shell code for explicit evaluation. Records carry `version: 1`; startup reports
+Detailed diagnostic reports support `--json`. Recording start/stop emit exact native shell code for explicit evaluation. Records carry `version: 1`; startup reports
 include mode, shell, individual runs, events, coverage and summary measurements.
 Event records include name, kind, offset, optional duration, nesting, status and
 process identity. Source offsets identify observer versus shell timestamps.

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# dots:summary=Open an HTTPS address, search Google or browse bookmarks
+# dots:usage=[URL | TEXT... | --open URL | --search [TEXT...] | bookmarks [OPTIONS]]
+# dots:option=--open|-o|string|Open a secure URL or dotted hostname
+# dots:option=--search|-s|string|Search Google for literal text
+# dots:option=--query|-q|string|Search Google (also accepts the : shortcut)
+# dots:option=--google|-g|string|Search Google
+# dots:option=--help|-h|flag|Show usage without opening a browser
+# dots:argument=*|string|URL, search text, or bookmarks
+# dots:example=dots www
+# dots:example=dots www example.com
+# dots:example=dots www --search "random string"
+# dots:example=dots www bookmarks
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/www_cli.py" "$@"

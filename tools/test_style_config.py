@@ -31,6 +31,45 @@ class StyleConfig(unittest.TestCase):
         current.cache_clear()
         self.addCleanup(current.cache_clear)
 
+    def test_bookmark_site_glyphs_and_profile_override(self):
+        from config_completion import key_candidates
+        from style_catalog import supported
+        from www_icons import bookmark_icon
+
+        samples = (
+            ('https://gitlab.com/project/GitHub-notes', 'github', '󰊤'),
+            ('https://sub.gitlab.com', 'gitlab', ''),
+            ('https://bitbucket.org/org/repo', 'bitbucket', ''),
+            ('https://M.YouTube.Com.:443/watch', 'youtube', ''),
+            ('https://youtu.be/video', 'youtube', ''),
+            ('https://de.wikipedia.org/wiki/Seite', 'wikipedia', ''),
+            ('https://meta.stackoverflow.com/questions', 'stackoverflow', ''),
+            ('https://old.reddit.com/r/news', 'reddit', ''),
+            ('https://redd.it/post', 'reddit', ''),
+            ('https://wiki.termux.com/wiki/Main_Page', 'termux', ''),
+            ('https://termux.dev', 'termux', ''),
+            ('https://notyoutube.com/?url=gitlab.com', 'bookmark', '󰖟'),
+            ('https://wikipedia.org.example/sample', 'bookmark', '󰖟'),
+        )
+        with patch.dict(os.environ, self.env, clear=True):
+            styles = current()
+            candidates = dict(key_candidates(self.root, 'icons.www.'))
+            for url, name, glyph in samples:
+                role = 'www.' + name
+                with self.subTest(url=url):
+                    self.assertTrue(supported('icons', role))
+                    self.assertIn('icons.' + role, candidates)
+                    self.assertEqual(styles.resolve('icons', role)['value'], glyph)
+                    self.assertEqual(bookmark_icon(url, styles=styles), (role, glyph))
+                    self.assertEqual(bookmark_icon(url, styles=None), (role, glyph))
+            self.run_config('set', 'icons.www.github', 'GH', '--defaults', '--no-refresh')
+            self.run_config('set', 'icons.www.github', '', '--no-refresh', native=True)
+            current.cache_clear()
+            self.assertEqual(bookmark_icon(samples[0][0]), ('www.github', ''))
+            self.run_config('unset', 'icons.www.github', '--no-refresh')
+            current.cache_clear()
+            self.assertEqual(bookmark_icon(samples[0][0]), ('www.github', 'GH'))
+
     def test_cli_inheritance_defaults_preview_and_undo(self):
         self.assertEqual(self.run_config('get','icons.git.branch').stdout,'\n')
         path=self.path.parent/'config.json'

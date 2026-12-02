@@ -105,8 +105,7 @@ class StatusIcons(unittest.TestCase):
                 projected = '_DOTS_PROFILE_SETTINGS_CHECKOUT="$DOTS"\n_DOTS_PROFILE_SETTING_ROWS=(' + ' '.join(map(shlex.quote, rows)) + ')\n'
                 output = io.StringIO()
                 view = GitView(Presentation(output, terminal=True), mode)
-                with patch.object(view, 'header'), patch.object(view, 'box'):
-                    view.status(dict(path=str(self.home), files=files))
+                view.file_list(str(self.home), files)
                 python_output = output.getvalue()
             result = subprocess.run([shutil.which('bash'), '--noprofile', '--norc', '-c', projected + shell.replace('GIT_VIEW=default', 'GIT_VIEW=' + mode)], env=env,
                                     text=True, capture_output=True, timeout=20)
@@ -129,16 +128,20 @@ class StatusIcons(unittest.TestCase):
     def test_tree_guides_and_wrapped_operation_rows_use_foregrounds_only(self):
         theme = Path(self.env['XDG_STATE_HOME']) / 'dots/current/theme'
         theme.mkdir(parents=True, exist_ok=True)
-        theme.joinpath('palette.json').write_text(json.dumps({'colors': {'dark_foreground': '#345678'}}))
+        theme.joinpath('palette.json').write_text(json.dumps({'colors': {
+            'lighter_background': '#123456', 'dark_foreground': '#345678'}}))
+        guide = '\x1b[38;2;18;52;86m'
         staged = '1;38;5;173;48;2;31;32;33'
         modified = '4;38;2;10;20;30;48;5;94'
+        untracked = '3;38;5;214;48;5;27'
         deleted = '3;91;48;5;90'
-        theme.joinpath('git-styles.tsv').write_text(f'dots-git-styles\t1\nstaged\t{staged}\nmodified\t{modified}\ndeleted\t{deleted}\n')
+        theme.joinpath('git-styles.tsv').write_text(
+            f'dots-git-styles\t1\nstaged\t{staged}\nmodified\t{modified}\nuntracked\t{untracked}\ndeleted\t{deleted}\n')
         theme.joinpath('file-styles.tsv').write_text('dots-file-styles\t1\nsuffix\t.py\t38;5;121\tfold\n')
         env = dict(self.env, DOTS_ICONS='never', DOTS_COLOR='always', TERM='xterm-256color', COLUMNS='40')
-        names = ['a' * 68 + '.py', 'b.py', 'gone.py']
-        for name in names[:2]: (self.home / name).touch()
-        codes = ['M ', 'M ', 'D ']
+        names = ['a' * 68 + '.py', 'b.py', 'new.py', 'gone.py']
+        for name in names[:-1]: (self.home / name).touch()
+        codes = ['M ', 'M ', '??', 'D ']
         box = None
         for mode, changed, expected in [('default', False, '38;5;173'), ('short', True, '38;2;10;20;30')]:
             rows = [dict(path=name, xy=xy, changed=changed) for name, xy in zip(names, codes)]
@@ -153,23 +156,26 @@ class StatusIcons(unittest.TestCase):
             shell = '\n'.join(['DOTS_LIB_DIR="$DOTS/lib/dots"', 'source "$DOTS_LIB_DIR/git/ui.bash"',
                                'source "$DOTS_LIB_DIR/git/views.bash"', 'FULL_PATHS=0 GIT_VIEW=' + mode,
                                'codes=(' + shlex.join(codes) + ')', 'paths=(' + shlex.join(names) + ')',
-                               "oldpaths=('' '' '')", 'view_status_files "$HOME" ' + str(int(changed))])
+                               "oldpaths=('' '' '' '')", 'view_fields_box Plan Preview',
+                               'view_status_files "$HOME" ' + str(int(changed))])
             bash = subprocess.run([shutil.which('bash'), '--noprofile', '--norc', '-c', shell],
                                   env=env, text=True, capture_output=True, timeout=20)
             self.assertEqual(bash.returncode, 0, bash.stderr)
+            for edge in ('┌', '│', '└'):
+                self.assertIn(guide + edge, bash.stdout)
             for output in (python, bash.stdout):
                 self.assertIn('\x1b[' + expected + 'm├ ', output)
                 self.assertIn('\x1b[' + expected + 'm│', output)
+                self.assertIn('\x1b[38;5;214m' + ('├ ' if mode == 'short' else '└ '), output)
                 self.assertIn('\x1b[91m└ ', output)
                 self.assertIn('\x1b[38;5;121m', output)
                 self.assertTrue(all(len(line) <= 40 for line in ANSI.sub('', output).splitlines()))
-        guide = '\x1b[38;2;52;86;120m'
         self.assertIn(guide + '│┌', box)
         self.assertIn(guide + '│└', box)
         self.assertIn(guide + '││ ', box)
         self.assertIn(guide + '│\x1b[0m', box)
         self.assertIn(guide + '│ \x1b[0m' + '\x1b[38;5;173m├ ', box)
-        self.assertNotIn(guide + 'Host', box)
+        self.assertNotIn(guide + 'Status', box)
 
     def test_batch_preview_and_save_apply_without_publishing(self):
         import config_refresh

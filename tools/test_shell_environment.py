@@ -55,6 +55,29 @@ class ShellEnvironment(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
+    @unittest.skipIf(os.name == 'nt', 'Termux executable permissions')
+    def test_termux_dotnet_path_contribution_requires_a_launcher(self):
+        directory = self.home/'.dotnet/tools'
+        store = directory/'.store'
+        store.mkdir(parents=True)
+        launcher = store/'tool'
+        launcher.touch(mode=0o755)
+        prefix = str(self.root/'prefix/usr')
+        env = dict(self.env, TERMUX_VERSION='fixture', PREFIX=prefix, TERMUX__PREFIX=prefix,
+                   PATH=str(directory) + os.pathsep + self.env['PATH'])
+
+        def contributes(environment):
+            row = json.loads(self.env_command('env', 'PATH', '--json', native=True, env=environment))['values']['PATH']
+            self.assertEqual(row['value'], environment['PATH'])
+            return any(item['path'] == str(directory) for item in row['contributions'])
+
+        self.assertFalse(contributes(env))
+        self.assertTrue(contributes(dict(env, PREFIX='', TERMUX__PREFIX='', TERMUX_VERSION='')))
+        (directory/'tool').symlink_to(launcher)
+        self.assertTrue(contributes(env))
+        launcher.chmod(0o644)
+        self.assertFalse(contributes(env))
+
     def test_less_mouse_preserves_inherited_flags_on_initialization_and_reload(self):
         scripts = {
             shell: (f'source "$DOTS/lib/dots/shell/init.{shell}"; printf "%s\\n" "$LESS"; ' * 2)

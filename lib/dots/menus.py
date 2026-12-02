@@ -141,10 +141,10 @@ def styled_labels(menu, ui, compact=False):
     return labels
 
 
-def listing(menu, entries, ui):
+def listing(menu, entries, ui, *, shortcuts=True):
     ui.heading(menu.title)
     for entry in entries:
-        spans=entry_spans(menu,entry,ui,shortcut=True)
+        spans=entry_spans(menu,entry,ui,shortcut=shortcuts)
         ui.detail_spans('',spans,label_width=0,label_gap=0,indent=ui.formatting.get('indent',0)+ui.formatting.get('padding',1))
         for _ in range(ui.formatting.get('row_gap',0)):ui.emit()
     if not entries:ui.emit('  No matching choices.')
@@ -152,7 +152,7 @@ def listing(menu, entries, ui):
 
 def choose(menu, *, mode='auto', query='', context=None, ui=None, preview=None,
            compact=False, navigation=None, prompt=None, header=None, preserve_row_styles=False,
-           focus_index=None):
+           focus_index=None, list_shortcuts=True):
     """Return one Entry or None after listing; selection never invokes an action."""
     if mode not in ('auto', 'browse', 'print', 'json'):
         raise ValueError('invalid menu output mode')
@@ -163,12 +163,12 @@ def choose(menu, *, mode='auto', query='', context=None, ui=None, preview=None,
     ui = ui or Presentation()
     interactive = mode == 'browse' or (mode == 'auto' and terminal() and os.environ.get('TERM') != 'dumb')
     if not interactive:
-        listing(menu, menu.filtered(query), ui)
+        listing(menu, menu.filtered(query), ui, shortcuts=list_shortcuts)
         return None
     if context is None and not terminal():
         raise ValueError('menu browsing requires a terminal or explicit tmux context')
     if not menu.entries:
-        listing(menu, (), ui)
+        listing(menu, (), ui, shortcuts=list_shortcuts)
         return None
     reason = ''
     if not shutil.which('fzf'):
@@ -183,7 +183,7 @@ def choose(menu, *, mode='auto', query='', context=None, ui=None, preview=None,
                 reason = 'FZF popup support unavailable'
     if reason:
         print('dots menu: ' + reason + '; listing choices without selecting.', file=sys.stderr)
-        listing(menu, menu.filtered(query), ui)
+        listing(menu, menu.filtered(query), ui, shortcuts=list_shortcuts)
         return None
     from files.picker import fzf_colors
     if context is not None:

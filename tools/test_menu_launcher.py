@@ -54,7 +54,7 @@ class LauncherContracts(MenuFixture):
                 self.assertEqual((code, err), (0, '')); self.assertIn('keys', out)
             doc = json.loads(self.invoke('--json')[1])
             self.assertEqual((doc['schema'], doc['menu'], doc['title']), (1, 'dots', 'Dots menu'))
-            self.assertEqual([r['id'] for r in doc['items']], 'projects wttr todo bak config clipboard cleanup fonts keys tmux files git theme anodize blastoff pkgs debug profile wiki env'.split())
+            self.assertEqual([r['id'] for r in doc['items']], 'projects wttr todo bak bookmarks www config clipboard cleanup fonts keys tmux files git theme anodize blastoff pkgs debug profile wiki env'.split())
             for item in doc['items']:
                 self.assertEqual(set(item), {'id','label','description','available','reason'})
             self.assertEqual([r['id'] for r in json.loads(self.invoke('--json','--query','anodize')[1])['items']], ['anodize'])
@@ -161,6 +161,130 @@ class LauncherContracts(MenuFixture):
         with patch('menu_input.prompt',return_value=None), patch('menu_cli.run_action') as run:
             self.assertFalse(menu_cli.invoke(self.root,action,None));run.assert_not_called()
 
+    def test_www_family_and_shortcut_use_public_routes_on_both_frontends(self):
+        from menus import dots_argv
+        groups = {a.id: a for a in menu_cli.actions()}
+        self.assertEqual(groups['www'].submenu, 'www')
+        family = {a.id: a for a in menu_cli.actions('www')}
+        self.assertEqual(list(family), ['current', 'open', 'search', 'bookmarks', 'add-bookmark', 'edit-bookmark', 'help'])
+        self.assertIs(family['bookmarks'], groups['bookmarks'])
+        self.assertFalse({'add-bookmark', 'edit-bookmark'}.intersection(groups))
+        self.assertEqual(family['help'].route, ('help', 'www'))
+        query = '--literal "two words" $(touch sentinel) & 雪'
+        url = 'https://example.org/doc?path=a%20b&x=1'
+        cases = (
+            (family['current'], '', '', ['www'], 'terminal'),
+            (family['open'], 'Open HTTPS URL', url, ['www', '--open', '--', url], 'terminal'),
+            (family['search'], 'Search Google', query, ['www', '--search', '--', query], 'terminal'),
+            (family['bookmarks'], '', '', ['www', 'bookmarks', '--pick'], 'popup'),
+            (groups['bookmarks'], '', '', ['www', 'bookmarks', '--pick'], 'popup'),
+            (family['edit-bookmark'], '', '', ['www', 'bookmarks', 'edit'], 'popup'),
+        )
+        for windows in (False, True):
+            context = None if windows else object()
+            def frontend(arguments, *, root):
+                return dots_argv(arguments, root=root, windows=windows)
+            for action, title, response, words, kind in cases:
+                with self.subTest(windows=windows, action=action.id), \
+                        patch('menu_cli.dots_argv', side_effect=frontend), \
+                        patch('menu_input.prompt', return_value=response) as prompt, \
+                        patch('menu_cli.run_action', return_value=0) as run:
+                    self.assertTrue(menu_cli.entry(self.root, action, windows=windows).available)
+                    self.assertFalse(menu_cli.invoke(self.root, action, context))
+                    run.assert_called_once()
+                    self.assertEqual(run.call_args.args, (frontend(words, root=self.root),))
+                    self.assertEqual(run.call_args.kwargs['kind'], kind)
+                    self.assertIs(run.call_args.kwargs['context'], context)
+                    if title:
+                        prompt.assert_called_once_with('', title, context, back=True)
+                    else:
+                        prompt.assert_not_called()
+
+    def test_add_bookmark_prompts_and_routes_on_both_frontends(self):
+        from menus import dots_argv
+        action = next(action for action in menu_cli.actions('www') if action.id == 'add-bookmark')
+        self.assertEqual(action.label, 'add bookmark')
+        bare = 'example.org/path?x=1&y=2'
+        for windows in (False, True):
+            context = None if windows else object()
+            def frontend(arguments, *, root):
+                return dots_argv(arguments, root=root, windows=windows)
+            for name, icon in (('--help', '-'), ("  雪's $(touch sentinel)  ", '★'), ('', ''), (' \t ', ' ')):
+                with self.subTest(windows=windows, name=name, icon=icon), \
+                        patch('menu_cli.dots_argv', side_effect=frontend), \
+                        patch('menu_input.prompt', side_effect=[bare, name, icon]) as prompt, \
+                        patch('menu_cli.run_action', return_value=0) as run:
+                    self.assertFalse(menu_cli.invoke(self.root, action, context))
+                    self.assertEqual([call.args for call in prompt.call_args_list],
+                                     [('', title, context) for title in
+                                      ('Bookmark URL (HTTPS)', 'Bookmark name (optional)', 'Bookmark icon (blank for automatic)')])
+                    self.assertTrue(all(call.kwargs.get('back') for call in prompt.call_args_list))
+                    expected = ['www', 'bookmarks', '--add', 'https://' + bare]
+                    if name.strip():
+                        expected.append('--name=' + name)
+                    if icon.strip():
+                        expected.append('--icon=' + icon)
+                    run.assert_called_once()
+                    self.assertEqual(run.call_args.args, (frontend(expected, root=self.root),))
+                    self.assertEqual(run.call_args.kwargs['kind'], 'output')
+                    self.assertIs(run.call_args.kwargs['context'], context)
+
+    def test_edit_bookmark_validation_reader_and_launcher_start_failure(self):
+        context = object()
+        for action, code, messages in ((menu_cli.EDIT_BOOKMARK, 2, 0),
+                                        (menu_cli.EDIT_BOOKMARK, 127, 1),
+                                        (menu_cli.BOOKMARK_PICKER, 2, 1)):
+            with self.subTest(action=action.id, code=code), \
+                    patch('menu_cli.run_action', return_value=code), patch('menu_cli.show_message') as show:
+                self.assertFalse(menu_cli.invoke(self.root, action, context))
+                self.assertEqual(show.call_count, messages)
+                if messages:
+                    self.assertIs(show.call_args.kwargs['context'], context)
+                    self.assertEqual(show.call_args.kwargs['code'], code)
+
+    def test_add_bookmark_invalid_url_or_cancel_never_saves(self):
+        cases = (
+            (['http://example.org'], True), ([''], True), (['  '], True),
+            (['two words'], True), ([SelectionEvent('back')], False), ([None], False),
+            (['example.org', SelectionEnded(130)], False),
+            (['example.org', EOFError()], False), (['example.org', None], False),
+            (['example.org', 'Example', SelectionEvent('back')], False),
+            (['example.org', '', None], False), (['example.org', 'Example', KeyboardInterrupt()], False),
+        )
+        for answers, invalid in cases:
+            with self.subTest(answers=answers), \
+                    patch('menu_cli.choose', side_effect=[Entry('www', 'www'), Entry('add-bookmark', 'add bookmark'),
+                                                          SelectionEnded(130)]) as choose, \
+                    patch('menu_input.prompt', side_effect=answers) as prompt, \
+                    patch('menu_cli.show_message') as message, patch('menu_cli.run_action') as run:
+                self.assertEqual(self.invoke('--browse')[0], 130)
+                self.assertEqual([call.args[0].id for call in choose.call_args_list],
+                                 ['dots', 'dots:www', 'dots:www'])
+                self.assertEqual(prompt.call_count, len(answers))
+                self.assertEqual(message.call_count, int(invalid))
+                run.assert_not_called()
+                self.assertFalse((self.root/'bookmarks.json').exists())
+
+    def test_www_blank_or_cancelled_prompt_returns_to_family(self):
+        for action in ('open', 'search'):
+            for answer in (None, '', ' \t ', SelectionEnded(130), SelectionEvent('back'), EOFError(), KeyboardInterrupt()):
+                visits = []
+                selections = iter((Entry('www', 'www'), Entry(action, action), SelectionEnded(130)))
+                def select(menu, **kwargs):
+                    visits.append(menu.id)
+                    result = next(selections)
+                    if isinstance(result, SelectionEnded):
+                        raise result
+                    return result
+                with self.subTest(action=action, answer=answer), \
+                        patch('menu_cli.choose', side_effect=select), \
+                        patch('menu_input.prompt', return_value=answer,
+                              side_effect=answer if isinstance(answer, BaseException) else None), \
+                        patch('menu_cli.run_action') as run:
+                    self.assertEqual(self.invoke('--browse')[0], 130)
+                    self.assertEqual(visits, ['dots', 'dots:www', 'dots:www'])
+                    run.assert_not_called()
+
     def test_navigation_preserves_queries_context_help_and_workflow_return(self):
         visits=[]
         def select(menu, **kwargs):
@@ -170,7 +294,7 @@ class LauncherContracts(MenuFixture):
             self.assertEqual(kwargs['prompt'], 'dots·files' if menu.id=='dots:files' else 'dots')
             if menu.id == 'dots':
                 self.assertEqual([e.label for e in menu.entries],
-                     'anodize backups blastoff cleanup clipboard config debug env files fonts git keys pkgs profile projects theme tmux todo weather wiki'.split())
+                     'anodize backups blastoff bookmarks cleanup clipboard config debug env files fonts git keys pkgs profile projects theme tmux todo weather wiki www'.split())
             else:
                 self.assertEqual([e.id for e in menu.entries],
                                  ['browse', 'install', 'backups', 'uninstall', 'add', 'find',
@@ -261,7 +385,9 @@ class LauncherContracts(MenuFixture):
                 p=subprocess.run([*front,*args],env=env,capture_output=True,text=True,timeout=20)
                 self.assertEqual(p.returncode,0,p.stderr);return p.stdout
             self.assertIn('--client',call('menu','--help'))
-            self.assertEqual(len(json.loads(call('menu','--json'))['items']),20)
+            items = json.loads(call('menu','--json'))['items']
+            self.assertEqual([item['id'] for item in items], [action.id for action in menu_cli.ACTIONS])
+            self.assertTrue(next(item for item in items if item['id'] == 'bookmarks')['available'])
             complete=['__complete','bash','2','--','dots'] if len(front)==1 else ['__complete']
             self.assertIn('--query',call(*complete,'menu','--q'))
             self.assertIn('menu tmux sessions',call('help','menu'))
@@ -305,6 +431,161 @@ class NativeLauncher(NativeMenuFixture):
 
     def choose(self, text):
         os.write(self.first[1],text.encode());time.sleep(.3);os.write(self.first[1],b'\r')
+
+    def choose_www_action(self, label):
+        process = self.picker('^www$')
+        self.receive(self.first[1], b'dots:')
+        os.write(self.first[1], b'\r')
+        self.receive(self.first[1], 'dots·www:'.encode())
+        self.choose(label)
+        return process
+
+    def test_www_submenu_prompts_and_current_directory_at_three_widths(self):
+        from menu_tmux import TmuxContext
+        record = self.base / 'browser-arguments.json'
+        # Replace only the owned fixture's browser route; the dispatcher and all
+        # three menu and prompt hosts run normally on the private server.
+        (self.root/'bin/dots-www').write_text(
+            '#!' + sys.executable + '\n# dots:summary=Open a fixture address\n'
+            'import json, os, sys\nfrom pathlib import Path\n'
+            'Path(' + repr(str(record)) + ').write_text(json.dumps([os.getcwd(), sys.argv[1:]]))\n')
+        url = 'https://example.org/docs?x=a%20b&y=2'
+        search = '--draft "snow" $(touch sentinel) & café'
+        prompt = 'dots·www:'.encode()
+        cases = (
+            (40, 'current', None, []),
+            (80, 'open URL', b'HTTPS', ['--open', '--', url]),
+            (120, 'search', b'Search', ['--search', '--', search]),
+        )
+        for width, query, input_header, expected in cases:
+            with self.subTest(width=width, query=query):
+                self.fcntl.ioctl(self.first[1], self.termios.TIOCSWINSZ,
+                                 self.struct.pack('HHHH', 24, width, 0, 0))
+                context = TmuxContext.capture(client=self.first[2])
+                deadline = time.monotonic() + 3
+                while context.verify() != (width, 24) and time.monotonic() < deadline:
+                    time.sleep(.05)
+                self.assertEqual(context.verify(), (width, 24))
+                self.drain(self.first[1])
+                self.drain(self.second[1])
+                process = self.worker(
+                    "import os,sys; os.chdir(os.environ['WORKDIR']); from menu_cli import main; "
+                    "sys.exit(main(['--browse','--client',os.environ['CLIENT'],'--query','^www$']))",
+                    WORKDIR=str(self.cwd))
+                self.receive(self.first[1], b'dots:')
+                os.write(self.first[1], b'\r')
+                self.receive(self.first[1], prompt)
+                self.assertNotIn(prompt, self.drain(self.second[1]))
+                os.write(self.first[1], query.encode())
+                time.sleep(.15)
+                self.control('refresh-client', '-t', self.first[2])
+                self.receive(self.first[1], b'1/7')
+                os.write(self.first[1], b'\r')
+                if input_header:
+                    self.receive(self.first[1], input_header)
+                    self.assertNotIn(input_header, self.drain(self.second[1]))
+                    os.write(self.first[1], expected[-1].encode() + b'\r')
+                deadline = time.monotonic() + 10
+                while not record.exists() and time.monotonic() < deadline:
+                    time.sleep(.05)
+                self.assertTrue(record.exists(), self.drain(self.first[1])[-1200:])
+                self.control('refresh-client', '-t', self.first[2])
+                self.receive(self.first[1], prompt)
+                self.assertEqual(json.loads(record.read_text()), [str(self.cwd), expected])
+                record.rename(self.base / f'opened-{width}.json')
+                self.assertFalse((self.cwd/'sentinel').exists())
+                self.assertNotIn(prompt, self.drain(self.second[1]))
+                os.write(self.first[1], b'\x1b')
+                self.receive(self.first[1], b'dots:')
+                os.write(self.first[1], b'\x1b')
+                output, error = process.communicate(timeout=15)
+                self.assertEqual(process.returncode, 130, output + error)
+
+    def test_add_bookmark_saves_unnamed_address_on_invoking_client(self):
+        bare = 'example.org/unnamed?x=a%20b&y=2'
+        catalog = self.root / 'bookmarks.json'
+        existing = {'url': 'https://example.org/first', 'name': 'Existing'}
+        before = json.dumps({'schema': 1, 'bookmarks': [existing]}).encode()
+        catalog.write_bytes(before)
+        process = self.choose_www_action('add bookmark')
+        self.receive(self.first[1], b'HTTPS')
+        self.assertNotIn(b'HTTPS', self.drain(self.second[1]))
+        os.write(self.first[1], bare.encode() + b'\r')
+        self.receive(self.first[1], b'optional')
+        self.assertNotIn(b'optional', self.drain(self.second[1]))
+        self.assertEqual(catalog.read_bytes(), before)
+        os.write(self.first[1], b'\r')
+        self.receive(self.first[1], b'icon')
+        self.assertNotIn(b'automatic', self.drain(self.second[1]))
+        self.assertEqual(catalog.read_bytes(), before)
+        os.write(self.first[1], b'\r')
+        self.receive(self.first[1], b'Back q')
+        self.assertNotIn(b'Back q', self.drain(self.second[1]))
+        self.assertEqual(json.loads(catalog.read_bytes()),
+                         {'schema': 1, 'bookmarks': [existing, {'url': 'https://' + bare}]})
+        receipt, = (self.home/'state/dots/backups').glob('*.json')
+        self.control('refresh-client', '-t', self.first[2])
+        reader = self.receive(self.first[1], receipt.stem.encode())
+        self.assertIn(b'Bookmark saved', reader)
+        self.assertIn(b'dots files undo ' + receipt.stem.encode(), reader)
+        self.assertNotIn(receipt.stem.encode(), self.drain(self.second[1]))
+        os.write(self.first[1], b'q')
+        self.receive(self.first[1], 'dots·www:'.encode())
+        os.write(self.first[1], b'\x1b')
+        self.receive(self.first[1], b'dots:')
+        os.write(self.first[1], b'\x03')
+        output, error = process.communicate(timeout=15)
+        self.assertEqual(process.returncode, 130, output + error)
+
+    def test_edit_bookmark_prompts_and_undo_receipt_stay_on_invoking_client(self):
+        catalog = self.root / 'bookmarks.json'
+        old = {'url': 'https://example.org/original', 'name': 'Orchid', 'icon': '★'}
+        other = {'url': 'https://example.org/unrelated', 'name': 'Another'}
+        before = json.dumps({'schema': 1, 'bookmarks': [old, other]}).encode()
+        catalog.write_bytes(before)
+        process = self.choose_www_action('edit bookmark')
+        self.receive(self.first[1], b'Orchid')
+        self.assertNotIn(b'Orchid', self.drain(self.second[1]))
+        self.choose('Orchid')
+        self.receive(self.first[1], old['url'].encode())
+        os.write(self.first[1], b'\x05\x15https://example.org/discarded\r')
+        self.receive(self.first[1], old['name'].encode())
+        os.write(self.first[1], b'\x03')
+        self.receive(self.first[1], 'dots·www:'.encode())
+        self.assertEqual(catalog.read_bytes(), before)
+        self.assertFalse(list((self.home/'state/dots/backups').glob('*.json')))
+        os.write(self.first[1], b'\r')
+        self.receive(self.first[1], old['name'].encode())
+        self.choose('Orchid')
+        new_url = 'https://example.org/edited?q=one&y=two'
+        new_name = 'Edited orchid'
+        new_icon = '◆'
+        for initial, replacement in ((old['url'], new_url), (old['name'], new_name), (old['icon'], new_icon)):
+            needle = initial.encode()
+            self.receive(self.first[1], needle)
+            self.assertNotIn(needle, self.drain(self.second[1]))
+            self.assertEqual(catalog.read_bytes(), before)
+            # Ctrl-E then Ctrl-U replaces the prefilled input in Gum/readline.
+            os.write(self.first[1], b'\x05\x15' + replacement.encode() + b'\r')
+        self.receive(self.first[1], b'Back q')
+        self.assertNotIn(b'Back q', self.drain(self.second[1]))
+        rows = json.loads(catalog.read_bytes())['bookmarks']
+        self.assertEqual(len(rows), 2)
+        self.assertIn({'url': new_url, 'name': new_name, 'icon': new_icon}, rows)
+        self.assertIn(other, rows)
+        receipt, = (self.home/'state/dots/backups').glob('*.json')
+        self.control('refresh-client', '-t', self.first[2])
+        reader = self.receive(self.first[1], receipt.stem.encode())
+        self.assertIn(b'Bookmark updated', reader)
+        self.assertIn(b'dots files undo ' + receipt.stem.encode(), reader)
+        self.assertNotIn(receipt.stem.encode(), self.drain(self.second[1]))
+        os.write(self.first[1], b'q')
+        self.receive(self.first[1], 'dots·www:'.encode())
+        os.write(self.first[1], b'\x1b')
+        self.receive(self.first[1], b'dots:')
+        os.write(self.first[1], b'\x03')
+        output, error = process.communicate(timeout=15)
+        self.assertEqual(process.returncode, 130, output + error)
 
     def test_saved_label_and_icon_styles_follow_focus(self):
         from platform_info import detect

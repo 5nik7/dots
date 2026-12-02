@@ -637,10 +637,132 @@ fi
 
     def filtered_menu(self, query):
         args=(self.home/'menu-args').read_bytes().split(b'\0')
-        fields=[a.decode() for a in args if a.startswith((b'--nth=',b'--with-nth=',b'--header-lines='))]
+        fields=[a.decode() for a in args if a.startswith((b'--delimiter=',b'--nth=',b'--with-nth=',b'--header-lines='))]
         return subprocess.run(['fzf','--ansi','--delimiter=\\x00',*fields,'--filter='+query],
                               input=(self.home/'menu-data').read_bytes(),capture_output=True,
                               env=dict(self.env,FZF_DEFAULT_OPTS='',FZF_DEFAULT_OPTS_FILE=os.devnull),timeout=10)
+
+    @unittest.skipUnless(os.name != 'nt' and shutil.which('zsh') and shutil.which('fzf')
+                         and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_wiki_heading_selection_inserts_one_literal_argument(self):
+        shutil.copy2(ROOT/'.dots/wiki.json', self.root/'.dots/wiki.json')
+        (self.root/'docs').mkdir()
+        guide = self.root/'docs/neovim.md'
+        guide.write_text('# Neovim (nvim) with Dots\n## Inspect and set up safely\n'
+                         '### Café\n## Troubleshooting\n### Café\n', encoding='utf-8')
+        terminal = self.terminal()
+        try:
+            self.command(terminal, 'setopt interactive_comments; '
+                         r'''dots() { printf '%s\0' "$@" > "$HOME/wiki-argv"; print -r -- ARGS_""RECORDED; }''')
+            for query, expected in (("'safely", 'Inspect and set up safely'), ("'café-1", '#café-1')):
+                terminal.send('dots wiki show --source Neovim \t')
+                terminal.wait(b'\x1b[?1000h')
+                self.assertIn(expected.encode(), (self.home/'menu-data').read_bytes())
+                self.drain(terminal, .3)
+                terminal.send('\x15' + query)
+                self.drain(terminal, .3)
+                terminal.send('\r')
+                self.drain(terminal, .3)
+                received = self.home/'wiki-argv'
+                self.assertFalse(received.exists())
+                terminal.send('\r')
+                terminal.wait(b'ARGS_RECORDED\r\n')
+                self.assertEqual(received.read_bytes().split(b'\0'),
+                                 [b'wiki', b'show', b'--source', b'Neovim', expected.encode(), b''])
+                received.unlink()
+        finally:
+            terminal.close()
+
+    @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and
+                         (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_whch_completes_session_alias_in_zle(self):
+        terminal = self.terminal()
+        try:
+            self.command(terminal, 'alias whch=_dots_debug_which; '
+                         '_dots_debug_which() { touch "$HOME/called"; }; '
+                         "alias fixture-alias-one=_dots_debug_which fixture-alias-two=_dots_debug_which")
+            terminal.send('whch fixture-alias-\t')
+            terminal.wait(b'\x1b[?1000h')
+            data = (self.home/'menu-data').read_bytes()
+            self.assertIn(b'Shell alias', data)
+            self.finish(terminal, 'fixture-alias-two', 'whch fixture-alias-two ')
+            self.assertFalse((self.home/'called').exists())
+        finally:
+            terminal.close()
+
+    @unittest.skipUnless(os.name != 'nt' and shutil.which('zsh') and shutil.which('fzf')
+                         and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_www_bookmark_completion_selects_literal_url_in_editor(self):
+        url = 'https://github.com/example/guide?q=docs&lang=en'
+        (self.root/'bookmarks.json').write_text(json.dumps({'schema': 1, 'bookmarks': [
+            {'name': 'Docs', 'url': url}, {'url': 'https://example.com/reference'}]}))
+        # Invoking the utility during Tab would replace the buffer with a side effect.
+        launcher = self.root/'bin/www'
+        launcher.write_text('#!/bin/sh\ntouch "$HOME/www-executed"\n')
+        launcher.chmod(0o755)
+        cases = ((40, 'www ', '', 'auto', True, "'guide", url),
+                 (80, 'dots www ', '', 'never', False, "'guide", url),
+                 (120, 'www --open ', 'https://', 'always', True, "'guide", url),
+                 (80, 'dots --icons=always www bookmarks --open ', '', 'never', True, "'Docs", 'Docs'),
+                 (80, 'dots --icons=never www ', '', 'always', False, "'guide", url),
+                 (80, 'dots www --open ', 'https://', 'completion-disabled', False, "'guide", url))
+        for width, prefix, partial, mode, icons, query, selected in cases:
+            with self.subTest(width=width, prefix=prefix, mode=mode):
+                if mode == 'completion-disabled':
+                    self.run_config('set', 'apps.completion.enabled', 'false')
+                    mode = 'always'
+                terminal = self.terminal(width, DOTS_ICONS=mode)
+                try:
+                    terminal.send(prefix + partial + '\t')
+                    terminal.wait(b'\x1b[?1000h')
+                    data = (self.home/'menu-data').read_bytes()
+                    self.assertIn(b'Docs (global)', data)
+                    self.assertEqual('󰊤'.encode() in data, icons)
+                    self.assertEqual('󰖟'.encode() in data, icons)
+                    if icons:
+                        self.assertEqual(self.filtered_menu('󰊤').returncode, 1)
+                        self.assertEqual(self.filtered_menu('global').returncode, 1)
+                        self.drain(terminal, .2)
+                        self.assertIn('󰊤'.encode(), terminal.output)
+                    self.finish(terminal, query, prefix + selected.replace('?', '\\?').replace('&', '\\&') + ' ')
+                    self.assertFalse((self.home/'www-executed').exists())
+                finally:
+                    terminal.close()
+
+    @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_www_edit_targets_and_cached_glyph_selection(self):
+        url = 'https://github.com/owner/project?x=1&lang=en'
+        catalog = self.root/'bookmarks.json'
+        catalog.write_text(json.dumps({'schema': 1, 'bookmarks': [{'url': url, 'name': 'Snow 雪', 'icon': '★'}]}))
+        cache = Path(self.env['XDG_CACHE_HOME'])/'dots/fonts/catalog.json'
+        cache.parent.mkdir(parents=True)
+        cache.write_text(json.dumps({'schema': 1, 'families': {}, 'glyph_version': 'fixture',
+            'glyphs': {'fixture': [{'glyph': '\ue001', 'name': 'star-outline', 'codepoint': 'U+E001', 'collection': 'test'},
+                                  {'glyph': '\ue002', 'name': 'star-filled', 'codepoint': 'U+E002', 'collection': 'test'}]}}))
+        before = catalog.read_bytes()
+        cases = [('dots www bookmarks --global edit ', "'Snow", 'Snow\\ 雪'),
+                 ('www bookmarks --edit=', "'project", url.replace('?', '\\?').replace('&', '\\&')),
+                 ('www bookmarks edit xyz --icon=', "'star-filled", '\ue002')]
+        terminal = self.terminal(DOTS_ICONS='always')
+        try:
+            for prefix, query, operand in cases:
+                with self.subTest(prefix=prefix):
+                    terminal.send(prefix+'\t')
+                    terminal.wait(b'\x1b[?1000h')
+                    data = (self.home/'menu-data').read_bytes()
+                    if '--icon' in prefix:
+                        self.assertIn(b'star-filled', data)
+                        self.assertEqual(self.filtered_menu('star-filled').returncode, 0)
+                    else:
+                        self.assertIn('★'.encode(), data)
+                        self.assertNotIn('󰊤'.encode(), data)
+                        self.assertEqual(self.filtered_menu('★').returncode, 1)
+                    self.finish(terminal, query, prefix + operand + ' ')
+                    terminal.send('\x03')
+                    self.drain(terminal)
+        finally:
+            terminal.close()
+        self.assertEqual(catalog.read_bytes(), before)
 
     @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
     def test_name_only_search_retains_descriptions_and_plain_mode_insertion(self):

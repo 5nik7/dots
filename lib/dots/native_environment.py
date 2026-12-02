@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 import shutil
-from environment import declarations, TOKEN, retired_paths, clean_metadata, application_value, tool_paths
+from environment import declarations, TOKEN, retired_paths, clean_metadata, application_value, tool_paths, termux_dotnet_tools
 from platform_info import detect
 from profiles import resolve, SENSITIVE
 from profile_environment import Model, RESERVED, IDENTIFIER
@@ -44,7 +44,17 @@ def exports(root, env=None, generated=None, profile=None):
         previous.discard(normalize(shim))
     previous.update(normalize(path) for path in paths)
     excluded = previous | retired_paths(root, env)
-    existing = [entry for entry in env.get('PATH','').split(os.pathsep) if normalize(entry) not in excluded]
+    dotnet, runnable = termux_dotnet_tools(context, facts['platform'])
+    inherited_dotnet = False
+    existing = []
+    for entry in env.get('PATH', '').split(os.pathsep):
+        if normalize(entry) in excluded:
+            continue
+        if entry.rstrip('/') == dotnet:
+            if not runnable or inherited_dotnet:
+                continue
+            inherited_dotnet = True
+        existing.append(entry)
     if active:
         current = next((i for i, entry in enumerate(existing) if normalize(entry) == normalize(shim)), None)
         if current is None:
@@ -54,8 +64,8 @@ def exports(root, env=None, generated=None, profile=None):
             current = next((i for i, entry in enumerate(existing) if normalize(entry) in original), len(existing))
         existing = [entry for entry in existing if normalize(entry) != normalize(shim)]
         existing.insert(current, shim)
-    for placement, path, _ in tool_paths(context):
-        if path in existing:
+    for placement, path, _ in tool_paths(context, None if runnable else dotnet):
+        if path in existing or (path == dotnet and inherited_dotnet):
             continue
         if placement == 'prepend':
             existing.insert(0, path)

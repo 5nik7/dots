@@ -35,7 +35,8 @@ else
 fi
 _dots_shell_completion_off() {
   local name specification
-  local -a names=(dots theme todo fonts nf bak dots-bak)
+  local -a names=(dots theme todo fonts nf bak dots-bak whch pth path dots-debug-path dots-debug-command)
+  [[ -z ${ZSH_VERSION:-} ]] || names+=(_dots_debug_which)
   if [[ -r ${THEMESBIN%/bin}/names ]]; then
     while IFS= read -r name; do names+=("$name"); done < "${THEMESBIN%/bin}/names"
   fi

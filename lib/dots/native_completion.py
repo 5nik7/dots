@@ -17,6 +17,8 @@ STANDALONE = {
     'blastoff': ('blastoff',), 'pkgs': ('pkgs',),
     'todo': ('__todo_standalone',), 'fonts': ('fonts',), 'nf': ('fonts', 'icons'),
     'bak': ('bak',), 'dots-bak': ('bak',), 'wttr': ('wttr',),
+    'dots-debug-command': ('debug', 'command'), 'dots-debug-path': ('debug', 'path'),
+    'whch': ('debug', 'command'), 'pth': ('debug', 'path', '--short'),
     'cpy': None, 'pst': None,
 }
 IDENTITY = re.compile(r'[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*\Z')
@@ -104,11 +106,13 @@ def complete(root, shell, words):
         name = name.casefold()
     name = name.removesuffix('.ps1')
     operands = words[1:]
+    if name == 'path' and shell in ('xonsh', 'powershell'):
+        name = 'pth'
     from utility_commands import NAMES, complete as utility_complete
     utility = next((item for item in NAMES
                     if (item.casefold() if os.name == 'nt' else item) == name), None)
     if utility:
-        return candidate_records(utility_complete(utility, operands), operands[-1])
+        return candidate_records(utility_complete(utility, operands, root=root), operands[-1])
     if name in ('cpy', 'pst'):
         from clipboard import HELP_OPTIONS
         if '--' in operands[:-1]:
@@ -123,7 +127,10 @@ def complete(root, shell, words):
         route = ('theme', target)
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
-        if route == ('bak',):
+        if name == 'whch':
+            from debug.completion import complete as provider
+            provider(root, 'whch', operands)
+        elif route == ('bak',):
             from bak_completion import complete as provider
             provider(operands, shell=shell)
         else:
@@ -149,6 +156,37 @@ def candidate_records(records, current):
     return list({row['value']: row for row in result}.values())
 
 
+def mark_editor_quoting(words, rows):
+    """Keep candidate values literal until the interactive shell inserts them."""
+    if not rows or len(words) < 2:
+        return
+    command = re.split(r'[/\\]', words[0])[-1]
+    if os.name == 'nt':
+        command = command.casefold()
+    command = command.removesuffix('.ps1')
+    index = 0
+    if command == 'dots':
+        index = 1
+        while index < len(words) - 1:
+            word = words[index]
+            if word == '--command-dir':
+                index += 2
+            elif word.startswith(('--color=', '--icons=')) or word in ('--raw', '-r'):
+                index += 1
+            else:
+                break
+        command = words[index] if index < len(words) - 1 else ''
+    if command == 'www' or (command == 'wiki' and words[index+1:index+2] == ['show']):
+        bare_word = r'[A-Za-z0-9_./:%=+-]+'
+    elif command in ('whch', 'dots-debug-command') or (command == 'debug' and words[index+1:index+2] == ['command']):
+        bare_word = r'[A-Za-z0-9_./-]+'
+    else:
+        return
+    for row in rows:
+        if not re.fullmatch(bare_word, row['value']):
+            row['quote'] = True
+
+
 def main(args=None):
     args = list(sys.argv[1:] if args is None else args)
     root = Path(os.environ.get('DOTS') or LIB.parents[1]).resolve()
@@ -160,8 +198,10 @@ def main(args=None):
             late = [p/'local.nu' for p in directories if (p/'local.nu').is_file()]
             shared = root/'shells/nushell'
             result['startup_sources'] = list(map(str, [shared/'environment.nu', *early, shared/'interactive.nu', *late]))
-    elif len(args) >= 4 and args[0] == '--complete':
+    elif len(args) >= 4 and args[0] in ('--complete', '--complete-editor'):
         result = complete(root, args[1], args[2:])
+        if args[0] == '--complete-editor':
+            mark_editor_quoting(args[2:], result)
     else:
         return 2
     print(json.dumps(result, ensure_ascii=True))

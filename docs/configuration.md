@@ -120,6 +120,10 @@ dots config unset apps.cli.tagline
 
 These examples use shared defaults; add `--profile ID` for a profile override. Help-only saves activate on the next invocation without theme publication or application reload. Config previews/explanations show the same missing-accent fallback as help. Basic Bash and PowerShell help remain usable with built-in defaults when Python is absent.
 
+## Web bookmark icons
+
+Use `dots config browse --query icons.www` to change the globe (`icons.www.bookmark`) or a site glyph such as `icons.www.github`. A bookmark's own `--icon` overrides these defaults. Run `www bookmarks edit TARGET --icon=` to restore automatic selection for that entry. [Bookmark icon rules and defaults](shell-utils.md#web-links-and-bookmarks)
+
 ## Cleanup preferences
 
 `apps.cleanup.checkpoint_min_age_days` is an integer from 0 to 36500 (default 30).
@@ -207,7 +211,7 @@ The last example opens that option's editor in a usable terminal. Color editors 
 
 Bare `dots config` opens List/Get/Set/Import appearance in shared-default scope. List is read-only. All shows meaningful endpoints across categories: individual icons/settings and grouped color styles such as `colors.apps.todo.field.alias.value`. A selected category immediately shows all its endpoints. Enter opens a style's fg/bg/attribute fields or the selected value's details/actions; Escape returns to the endpoint list. Alt-F opens category/subcategory filters and sorting (key A–Z, Z–A, or local overrides first). Alt-G changes category directly, Alt-A toggles individual leaf fields, Alt-S changes profile/default scope, and F1 opens help. Queries and focus are remembered. Reviewed edits keep Cancel and Save visible, with Cancel selected initially; Alt-P toggles the preview. Cancellation leaves storage unchanged. The [popup guide](profiles.md#configuration-popup) covers the complete interaction.
 
-`dots config list` prints a categorized terminal report with the profile alias and source path, file-owner counts and corresponding `get` commands, and recursively indented settings, icons, colors, formatting and application controls. Color records combine their fields on one row, for example `high fg:warning,bold,underline` or `selection fg:bright_foreground,bg:selection_background,bold`. The value previews that exact color/style; field names remain blue. Explicit false/null fields remain visible. Icons show their resolved preview color with a muted annotation: native direct color/style names, or the configuration key supplying the color. Menu icon previews use `colors.apps.menu.icon` (theme accent by default), then any consumed icon-specific and representative per-entry overrides, matching the shared menu renderer. This also covers Keys application categories, Weather/navigation choices and launcher icons. Semantic status samples name the actual status or label control; activity/stash/separator samples identify their tmux or Gitmux context. Icons with only the ordinary text-foreground fallback have no color-key annotation. App-specific entries use their corresponding app override. Human icon listings include `icons.apps.tmux.status.open`, `.working`, `.waiting` and `.question`, resolving inherited values with declaration provenance without saving extra overrides. The open sample uses its muted indicator style; question uses its red indicator style. Tmux clock/battery samples follow their component styles; window/session samples identify the active state in their annotation. Native weather icons use their native style and fallback rules under Icons; their stored keys remain `apps.wttr.icons` and `apps.wttr.night_icons`. File and Git samples read the existing published theme tables and label their representative filename/type or repository context. Annotations name the native `file-colors.toml` field (following `use` inheritance) or a Vivid suffix rule, rather than inventing a `dots config` key. These published samples are shown only for the active profile; saved native rule edits require the usual explicit theme publication. Other consumers may use a different context. Unbound navigation placeholders remain unannotated. Shared CLI formatting and color/icon preferences apply. JSON and ordinary redirected listings retain their existing formats.
+The [classic List layout](#choose-the-list-layout) prints a categorized terminal report with the profile alias and source path, file-owner counts and corresponding `get` commands, and recursively indented settings, icons, colors, formatting and application controls. Color records combine their fields on one row, for example `high fg:warning,bold,underline` or `selection fg:bright_foreground,bg:selection_background,bold`. The value previews that exact color/style; field names remain blue. Explicit false/null fields remain visible. Icons show their resolved preview color with a muted annotation: native direct color/style names, or the configuration key supplying the color. Menu icon previews use `colors.apps.menu.icon` (theme accent by default), then any consumed icon-specific and representative per-entry overrides, matching the shared menu renderer. This also covers Keys application categories, Weather/navigation choices and launcher icons. Semantic status samples name the actual status or label control; activity/stash/separator samples identify their tmux or Gitmux context. Icons with only the ordinary text-foreground fallback have no color-key annotation. App-specific entries use their corresponding app override. Human icon listings include `icons.apps.tmux.status.open`, `.working`, `.waiting` and `.question`, resolving inherited values with declaration provenance without saving extra overrides. The open sample uses its muted indicator style; question uses its red indicator style. Tmux clock/battery samples follow their component styles; window/session samples identify the active state in their annotation. Native weather icons use their native style and fallback rules under Icons; their stored keys remain `apps.wttr.icons` and `apps.wttr.night_icons`. File and Git samples read the existing published theme tables and label their representative filename/type or repository context. Annotations name the native `file-colors.toml` field (following `use` inheritance) or a Vivid suffix rule, rather than inventing a `dots config` key. These published samples are shown only for the active profile; saved native rule edits require the usual explicit theme publication. Other consumers may use a different context. Unbound navigation placeholders remain unannotated. Shared CLI formatting and color/icon preferences apply. JSON and ordinary redirected listings retain their existing formats.
 
 Config menu previews, Details and Save/Reset reviews show paths under the current home directory as `~/…` (`~` for home itself). This includes source/destination files, winning sources, file mappings and path-valued settings, including nested lists and objects. File colors and icons still describe the original resource. Paths outside home, relative paths and literal `${HOME}` references retain their spelling; editors, saved values and scalar/JSON output retain the full original values.
 
@@ -220,9 +224,59 @@ dots config list apps files
 dots config list colors icons --json
 ```
 
-List accepts `all`, `icons`, `colors`, `formatting`, `apps`, `files`, `profile`, `settings`, and `environment`. Tab completes categories after every operand. Repeated categories appear once in the requested order; `all` or no operands selects the complete report. Unknown categories are errors. Profile/default options can appear between category operands.
+For the whole checkout, List accepts `all`, `icons`, `colors`, `formatting`, `apps`, `files`, `profile`, `settings` and `environment`. Repeated categories appear once in the requested order. With no operands or with `all`, List returns the complete report. Profile/default options can appear between category operands.
 
 The report shows declared Config keys plus the supported tmux activity icon controls described above. It does not enumerate other native files, presets or application options. Existing rows whose values come from a published template or a consumer fallback show that value and a muted source note. FZF color rows use the published template colors when their Config override is null, with styled colors/attributes. Runtime-owned values that cannot be read without executing an application identify their owner instead of claiming a resolved value. Profile/default views do not borrow another profile's publication. These are human-view annotations; stored values, JSON, scalar Get and ordinary redirected output retain their data contracts. List never publishes or reloads consumers.
+
+### List one application's configuration
+
+Pass an app name to inspect its configuration. Add one or more types to narrow the report, or use `--app NAME` anywhere among the List arguments. The last two examples select the same tmux colors and icons.
+
+```sh
+dots config list tmux
+dots config list tmux colors icons
+dots config list color --app tmux icon
+```
+
+Use `--app` when the name is also a category. For example, `dots config list all` shows the whole checkout, while `dots config list --app all colors` shows the glyph style of the **All** row in the Keys menu. Likewise, `dots config list files` shows managed mappings, and `dots config list --app files settings` shows the Files command's settings.
+
+An app-scoped JSON report names the selected `app` and places its fields directly under `config`. For example, `dots config list --app all icons --json` returns the glyph at `config.icon`. The `icons` type includes the selected app’s own `icon` and any `icons` map it owns. `color` and `icon` are aliases for the plural selectors. In an app-scoped report, `apps` selects every app-owned type. Profile metadata belongs to the checkout, so the `profile` category by itself produces an empty app configuration.
+
+### Choose the List layout
+
+In a terminal, List defaults to a tree. Its guides start at the left edge and touch the box that identifies the profile, source and selected app. The box border and guides use the theme’s `lighter_background` color as their foreground. Each nesting level adds two columns with a `├`, `└` or `│` guide followed by a space. Use `--classic` for the indented report or `--tree` for the tree on a single invocation. The equivalent long forms are `--view classic` and `--view tree`. Either layout accepts the same apps and categories.
+
+In both layouts, the Profile row shows the selected profile name in bold. Whole-list and app-filtered reports include the profile's alias in parentheses, in bold using the CLI accent color (`ui.accent`). With `--defaults` or a profile that has no alias, the row shows the bold name alone.
+
+Both layouts use the active theme and CLI color preferences to distinguish Config value types.
+
+| Value | Foreground |
+| --- | --- |
+| Boolean (including shell switches displayed as `0` or `1`) | Theme white (`color7`, with ANSI white as the fallback) |
+| Integer | Yellow |
+| Floating-point number | Orange |
+| Ordinary string | Green |
+| Path | Blue |
+| Null | `ui.muted` |
+| Array punctuation | Magenta |
+| Inline object punctuation | `ui.accent` |
+| Inline object key | `ui.label` |
+
+Within an inline array or object, each member uses its own type color. Quotes and escape sequences keep their original spelling. A color name or hex code displays in the color it denotes. Color and icon previews use their configured styles.
+
+In the eza mapping `${THEME}/eza.yml → ${APP_CONFIG:eza}/theme.yml`, the path text is blue, the variable references use `ui.accent`, and the arrow uses `ui.muted`. The same accent marks literal references such as `${DOTS}` and `$NAME` in other values.
+
+```sh
+dots config list --classic
+dots config list tmux colors icons --tree
+dots config list --view tree --app all colors
+```
+
+To make the classic view your shared default, run `dots config set apps.config.list_view classic`. Add `--profile NAME` to apply the choice to just that profile. Use `dots config unset apps.config.list_view --profile NAME` to return that profile to its inherited setting. The choice takes effect on the next report. You can also edit it in the Config browser.
+
+List first reads the whole configuration or the selected app's configuration, then formats the selected sections. In either terminal layout, the default `apps.cli.progress=both` shows a spinner and progress bar after half a second and clears them before printing the report. Use `apps.cli.progress` to select a spinner, a bar, both, or neither. Set `DOTS_PROGRESS=none` to suppress the display for an invocation. JSON, dry runs, redirected streams and reports captured by the menu skip the animation. See [progress appearance](#progress-appearance).
+
+Piping or redirecting List keeps the usual plain output. Request `--tree` explicitly to write a plain boxed tree to a file or pipe. `--json` returns the same configuration data in either view.
 
 ## Codex warning toast
 
@@ -330,7 +384,9 @@ dots config set 'colors.apps.menu.entries["wttr:main:daily"].label.bold' true
 dots config unset 'colors.apps.menu.entries["wttr:main:daily"].label.bold'
 ```
 
-Keys uses `icons.applications.APP`; see [Keys styling identities](keys.md#browsing-and-notation) for category/mode entries. Weather's icon roles are:
+Keys uses `apps.APP.icon` for application categories, including `apps.all.icon` for All. See [application identities](#application-identities) and [Keys styling identities](keys.md#browsing-and-notation).
+
+Weather uses the following icon roles.
 
 | Choices | Icon role | Shipped glyph |
 | --- | --- | --- |
@@ -377,13 +433,12 @@ the values inherited by the current profile.
 
 | Setting under `apps.yazi.tab_bar` | Default | Effect |
 | --- | --- | --- |
-| `hide_in_tmux` | `true` | Hide the whole header when Yazi starts inside tmux. |
+| `hide_in_tmux` | `false` | Set to `true` to hide the whole header when Yazi starts inside tmux. |
 | `only_with_multiple_tabs` | `true` | Show the header when a second tab opens and return its row to the panes when one tab remains. |
 | `labels` | `auto` | Choose `auto`, `name` to always include names, or `number` for tab numbers alone. |
 | `width` | `20` | Maximum cells for the whole number and name. Values from 0 to 2 show just the full tab number. The maximum is 4096. |
 
-With both visibility options enabled, the header appears only outside tmux and
-only with multiple tabs. In `auto` mode, tabs that all share the same directory
+By default the header appears when a second tab opens, including inside tmux. Enabling `hide_in_tmux` also requires Yazi to be outside tmux for the header to appear. In `auto` mode, tabs that all share the same directory
 and name show just their numbers. With two tabs in `src` and another in `docs`,
 the labels are `1 src`, `2 src`, and `3 docs`. Different directories named
 `api` get enough parent context to distinguish them, such as `1 work/api`
@@ -403,6 +458,39 @@ If a value appears unchanged, check its effective scope and source with `explain
 Config mutations use the existing guarded transaction workflow. Preserve the reported transaction ID and use `dots files history` / `dots files undo ID` for supported recovery; undo refuses destructive restoration after drift. File mappings, native app files and published themes retain their respective ownership rules.
 
 Package output roles and their consumers are listed in [package output colors](packages.md#output-colors). They inherit profile colors and apply on the next invocation. Native `apps.pkgs` behavior controls remain in pkgs JSON, including the default-enabled `upgrade.gem_system` self-update.
+
+## Application identities
+
+Use `apps.APP.icon` for the shared glyph that represents an application. For example, the Keys menu shows `apps.codex.icon` in the Codex category. Tmux can choose a different Codex glyph for its badge and quota display.
+
+`apps.all.colors` styles the glyph for the **All** row in the Keys menu. Use `fg` to set its foreground, or inspect the whole color group to see its background and text attributes as well.
+
+```sh
+dots config get apps.all.colors
+dots config set apps.all.colors.fg cyan
+dots config get apps.codex.icon
+dots config set apps.codex.colors.fg cyan
+dots config set apps.cli.colors.icons.codex.bold true
+dots config set apps.tmux.icons.codex 'C' --profile termux
+dots config unset apps.tmux.icons.codex --profile termux
+```
+
+The shared glyph and color fields inherit through the normal profile layers. Within each layer a consumer override wins for its own field. An empty glyph hides the icon, and an explicit `false` disables that attribute. A shared glyph foreground or background can be used as a color reference, for example `apps.codex.colors.fg`.
+
+FZF already uses `apps.fzf.colors.fg` and `apps.fzf.colors.bg` to style its own interface. All eight fields for its Dots glyph therefore live under `apps.fzf.colors.icon`, including `apps.fzf.colors.icon.fg` and `apps.fzf.colors.icon.bold`. For Neovim, `apps.nvim.icon` sets the Dots glyph. The separate `apps.nvim.icons` map controls glyphs inside Neovim.
+
+Older scripts and preferences can use the following spellings. Human lists, the Config browser and unprefixed key completion show the identity once. Aggregate JSON retains its earlier paths alongside the new identities.
+
+| Earlier spelling | Intermediate spelling | Current field |
+| --- | --- | --- |
+| `icons.applications.APP` | `apps.APP.identity.icon` | `apps.APP.icon` |
+| `colors.icons.applications.APP.FIELD` | `apps.APP.identity.colors.FIELD` | `apps.APP.colors.FIELD` |
+| `colors.icons.applications.fzf.FIELD` | `apps.fzf.identity.colors.FIELD` | `apps.fzf.colors.icon.FIELD` |
+| `icons.apps.cli.applications.APP` | `apps.APP.identity.overrides.cli.icon` | `apps.cli.icons.APP` |
+| `colors.apps.cli.icons.applications.APP.FIELD` | `apps.APP.identity.overrides.cli.colors.FIELD` | `apps.cli.colors.icons.APP.FIELD` |
+| `icons.apps.tmux.applications.codex` | `apps.codex.identity.overrides.tmux.icon` | `apps.tmux.icons.codex` |
+
+`icons.navigation.codex` also addresses the shared Codex glyph. To convert saved spellings, use the [key migration](#canonical-keys-and-completion).
 
 ## Canonical keys and completion
 
@@ -446,7 +534,7 @@ dots config migrate --keys --all-profiles --apply --yes --json
 ```
 
 Without `--all-profiles`, only the selected profile is rewritten. The all-profile
-operation includes shared defaults and declared profiles. It compares effective
+operation includes shared defaults and declared profiles. For application identities it covers both unified schema-2 JSON and legacy preference layouts. If two spellings declare the same field in the same scope, equal values merge. Differing values stop migration before any file is written. The diagnostic identifies the source and the two keys so you can choose which declaration to keep before rerunning the preview. Different shared, parent, profile and consumer scopes retain their individual declarations. The migration compares effective
 consumer values before saving, preserves TOML comments and unrelated fields,
 rejects conflicting aliases and stale inputs, and is a no-op when repeated.
 Use the reported transaction with `dots files undo ID` for guarded recovery.
@@ -462,9 +550,9 @@ Backup defaults are `apps.bak.store="~/.bakstore"`, `apps.bak.location="store"`,
 | Shared colors, icons, shell settings, and per-application preferences | `default/config.json` | `profiles/NAME/config.json` |
 | Identity, inheritance, environment, paths and managed mappings | — | `profiles/NAME/profile.json` |
 
-The shipped schema-2 files are the shared default and sparse overrides for Linux and Termux. WSL inherits Linux, and Windows uses shared values. A profile file appears on its first preference override. Removing its last override restores inheritance. When older declarations still exist beside a unified file, an empty schema-2 marker keeps those superseded declarations inactive.
+The checkout ships shared defaults and sparse schema-2 overrides for Linux, Termux and Windows. WSL inherits Linux. A profile file appears on its first preference override. Removing its last override restores inheritance. When older declarations still exist beside a unified file, an empty schema-2 marker keeps those superseded declarations inactive.
 
-In JSON, shared roles live under `colors` and `icons`. Each `apps.NAME` object can contain `settings`, `formatting`, `colors` and `icons`. For example, `apps.fzf.settings.preview_window` stores the value also reached through `settings.fzf.preview_window`. Application views of `env` and `files` read their profile declarations. Weather, package and Codex native controls continue to use their application files. Use `dots config path KEY --profile NAME` to find a field’s edit destination and `dots config explain KEY` for its effective value and source.
+In JSON, shared roles live under `colors` and `icons`. Application objects can contain `settings`, `formatting`, `colors` and `icons`. The singular `apps.NAME.icon` holds the application’s own glyph. The renderer’s plural `icons` map can hold glyph overrides for the applications it displays. See [application identities](#application-identities). For example, `apps.fzf.settings.preview_window` stores the value also reached through `settings.fzf.preview_window`. Application views of `env` and `files` read their profile declarations. Weather, package and Codex native controls continue to use their application files. Use `dots config path KEY --profile NAME` to find a field’s edit destination and `dots config explain KEY` for its effective value and source.
 
 Existing schema-1 JSON, inline manifest preferences and the literal `[controls]` tables of split TOML layouts remain readable. Each scope keeps its layout until explicitly migrated. A schema-2 file is authoritative for that layer.
 

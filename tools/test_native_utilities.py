@@ -19,6 +19,7 @@ from utility_commands import NAMES, complete
 from utility_runtime import ToolExit
 import utility_picker
 import utility_web
+import www_cli
 import utility_cli
 
 
@@ -179,16 +180,17 @@ class Utilities(OwnedFixture):
         with patch('utility_web.require', return_value='owned-curl'), patch('utility_web.execute', return_value=29) as provider:
             self.assertEqual(utility_web.http_get(arguments), 29)
             self.assertEqual(provider.call_args.args[0], ['curl', '-A', 'curl', '-s', *arguments])
-        self.assertEqual(utility_web.remote_url('git@example.invalid:owner/repo.git'), 'https://example.invalid/owner/repo')
-        self.assertNotIn('secret', utility_web.remote_url('https://user:secret@example.invalid/owner/repo.git'))
-        self.assertEqual(utility_web.remote_url('https://user:secret@example.invalid:8443/team/repo.git'), 'https://example.invalid:8443/team/repo')
-        self.assertEqual(utility_web.remote_url('https://user:secret@[::1]:8443/team/repo.git'), 'https://[::1]:8443/team/repo')
-        self.assertEqual(utility_web.remote_url('http://[::1]:8080/team/repo.git'), 'https://[::1]:8080/team/repo')
-        self.assertEqual(utility_web.remote_url('ssh://user@[::1]:2222/team/repo.git'), 'https://[::1]/team/repo')
-        self.assertEqual(utility_web.browser_url(['--query', 'literal $(bad)', 'ü']), 'https://www.google.com/search?q=literal+%24%28bad%29+%C3%BC')
-        with self.assertRaisesRegex(ValueError, 'HTTPS'): utility_web.browser_url(['http://example.invalid'])
-        with patch('utility_web.webbrowser.open', return_value=True) as opened:
-            self.assertEqual(utility_web.main('www', ['example.invalid']), 0)
+        self.assertEqual(www_cli.remote_url('git@example.invalid:owner/repo.git'), 'https://example.invalid/owner/repo')
+        self.assertNotIn('secret', www_cli.remote_url('https://user:secret@example.invalid/owner/repo.git'))
+        self.assertEqual(www_cli.remote_url('https://user:secret@example.invalid:8443/team/repo.git'), 'https://example.invalid:8443/team/repo')
+        self.assertEqual(www_cli.remote_url('https://user:secret@[::1]:8443/team/repo.git'), 'https://[::1]:8443/team/repo')
+        with self.assertRaisesRegex(ValueError, 'HTTPS'):
+            www_cli.remote_url('http://[::1]:8080/team/repo.git')
+        self.assertEqual(www_cli.remote_url('ssh://user@[::1]:2222/team/repo.git'), 'https://[::1]/team/repo')
+        self.assertEqual(www_cli.browser_url(['--query', 'literal $(bad)', 'ü']), 'https://www.google.com/search?q=literal+%24%28bad%29+%C3%BC')
+        with self.assertRaisesRegex(ValueError, 'HTTPS'): www_cli.browser_url(['http://example.invalid'])
+        with patch('www_cli.open_url', return_value=0) as opened:
+            self.assertEqual(utility_cli.main(['www', 'example.invalid']), 0)
             opened.assert_called_once_with('https://example.invalid')
 
     @unittest.skipUnless(os.name == 'nt', 'Windows executable boundary')
@@ -276,6 +278,25 @@ class NativeAdapters(OwnedFixture):
         encoded = base64.b64encode(code.encode('utf-16le')).decode('ascii')
         return subprocess.run([PWSH, '-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
                               env=self.env, cwd=self.home, capture_output=True, text=True, encoding='utf-8', timeout=30)
+
+    def test_www_keeps_explicit_bookmark_checkout_and_powershell_directory(self):
+        # Replace the provider boundary in the private checkout, including on
+        # native Windows where default association would otherwise open a real browser.
+        module = self.repo/'lib/dots/www_cli.py'
+        with module.open('a', encoding='utf-8') as out:
+            out.write("\ndef open_url(url):\n    import json\n"
+                      "    print(json.dumps([os.getcwd(), os.environ['DOTS'], url]))\n    return 0\n")
+        checkout = self.home/'bookmark checkout'
+        checkout.mkdir()
+        self.env.update(FIXTURE_ROOT=str(self.repo), DOTS=str(checkout), FIXTURE_CWD=str(checkout))
+        result = self.run_ps(r"""
+Set-Location -LiteralPath $env:FIXTURE_CWD
+& (Join-Path $env:FIXTURE_ROOT 'scripts/www.ps1') 'a ü' 'b'
+exit $LASTEXITCODE
+""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cwd, owner, url = json.loads(result.stdout)
+        self.assertEqual((Path(cwd), Path(owner), url), (checkout, checkout, 'https://www.google.com/search?q=a+%C3%BC+b'))
 
     def test_native_literal_paths_predicates_and_environment_restoration(self):
         marker = self.home/'-literal [ü].txt'; marker.write_text('keep')

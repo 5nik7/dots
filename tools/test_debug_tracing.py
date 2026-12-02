@@ -159,6 +159,7 @@ python3 -B "$DOTS/lib/dots/debug_cli.py" record status --json
                                               text=True).strip()
             def build(compiler):
                 compiler.inputs.add(source)
+                compiler.mise_guard = {}  # This synthetic bundle has no mise inputs.
                 return ('printf "ready\\n"; IFS= read -r reply; echo ' + label + '\n', {'current':'fixture'})
             with patch.object(Compiler, 'build', build), patch.dict(os.environ, DOTS_BUILD_SHELL_VERSION=version):
                 label = 'first'

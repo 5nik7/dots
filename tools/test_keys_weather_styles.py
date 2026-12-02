@@ -50,6 +50,21 @@ class MenuStyles(unittest.TestCase):
     def ui(self):
         return Presentation(io.StringIO(), terminal=True)
 
+    def test_app_identity_glyph_and_color_override_reach_keys(self):
+        preferences = {'schema': 2, 'apps': {
+            'all': {'icon': 'A', 'colors': {'fg': '#123456'}},
+            'bash': {'colors': {'fg': '#23578b'}},
+            'tmux': {'icon': 'shared'},
+            'cli': {'icons': {'tmux': '界'}, 'colors': {'icons': {'tmux': {'fg': 'apps.bash.colors.fg'}}}},
+        }}
+        self.path.with_name('config.json').write_text(json.dumps(preferences))
+        self.reset()
+        rows = dict(menu_rows(self.ui(), [dict(app='tmux', count=7)]))
+        self.assertRegex(rows['all'], r'38;2;18;52;86[;0-9]*mA')
+        self.assertEqual(ANSI.sub('', rows['tmux']), ' 界 tmux · [7]')
+        self.assertRegex(rows['tmux'], r'38;2;35;87;139[;0-9]*m界')
+        self.assertEqual(styles().icon('applications.tmux'), 'shared')
+
     def test_shared_spans_glyph_and_entry_overrides_reach_actual_consumers(self):
         self.configure(style_text='''[apps.menu.icon]
 fg="#123456"
@@ -232,10 +247,14 @@ print(result)
                     worker=self.worker(code,VIEW=view,ROWS=str(log),WEATHER_CONFIG=str(config),
                                        DOTS_COLOR='always',DOTS_ICONS='always',COLORTERM='truecolor')
                     rendered=self.receive(self.first[1],needle)
+                    label_color = ('38;2;171;205;239m' if theme == 'dark' else '38;2;35;69;103m').encode()
+                    # tmux can flush the prompt before fzf paints its rows.
+                    if label_color not in rendered:
+                        rendered.extend(self.receive(self.first[1], label_color))
                     data=json.loads(log.read_text())
                     self.assertIn('fg+:-1:regular',data['colors'])
                     self.assertIn('\x1b[', ''.join(data['labels']))
-                    self.assertIn(('38;2;171;205;239m' if theme=='dark' else '38;2;35;69;103m'), rendered.decode(errors='replace'))
+                    self.assertIn(label_color, rendered)
                     self.assertTrue(all(int(n)<=limit for n,limit in zip(data['popup'].split(',')[1:3],(width,height))))
                     self.assertNotIn(needle,self.drain(self.second[1]))
                     os.write(self.first[1],b'\r')

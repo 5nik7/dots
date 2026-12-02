@@ -15,6 +15,58 @@ import mise_shims
 LIB=Path(__file__).resolve().parent
 
 
+TERMUX_DOTNET_FISH = r'''set -l dotnet_dir "$HOME/.dotnet/tools"
+set -l dotnet_runnable 0
+for tool in "$dotnet_dir"/* "$dotnet_dir"/.*
+    if test -f "$tool"; and test -x "$tool"
+        set dotnet_runnable 1
+        break
+    end
+end
+set -l dotnet_pattern '^'(string escape --style=regex -- "$dotnet_dir")'/*\z'
+set -l retained
+set -l dotnet_present 0
+for entry in $PATH
+    if string match -qr -- "$dotnet_pattern" "$entry"
+        if test $dotnet_runnable = 0; or test $dotnet_present = 1; continue; end
+        set dotnet_present 1
+    end
+    set -a retained "$entry"
+end
+if test $dotnet_runnable = 1; and test $dotnet_present = 0
+    set -a retained "$dotnet_dir"
+end
+if test (count $retained) -ne (count $PATH)
+    set -gx PATH $retained
+end'''
+
+
+TERMUX_DOTNET_POWERSHELL = '''$runnable = $false
+if ([IO.Directory]::Exists($directory)) {
+    $prefix = if ($env:TERMUX__PREFIX) { $env:TERMUX__PREFIX } else { $env:PREFIX }
+    $sh = Join-Path $prefix 'bin/sh'
+    if (-not [IO.File]::Exists($sh)) {
+        $sh = if ([IO.File]::Exists('/system/bin/sh')) { '/system/bin/sh' } else { '/bin/sh' }
+    }
+    $previousExit = $global:LASTEXITCODE
+    try {
+        $probe = 'for tool in "$1"/* "$1"/.*; do if [ -f "$tool" ] && [ -x "$tool" ]; then echo yes; break; fi; done'
+        $runnable = (& $sh -c $probe sh $directory) -ceq 'yes'
+    } finally {
+        $global:LASTEXITCODE = $previousExit
+    }
+}
+$dotnetPresent = $false
+$toolPaths = @(foreach ($entry in $toolPaths) {
+    if ($entry.TrimEnd('/') -ceq $directory) {
+        if (-not $runnable -or $dotnetPresent) { continue }
+        $dotnetPresent = $true
+    }
+    $entry
+})
+if ($runnable -and -not $dotnetPresent) { $toolPaths += $directory }'''
+
+
 def quote(value, shell):
     return "'"+value.replace("'","''")+"'" if shell=='powershell' else "'"+value.replace('\\','\\\\').replace("'","\\'")+"'"
 
@@ -115,6 +167,9 @@ def generate(root,shell, metadata=None):
         for placement, variable, suffix in TOOL_PATHS:
             base = "$(if ($env:HOME) { $env:HOME } else { $HOME })" if variable == 'HOME' else "$env:" + variable
             path = f"(Join-Path {base} {q(suffix)})" if suffix else base
+            if facts['platform'] == 'termux' and suffix == '.dotnet/tools':
+                lines += [f"$directory = {path}", TERMUX_DOTNET_POWERSHELL]
+                continue
             operation = "@($directory) + $toolPaths" if placement == 'prepend' else "$toolPaths + @($directory)"
             lines += [f"if ({base}) {{", f"  $directory = {path}",
                       f"  if ($toolPaths -notcontains $directory -and (Test-Path -LiteralPath $directory -PathType Container)) {{ $toolPaths = {operation} }}", "}"]
@@ -154,6 +209,9 @@ def generate(root,shell, metadata=None):
         for placement, variable, suffix in TOOL_PATHS:
             path = f'"${variable}' + ('/' + suffix if suffix else '') + '"'
             flag = '-p' if placement == 'prepend' else '-a'
+            if facts['platform'] == 'termux' and suffix == '.dotnet/tools':
+                lines.append(TERMUX_DOTNET_FISH)
+                continue
             lines += [f'if test -n "${variable}"; and test -d {path}; and not contains -- {path} $PATH',
                       f'  set -gx {flag} PATH {path}', 'end']
         lines.extend('set -gx '+key+' '+q(value) for key,value in identity.items())

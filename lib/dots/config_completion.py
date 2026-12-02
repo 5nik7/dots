@@ -91,7 +91,7 @@ def key_candidates(root,current='',profile=None):
                     len(path) == 2 and path[0] == 'apps' and path[1] in namespace.apps):
                 prefix = current.rstrip('.')+'.'
                 matches = {key for key in matches if key.startswith(prefix)
-                           and key[len(prefix):].split('.',1)[0].split('[',1)[0] in TYPES}
+                           and key[len(prefix):].split('.',1)[0].split('[',1)[0] in (*TYPES, 'icon')}
                 available = set()
             if matches:
                 available = {key for key in available if key.casefold().startswith(query)} | matches
@@ -133,9 +133,10 @@ def color_candidates(root,profile=None):
     for name,color in style.native_palette.items():
         if isinstance(color,str) and color.startswith('#'):result['palette.'+name]=color
     for key in known_keys('colors',style):
-        if canonical('colors.'+key).startswith('colors.apps.') or not key.endswith(('.fg','.bg')) or not supported('colors',key):continue
+        public = canonical('colors.' + key)
+        if key.startswith('apps.') or public.startswith('colors.apps.') or not key.endswith(('.fg','.bg')) or not supported('colors',key):continue
         value=style.resolve('colors',key)['value']
-        if isinstance(value,str):result[canonical('colors.'+key)]=style.color(value)
+        if isinstance(value,str):result[public]=style.color(value)
     return sorted((name,str(value)) for name,value in result.items())
 
 
@@ -224,6 +225,43 @@ def value_candidates(root,key,current='',profile=None):
     return [(v,d) for v,d in rows if v.startswith(current)]
 
 
+def list_candidates(root, kind, current, positionals, *, app=None, profile=None, defaults=False):
+    """Complete list selectors from the chosen scope and the preceding arguments."""
+    from config_namespace import Namespace
+    from config_sections import CATEGORIES, CATEGORY_ALIASES, category, list_filters
+    from profile_config import context
+
+    choosing_app = kind == 'config-list-app'
+    try:
+        app, _ = list_filters(positionals, None if choosing_app else app)
+    except ValueError:
+        return []
+    rows = []
+    categories = CATEGORIES
+    if choosing_app or not positionals and app is None:
+        try:
+            choices = Namespace.app_names(root, context(root, profile), defaults=defaults)
+        except (OSError, ValueError, KeyError):
+            choices = ()
+        for candidate in sorted(choices):
+            if (choosing_app and app in (None, candidate) or not choosing_app and category(candidate) is None):
+                rows.append((candidate, 'Application'))
+    if not choosing_app:
+        if app is not None:
+            try:
+                namespace = Namespace.load(root, context(root, profile), defaults=defaults, app=app,
+                                           legacy_files=False)
+            except (OSError, ValueError, KeyError):
+                return []
+            if app not in namespace.apps:
+                return []
+            categories = ('all', 'apps', *namespace.app_categories(app))
+        names = [*categories, *(alias for alias, value in CATEGORY_ALIASES.items() if value in categories)]
+        rows = [(name, 'Configuration category') for name in names] + rows
+    return [(value, label) for value, label in rows if value.startswith(current)
+            and not any(char in value for char in '\t\r\n\0')]
+
+
 def preview(root, word, words=()):
     """Safe fzf-tab preview: cached data only, without file-command fallbacks."""
     from config_keys import description
@@ -251,8 +289,14 @@ if __name__=='__main__':
         if sys.argv[1:2]==['preview']:
             preview(checkout(),sys.argv[2],sys.argv[3:])
         else:
-            kind,key,current,profile=(sys.argv[1:]+['']*4)[:4]
-            rows=key_candidates(checkout(),current,profile or None) if kind=='key' else value_candidates(checkout(),key,current,profile or None)
+            kind = sys.argv[1]
+            if kind in ('config-list-filter', 'config-list-app'):
+                current, profile, defaults, app, *positionals = sys.argv[2:]
+                rows = list_candidates(checkout(), kind, current, positionals, app=app or None,
+                                       profile=profile or None, defaults=bool(defaults))
+            else:
+                key,current,profile=(sys.argv[2:]+['']*3)[:3]
+                rows=key_candidates(checkout(),current,profile or None) if kind=='key' else value_candidates(checkout(),key,current,profile or None)
             from resources import clean
             for value,description in rows:
                 if not any(c in value for c in '\t\r\n\0'):print('candidate\t'+value+'\t'+clean(description))

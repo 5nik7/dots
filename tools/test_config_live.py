@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -64,7 +65,7 @@ class ConfigLive(unittest.TestCase):
         self.assertEqual(modified['value'], '')
         self.assertEqual([row['key'] for row in modified['declarations']], ['icons.git.status.modified'])
         codex = style.resolve('icons', 'navigation.codex', 'cli')
-        self.assertEqual([row['key'] for row in codex['declarations']], ['icons.applications.codex'])
+        self.assertEqual([row['key'] for row in codex['declarations']], ['apps.codex.icon'])
         projected = snapshot({}, self.root, styles=style)['apps']
         for app in ('tmux','cli'):
             self.assertEqual(projected[app]['icons']['navigation.codex'], projected[app]['icons']['applications.codex'])
@@ -88,6 +89,19 @@ class ConfigLive(unittest.TestCase):
         self.assertTrue(all(row['source']==str(self.icon) for row in result['consumers']))
         self.icon.write_text('[applications]\ncodex=""\n')
         self.assertEqual(Styles(self.root).icon('navigation.codex','fallback',app='cli'),'')
+
+    def test_identity_override_reaches_tmux_alert_and_quota_rendering(self):
+        self.path.with_name('config.json').write_text(json.dumps({'schema': 2, 'apps': {
+            'codex': {'icon': 'shared'}, 'tmux': {'icons': {'codex': 'quota'}}
+        }}))
+        prefs = snapshot({}, self.root)['apps']
+        self.assertEqual(prefs['cli']['icons']['navigation.codex'], 'shared')
+        self.assertEqual(prefs['tmux']['icons']['navigation.codex'], 'quota')
+        with patch.object(sys, 'path', [str(ROOT/'config/tmux'), *sys.path]):
+            from codex_quota import layout
+        self.assertIn(('icon', 'quota'), layout(70, prefs['tmux'])[1])
+        prefs['tmux']['icons']['codex_usage'] = ''
+        self.assertNotIn('icon', dict(layout(70, prefs['tmux'])[1]))
 
     def test_supported_controls_and_existing_unused_values(self):
         self.color.write_text('[apps.yazi.ui.heading]\nfg="red"\n')

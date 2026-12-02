@@ -582,8 +582,41 @@ function Invoke-DotsFuzzyCompletion {
 function v { Edit-Item @args }
 function n { if ($args.Count) { & nvim @args } else { & nvim . } }
 function h { Get-History @args }
-function path { $env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator) }
-function p: { path }
+function path {
+  if ($env:DOTS) {
+    $entry = Join-Path $env:DOTS 'bin/dots.ps1'
+    $route = Join-Path $env:DOTS 'bin/dots-debug-path'
+    $python = Get-Command py, python3, python -CommandType Application -All -ErrorAction SilentlyContinue |
+      Where-Object { $_.Source -notlike '*\Microsoft\WindowsApps\*' -and
+        ([IO.Path]::GetExtension($_.Source) -eq '.exe' -or $env:OS -ne 'Windows_NT') } | Select-Object -First 1
+    if ($python -and [IO.File]::Exists($entry) -and [IO.File]::Exists($route)) {
+      $available = $false
+      try {
+        $lines = 0
+        foreach ($line in [IO.File]::ReadLines($route)) {
+          if ($line.StartsWith('# dots:option=--short|-s|flag|')) { $available = $true; break }
+          if (++$lines -ge 64 -or ($line -and -not $line.StartsWith('#'))) { break }
+        }
+      } catch [System.IO.IOException] {} catch [System.UnauthorizedAccessException] {}
+      if ($available) {
+        & $entry debug path -s @args
+        return
+      }
+    }
+  }
+  p:
+}
+function p: { $env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator) }
+function pth { path @args }
+function whch {
+  $entry = if ($env:DOTS) { [IO.Path]::Combine($env:DOTS, 'bin', 'dots.ps1') }
+           else { "$PSScriptRoot/../../bin/dots.ps1" }
+  if ($args.Count -and $args[0] -cin @('-a', '--all', '-s', '--source', '-e', '--edit', '-h', '--help')) {
+    & $entry debug command @args
+  } else {
+    & $entry debug command --all @args
+  }
+}
 function gcm { & git commit -m @args }
 function gcam { & git commit -a -m @args }
 function gcad { & git commit -a --amend @args }

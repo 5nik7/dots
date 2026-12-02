@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# dots:summary=Explain Dots route resolution without execution
-# dots:usage=[--json] -- ROUTE [ARG ...]
+# dots:summary=Explain Dots route resolution or locate, show, and edit command sources
+# dots:usage=[--json] -- ROUTE [ARG ...] | {-a|--all|-s|--source|-e|--edit} NAME
 # dots:option=--json||flag|Print versioned JSON
-# dots:argument=*|string|Dots route after --; never executed
+# dots:option=--all|-a|flag|Show shell aliases and functions before executable matches on the full PATH
+# dots:option=--source|-s|flag|Show the selected alias declaration, function definition, or script
+# dots:option=--edit|-e|flag|Open the selected editable source file in your editor
+# dots:argument=*|string|Alias, function, or executable name, or a Dots route and its arguments after --
+# dots:example=dots debug command --all bat
+# dots:example=dots debug command --source dots-debug-path
+# dots:example=dots debug command --source ll
 DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
 exec python3 -B "$DOTS/lib/dots/debug_cli.py" command "$@"

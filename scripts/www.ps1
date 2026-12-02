@@ -10,6 +10,7 @@ for ($links = 0; ; $links++) {
     }
 }
 $root = Split-Path -Parent (Split-Path -Parent $item.FullName)
-. (Join-Path $root 'lib/dots/utility.ps1')
-Invoke-DotsUtility $root 'www' @($args)
-exit $LASTEXITCODE
+. (Join-Path $root 'lib/dots/files/entry.ps1')
+$checkout = if ($env:DOTS) { $env:DOTS } else { $root }
+Invoke-DotsFiles $root 'utility' (@('www') + $args) -CheckoutRoot $checkout
+exit $script:DotsFilesExitCode

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# dots:summary=Edit a saved bookmark’s URL, name or icon
+# dots:usage=[NAME_OR_URL] [--url URL] [--name NAME] [--icon GLYPH] [--global | --profile] [--inline | --popup]
+# dots:argument=1|string|Saved name or URL (omit to choose interactively)
+# dots:option=--url||string|Replace the address with an HTTPS URL or dotted hostname
+# dots:option=--name||string|Replace the name (empty clears it)
+# dots:option=--icon||string|Replace the glyph (empty restores the automatic site icon)
+# dots:option=--global||flag|Edit a checkout-wide bookmark
+# dots:option=--profile||flag|Edit an active-profile bookmark
+# dots:option=--inline||flag|Use the current terminal for interactive editing
+# dots:option=--popup||flag|Use the originating tmux client for interactive editing
+# dots:option=--help|-h|flag|Show edit usage
+# dots:example=dots www bookmarks edit
+# dots:example=dots www bookmarks edit Example --url https://example.org --icon '★'
+# dots:example=dots www bookmarks edit Example --icon=
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/www_cli.py" bookmarks edit "$@"

@@ -11,6 +11,7 @@ DOTTED_IDENTIFIERS = re.compile(IDENTIFIER.pattern + r'(?:\.' + IDENTIFIER.patte
 MISSING = object()
 GROUPS = ('formatting', 'apps')
 YAZI_TAB_LABELS = ('auto', 'name', 'number')
+CONFIG_LIST_VIEWS = ('tree', 'classic')
 ENUMS = {'list_type': ('tree', 'regular'), 'indent_style': ('spaces', 'tabs'),
          'list_view': ('short', 'default', 'verbose'),
          'alignment': ('left', 'right', 'center'), 'position': ('top', 'bottom'),
@@ -136,6 +137,12 @@ def style(value):
         elif field=='blend':
             if type(v) is not int or not 0<=v<=100:raise ValueError('blend must be 0..100')
         elif type(v) is not bool:raise ValueError('style attributes require booleans')
+
+
+def enum_choices(path):
+    if path == ('apps', 'config', 'list_view'):
+        return CONFIG_LIST_VIEWS
+    return ENUMS.get(path[-1], ())
 
 
 def validate_value(defaults,path,value):
@@ -295,7 +302,8 @@ def validate_value(defaults,path,value):
     if default is None:default=NULL_TYPES.get(path[-1],'')
     if type(value) is not type(default):raise ValueError('invalid type for '+name(path))
     if isinstance(value,str) and (any(ord(c)<32 or ord(c)==127 for c in value) or len(value)>32768):raise ValueError('invalid literal configuration value')
-    if path[-1] in ENUMS and value not in ENUMS[path[-1]]:raise ValueError('invalid '+path[-1]+'; allowed: '+', '.join(ENUMS[path[-1]]))
+    choices = enum_choices(path)
+    if choices and value not in choices:raise ValueError('invalid '+path[-1]+'; allowed: '+', '.join(choices))
     if type(value) is int and not 0<=value<=4096:raise ValueError('formatting integer must be 0..4096')
     if isinstance(value,list) and (len(value)>256 or any(not isinstance(v,str) or any(ord(c)<32 or ord(c)==127 for c in v) or len(v)>32768 for v in value)):raise ValueError('option lists require bounded literal strings')
     if kind=='icons' and (not isinstance(value,str) or len(value)>64 or any(ord(c)<32 for c in value)):raise ValueError('icons require short printable strings')
@@ -393,7 +401,7 @@ def constraints(defaults, key):
         field_depth = len(prefix) + (2 if kind=='highlights' else 3)
         if len(path) < field_depth: return dict(type='object')
         if path[-1] in ('fg', 'bg', 'sp'):
-            return dict(type='color', examples=['accent', '#89b4fa', 'palette.blue', 'colors.daylight.day.fg'], syntax='Semantic role, palette.NAME, global colors.ROLE.fg/bg reference or #RRGGBB'+('; NONE is also accepted' if kind=='highlights' else ''))
+            return dict(type='color', examples=['accent', '#89b4fa', 'palette.blue', 'colors.daylight.day.fg'], syntax='Semantic role, palette.NAME, shared .fg/.bg configuration reference or #RRGGBB'+('; NONE is also accepted' if kind=='highlights' else ''))
         if path[-1] == 'link': return dict(type='string')
         if path[-1] == 'blend': return dict(type='integer', syntax='Integer 0..100')
         return dict(type='boolean', choices=[True,False])
@@ -406,11 +414,12 @@ def constraints(defaults, key):
             return dict(type='size', choices=list(SIZES), examples=[*SIZE_PRESETS, 80 if path[-1]=='width' else 24],
                         syntax='auto: controller layout; fit: known content (90% cap); fill: full client; 1%..100%; integer 1..10000 '+('columns' if path[-1]=='width' else 'rows'))
     if path[:4] == ('apps', 'menu', 'popup', 'colors') and len(path) == 5:
-        return dict(type='color', examples=['accent', '#89b4fa', 'default', 'palette.blue', 'colors.daylight.day.fg'], syntax='Semantic role, palette.NAME, global colors.ROLE.fg/bg reference, #RRGGBB, or quoted terminal color index 0..255')
+        return dict(type='color', examples=['accent', '#89b4fa', 'default', 'palette.blue', 'colors.daylight.day.fg'], syntax='Semantic role, palette.NAME, shared .fg/.bg configuration reference, #RRGGBB, or quoted terminal color index 0..255')
     if path[:3] == ('formatting', 'apps', 'tmux') and path[-1] in ('main_row', 'termux_row', 'rows'):
         return dict(type='integer', choices=[0, 1, 2] if path[-1]=='rows' else [0, 1])
-    if path[-1] in ENUMS and lookup(defaults,path,MISSING) is not MISSING:
-        return dict(type='string', choices=list(ENUMS[path[-1]]))
+    choices = enum_choices(path)
+    if choices and lookup(defaults,path,MISSING) is not MISSING:
+        return dict(type='string', choices=list(choices))
     if default is None: default = NULL_TYPES.get(path[-1], '')
     if type(default) is bool: return dict(type='boolean', choices=[True, False])
     if type(default) is int: return dict(type='integer', syntax='Integer 0..4096')
@@ -457,11 +466,12 @@ def candidates(root, key):
 
 def validate_effective(values, defaults, styles, platform):
     """Cross-field and color-reference checks shared by edits and imports."""
+    from config_keys import identity_reference
     for path,value in leaves(values):
         if path[:1] not in (('apps',),('formatting',)):continue
         if isinstance(value,str) and (path[:3]==('apps','fzf','colors') or constraints(defaults,name(path)).get('type')=='color'):
             for token in value.split(':'):
-                if token.startswith('colors.'):styles.color(token)
+                if identity_reference(token, public=False).startswith('colors.'):styles.color(token)
     from tmux_config import validate_layout
     validate_layout(lookup(values,('formatting','apps','tmux'),{}),platform)
     battery=lookup(values,('apps','tmux','battery'),{})

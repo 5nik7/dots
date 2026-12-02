@@ -6,9 +6,11 @@ The private typed projection must round-trip to the ordinary literal protocol.
 """
 import json
 import os
+from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import unittest
 
 import test_completion_colors as fixtures
@@ -18,6 +20,88 @@ from command_metadata import BUILTINS, catalog, read
 @unittest.skipUnless(os.name != 'nt' and shutil.which('bash'), 'requires a native POSIX Bash fixture; Windows bash.exe may be WSL interop')
 class CompletionCatalog(unittest.TestCase):
     setUp = fixtures.CompletionColors.setUp
+
+    def test_wiki_heading_records_follow_page_and_flags(self):
+        shutil.copy2(fixtures.ROOT/'.dots/wiki.json', self.root/'.dots/wiki.json')
+        (self.root/'docs').mkdir()
+        (self.root/'docs/neovim.md').write_text(
+            '# Neovim\n## Inspect and set up safely\n### Setup\n## Other\n### Setup\n', encoding='utf-8')
+        expected = [('Inspect and set up safely', ''), ('#setup', 'Inspect and set up safely / Setup'),
+                    ('Other', ''), ('#setup-1', 'Other / Setup')]
+        for tail, choices in ((['Neovim', '--source', ''], expected), (['--source', 'Neovim', 'In'], expected[:1]),
+                              (['Neovim', ''], []), (['--source', 'Unknown', ''], [])):
+            words = ['dots', 'wiki', 'show', *tail]
+            for shell in ('bash', 'fish', 'zsh'):
+                with self.subTest(shell=shell, tail=tail):
+                    cmd = [str(self.root/'bin/dots'), '__complete', shell, str(len(words)-1)]
+                    typed = ['--display-types'] if shell == 'zsh' else []
+                    result = subprocess.run([*cmd, *typed, '--', *words], env=self.env, cwd=self.home,
+                                            capture_output=True, text=True, timeout=15, check=True)
+                    role = '\tvalue' if typed else ''
+                    self.assertEqual(result.stdout, ''.join(f'candidate\t{v}\t{d}{role}\n' for v, d in choices))
+
+    def debug_environment(self, *directories):
+        search = [*directories, self.root/'bin', Path(shutil.which('bash')).resolve().parent,
+                  Path(sys.executable).resolve().parent]
+        return dict(self.env, PATH=os.pathsep.join(map(str, dict.fromkeys(search))))
+
+    def test_debug_lookup_operands_and_shortcuts(self):
+        folder = self.home/'bin space'
+        folder.mkdir()
+        name = 'owned-雪 [tool]'
+        target = folder/name
+        target.write_text('#!/bin/sh\ntouch "$HOME/command-was-run"\n')
+        target.chmod(0o755)
+        (folder/'owned-alias').symlink_to(target)
+        (folder/'owned-not-executable').write_text('source')
+        env = dict(self.debug_environment(folder), _DOTS_DEBUG_FUNCTION_NAMES='owned-function\nowned-alias',
+                   _DOTS_DEBUG_ALIAS_NAMES='owned-alias')
+        for shell in ('bash', 'zsh', 'fish'):
+            for words in (['whch', 'owned-'], ['whch', '-e', 'owned-'],
+                          ['dots-debug-command', '-s', 'owned-'], ['dots', 'debug', 'command', '-a', 'owned-']):
+                options = ['--display-types'] if shell == 'zsh' else []
+                result = subprocess.run([str(self.root/'bin/dots'), '__complete', shell, str(len(words)-1),
+                                         *options, '--', *words], env=env, cwd=self.home, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                rows = [line.split('\t') for line in result.stdout.splitlines()]
+                self.assertEqual([(row[1], row[2]) for row in rows],
+                                 [('owned-alias', 'Shell alias'), ('owned-function', 'Shell function'),
+                                  (name, 'PATH executable')], words)
+                if options: self.assertEqual({row[3] for row in rows}, {'command'})
+            words = ['pth', '~/bin']
+            result = subprocess.run([str(self.root/'bin/dots'), '__complete', shell, '1', '--', *words],
+                                    env=env, cwd=self.home, capture_output=True, text=True, check=True)
+            self.assertIn('candidate\t~/bin space\t', result.stdout)
+        self.assertFalse((self.home/'command-was-run').exists())
+
+    def test_debug_completers_see_parent_shell_bindings(self):
+        scripts = {
+            'bash': """source "$DOTS/lib/dots/completion/bash"
+                shopt -s expand_aliases
+                only_in_debug_shell() { touch "$HOME/called"; }
+                alias only_in_debug_alias='touch "$HOME/called"'
+                COMP_WORDS=(whch only_in_debug); COMP_CWORD=1
+                _dots_complete_bash
+                printf '%s\\n' "${COMPREPLY[@]}" """,
+            'zsh': """compdef() { :; }; source "$DOTS/lib/dots/completion/zsh"
+                only_in_debug_shell() { touch "$HOME/called"; }
+                alias -g only_in_debug_alias='touch "$HOME/called"'
+                compadd() { print -rl -- "${candidates[@]}"; }
+                words=(whch only_in_debug); CURRENT=2; _dots""",
+            'fish': """source "$DOTS/lib/dots/completion/fish"
+                function only_in_debug_shell; touch "$HOME/called"; end
+                alias only_in_debug_alias 'touch "$HOME/called"'
+                complete -C 'whch only_in_debug'""",
+        }
+        for shell, script in scripts.items():
+            if not shutil.which(shell): continue
+            flags = {'bash':['--norc'], 'zsh':['-df'], 'fish':['--no-config']}[shell]
+            result = subprocess.run([shutil.which(shell), *flags, '-c', script], env=self.debug_environment(),
+                                    cwd=self.home, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('only_in_debug_shell', result.stdout, shell + result.stderr)
+            self.assertIn('only_in_debug_alias', result.stdout, shell + result.stderr)
+        self.assertFalse((self.home/'called').exists())
 
     def test_all_routes_options_and_static_choices(self):
         # Match an initialized shell's pre-resolved command roots. Profiles in

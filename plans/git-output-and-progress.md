@@ -10,6 +10,12 @@ terminal help, default/short/verbose reports, narrow wrapping, nested and
 empty selections, visible and excluded wikis, local publish/sync previews,
 and exact redirected and machine output across both Dots controllers and git-it.
 
+Status boxes show the repository state and path counts for staged, unstaged,
+untracked and conflicted changes from the existing status records. Clean
+repositories show four zero counts. Info boxes show the selected repository’s
+metadata. Use theme `lighter_background` for box borders and outer guides, and
+the existing per-status foreground for file branches and continuation lines.
+
 Git maintenance owns these views. No configuration integration change is needed
 because the current Git view, color and icon preferences apply. The existing
 Git menus open the same reports. Command grammar, completion, setup and Windows

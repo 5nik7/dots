@@ -22,7 +22,6 @@ def help_text(name):
         'fzpyfig': 'Select a native pyfiglet font and print the rendered text.\n',
         'fzenv': 'Select an environment variable. Sensitive values remain redacted.\n',
         'cht': 'Native query/shell with explicit copy, mode, id and hush commands. Settings writes are journaled. Shell configuration expressions are not executed. Standalone installation, self-update and stealth monitoring need separate native adapters.\n',
-        'www': 'Open HTTPS in the native browser. With no argument: Git origin, WWW, then Google.\n',
     }
     return 'Usage: ' + USAGE[name] + '\n' + notes.get(name, '')
 
@@ -32,6 +31,9 @@ def main(argv=None):
     if not arguments or not canonical(arguments[0]):
         raise ValueError('unknown standalone utility')
     name = canonical(arguments.pop(0))
+    if name == 'www':
+        from www_cli import main as www
+        return www(arguments)
     if name != 'fzopt' and arguments and arguments[0] in ('--help', '-h'):
         from help_presentation import colorize_help
         print(colorize_help(help_text(name), prog=name), end='')

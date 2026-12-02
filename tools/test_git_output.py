@@ -45,7 +45,12 @@ class Views(unittest.TestCase):
                 self.assertEqual(result.count('→ -renamed ü'), 1)
                 self.assertNotIn('\x1b', result)
                 self.assertIn('RM' if mode == 'short' else 'staged renamed + unstaged modified', result)
-                self.assertEqual('HEAD' in result, mode == 'verbose')
+                self.assertNotIn('HEAD', result)
+                if mode == 'short':
+                    self.assertNotIn('Conflicts', result)
+                else:
+                    for label, count in [('Staged', 1), ('Unstaged', 1), ('Untracked', 1), ('Conflicts', 0)]:
+                        self.assertRegex(result, rf'│ {label}\s+{count}\s*│')
             self.assertNotEqual(self.run_cmd(command).stdout, self.run_cmd([*command, '-s']).stdout)
             self.assertEqual(self.run_cmd([*command, '--short', '--verbose'], ok=False).returncode, 2)
             self.assertEqual(self.run_cmd([*command, '--view', 'bad'], ok=False).returncode, 2)
@@ -82,7 +87,8 @@ class Views(unittest.TestCase):
             self.assertIn('[ M] unstaged modified (2)\n├ a.txt\n└ c.txt', verbose)
             self.assertIn('[MM] staged modified + unstaged modified (1)', verbose)
             self.assertIn('[??] untracked (1)', verbose)
-            self.assertIn('HEAD', verbose)
+            self.assertRegex(verbose, r'│ Staged\s+2\s*│')
+            self.assertRegex(verbose, r'│ Unstaged\s+3\s*│')
         # Automatic terminal default still groups with icons and wraps safely.
         ansi = re.compile(rb'\x1b\[[0-?]*[ -/]*[@-~]')
         for native in (False, True):
@@ -108,7 +114,32 @@ class Views(unittest.TestCase):
             self.assertIn('│ unstaged modified (2)', output)
             self.assertIn('   unstaged modified (1)', output)
             self.assertEqual(sum(line.endswith(('├ file', '└ file')) for line in output.splitlines()), 2, output)
-            self.assertEqual(output.count('Protocol '), 1, output)
+            self.assertEqual(output.count('Conflicts '), 1, output)
+            self.assertNotIn('Protocol ', output)
+
+    def test_clean_and_conflicted_status_boxes(self):
+        repo = self.repo('conflict')
+        def check_box(state, conflicts, code=0):
+            for native in (False, True):
+                result = self.run_cmd(self.command(native, repo, 'status', '--view', 'default'), ok=False)
+                self.assertEqual(result.returncode, code)
+                output = result.stdout
+                fields = re.findall(r'^│ (\w+)\s+(\w+) *│$', output, re.MULTILINE)
+                self.assertEqual(fields, [('Status', state), ('Staged', '0'), ('Unstaged', '0'),
+                                          ('Untracked', '0'), ('Conflicts', str(conflicts))])
+
+        check_box('clean', 0)
+        self.git(repo, 'checkout', '-b', 'other')
+        (repo/'file').write_text('other\n')
+        self.git(repo, 'commit', '-am', 'Other change')
+        self.git(repo, 'checkout', 'main')
+        (repo/'file').write_text('main\n')
+        self.git(repo, 'commit', '-am', 'Main change')
+        merge = self.run_cmd(['git', '-C', repo, 'merge', 'other'], ok=False)
+        self.assertEqual(merge.returncode, 1)
+        # Dots blocks recursive discovery on an unmerged index. The local
+        # worktree was read, so its conflict count still belongs in the box.
+        check_box('blocked', 1, code=1)
 
     def test_operation_boxes_and_literal_publish_fields(self):
         def cells(line):

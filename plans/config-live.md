@@ -5,8 +5,7 @@ explicitly pending below. Todo parent: `ad4dd159482a4810a29d808ac20dbafb` (`conf
 
 The agreed precedence is shared defaults, inherited profiles, selected profile;
 within each layer, app overrides follow general values. Empty icons and false
-attributes remain intentional. One applications.codex identity role retains
-navigation.codex as a compatibility alias. Existing working/waiting and Todo
+attributes remain intentional. The shared Codex glyph now uses the [application identity](../docs/configuration.md#application-identities) path. The original spellings below record the migration performed in October. Existing working/waiting and Todo
 labels stay separate.
 
 The shared supported-control catalog governs editing and completion. Existing
@@ -69,7 +68,7 @@ Termux evidence, 2026-10-30:
 - Static command metadata validates 234 commands. ShellCheck, Zsh syntax,
   relative Markdown links and whitespace checks pass.
 
-The live Termux profile now declares `applications.codex = "󱈸"` without the
+At that verification, the live Termux profile declared `applications.codex = "󱈸"` without the
 redundant CLI override. Live tmux's Codex option and both resolver aliases agree.
 The selected `catppuccin-mocha` palette remains byte-identical; tmux server PID,
 session/window identities and bindings are unchanged. Only owned visual

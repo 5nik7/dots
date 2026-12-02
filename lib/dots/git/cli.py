@@ -179,12 +179,15 @@ class Workflow:
         host = self.aliases.get(host.lower(), host.lower())
         return host + '/' + repo.strip('/').rpartition('/')[0] in self.owners
 
-    def metadata(self, path):
+    def display_remote(self, path, branch):
         from inspection import Inspection
         if not hasattr(self, '_inspection'): self._inspection = Inspection(self.root)
+        return self._inspection.remote(path, branch)
+
+    def metadata(self, path):
         branch = text(path, 'symbolic-ref', '--quiet', '--short', 'HEAD', required=False)
         row = dict(path=str(path), head=text(path, 'rev-parse', '--verify', 'HEAD', required=False),
-                   remote=self._inspection.remote(path, branch))
+                   remote=self.display_remote(path, branch))
         try: row['upstream'] = upstream(path)[3]
         except (GitError,ValueError): row['upstream'] = None
         return row
@@ -338,7 +341,8 @@ class Workflow:
                     reason = reasons.get(str(path), '')
                     if reason and reason != 'Associated wiki repository': display['reason'] = reason
                     if row['status'] not in ('missing', 'blocked'):
-                        display.update(self.metadata(path))
+                        branch = row['branch']
+                        display['remote'] = self.display_remote(path, '' if branch.startswith('detached ') else branch)
                     self.output.status(display, label)
                     continue
                 self.ui.emit()

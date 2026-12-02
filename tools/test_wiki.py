@@ -259,15 +259,46 @@ store.apply('wiki-build',ops,guards,retain=True)
 
     def test_browse_uses_shared_selector_and_preserves_cancellation(self):
         from interaction import SelectionEnded
-        with patch.object(sys.stdin,'isatty',return_value=True), patch.object(sys.stdout,'isatty',return_value=True), patch('shutil.which',return_value='available'), patch.dict(os.environ,TERM='xterm-256color'), patch('interaction.Selector.pick',side_effect=SelectionEnded(130)) as pick:
-            self.assertEqual(wiki.main(['browse']),130)
-            pick.assert_called_once_with('filter','Wiki pages',['1.  Home · Start here','2.  A guide · Use Dots','3.  Commands · Reference'])
+        with (patch.object(sys.stdin, 'isatty', return_value=True),
+              patch.object(sys.stdout, 'isatty', return_value=True),
+              patch.dict(os.environ, TMUX=''),
+              patch('interaction.rich_fzf_available', return_value=True),
+              patch('wiki_browser.choose', side_effect=SelectionEnded(130)) as choose):
+            self.assertEqual(wiki.main(['browse']), 130)
+        choose.assert_called_once()
+        menu = choose.call_args.args[0]
+        self.assertEqual((menu.id, menu.title), ('wiki:pages', 'Wiki pages'))
+        self.assertEqual([(entry.id, entry.label, entry.description) for entry in menu.entries],
+                         [('Home', 'Home', 'Start here'), ('Guide', 'A guide', 'Use Dots'),
+                          ('Commands', 'Commands', 'Reference')])
 
     def test_only_interactive_browse_pages_selected_document(self):
         self.build()
-        with patch.object(sys.stdin,'isatty',return_value=True), patch.object(sys.stdout,'isatty',return_value=True), patch('shutil.which',return_value='available'), patch.dict(os.environ,TERM='xterm-256color'), patch('interaction.Selector.pick',side_effect=lambda kind,title,choices: choices[1 if title=='Wiki pages' else 0]), patch('themes.file_preview.run_renderer',return_value=b'Entire highlighted document'), patch('menu_pager.page_text') as page:
-            self.assertEqual(wiki.main(['browse']),0)
-            page.assert_called_once_with(b'Entire highlighted document',title='A guide',defer=True)
+        selections = iter(('Guide', 'whole', 'back', None))
+
+        def select(menu, **kwargs):
+            selected = next(selections)
+            if selected == 'whole':
+                kwargs['navigation']['query'] = 'Whole'
+            return next((entry for entry in menu.entries if entry.id == selected), None)
+
+        with (patch.object(sys.stdin, 'isatty', return_value=True),
+              patch.object(sys.stdout, 'isatty', return_value=True),
+              patch.dict(os.environ, TMUX=''),
+              patch('shutil.which', return_value='available'),
+              patch('interaction.rich_fzf_available', return_value=True),
+              patch('wiki_browser.choose', side_effect=select) as choose,
+              patch('themes.file_preview.run_renderer', return_value=b'Entire highlighted document') as render,
+              patch('menu_pager.page_text') as page):
+            self.assertEqual(wiki.main(['browse']), 0)
+        self.assertEqual(render.call_args.args[1], (self.root / 'docs/guide.md').read_text().encode())
+        page.assert_called_once_with(b'Entire highlighted document', title='A guide', context=None)
+        calls = choose.call_args_list
+        self.assertEqual([call.args[0].id for call in calls],
+                         ['wiki:pages', 'wiki:sections:Guide', 'wiki:sections:Guide', 'wiki:pages'])
+        self.assertEqual(calls[1].args[0].entries[0].label, 'Whole page')
+        self.assertEqual((calls[2].kwargs['query'], calls[2].kwargs['focus_index']), ('Whole', 0))
+        self.assertEqual(calls[3].kwargs['focus_index'], 1)
         with patch('menu_pager.page_text',side_effect=AssertionError('data path paged')):
             self.assertEqual(self.cli('show','Guide','--raw').stdout,(self.target/'Guide.md').read_text())
             self.assertEqual(self.cli('show','Guide').stdout,(self.target/'Guide.md').read_text())

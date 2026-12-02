@@ -49,6 +49,19 @@ _dots_complete_bash() {
     if [[ ${words[-1]} == --*=* && ${COMP_WORDS[COMP_CWORD]} != --* ]]; then
       trim=${words[-1]%%=*}=
     fi
+    # Readline replaces only the suffix after its last word break (e.g. the
+    # colon in https:// or an equals sign in a query). It passes that suffix
+    # as $2, while the bookmark provider returns the entire literal argument.
+    local route=0
+    if [[ ${words[0]##*/} == dots ]]; then
+      route=1
+      while (( route < ${#words[@]}-1 )); do
+        case ${words[route]} in --color=*|--icons=*|-r|--raw) (( ++route )) ;; *) break ;; esac
+      done
+    fi
+    if (( $# >= 2 )) && [[ ${words[route]##*/} == www && ${words[-1]} == *"$2" ]]; then
+      trim=${words[-1]%"$2"}
+    fi
   else
     # Bash may split --option=value at '='. Rejoin only that literal boundary.
     for ((i=0; i<=COMP_CWORD; i++)); do
@@ -63,6 +76,13 @@ _dots_complete_bash() {
     done
   fi
   COMPREPLY=()
+  if [[ ${words[0]} == whch || ${words[0]} == dots && " ${words[*]} " == *' debug command '* ]]; then
+    local -x _DOTS_DEBUG_FUNCTION_NAMES _DOTS_DEBUG_ALIAS_NAMES=''
+    _DOTS_DEBUG_FUNCTION_NAMES=$(compgen -A function -- "${words[-1]}") || :
+    if builtin shopt -q expand_aliases; then
+      _DOTS_DEBUG_ALIAS_NAMES=$(builtin compgen -A alias -- "${words[-1]}") || :
+    fi
+  fi
   while IFS=$'\t' read -r kind value _description; do
     case $kind in
       candidate)
@@ -80,7 +100,7 @@ _dots_complete_bash() {
     esac
   done < <(command dots __complete bash "$((${#words[@]}-1))" -- "${words[@]}" 2>/dev/null)
 }
-complete -F _dots_complete_bash dots theme todo fonts nf bak dots-bak gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
+complete -F _dots_complete_bash dots theme todo fonts nf bak dots-bak whch pth path dots-debug-path dots-debug-command gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
 if ! typeset -f _dots_theme_completion_load >/dev/null; then
   source "${BASH_SOURCE[0]%/*}/theme.bash"
 fi

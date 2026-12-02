@@ -34,6 +34,8 @@ The key browser opts into `info`, `initial_indices`, `navigation` and `navigatio
 
 ## Worked example: adding a menu with the shared library
 
+When menu entries use private selection identities, call `choose(..., list_shortcuts=False)`. Printed lists and missing-FZF fallbacks then show the visible labels and descriptions without presenting private IDs as user shortcuts. The bookmark picker uses this for scoped name and URL matches.
+
 To add an explicitly requested workflow, add an `Action` to the appropriate `menu_cli.FAMILIES` tuple after implementing its normal route and static header. `route` contains command words; `options` contains fixed extra arguments. Use `kind='output'` for scrollable reports, `terminal` for interactive workflows, and `popup` only for a child that consumes the private context. A `submenu` action names another family; the shared stack handles Back, F1, new-child query reset and parent query restoration. The optional `tool` field checks executable presence without running it. Update mapping tests and command docs; never enroll arbitrary extensions automatically.
 
 For a new requested family, the following is a conceptual registration fragment, not an installed workflow. Existing families need only the leaf addition. Help is appended by `actions()` automatically:
@@ -192,6 +194,11 @@ Anodize Help pins text/horizontal (LOGO2 when wide, otherwise LOGO1); Preview an
 provides optional Gum input with a readline fallback and private exact-client
 terminal handoff. `back=True` reports Escape as `SelectionEvent('back')`; Ctrl-C
 remains `SelectionEnded(130)`. `todo_input` retains the original import entry point.
+
+Set `Action.prompt` to a prompt title for a launcher action that accepts one text operand after `--`. The `www` family uses it for **open URL** and **search Google**. The launcher closes the selector, prompts on the originating client and appends `['--', value]` to the fixed command arguments. A cancelled or blank URL-open or search prompt returns to the family.
+
+The root launcher and `www` submenu share the **bookmarks** picker. The `www` submenu also contains **add bookmark** and **edit bookmark**. The picker renders a bookmark’s custom or automatic glyph alongside its literal name or URL. Add validates the URL before prompting for an optional name and icon. Edit delegates selection, prefilled prompts and the guarded write to `www bookmarks edit`. The output reader displays the result and undo information.
+
 The config browser keeps its transaction plan across input and review, uses numeric
 preview snapshots and default-Cancel Save, then applies the original guarded plan.
 It never rebuilds a plan after approval or adds approval flags to file handoffs.

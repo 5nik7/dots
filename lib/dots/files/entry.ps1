@@ -1,6 +1,7 @@
 # Native adapter; all planning, backups and mutations live in the Python engine.
 function Invoke-DotsFiles {
-    param([string] $Root, [string] $Controller, [string[]] $CliArguments, [hashtable] $Presentation = @{}, [string] $PythonCommand = '')
+    param([string] $Root, [string] $Controller, [string[]] $CliArguments, [hashtable] $Presentation = @{},
+          [string] $PythonCommand = '', [string] $InputText, [string] $CheckoutRoot = $Root)
     $python = if ($PythonCommand) { Get-Command -Name $PythonCommand -CommandType Application -TotalCount 1 -ErrorAction Stop } else { Get-Command py, python3, python -CommandType Application -All -ErrorAction SilentlyContinue |
         Where-Object { $_.Source -notlike '*\Microsoft\WindowsApps\*' -and
             ([IO.Path]::GetExtension($_.Source) -eq '.exe' -or $env:OS -ne 'Windows_NT') } |
@@ -20,7 +21,7 @@ function Invoke-DotsFiles {
     $oldConsoleEncoding = [Console]::OutputEncoding
     $oldOutputEncoding = $OutputEncoding
     try {
-        $env:DOTS = $Root
+        $env:DOTS = $CheckoutRoot
         $env:DOTS_POWERSHELL_PROFILE = $PROFILE.CurrentUserAllHosts
         if ($env:OS -eq 'Windows_NT' -and $Controller -eq 'install' -and $CliArguments -contains 'install' -and $CliArguments -notcontains '--help' -and $CliArguments -notcontains '-h') {
             . (Join-Path $Root 'lib/dots/files/powershell_profiles.ps1')
@@ -36,10 +37,15 @@ function Invoke-DotsFiles {
         $OutputEncoding = New-Object Text.UTF8Encoding($false)
         $env:DOTS_POWERSHELL = (Get-Process -Id $PID).Path
         # Only ASCII base64 crosses PowerShell's version-dependent native argv
-        # conversion. Do not use stdin: selectors and confirmations own it.
+        # conversion. Selectors and confirmations retain stdin. Function source
+        # inspection can explicitly supply its native serialized definition.
         $json = ConvertTo-Json -InputObject @($CliArguments) -Compress
         $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))
-        & $python.Source @prefix -B (Join-Path $Root 'lib/dots/native.py') $Controller $encoded
+        if ($PSBoundParameters.ContainsKey('InputText')) {
+            $InputText | & $python.Source @prefix -B (Join-Path $Root 'lib/dots/native.py') $Controller $encoded
+        } else {
+            & $python.Source @prefix -B (Join-Path $Root 'lib/dots/native.py') $Controller $encoded
+        }
         $script:DotsFilesExitCode = $LASTEXITCODE
     }
     finally {

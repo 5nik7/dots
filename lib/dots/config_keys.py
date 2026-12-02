@@ -4,7 +4,9 @@ Native adapters keep their own vocabulary. These translations are data only;
 they are also used by migration, discovery and the existing consumer readers.
 """
 import copy
+import re
 from functools import lru_cache
+from keys.model import APPS as KEY_APPS
 
 FEATURES = ('todo', 'fonts', 'wiki', 'menu', 'pkgs', 'clipboard')
 MOVES = (
@@ -28,8 +30,115 @@ def under(key, prefix):
     return key == prefix or key.startswith(prefix+'.') or key.startswith(prefix+'[')
 
 
+# The depicted app and the consumer drawing its glyph are independent.
+# Match only complete semantic role names, never literal native map keys.
+_ID = r'[a-z][a-z0-9_]*'
+_FIELD = r'fg|bg|bold|dim|italic|underline|reverse|strikethrough'
+_OLD_ICON = re.compile(rf'icons\.(?:apps\.({_ID})\.)?(?:applications\.({_ID})|(navigation\.codex))')
+_OLD_COLOR = re.compile(rf'colors\.(?:apps\.({_ID})\.)?icons\.applications\.({_ID})\.({_FIELD})')
+_IDENTITY = re.compile(rf'apps\.({_ID})\.identity(?:\.overrides\.({_ID}))?\.(icon|colors\.({_FIELD}))')
+# The finite Dots application glyph vocabulary. Other names in native icon
+# maps and application color tables retain their existing owners.
+IDENTITY_APPS = frozenset(('all', *KEY_APPS))
+_DIRECT_ICON = re.compile(rf'apps\.({_ID})\.icon')
+_DIRECT_COLOR = re.compile(rf'apps\.({_ID})\.colors\.(icon\.)?({_FIELD})')
+_RENDER_ICON = re.compile(rf'apps\.(cli|tmux)\.icons\.({_ID})')
+_RENDER_COLOR = re.compile(rf'apps\.cli\.colors\.icons\.({_ID})\.({_FIELD})')
+
+
+@lru_cache(maxsize=8192)
+def identity_legacy(key):
+    """Earlier app-first spelling, retained for explicit reads and old data."""
+    if key.startswith('icons.'):
+        match = _OLD_ICON.fullmatch(key)
+        if not match:
+            return None
+        consumer, app, _ = match.groups()
+        app = app or 'codex'
+        leaf = 'icon'
+    elif key.startswith('colors.'):
+        match = _OLD_COLOR.fullmatch(key)
+        if not match:
+            return None
+        consumer, app, field = match.groups()
+        leaf = 'colors.' + field
+    else:
+        return None
+    override = '.overrides.' + consumer if consumer else ''
+    return 'apps.' + app + '.identity' + override + '.' + leaf
+
+
+@lru_cache(maxsize=8192)
+def identity_public(key):
+    legacy = identity_legacy(key)
+    if not legacy:
+        return None
+    app, consumer, leaf, field = _IDENTITY.fullmatch(legacy).groups()
+    if app not in IDENTITY_APPS:
+        return legacy
+    if not consumer:
+        return 'apps.' + app + '.' + ('colors.icon.' + field if app == 'fzf' and field else leaf)
+    if consumer == 'cli':
+        return 'apps.cli.' + ('colors.icons.' + app + '.' + field if field else 'icons.' + app)
+    if consumer == 'tmux' and app == 'codex' and not field:
+        return 'apps.tmux.icons.codex'
+    return legacy
+
+
+@lru_cache(maxsize=8192)
+def identity_internal(key):
+    """The visual consumer key backing a public identity leaf."""
+    match = _IDENTITY.fullmatch(key)
+    if match:
+        app, consumer, leaf, field = match.groups()
+        prefix = 'apps.' + consumer + '.' if consumer else ''
+        if leaf == 'icon':
+            return 'icons.' + prefix + 'applications.' + app
+        return 'colors.' + prefix + 'icons.applications.' + app + '.' + field
+    if not key.startswith('apps.'):
+        return None
+    match = _DIRECT_ICON.fullmatch(key)
+    if match and match[1] in IDENTITY_APPS:
+        return 'icons.applications.' + match[1]
+    match = _DIRECT_COLOR.fullmatch(key)
+    if match and match[1] in IDENTITY_APPS and bool(match[2]) == (match[1] == 'fzf'):
+        return 'colors.icons.applications.' + match[1] + '.' + match[3]
+    match = _RENDER_ICON.fullmatch(key)
+    if match and match[2] in IDENTITY_APPS and (match[1] == 'cli' or match[2] == 'codex'):
+        return 'icons.apps.' + match[1] + '.applications.' + match[2]
+    match = _RENDER_COLOR.fullmatch(key)
+    if match and match[1] in IDENTITY_APPS:
+        return 'colors.apps.cli.icons.applications.' + match[1] + '.' + match[2]
+    return None
+
+
+def identity_reference(value, *, public=True):
+    """Translate only references to a shared identity foreground/background."""
+    if isinstance(value, str) and value.endswith(('.fg', '.bg')):
+        old = identity_internal(value) or value
+        if old.startswith('colors.icons.applications.'):
+            return (identity_public(old) or value) if public else old
+    return value
+
+
+def public_value(key, value):
+    """Present a scalar reference only when the owning field accepts a color."""
+    if not isinstance(value, str) or 'applications.' not in value and '.identity.' not in value:
+        return value
+    owner = internal(key)
+    if owner.startswith('colors.') and owner.endswith(('.fg', '.bg')):
+        return identity_reference(value)
+    if owner.startswith(('apps.', 'formatting.')):
+        from preference_files import control_reference
+        return control_reference(owner, value, public=True)
+    return value
+
+
 @lru_cache(maxsize=8192)
 def canonical(key):
+    identity = identity_public(identity_internal(key) or key)
+    if identity:
+        return identity
     if key.startswith('apps.codex.'):
         for group in ('toast', 'vibrate'):
             prefix = 'apps.codex.' + group
@@ -53,6 +162,9 @@ def canonical(key):
 @lru_cache(maxsize=8192)
 def internal(key):
     """Resolve a public path to the existing owning controller's vocabulary."""
+    identity = identity_internal(key)
+    if identity:
+        return identity
     if key.startswith(('colors.apps.menu.', 'formatting.apps.menu.', 'formatting.apps.fonts.')):
         for old, new in MOVES:
             if under(key, new):
@@ -70,6 +182,8 @@ def internal(key):
 
 def style_names(group, key):
     """Low-to-high specificity spellings of one visual field."""
+    if identity_public(group + '.' + key):
+        return [key]
     public=canonical(group+'.'+key)
     old=internal(public).partition('.')[2]
     if group=='colors' and old.split('.')[0] in FEATURES:
@@ -118,15 +232,24 @@ def public_styles(group, values, *, strict=False):
     # canonical declarations. Conflicting migrations still require resolution.
     ordered=sorted(values, key=lambda k:(canonical(group+'.'+k)==group+'.'+k, k.startswith('apps.')))
     for key in ordered:
-        target=canonical(group+'.'+key).partition('.')[2]
+        target=style_spelling(group, key)
         if strict and target in result and result[target]!=values[key]:
             raise ValueError('conflicting configuration aliases: '+group+'.'+target)
         result[target]=values[key]
     return result
 
 
+def style_spelling(group, key):
+    """Canonical spelling within a legacy group-shaped visual projection."""
+    if identity_public(group + '.' + key):
+        return key
+    return canonical(group + '.' + key).partition('.')[2]
+
+
 def description(key):
     key=canonical(key)
+    if key == 'apps.config.list_view':
+        return 'Default layout for dots config list'
     if key == 'apps.files.list_view':
         return 'Default level of detail in dots files list'
     if key == 'apps.files.group_by_status':

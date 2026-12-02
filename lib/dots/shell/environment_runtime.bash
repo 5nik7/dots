@@ -7,6 +7,54 @@ _dots_tool_path() {
   else PATH="${PATH:+$PATH:}$2"; fi
   export PATH
 }
+_dots_dotnet_has_tool() {
+  local candidate restore_failglob=0 had_dotglob=0 ignore=''
+  if [[ -n ${ZSH_VERSION:-} ]]; then
+    setopt localoptions glob globdots nullglob
+  else
+    local -
+    set +f
+    if shopt -q dotglob; then had_dotglob=1; fi
+    if [[ -n ${GLOBIGNORE:-} ]]; then ignore=$GLOBIGNORE; GLOBIGNORE=''; fi
+    shopt -s dotglob
+    if shopt -q failglob; then restore_failglob=1; shopt -u failglob; fi
+  fi
+  # Match only launchers directly in the directory, including hidden names.
+  # .store contains package data and is never itself an executable tool.
+  local -a candidates=("$1"/*)
+  if [[ -z ${ZSH_VERSION:-} ]]; then
+    if [[ -n $ignore ]]; then GLOBIGNORE=$ignore; fi
+    if (( ! had_dotglob )); then shopt -u dotglob; fi
+    if (( restore_failglob )); then shopt -s failglob; fi
+  fi
+  for candidate in "${candidates[@]}"; do
+    if [[ -f $candidate && -x $candidate ]]; then return 0; fi
+  done
+  return 1
+}
+_dots_termux_dotnet_path() {
+  local directory=$HOME/.dotnet/tools
+  local usable=0 kept=0 rest entry key result='' separator=''
+  if [[ -d $directory ]] && _dots_dotnet_has_tool "$directory"; then usable=1; fi
+  if [[ :${PATH-}: != *":$directory"* ]]; then
+    if (( usable )); then _dots_tool_path append "$directory"; fi
+    return 0
+  fi
+  # The package's system profile can append this path before the personal rc.
+  # Reconcile just that entry before activation hooks snapshot the environment.
+  rest=${PATH-}:
+  while [[ -n $rest ]]; do
+    entry=${rest%%:*}; rest=${rest#*:}; key=$entry
+    while [[ $key == */ && $key != / ]]; do key=${key%/}; done
+    if builtin test "$key" = "$directory"; then
+      (( usable && ! kept )) || continue
+      kept=1
+    fi
+    result+=$separator$entry; separator=:
+  done
+  if (( usable && ! kept )); then result+=${result:+:}$directory; fi
+  if [[ ${PATH-} != "$result" ]]; then export PATH="$result"; fi
+}
 _dots_env_default() {
   local key=$1 value=$2 origin=${3:-default} current
   if [[ -n ${ZSH_VERSION:-} ]]; then current=${(P)key}; else current=${!key-}; fi

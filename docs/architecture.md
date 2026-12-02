@@ -20,6 +20,8 @@ See [Cleanup](cleanup.md).
 
 ## Standalone native utilities
 
+The `www` standalone adapters and `dots www` share `www_cli.py` for URL validation, search, Git lookup and platform handoff. The bookmarks controller owns both checkout catalogs and their transactional edits. Contextual completion and the bookmark picker read those catalogs. The launcher enumerates static actions and delegates a selected URL, search or bookmark action to its existing controller. [Web links and bookmarks](shell-utils.md#web-links-and-bookmarks)
+
 `utility_commands.py` owns inert standalone utility grammar and contextual
 completion. `utility_completion.py` exposes its literal completion records;
 the shell completion adapters and `native_completion.py` consume that metadata

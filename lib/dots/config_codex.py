@@ -71,9 +71,12 @@ class NativePlan:
         reset=unset or value is None
         if not reset:
             schema.validate(field,value)
-            if group=='toast' and field in ('fg','bg') and value.startswith('colors.'):
-                from style_config import Styles
-                Styles(self.native.root).color(value)  # Reject unresolved global references.
+            if group=='toast' and field in ('fg','bg'):
+                from config_keys import identity_reference
+                if identity_reference(value, public=False).startswith('colors.'):
+                    from style_config import Styles
+                    Styles(self.native.root).color(value)  # Reject unresolved global references.
+                    value = identity_reference(value)
         document=tomlkit.parse(self.native.text)
         table=document['termux']
         if kind=='finished':

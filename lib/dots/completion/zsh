@@ -1,22 +1,68 @@
 #compdef dots
 # Works both as an autoloaded _dots function and when explicitly sourced.
 _dots() {
-  local record kind value description display lead role
-  local -i width=0 i config_branch=0
-  local glyph_point
+  local record kind value description display lead role glyph
+  local -i width=0 i config_branch=0 glyph_choices=0
+  local glyph_point glyph_value
   local -a records candidates descriptions prefixes prefix_descriptions input_words candidate_types prefix_types typed
   if (( ${+functions[_dots_completion_role]} )); then
     _dots_completion_refresh
     typed=(--display-types)
   fi
   input_words=("${(@Q)words}")
+  # ZLE normally expands the whch alias before choosing its completer.
+  [[ ${input_words[1]} != _dots_debug_which ]] || input_words[1]=whch
   # ZLE's PREFIX ends at the cursor, while words may include a suffix after it.
   if [[ -n ${compstate[context]:-} ]]; then input_words[CURRENT]=$PREFIX; fi
+  if [[ ${input_words[1]:t} == dots ]] && (( ${input_words[(Ie)config]} && ${input_words[(Ie)set]} )); then
+    glyph_choices=1
+  fi
+  if [[ ${input_words[1]:t} == www || ${input_words[1]:t} == dots && ${input_words[(Ie)www]} -gt 0 ]]; then
+    local icon_mode=${DOTS_ICONS:-${dots_options[DOTS_ICONS]:-auto}}
+    local -i route=1
+    if [[ ${input_words[1]:t} == dots ]]; then
+      route=2
+      while (( route < CURRENT )); do
+        case ${input_words[route]} in
+          --icons=*) icon_mode=${input_words[route]#*=} ;;
+          --color=*|-r|--raw) ;;
+          *) break ;;
+        esac
+        (( ++route ))
+      done
+    fi
+    if [[ ${input_words[route]:t} == www ]]; then
+      if [[ ${input_words[CURRENT-1]} == --icon || ${input_words[CURRENT]} == --icon=* ]]; then glyph_choices=1; fi
+      if (( ${+_dots_completion_bookmark_icons} )) && [[ ${_DOTS_COMPLETION_ENABLED:-1} == 1 &&
+            ( $icon_mode == always || $icon_mode == auto && ${TERM:-dumb} != dumb && -o interactive ) ]]; then
+        typed+=(--bookmark-icons)
+      fi
+    fi
+  fi
+  if [[ ${input_words[1]} == whch || ${input_words[1]} == dots && " ${(j: :)input_words} " == *' debug command '* ]]; then
+    local -a fn_names=(${(k)functions})
+    fn_names=("${(@M)fn_names:#${(b)input_words[CURRENT]}*}")
+    local -x _DOTS_DEBUG_FUNCTION_NAMES="${(F)fn_names}"
+    local -x _DOTS_DEBUG_ALIAS_NAMES=''
+    # compinit temporarily disables aliases while running completion widgets.
+    local aliases_enabled=${options[aliases]}
+    if (( ${+_comp_caller_options} )); then aliases_enabled=${_comp_caller_options[aliases]}; fi
+    if [[ $aliases_enabled == on ]]; then
+      local -a alias_names=(${(k)aliases} ${(k)galiases})
+      alias_names=("${(@M)alias_names:#${(b)input_words[CURRENT]}*}")
+      alias_names=("${(@)alias_names:#*[[:cntrl:]]*}")
+      _DOTS_DEBUG_ALIAS_NAMES="${(F)alias_names}"
+    fi
+  fi
   records=("${(@f)$(command dots __complete zsh "$((CURRENT-1))" "${typed[@]}" -- "${input_words[@]}" 2>/dev/null)}")
   for record in "${records[@]}"; do
     kind=${record%%$'\t'*}; record=${record#*$'\t'}
     value=${record%%$'\t'*}; description=${record#*$'\t'}
     role=candidate
+    if [[ ${typed[2]:-} == --bookmark-icons && $description == *$'\t'*$'\t'* ]]; then
+      glyph=${description##*$'\t'}; description=${description%$'\t'*}
+      [[ -z $glyph || $glyph == *[[:cntrl:]]* ]] || _dots_completion_bookmark_icons[$value]=$glyph
+    fi
     if [[ -n $typed && $description == *$'\t'* ]]; then
       role=${description##*$'\t'}; description=${description%$'\t'*}
       [[ $role == (command|option|value) ]] || role=candidate
@@ -42,10 +88,11 @@ _dots() {
   # compadd -d replaces the visible match; insertion still uses the raw arrays.
   for (( i=1; i<=${#candidates}; i++ )); do
     display=${candidates[i]}
-    if [[ ${input_words[1]:t} == dots ]] && (( ${#display} == 1 && ${input_words[(Ie)config]} && ${input_words[(Ie)set]} )); then
-      # A Config glyph's name and codepoint identify the candidate itself.
+    glyph_value=${display#--icon=}
+    if (( glyph_choices && ${#glyph_value} == 1 )); then
+      # A glyph's name and codepoint identify the candidate itself.
       # Keep them searchable in fzf-tab while compadd inserts the literal glyph.
-      printf -v glyph_point 'U+%04X' "'$display"
+      printf -v glyph_point 'U+%04X' "'$glyph_value"
       if [[ ${descriptions[i]} == *" $glyph_point "* ]]; then
         descriptions[i]="$display  ${descriptions[i]}"
         continue
@@ -87,7 +134,7 @@ _dots() {
 }
 if [[ $ZSH_EVAL_CONTEXT == *:file ]]; then
   if (( ${+functions[compdef]} )); then
-    compdef _dots dots theme todo fonts nf bak dots-bak gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
+    compdef _dots dots theme todo fonts nf bak dots-bak whch _dots_debug_which pth path dots-debug-path dots-debug-command gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
     if (( ! ${+functions[_dots_theme_completion_load]} )); then
       source "${${funcsourcetrace[1]%:*}:h}/theme.bash"
     fi

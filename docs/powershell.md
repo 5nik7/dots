@@ -11,6 +11,12 @@ the native Nu/Xonsh runtime gates.
 
 Open a fresh PowerShell 7 or Windows PowerShell 5.1 console to use **Tab** or **Alt+F** for fuzzy completion. **Esc** switches from the insert-mode beam to the command-mode block. **i** returns to insert mode. [PowerShell profile and key behavior](shell-init.md#powershell-profile)
 
+The native debug entry can inspect aliases and functions in the calling PowerShell session.
+Use `whch NAME` for the active binding followed by the full PATH, with matching executables named in place.
+For example, `whch -s gci` displays the alias for `Get-ChildItem` in a session with the standard binding.
+PowerShell does not record where an alias was declared, so `whch -e` warns for an alias. For a function with a known source file, it opens that file. Use a native editor
+executable for `VISUAL` or `EDITOR`. [PATH and source inspection](debug.md#short-path-listings-and-command-sources)
+
 Python probes select native applications, exclude WindowsApps execution aliases,
 and disable automatic acquisition only for the invocation. The legacy launcher
 install flags must be absent, since any value enables them; the Python install
@@ -26,6 +32,10 @@ Git human views share `apps.git.view` and `--view default|short|verbose` (`-s`/`
 Native help shares the configurable `colors.apps.cli.help.*` roles and `apps.cli.tagline` with Bash, including root synopsis/global options and grouped command discovery. With Python available, the native adapter reads the existing literal settings projection once; without Python, built-in default colors and `Manage your dotfiles and more...` keep bootstrap help usable. No Bash or WSL dependency is introduced. Windows application destinations are unchanged. Native PowerShell help fixture evidence is recorded in the Overkill plan; visible terminal acceptance remains pending. See [help preferences](configuration.md#help-and-usage-preferences).
 
 Native PowerShell accepts `files add -g`, `files link` / `ln` with positional or named paths, and `files find` / `fd`. Quote portable paths such as '${PROFILE}/config/example' or pass native absolute paths. The Dots profile directory is available as `$env:PROFILE`. PowerShell retains its own `$PROFILE` automatic variable. `$env:THEME` points to the native active-theme directory. See [managed files](files.md#add-link-and-find).
+
+## Web links and bookmarks
+
+`www` and `dots www` open HTTPS addresses using the Windows default browser. The bookmark picker runs inline in native PowerShell. `--profile` addresses the active Dots profile directory. [Web links and bookmarks](shell-utils.md#web-links-and-bookmarks)
 
 ## Clipboard history
 
@@ -256,6 +266,10 @@ the Python registry/transaction implementation. Existing Windows app destination
 and the Windows/WSL state boundary remain unchanged. Native PowerShell 5.1/7
 rename/recovery, menu, completion and terminal acceptance remain pending;
 Termux and simulated Windows evidence are recorded in the [core plan](../plans/core-updates.md).
+
+Use `dots.ps1 config list tmux colors icons` to select a single app from PowerShell. For a name shared with a category, use `dots.ps1 config list --app files settings --json`. The native controller returns the same app-scoped fields as Bash. [Config List examples](configuration.md#list-one-applications-configuration)
+
+Use `dots.ps1 config list tmux colors icons --classic` to select the indented report for this invocation. The shared `apps.config.list_view` preference defaults to `tree`. [List layouts](configuration.md#choose-the-list-layout)
 
 ## Existing-source registration acceptance
 

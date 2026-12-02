@@ -56,3 +56,22 @@ source "$DOTS/shells/fish/interactive.fish"
 for directory in $_dots_profile_shell_dirs
     test ! -r "$directory/local.fish"; or source "$directory/local.fish"
 end
+
+# Check the final personal PATH without resolving symlink or relative spellings.
+set -l _dots_path_entries
+set -l _dots_path_keys
+set -l entry
+for entry in $PATH
+    test -n "$entry"; and test -d "$entry"; or continue
+    set -l key "$entry"
+    if string match -q '*/' -- "$entry"
+        # The named capture strips trailing slashes and keeps the root slash.
+        string match -qr '(?s)^(?<key>.*?[^/]|/)/*\z' -- "$entry"
+    end
+    contains -- "$key" $_dots_path_keys; and continue
+    set -a _dots_path_keys "$key"
+    set -a _dots_path_entries "$entry"
+end
+if test (count $_dots_path_entries) -ne (count $PATH)
+    set -gx PATH $_dots_path_entries
+end

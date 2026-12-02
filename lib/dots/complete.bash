@@ -26,16 +26,31 @@ dots_value_candidates() {
       output=$(python3 -B "$DOTS_LIB_DIR/wiki.py" __names "$type" 2>/dev/null) || return 0
       while IFS= read -r value; do [[ ! $value ]] || dots_candidate "$lead$value"; done <<< "$output"
       ;;
+    wiki-heading)
+      local output description
+      local -a args=(__names wiki-heading "${DOTS_POSITIONALS[0]:-}")
+      [[ ! ${DOTS_OPTION_VALUES[--source]:-} ]] || args+=(--source)
+      output=$(python3 -B "$DOTS_LIB_DIR/wiki.py" "${args[@]}" 2>/dev/null) || return 0
+      while IFS=$'\t' read -r value description; do
+        [[ ! $value ]] || dots_candidate "$value" "$description"
+      done <<< "$output"
+      ;;
     profile-id|profile-import)
       [[ $type != profile-import ]] || dots_candidate "${lead}defaults"
       local output
       output=$(python3 -B "$DOTS_LIB_DIR/profiles.py" __names 2>/dev/null) || return 0
       while IFS= read -r value; do [[ ! $value ]] || dots_candidate "$lead$value"; done <<< "$output"
       ;;
-    config-value|config-key)
+    config-value|config-key|config-list-filter|config-list-app)
       local output record description kind=key
-      [[ $type != config-value ]] || kind=value
-      output=$(python3 -B "$DOTS_LIB_DIR/config_completion.py" "$kind" "${DOTS_POSITIONALS[0]:-}" "$DOTS_CURRENT" "${DOTS_OPTION_VALUES[--profile]:-}" 2>/dev/null) || return 0
+      if [[ $type == config-list-* ]]; then
+        output=$(python3 -B "$DOTS_LIB_DIR/config_completion.py" "$type" "${DOTS_CURRENT#"$lead"}" \
+          "${DOTS_OPTION_VALUES[--profile]:-}" "${DOTS_OPTION_VALUES[--defaults]:-}" \
+          "${DOTS_OPTION_VALUES[--app]:-}" "${DOTS_POSITIONALS[@]}" 2>/dev/null) || return 0
+      else
+        [[ $type != config-value ]] || kind=value
+        output=$(python3 -B "$DOTS_LIB_DIR/config_completion.py" "$kind" "${DOTS_POSITIONALS[0]:-}" "$DOTS_CURRENT" "${DOTS_OPTION_VALUES[--profile]:-}" 2>/dev/null) || return 0
+      fi
       while IFS=$'\t' read -r record value description; do
         if [[ $record == candidate ]]; then
           record="candidate"$'\t'"$lead$value"$'\t'"$description"
@@ -178,10 +193,15 @@ dots_completion_children() {
 dots_complete() {
   local shell=${1:-} cursor=${2:-}
   local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option
+  local -x _DOTS_FZF_BOOKMARK_ICONS=0
   # Private opt-in semantic metadata. Legacy invocations remain byte-identical.
   if [[ $shell == zsh && ${3:-} == --display-types ]]; then
     DOTS_DISPLAY_TYPES=1
     shift 3
+    if [[ ${1:-} == --bookmark-icons ]]; then
+      _DOTS_FZF_BOOKMARK_ICONS=1
+      shift
+    fi
     set -- "$shell" "$cursor" "$@"
   fi
   [[ $shell == bash || $shell == zsh || $shell == fish || $shell == nu || $shell == xonsh ]] || return 2
@@ -195,6 +215,16 @@ dots_complete() {
   # Standalone wrappers share this same completion protocol.
   local command_name=${words[0]##*/}
   case $command_name in
+    whch|pth|path)
+      [[ $command_name != path || $shell != fish && $shell != nu ]] || return 0
+      local debug_view=path
+      [[ $command_name != whch ]] || debug_view=whch
+      python3 -B "$DOTS_LIB_DIR/debug/completion.py" "$debug_view" "${words[@]:1:cursor}"
+      return ;;
+    dots-debug-command|dots-debug-path)
+      words=(dots debug "${command_name#dots-debug-}" "${words[@]:1}")
+      ((cursor+=2))
+      command_name=dots ;;
     codex-usage|linked|lnkd|cpwd|pathout|dirout|isdir|isfile|fzcmd|fzenv|fzfd|fzfig|fzg|fzopt|fzpyfig|fzrg|fzrg3|cht|httpGet|www)
       local -a utility_completion=()
       [[ $DOTS_DISPLAY_TYPES != 1 ]] || utility_completion+=(--display-types)
@@ -235,6 +265,10 @@ dots_complete() {
   while (( todo_index < cursor )); do
     case ${words[todo_index]} in --color=*|--icons=*|-r|--raw) (( ++todo_index )) ;; *) break ;; esac
   done
+  if [[ $command_name == dots && ${words[todo_index]} == www && $todo_index -lt $cursor ]]; then
+    python3 -B "$DOTS_LIB_DIR/www_completion.py" "${words[@]:todo_index+1:cursor-todo_index}"
+    return
+  fi
   if [[ $command_name == dots && ${words[todo_index]} == cleanup && $todo_index -lt $cursor ]]; then
     python3 -B "$DOTS_LIB_DIR/cleanup_commands.py" "${words[@]:todo_index+1:cursor-todo_index}"
     return
@@ -428,6 +462,18 @@ dots_complete() {
           [[ -z $prefix ]] || dots_completion_children "$prefix" || return
         fi
         if (( ! help )); then
+          if [[ $executable == "$DOTS/bin/dots-debug-command" ]]; then
+            python3 -B "$DOTS_LIB_DIR/debug/completion.py" command "${words[@]:start+consumed:cursor-start-consumed+1}"
+            return
+          elif [[ $executable == "$DOTS/bin/dots-debug-path" ]]; then
+            for token in "${words[@]:start+consumed:cursor-start-consumed}"; do
+              [[ $token != -- ]] || break
+              if [[ $token == -s || $token == --short ]]; then
+                python3 -B "$DOTS_LIB_DIR/debug/completion.py" path "${words[@]:start+consumed:cursor-start-consumed+1}"
+                return
+              fi
+            done
+          fi
           dots_metadata "$executable" || return
           for ((index=start+consumed; index<cursor; index++)); do
             token=${words[index]}

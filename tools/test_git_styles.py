@@ -51,6 +51,11 @@ class GitStyles(unittest.TestCase):
                              'source "$DOTS_LIB_DIR/ui.bash"; ' + body, 'test', *args], env=env)
 
     def test_owned_repository_uses_selected_fetch_remote(self):
+        checkout = self.base / 'dots'
+        checkout.mkdir()
+        for directory in ('bin', 'lib', 'default'):
+            (checkout / directory).symlink_to(REPO / directory, target_is_directory=True)
+        self.env['DOTS'] = str(checkout)
         repo = self.repo('owned repository')
         self.git(repo, 'remote', 'add', 'origin', 'git@github.com:mine/project.git')
         config = self.home / 'config/dots/git.conf'
@@ -110,14 +115,17 @@ class GitStyles(unittest.TestCase):
         self.git(conflict, 'commit', '-am', 'side change')
         self.git(conflict, 'merge', 'main', ok=False)
         result = self.cli(conflict, 'status', ok=False)
-        # Existing discovery refuses any unmerged index before file enumeration.
+        # Discovery blocks recursive inspection, but local file status is known.
         self.assertEqual(result.returncode, 1)
         self.assertIn(self.esc('blocked') + 'blocked', result.stdout)
         self.assertIn('conflicted submodule index', result.stdout)
+        self.assertRegex(SGR.sub('', result.stdout), r'│ Conflicts\s+1\s*│')
+        self.assertIn(self.esc('conflict') + 'conflict: both modified', result.stdout)
         output = self.shell('source "$DOTS_LIB_DIR/git/common.bash"; source "$DOTS_LIB_DIR/git/ui.bash"; '
                             'status_header repository main conflict 80; file_status_style UU; '
                             'dots::resource_row conflict "$1" file "" "" "$REPLY"', str(conflict / 'file')).stdout
-        self.assertGreaterEqual(output.count(self.esc('conflict') + 'conflict'), 2)
+        colored_conflicts = re.findall(re.escape(self.esc('conflict')) + r' *conflict *\x1b\[0m', output)
+        self.assertEqual(len(colored_conflicts), 2)
 
     def test_porcelain_priority_and_fallbacks(self):
         cases = {'UU':'conflict', 'AA':'conflict', 'DD':'conflict', '??':'untracked', '!!':'ignored',

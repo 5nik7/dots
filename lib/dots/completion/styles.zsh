@@ -222,7 +222,7 @@ _dots_completion_ftb_complete() {
     return
   fi
   _dots_completion_refresh
-  local -A _dots_completion_groups
+  local -A _dots_completion_groups _dots_completion_bookmark_icons
   local _dots_completion_display=0 _dots_completion_owned=0
   _dots_completion_original_complete "$@"
 }
@@ -232,7 +232,7 @@ _dots_completion_ftb_generate() {
     _dots_completion_original_generate "$@"
     return
   fi
-  local row key metadata prefix suffix role file REPLY _dots_completion_label_result _dots_completion_label_tail
+  local row key metadata prefix suffix role file word glyph REPLY _dots_completion_label_result _dots_completion_label_tail
   local -i color=0 color_policy=0 index=0
   _dots_completion_use_color && color_policy=1
   [[ ${_DOTS_COMPLETION_ENABLED:-1} == 1 ]] && color=$color_policy
@@ -280,8 +280,13 @@ _dots_completion_ftb_generate() {
       prefix=${(M)prefix##$'\e['[0-9\;]#m}$'\e[0m'
       suffix=${suffix//$'\e['[0-9\;]#m/}
     fi
-    # Keep fzf-tab's middle lookup field intact. Only the first display field
-    # is searchable; suffixes and descriptions stay visible in the last field.
+    # A private separator before the word keeps a bookmark glyph outside the
+    # search field. fzf-tab still gets its original two NULs and lookup key.
+    if (( ${#_dots_completion_bookmark_icons} )); then
+      word=${captured_words[$key]}
+      glyph=${_dots_completion_bookmark_icons[$word]:-${_dots_completion_bookmark_icons[${(Q)word}]:-}}
+      prefix+="${glyph:+$glyph }"$'\x1f'
+    fi
     rendered+=("$prefix$_dots_completion_label_result"$'\0'"$key"$'\0'"$suffix$_dots_completion_label_tail")
   done
   _ftb_complist=("${rendered[@]}")
@@ -293,7 +298,11 @@ _dots_completion_ftb_style() {
   local result=$?
   if [[ ${_dots_completion_display:-0} == 1 && $1 == -a && $2 == fzf-flags ]]; then
     local -a flags=("${(@P)3}")
-    flags+=(--with-nth=1,3 --nth=1)
+    if (( ${#_dots_completion_bookmark_icons} )); then
+      flags+=('--delimiter=[\x00\x1f]' --with-nth=1,2,4 --nth=2)
+    else
+      flags+=(--with-nth=1,3 --nth=1)
+    fi
     if _dots_completion_use_color; then
       [[ ${_DOTS_COMPLETION_ENABLED:-1} != 1 ]] || flags+=(--color=fg+:-1:regular)
     else flags+=(--color=bw)

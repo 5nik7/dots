@@ -64,14 +64,42 @@ class Fallbacks:
                 self._fzf=(fzf_values(read_data(path)),str(origin or path)+' (published; current source)')
         return self._fzf
 
+    def weather_code(self, value):
+        from wttr.styling import Colors
+        colors=Colors()
+        colors.palette=self.styles.palette
+        return '0;'+(colors.sgr(value) or '39')
+
+    def nvim_icon_code(self, path):
+        if len(path)!=2 or path[0]!='diagnostics' or path[1] not in ('Error','Warn','Info','Hint'):
+            return '0;39'
+        prefs=self.config.get('apps',{}).get('nvim',{})
+        highlights=prefs.get('highlights',{})
+        fields=prefs.get('icon_styles',{}).get('.'.join(path),highlights.get('DiagnosticSign'+path[1],{}))
+        seen=set()
+        while fields.get('link') in highlights and fields['link'] not in seen:
+            seen.add(fields['link'])
+            fields=highlights[fields['link']]
+        return '0;'+self.styles.sgr_fields({k:v for k,v in fields.items() if v is not None}) if fields else '0;39'
+
     def leaf(self,path,value):
-        from config_view import Glyph,icon_sample,scalar
+        from config_keys import identity_internal
+        from config_view import AnnotatedValue,Glyph,icon_sample,scalar
         key='.'.join(path)
+        identity_key = identity_internal(key)
+        if identity_key:
+            if identity_key.startswith('icons.') and isinstance(value, str):
+                return icon_sample(self.styles, identity_key[6:], value)
+            return value
+        if path[:3]==('apps','nvim','icons') and isinstance(value,str):
+            return Glyph(value,self.nvim_icon_code(path[3:]),'')
+        if path[:2]==('apps','nvim') and len(path)==5 and path[2] in ('highlights','icon_styles') and path[-1] in ('fg','bg','sp') and isinstance(value,str):
+            return Glyph(value,'0;'+self.styles.sgr_color(value,path[-1]=='bg'),'')
         if path[:3]==('apps','fzf','colors'):
             if value is not None:return fzf_sample(self.styles,path[-1],value)
             colors,source=self.fzf()
             if path[-1] in colors:return fzf_sample(self.styles,path[-1],colors[path[-1]],source)
-            return Glyph('inherited','0;39','FZF default / caller color' if self.active else 'No active-profile fallback in this scope')
+            return AnnotatedValue(None,'FZF default / caller color' if self.active else 'No active-profile fallback in this scope','inherited')
         if self.active and path[:2]==('apps','codex'):
             from codex_toast import color
             from codex_notifications import GROUPS, split
@@ -79,12 +107,13 @@ class Fallbacks:
                 from config_codex import Native
                 self._native['codex']=Native(self.styles.root,self.styles.selected)
             native=self._native['codex'];source=native.resolve(key)['source']
-            kind,group,field=split(key);code='0;39'
+            kind,group,field=split(key)
+            annotation=source+(' · termux.'+('finished.' if kind=='finished' else '')+GROUPS[group].FIELDS[field] if source==str(native.path) else ' (default)')
             if field in ('fg','bg'):
                 palette=dict(colors=self.styles.palette,palette=self.styles.native_palette)
                 shade=color(value,palette,self.styles.root,'#000000' if field=='bg' else '#ffff00')
-                code='0;'+self.styles.sgr_color(shade,field=='bg')
-            return Glyph(scalar(value),code,source+(' · termux.'+('finished.' if kind=='finished' else '')+GROUPS[group].FIELDS[field] if source==str(native.path) else ' (default)'))
+                return Glyph(scalar(value),'0;'+self.styles.sgr_color(shade,field=='bg'),annotation)
+            return AnnotatedValue(value,annotation)
         if self.active and path[:2] in (('apps','wttr'),('apps','pkgs')):
             app=path[1]
             if app not in self._native:
@@ -94,46 +123,54 @@ class Fallbacks:
                     self._native[app]=str(native.original)
                 except (OSError,ValueError,ImportError):self._native[app]=''
             if self._native[app]:
-                code='0;39'
-                if app=='wttr' and len(path)==4 and path[2] in ('icon_colors','night_icon_colors') and isinstance(value,str):
-                    from wttr.styling import Colors
-                    colors=Colors();colors.palette=self.styles.palette
-                    code='0;'+(colors.sgr(value) or '39')
-                return Glyph(scalar(value),code,self._native[app])
+                if path==('apps','wttr','temperature_scale','colors') and isinstance(value,list):
+                    codes=tuple(self.weather_code(item) for item in value)
+                    return AnnotatedValue(value,self._native[app],item_codes=codes)
+                if app=='wttr' and path[2:3] in (('icon_colors',),('night_icon_colors',)) and value is not None:
+                    if len(path)==4 or len(path)==5 and path[-1] in ('fg','bg'):
+                        shade=value if len(path)==4 else {path[-1]:value}
+                        return Glyph(scalar(value),self.weather_code(shade),self._native[app])
+                return AnnotatedValue(value,self._native[app])
         if value is not None:return value
         if key=='icons.apps.tmux.codex_usage':
             sample=icon_sample(self.styles,'apps.tmux.codex_usage',self.styles.icon('applications.codex',app='tmux'))
-            return Glyph(sample.text,sample.code,'icons.applications.codex (inherited quota icon)')
+            return Glyph(sample.text,sample.code,'apps.codex.icon (inherited quota icon)')
         if path[:3]==('formatting','apps','tmux') and path[-1] in ('main_row','termux_row'):
             from tmux_config import row_positions
             cfg=self.config.get('formatting',{}).get('apps',{}).get('tmux',{})
             _,main,upper=row_positions(cfg,self.styles.selected['facts']['platform'])
-            return Glyph(str(main if path[-1]=='main_row' else upper),'0;39','lib/dots/tmux_config.py (automatic row)')
+            return AnnotatedValue(main if path[-1]=='main_row' else upper,'lib/dots/tmux_config.py (automatic row)')
         if key in ('apps.tmux.indicators.open.text','apps.tmux.indicators.working.text','apps.tmux.indicators.waiting.text','apps.tmux.indicators.question.text'):
             state=path[-2];resolved=self.styles.resolve('icons','status.'+state,'tmux')
             sample=icon_sample(self.styles,'apps.tmux.status.'+state,self.styles.icon('status.'+state,app='tmux'))
             source=resolved['declarations'][-1]['key'] if resolved['declarations'] else 'lib/dots/tmux_controls.py'
             return Glyph(sample.text,sample.code,source+' (fallback text)')
         if key=='apps.tmux.indicators.attention.text':
-            return Glyph('activity icon','0;39','lib/dots/tmux_controls.py (inherits activity text)')
+            return AnnotatedValue(None,'lib/dots/tmux_controls.py (inherits activity text)','activity icon')
         if path[:3]==('apps','tmux','battery') and path[-1] in ('critical','low'):
             if not self.active:
-                return Glyph('inherited','0;39','Battery provider (not inspected in this scope)')
+                return AnnotatedValue(None,'Battery provider (not inspected in this scope)','inherited')
             config=Path(os.environ.get('BATTERY_CONFIG') or Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config')/'battery/config')
             tool=Path.home()/'repos/battery/battery'
             variable='BATTERY_'+path[-1].upper()
-            if config.exists():return Glyph('inherited','0;39',str(config)+' (battery configuration; not evaluated)')
+            if config.exists():return AnnotatedValue(None,str(config)+' (battery configuration; not evaluated)','inherited')
             value=os.environ.get(variable)
-            if value is not None and value.isdigit() and 0<=int(value)<=100:
-                return Glyph(value,'0;39',variable+' (environment)')
+            if value and value.isdecimal():
+                digits=value.lstrip('0') or '0'
+                if len(digits)<=3 and int(digits)<=100:
+                    return AnnotatedValue(int(digits),variable+' (environment)',value)
             match=re.search(r'\$\{'+variable+r':-([0-9]+)\}',read_data(tool))
-            if match:return Glyph(match[1],'0;39',str(tool)+' (provider default)')
-            return Glyph('inherited','0;39','config/tmux/battery-status.py → battery provider')
+            if match:
+                digits=match[1].lstrip('0') or '0'
+                # Percentages fit in three digits. Preserve any other provider literal verbatim.
+                number=int(digits) if len(digits)<=3 else match[1]
+                return AnnotatedValue(number,str(tool)+' (provider default)',match[1])
+            return AnnotatedValue(None,'config/tmux/battery-status.py → battery provider','inherited')
         if path[:3] in (('apps','nvim','options'),('apps','nvim','diagnostics')):
-            return Glyph('runtime value','0;39','config/nvim/lua/util/dots_config.lua (preserves Neovim '+path[2]+')')
+            return AnnotatedValue(None,'config/nvim/lua/util/dots_config.lua (preserves Neovim '+path[2]+')','runtime value')
         if path[:4]==('formatting','apps','nvim','lualine'):
-            return Glyph('component padding','0;39','config/nvim/lua/util/dots_config.lua (existing Lualine component)')
-        if key=='apps.fzf.preview':return Glyph('caller preview','0;39','lib/dots/fzf_config.py (no Config override)')
+            return AnnotatedValue(None,'config/nvim/lua/util/dots_config.lua (existing Lualine component)','component padding')
+        if key=='apps.fzf.preview':return AnnotatedValue(None,'lib/dots/fzf_config.py (no Config override)','caller preview')
         return value
 
     def tree(self,values,path=()):

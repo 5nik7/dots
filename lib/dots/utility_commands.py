@@ -22,7 +22,6 @@ OPTIONS = {
     'pathout': ('-r', '--raw', '--'), 'dirout': ('-r', '--raw', '-j', '--join', '-c', '--color', '--'),
     'fzfig': ('-p', '--pipe', '--'), 'fzopt': (*FZF_OPTIONS, 'uncolor', 'unbind', 'dump', 'write-rc', 'help'),
     'cht': ('--help', '--read', '--shell', '--mode', '--standalone-install'),
-    'www': (':', '-q', '--query', '-s', '--search', '-g', '--google'),
 }
 USAGE = {
     'codex-usage': 'codex-usage [--help]',
@@ -34,7 +33,7 @@ USAGE = {
     'fzpyfig': 'fzpyfig [TEXT]', 'fzg': 'fzg [QUERY...]', 'fzrg': 'fzrg [QUERY...]', 'fzrg3': 'fzrg3 [QUERY...]',
     'fzopt': 'fzopt KEY VALUE... | color KEY VALUE... | bind KEY ACTION... | uncolor KEY... | unbind KEY... | dump | write-rc',
     'cht': 'cht QUERY... | --shell [LANG] | --read | --mode [auto|lite] | --standalone-install [DIR|help]',
-    'httpGet': 'httpGet [NATIVE_CLIENT_OPTIONS...] URL', 'www': 'www [URL | -q|--query|-s|--search|-g|--google QUERY...]',
+    'httpGet': 'httpGet [NATIVE_CLIENT_OPTIONS...] URL', 'www': 'www [URL | TEXT... | --open URL | --search [TEXT...] | bookmarks [OPTIONS]]',
 }
 
 
@@ -44,11 +43,14 @@ def canonical(name, windows=None):
     return next((item for item in NAMES if (item.casefold() == name.casefold() if windows else item == name)), '')
 
 
-def complete(name, words, *, windows=None):
+def complete(name, words, *, windows=None, root=None):
     """Return legacy three-field records; the last word is the partial token."""
     windows = os.name == 'nt' if windows is None else windows
     name = canonical(name, windows)
     if not name: return []
+    if name == 'www':
+        from www_completion import checkout, records
+        return records(root or checkout(), words)
     current = words[-1] if words else ''
     previous = words[-2] if len(words) > 1 else ''
     before = list(words[:-1]); literal = False; index = 0

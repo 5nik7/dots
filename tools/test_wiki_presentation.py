@@ -83,8 +83,8 @@ class WikiViews(WikiFixture):
             self.assertEqual(document(text,ui),b'highlighted');self.assertIn('plain:' + str(ui.width), render.call_args.args[0])
 
     def test_menu_settings_and_literal_selection_all_backends(self):
-        from wiki_browser import pick,choice,browse
-        self.settings(apps={'wiki':{'menu_descriptions':False,'section_breadcrumbs':False}},
+        from wiki_browser import pick,choice
+        self.settings(apps={'wiki':{'menu_descriptions':False}},
                       formatting={'apps':{'menu':{'label_width':12,'label_gap':3,'alignment':'right','padding':2}}})
         (self.profile.parent/'colors.toml').write_text('[menu.label]\nfg="#123456"\n')
         styles.cache_clear()
@@ -101,14 +101,31 @@ class WikiViews(WikiFixture):
                 self.assertIn('$(no-execute)',ui.stream.getvalue())
             with patch('shutil.which',return_value=None),patch('interaction.rich_fzf_available',return_value=False),patch('builtins.input',side_effect=EOFError):
                 self.assertIsNone(pick('Wiki',[entry],ui))
-        (self.root/'docs/guide.md').write_text('# Guide\n\n## Parent\n\n### Child\n\ntext\n\n## Whole\n\n## Back\n')
-        choices=[]
-        def capture(title,entries,ui,**kwargs):
-            choices.append(entries)
-            return 1 if title=='Wiki pages' and len(choices)==1 else (len(entries)-1 if title=='A guide' else None)
-        with patch('wiki_browser.pick',side_effect=capture):browse(self.root,None,ui)
-        self.assertEqual([e.label for e in choices[1]],['Whole page','Parent','Child','Whole','Back','Back'])
-        self.assertEqual(len({e.id for e in choices[1]}),len(choices[1]))
+
+    def test_section_labels_start_with_the_heading_inside_the_selected_page(self):
+        from wiki_browser import browse
+        self.spec['pages'][1].update(id='Neovim', title='Neovim (nvim)')
+        self.save_spec()
+        heading = 'Inspect and set up safely'
+        child = 'Linux / WSL'
+        (self.root/'docs/guide.md').write_text(
+            f'# Neovim (nvim) with Dots\n\n## {heading}\n\n### {child}\n\n## Whole\n\n## Back\n')
+        ui = WikiPresentation(io.StringIO(), terminal=True)
+        for settings, nested in [({}, f'{heading} / {child}'), ({'section_breadcrumbs': False}, child)]:
+            with self.subTest(settings=settings):
+                self.settings(apps={'wiki': settings})
+                with patch('wiki_browser.pick', side_effect=[1, 5, None]) as pick:
+                    self.assertEqual(browse(self.root, None, ui), 0)
+                pages, sections, returned = pick.call_args_list
+                self.assertEqual(pages.args[1][1].label, 'Neovim (nvim)')
+                self.assertEqual(sections.args[0], 'Neovim (nvim)')
+                entries = sections.args[1]
+                self.assertEqual([entry.label for entry in entries],
+                                 ['Whole page', heading, nested, 'Whole', 'Back', 'Back'])
+                self.assertEqual([entry.id for entry in entries],
+                                 ['whole', 'heading:inspect-and-set-up-safely', 'heading:linux--wsl',
+                                  'heading:whole', 'heading:back', 'back'])
+                self.assertIs(returned.kwargs['frame'], pages.kwargs['frame'])
 
     @unittest.skipIf(os.name=='nt','POSIX PTY; native PowerShell visual acceptance pending')
     def test_automatic_terminal_policy_and_all_reports_40_80_120(self):

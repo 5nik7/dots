@@ -40,23 +40,39 @@ class ResourcesTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = Path(self.tmp.name) / 'home space ü'
         self.home.mkdir()
+        self.root = Path(self.tmp.name) / 'checkout'
+        (self.root / 'default').mkdir(parents=True)
+        (self.root / 'lib').symlink_to(REPO / 'lib', target_is_directory=True)
+        (self.root / 'bin').mkdir()
+        for command in ('dots', 'dots-git', 'dots-git-status'):
+            shutil.copy2(REPO / 'bin' / command, self.root / 'bin' / command)
+        # The exact-span assertions use a fixed terminal palette and column layout.
+        preferences = {
+            'schema': 2, 'colors': {'ui': {'label': {'fg': 'blue'}, 'accent': {'fg': 'magenta'}}},
+            'apps': {'cli': {'formatting': {'indent': 4, 'label_width': 10, 'label_gap': 1, 'alignment': 'left'}}},
+        }
+        (self.root / 'default/config.json').write_text(json.dumps(preferences))
         self.theme = self.home / 'state/dots/current/theme'
         self.theme.mkdir(parents=True)
         self.env = dict(PATH=os.environ['PATH'], HOME=str(self.home), TERM='xterm-256color',
-                        DOTS_COLOR='always', DOTS_ICONS='always', DOTS=str(REPO),
+                        DOTS_COLOR='always', DOTS_ICONS='always', DOTS=str(self.root),
                         XDG_STATE_HOME=str(self.home / 'state'), XDG_CONFIG_HOME=str(self.home / 'config'),
                         XDG_DATA_HOME=str(self.home / 'data'), XDG_CACHE_HOME=str(self.home / 'cache'))
         if os.environ.get('LD_PRELOAD'):
             self.env['LD_PRELOAD'] = os.environ['LD_PRELOAD']
+        environment = patch.dict(os.environ, self.env, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
         self.doc = dict(schema=1, colors={}, styles=dict(
             type=dict(file={'fg':'#123456'}, dir={'fg':'#654321'}, symlink={'fg':'#112233'},
                       broken_symlink={'fg':'#ff0000'}, executable={'fg':'#00ff00'}),
             extension={'.special': {'fg':'#aabbcc'}},
             mime={'image/*': {'fg':'#998877'}, 'text/*': {'fg':'#123123'}}),
-            provenance={'mime': {'image/*': {'fg':'custom'}, 'text/*': {'fg':str(REPO/'default/file-colors.toml')}}},
+            provenance={'mime': {'image/*': {'fg':'custom'}, 'text/*': {'fg':str(self.root/'default/file-colors.toml')}}},
             ls_colors='di=34:*.txt=33:*.png=32:',
             ls_rules=fc.parse_ls('di=34:*.txt=33:*.png=32:'))
-        fc.write_snapshot(self.doc, self.theme)
+        with patch.object(fc, 'ROOT', self.root), patch.object(sys, 'path', sys.path.copy()):
+            fc.write_snapshot(self.doc, self.theme)
 
     def bash(self, path, kind='', mime='', **settings):
         env = dict(self.env, **settings)
@@ -336,7 +352,7 @@ class ResourcesTests(unittest.TestCase):
         subprocess.run(['git','init','--initial-branch=main',str(repo)], env=env,
                        check=True, capture_output=True)
         (repo/'sample.png').write_text('fixture')
-        cmd = [BASH, str(REPO/'bin/dots'), 'git', 'status', '-C', str(repo)]
+        cmd = [BASH, str(self.root/'bin/dots'), 'git', 'status', '-C', str(repo)]
         human = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=15)
         self.assertEqual(human.returncode, 0, human.stderr)
         self.assertIn('\x1b[0;38;2;153;136;119m', human.stdout)

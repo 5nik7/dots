@@ -61,11 +61,13 @@ def initialize(session, events):
 
 def register_interactive(session, events, root, state, commands):
     from less_style import apply
+    from shell.xonsh_debug import register as register_debug
     from shell.runtime import palette
     from xonsh.completers.tools import contextual_command_completer
     from xonsh.completers.completer import add_one_completer
 
     env, ctx = session.env, session.ctx
+    register_debug(session, root)
     if 'FZF_DEFAULT_OPTS' not in env and 'FZF_DEFAULT_OPTS_FILE' not in env:
         env['FZF_DEFAULT_OPTS'] = "--bind=ctrl-x:toggle-preview --preview-window=right:hidden:50% --preview='_dots-fzf-preview --selection {f}'"
         ctx['_dots_visual_fzf_base'] = env['FZF_DEFAULT_OPTS']
@@ -140,14 +142,33 @@ def register_interactive(session, events, root, state, commands):
         if os.name == 'nt':
             command = command.casefold()
         command = command.removesuffix('.ps1')
-        if command not in commands and command not in families:
+        if command != 'path' and command not in commands and command not in families:
             return None
         import subprocess
         words = [arg.value for arg in context.args[:context.arg_index]] + [context.prefix]
+        child_env = env.detype()
+        if command == 'whch' or (command == 'dots' and 'debug' in words and 'command' in words):
+            from shell.xonsh_debug import bindings
+            functions, aliases = [], []
+            for name in set(ctx) | set(session.aliases):
+                if not isinstance(name, str) or not name.isprintable() or not name.startswith(context.prefix):
+                    continue
+                alias, function = bindings(session, name)
+                if alias is not None:
+                    aliases.append(name)
+                if function is not None:
+                    functions.append(name)
+            child_env = dict(child_env, _DOTS_DEBUG_FUNCTION_NAMES='\n'.join(sorted(functions)),
+                             _DOTS_DEBUG_ALIAS_NAMES='\n'.join(sorted(aliases)))
         result = subprocess.run([sys.executable, '-B', str(root/'lib/dots/native_completion.py'),
-                                 '--complete', 'xonsh', *words],
-                                capture_output=True, encoding='utf-8', env=env.detype(), timeout=5)
-        return {row['value'] for row in (json.loads(result.stdout) or [])} if result.returncode == 0 else set()
+                                 '--complete-editor', 'xonsh', *words],
+                                capture_output=True, encoding='utf-8', env=child_env, timeout=5)
+        if result.returncode:
+            return set()
+        from xonsh.completers.tools import RichCompletion
+        return {RichCompletion(repr(row['value']), display=row['value'], description=row['description'],
+                               prefix_len=len(context.raw_prefix), append_closing_quote=False)
+                if row.get('quote') else row['value'] for row in (json.loads(result.stdout) or [])}
 
     refresh_theme()
     if '_dots_prompt_handler' in ctx:

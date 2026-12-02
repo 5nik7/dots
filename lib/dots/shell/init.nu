@@ -1,4 +1,5 @@
 use less.nu _dots-less-style
+source debug-command.nu
 def --wrapped .ln [...args] {
     if ($env.dots_options.DOTS_INIT_COMMANDS? | default '1') != '1' { error make {msg: 'Dots command integration is disabled'} }
     if $nu.os-info.name == 'windows' {
@@ -166,9 +167,21 @@ if $nu.is-interactive {
             let identity = if $nu.os-info.name == 'windows' { $basename | str lowercase } else { $basename }
             let command = ($identity | str replace --regex '\.ps1$' '')
             if $env.dots_options.DOTS_INIT_COMPLETION == '1' and $command in ($env._DOTS_COMPLETION_NAMES | append $families) {
-                let result = (_dots-python -B ($env.DOTS | path join 'lib/dots/native_completion.py') --complete nu ...$spans)
+                if $command == 'whch' or ($command == 'dots' and 'debug' in $spans and 'command' in $spans) {
+                    let prefix = ($spans | last)
+                    let matches = {|name| ($name | str starts-with $prefix) and $name !~ '[\p{Cc}\p{Zl}\p{Zp}]' }
+                    $env._DOTS_DEBUG_FUNCTION_NAMES = (scope commands | where type == 'custom'
+                        | get name | where $matches | str join (char nl))
+                    $env._DOTS_DEBUG_ALIAS_NAMES = (scope aliases | get name
+                        | where $matches | str join (char nl))
+                }
+                let result = (_dots-python -B ($env.DOTS | path join 'lib/dots/native_completion.py') --complete-editor nu ...$spans)
                 if $result.exit_code != 0 { return [] }
-                $result.stdout | from json | default []
+                $result.stdout | from json | default [] | each {|row|
+                    if ($row.quote? | default false) {
+                        $row | update value ($row.value | to nuon --raw) | reject quote
+                    } else { $row }
+                }
             } else if ($env._DOTS_PREVIOUS_COMPLETER | describe) == closure {
                 do $env._DOTS_PREVIOUS_COMPLETER $spans
             } else { null }

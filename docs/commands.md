@@ -1,6 +1,6 @@
 # Command Model
 
-Git report and operation routes accept `--view default|short|verbose`, `-s`/`--short` and `-v`/`--verbose`; tree `--details` aliases verbose. Named submodules and Wiki routes forward the same view options. Saved `apps.git.view` applies to terminal/menu reports; explicit flags can also format redirected human output. Default and verbose file reports print each distinct state and its file count once per repository, with file guides in each row’s Git status color and outer repository guides in the theme’s `dark_foreground`. Verbose includes bracketed XY codes; short adds a state-count summary above XY rows. Publish counts selected paths, sync groups actual changed paths, and info/tree reports retain compact state summaries. Heading icons use the configurable `icons.git.status.*` glyphs and their existing status colors. JSON/events remain unchanged. See [Git output views](git.md#output-views).
+Git report and operation routes accept `--view default|short|verbose`, `-s`/`--short` and `-v`/`--verbose`; tree `--details` aliases verbose. Named submodules and Wiki routes forward the same view options. Saved `apps.git.view` applies to terminal/menu reports; explicit flags can also format redirected human output. Default and verbose file reports print each distinct state and its file count once per repository, with file guides in each row’s Git status color. Outer repository guides and box borders use the theme’s `lighter_background` foreground. The status box reports repository state and counts of staged, unstaged, untracked, and conflicted paths. The info box identifies the repository and its remote. Verbose includes bracketed XY codes; short adds a state-count summary above XY rows. Publish counts selected paths, sync groups actual changed paths, and info/tree reports retain compact state summaries. Heading icons use the configurable `icons.git.status.*` glyphs and their existing status colors. JSON/events remain unchanged. See [Git output views](git.md#output-views).
 
 
 ## Cleanup
@@ -73,6 +73,10 @@ retain their normal review. JSON, raw icon formats and exact paths remain data.
 ## System clipboard shortcuts
 
 `cpy [--] [TEXT...]` copies arguments or stdin to the current system clipboard; `pst` prints its text. These standalone scripts and native PowerShell adapters share platform selection, help and error behavior. They add no `dots` dispatcher routes or completion metadata. See [clipboard usage and providers](shell-utils.md#system-clipboard-commands).
+
+## Web browser and bookmarks
+
+`dots www [URL | SEARCH WORDS...]` opens an HTTPS address or searches Google. With no arguments it opens the current Git remote or Google. Use `dots www bookmarks` to browse, `--add URL [--name NAME] [--icon GLYPH]` to save, and `--remove NAME_OR_URL` to remove. `dots www bookmarks edit` opens the editor. Supply a target with `--url`, `--name` or `--icon` for a direct change. The parent command also accepts `--edit` / `-e`. Standalone `www` accepts the same grammar. [Web links and bookmarks](shell-utils.md#web-links-and-bookmarks)
 
 ## Implemented shell initialization
 
@@ -298,10 +302,12 @@ The fixed registry in `lib/dots/menu_cli.py` owns labels, icons, command arrays,
 
 Focused and unfocused rows use the configured icon and label styles throughout the root launcher and its family submenus. See [launcher menu appearance](configuration.md#launcher-menu-appearance).
 
-Interactive rows show just an icon and lowercase name. The root menu uses a stable case-insensitive A–Z label order, ignoring icons; for example, `weather` sorts under W while retaining its `wttr` identity. Unavailable choices retain their alphabetical position. A nonempty query uses FZF relevance ranking; clearing it restores A–Z order. Family submenus keep their curated order. The plain fallback from interactive browsing uses the alphabetical root choices, while `--print`, `--json` and redirected default output keep registry order and content. The table below describes action mappings. Launcher prompts use `dots: ` at the root and middle-dot breadcrumbs such as `dots·files: ` and `dots·theme·plugins: `, with one space after the colon. This applies only to launcher menus; delegated pickers keep their prompts. Printed headings and JSON titles are unchanged. Descriptions remain in printed/JSON views and static help. Family submenus show common workflows; each also ends with `help`. These are internal navigation choices, with no extra public routes or flags.
+Interactive rows show each action’s icon and label. The root menu uses a stable case-insensitive A–Z label order, ignoring icons; for example, `weather` sorts under W while retaining its `wttr` identity. Unavailable choices retain their alphabetical position. A nonempty query uses FZF relevance ranking; clearing it restores A–Z order. Family submenus keep their curated order. The plain fallback from interactive browsing uses the alphabetical root choices, while `--print`, `--json` and redirected default output keep registry order and content. The table below describes action mappings. Launcher prompts use `dots: ` at the root and middle-dot breadcrumbs such as `dots·files: ` and `dots·theme·plugins: `, with one space after the colon. This applies only to launcher menus; delegated pickers keep their prompts. Printed headings and JSON titles are unchanged. Descriptions remain in printed/JSON views and static help. Family submenus show common workflows; each also ends with `help`. These are internal navigation choices, with no extra public routes or flags.
 
 | Root ID and label | Selection and submenu actions |
 | --- | --- |
+| `www` | `open current repository or Google`, `open URL`, `search Google`, `bookmarks`, `add bookmark`, `edit bookmark` and `help`. The URL and search actions prompt for text. |
+| `bookmarks` | Opens the saved bookmark picker directly. |
 | `fonts` | Installed and downloaded fonts, Set, catalogs, saved defaults, glyph search, current selections, directory report, available app targets and output configuration; mutation actions retain review and confirmation. |
 | `keys` | `dots keys --browse` opens the existing category/binding browser. |
 | `tmux` | `sessions` opens the existing session picker; `keys` opens `dots menu tmux keys --browse`; help uses `dots help menu tmux`. |
@@ -757,6 +763,10 @@ selection semantics are described in [profiles](profiles.md#profile-inspection-s
 `debug check|startup|path|command|cache|test|record|alert|demo` uses the shared native controller,
 static command headers and contextual completions; see [debug commands](debug.md).
 Bare `debug` shows group help. No diagnostic silently activates or repairs state.
+`dots debug path -s|--short [TEXT]` prints the ordered PATH and highlights matching text.
+`dots debug command -a|--all NAME` shows the active shell alias or function first, then every PATH directory in order. It appends the requested executable name wherever it occurs and dims directories without a match.
+`-s|--source NAME` shows the selected alias declaration, function definition or script.
+`-e|--edit NAME` opens its known writable source file. See [examples and shell shortcuts](debug.md#short-path-listings-and-command-sources).
 `dots debug alert [--type regular|finished] [--json]` explicitly sends a labelled Codex toast and configured
 vibration on Termux. It uses regular settings by default or the selected finished settings, reports per-tool API
 outcomes and never creates an attention event. It is excluded from curated
@@ -772,7 +782,9 @@ Debug human reports use nested trees. `startup` adds `--view tree` (with `sequen
 
 ## Wiki commands
 
-`dots wiki` shows navigation and checkout freshness. Its routes are `list`, `show`, `search`, `browse`, `open`, `edit`, `path`, `check`, `build` and `init`; exact options, data modes and examples are in [wiki maintenance](wiki.md). Page/section completion reads the static page manifest. `dots git wiki info|status|sync|publish` selects the separate wiki repository; top-level Git info/status/sync/publish accepts `--no-wiki`. No command runs extensions merely to generate the command reference. The complete `dots(1)` manual shares that same public static inventory, including global options and declared operands.
+`dots wiki` shows navigation and checkout freshness. Its routes are `list`, `show`, `search`, `browse`, `open`, `edit`, `path`, `check`, `build` and `init`. Completion reads page IDs and navigation categories from the manifest. `dots wiki show PAGE [HEADING]` reads a whole page or one section with its subsections. After the page ID, Tab completes headings from the exported page, or from the canonical document when `--source` precedes the cursor. See the [Wiki guide](wiki.md#reading-and-navigation).
+
+`dots git wiki info|status|sync|publish` selects the separate wiki repository. Top-level Git info/status/sync/publish accepts `--no-wiki`. The generated command reference and `dots(1)` manual read public static command metadata, including global options and declared operands.
 
 `dots wiki search QUERY --topics` ranks current source pages/sections offline; ordinary search retains literal exported-file matching and its JSON contract. `dots wiki browse [--query QUERY]` reads source pages, sections and whole documents without requiring an exported checkout. Topic JSON and ranking are documented in [wiki search](wiki.md#wiki-search-and-topic-browsing). Menu review: **update** Wiki's Browse/Search selectors and add Configuration through the existing Config browser. Configuration review: **add** [Wiki output preferences](wiki.md#output-preferences), reusing shared semantic status, resources, CLI/menu formatting and popup controls. `dots-wiki-maintenance` owns the behavior and both frontends share the same controller.
 
@@ -860,6 +872,10 @@ controls with their inherited values and sources. JSON and redirected output
 retain their declared key set and values, filtered only when categories are supplied. See
 [List categories](configuration.md#list-categories-and-fallback-values).
 
+`dots config list APP [TYPE ...]` lists one application's configuration. Select one or more types in the same invocation, for example `dots config list tmux colors icons`. The equivalent `--app APP` form can appear among the type operands and selects an app whose name is also a category. See [app-scoped List examples](configuration.md#list-one-applications-configuration).
+
+Use `dots config list --classic` for the indented terminal report or `--tree` for the boxed tree. The equivalent long forms are `--view classic` and `--view tree`. The terminal default comes from `apps.config.list_view`. Slow terminal listings use the shared progress display selected by `apps.cli.progress`. Both layouts color values by type, including members of inline arrays and objects. File mappings use a muted arrow, and literal environment-variable references use the accent color. See [List layouts](configuration.md#choose-the-list-layout).
+
 `dots config get|set|unset profile.alias --profile ID` inspects or edits an additional profile namespace; it is also editable under Profile in the config popup and completes as a config key. Aliases do not inherit. `dots profile env [ID]` includes generated path values alongside literal application declarations.
 
 For schema-2 file compositions, `dots files edit --platform NAME` edits that base profile; omitting it edits the active leaf. `--platforms` changes registry eligibility for both new and existing resources. `track` journals registry/profile updates together and returns a transaction for undo; it still installs no files. See [mapping semantics](files.md#stash-and-edit-mappings).
@@ -898,7 +914,7 @@ Configuration reads resolve recognized keys through their effective layers and r
 `dots config migrate --keys [--all-profiles]` previews canonical key renames;
 `--apply --yes` saves them through a retained file transaction. `--all-profiles`
 includes defaults and all declared profiles and cannot be combined with
-`--profile`. Without it, migration addresses the selected profile. The legacy
+`--profile`. Without it, migration addresses the selected profile. Application glyphs, their color fields and consumer-specific overrides migrate to their application and renderer keys in the declaring layer. The legacy
 `config migrate` operation remains separate. See [key migration and recovery](configuration.md#canonical-keys-and-completion).
 
 

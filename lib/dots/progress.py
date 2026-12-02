@@ -25,6 +25,17 @@ def configure(human=True):
     _enabled = bool(human)
 
 
+@contextmanager
+def configured(human):
+    """Limit a controller's progress policy to this invocation."""
+    previous = _enabled
+    configure(human)
+    try:
+        yield
+    finally:
+        configure(previous)
+
+
 def eligible(mode_override=None):
     return (_enabled and os.environ.get('TERM', 'dumb') != 'dumb'
             and sys.stdout.isatty() and sys.stderr.isatty()

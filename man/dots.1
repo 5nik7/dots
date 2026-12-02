@@ -2524,12 +2524,24 @@ Imports never reload or publish themes
 .B "Argument 1 (profile\-import)"
 Source profile; imported appearance wins
 .SS "dots config list"
-List categorized configuration and value sources
+List configuration by application and category
 .PP
-.B "dots config list [CATEGORY...] [OPTIONS]"
+.B "dots config list [APP] [CATEGORY...] [OPTIONS]"
+.TP
+.B "\-\-app VALUE"
+Select an application, including names shared with categories
+.TP
+.B "\-\-view tree,classic"
+Select the human output layout
+.TP
+.B "\-\-tree"
+Use the tree layout
+.TP
+.B "\-\-classic"
+Use the classic layout
 .TP
 .B "\-\-defaults"
-Use shared color and icon defaults
+List shared defaults
 .TP
 .B "\-\-profile VALUE"
 Select a profile without activating it
@@ -2537,8 +2549,16 @@ Select a profile without activating it
 .B "\-\-json"
 Print structured configuration data
 .TP
-.B "Argument * (choice:all,icons,colors,formatting,apps,files,profile,settings,environment,env)"
-Categories to list together; omit for all
+.B "Argument * (config\-list\-filter)"
+Application followed by optional categories, or categories alone
+.PP
+.nf
+dots config list tmux colors icons
+.fi
+.PP
+.nf
+dots config list \-\-app files settings \-\-json
+.fi
 .SS "dots config migrate"
 Preview or migrate legacy Dots configuration into a profile
 .PP
@@ -2662,6 +2682,14 @@ dots debug test
 .fi
 .PP
 .nf
+dots debug path \-\-short
+.fi
+.PP
+.nf
+dots debug command \-\-all bat
+.fi
+.PP
+.nf
 dots debug demo all \-\-static
 .fi
 .SS "dots debug alert"
@@ -2699,15 +2727,37 @@ Print versioned JSON
 .B "\-\-only platform,profiles,commands,startup,environment"
 Select check group
 .SS "dots debug command"
-Explain Dots route resolution without execution
+Explain Dots route resolution or locate, show, and edit command sources
 .PP
-.B "dots debug command [\-\-json] \-\- ROUTE [ARG ...]"
+.B "dots debug command [\-\-json] \-\- ROUTE [ARG ...] | {\-a|\-\-all|\-s|\-\-source|\-e|\-\-edit} NAME"
 .TP
 .B "\-\-json"
 Print versioned JSON
 .TP
+.B "\-\-all, \-a"
+Show shell aliases and functions before executable matches on the full PATH
+.TP
+.B "\-\-source, \-s"
+Show the selected alias declaration, function definition, or script
+.TP
+.B "\-\-edit, \-e"
+Open the selected editable source file in your editor
+.TP
 .B "Argument * (string)"
-Dots route after \-\-; never executed
+Alias, function, or executable name, or a Dots route and its arguments after
+\-\-
+.PP
+.nf
+dots debug command \-\-all bat
+.fi
+.PP
+.nf
+dots debug command \-\-source dots\-debug\-path
+.fi
+.PP
+.nf
+dots debug command \-\-source ll
+.fi
 .SS "dots debug demo"
 Preview mock output using current Dots appearance
 .PP
@@ -2746,10 +2796,13 @@ dots debug demo spinner \-\-loop
 .SS "dots debug path"
 Explain PATH order and executable shadowing
 .PP
-.B "dots debug path [COMMAND] [\-\-history] [\-\-entry PATH] [\-\-live|\-\-isolated] [OPTIONS]"
+.B "dots debug path [COMMAND] [\-\-history] [\-\-entry PATH] [\-\-live|\-\-isolated] [OPTIONS] | \-\-short [QUERY]"
 .TP
 .B "\-\-json"
 Print versioned JSON
+.TP
+.B "\-\-short, \-s"
+Print one directory per line and highlight matching text
 .TP
 .B "\-\-history"
 Show chronological PATH changes
@@ -2782,7 +2835,7 @@ Maximum displayed nesting depth
 Maximum displayed rows (1–10000)
 .TP
 .B "Argument 1 (string)"
-Executable name to locate
+Executable name to locate, or a literal PATH search in short mode
 .SS "dots debug record"
 Inspect or configure opt\-in PATH recording
 .PP
@@ -4109,7 +4162,8 @@ Approve the reviewed mutation without prompting
 .B "Argument 1 (file)"
 path
 .SS "dots fonts install"
-Install for this user, or store versions with \-\-directory
+Install for this user, for all Windows users with \-\-system, or into a Dots
+directory
 .PP
 .B "dots fonts install FONTS [OPTIONS]"
 .TP
@@ -4136,6 +4190,9 @@ Exact release tag or saved revision
 .TP
 .B "\-\-variant nerd,mono,propo,original"
 Install all styles of this variant
+.TP
+.B "\-\-system"
+List operating\-system fonts, or select installation for all Windows users
 .TP
 .B "\-\-no\-reload"
 Do not reload Termux after committing
@@ -4206,7 +4263,7 @@ Show installed families
 Show downloaded families
 .TP
 .B "\-\-system"
-Inspect external system font inventory
+List operating\-system fonts, or select installation for all Windows users
 .TP
 .B "\-\-query VALUE"
 Initial search text
@@ -4549,6 +4606,9 @@ Show transaction operation details
 .B "\-\-directory VALUE"
 Backend *FONTS name or path; store versions without activating them
 .TP
+.B "\-\-system"
+List operating\-system fonts, or select installation for all Windows users
+.TP
 .B "\-\-no\-reload"
 Do not reload Termux after committing
 .TP
@@ -4582,6 +4642,9 @@ Backend *FONTS name or path; store versions without activating them
 .TP
 .B "\-\-version VALUE"
 Exact release tag or saved revision
+.TP
+.B "\-\-system"
+List operating\-system fonts, or select installation for all Windows users
 .TP
 .B "\-\-no\-reload"
 Do not reload Termux after committing
@@ -6388,6 +6451,22 @@ Human output icons
 .TP
 .B "Argument * (file)"
 Source or target path
+.SS "dots location"
+Find the current city using Windows Location Services
+.PP
+.B "dots location [\-\-refresh | \-\-cached] [\-\-json]"
+.TP
+.B "\-\-refresh"
+Request a fresh Windows location
+.TP
+.B "\-\-cached"
+Read the last saved city without contacting a provider
+.TP
+.B "\-\-json"
+Print the city and cache details as JSON
+.TP
+.B "\-\-help, \-h"
+Show usage without looking up a location
 .SS "dots menu"
 Browse Dots command families in compact FZF menus
 .PP
@@ -9432,9 +9511,9 @@ Emit versioned JSON
 .B "Argument 1 (string)"
 Literal query, or all topic terms with \-\-topics
 .SS "dots wiki show"
-Read a wiki page or canonical source
+Read a wiki page or one of its headings
 .PP
-.B "dots wiki show PAGE [\-\-source] [\-\-raw]"
+.B "dots wiki show PAGE [HEADING] [\-\-source] [\-\-raw]"
 .TP
 .B "\-\-source"
 Read the canonical source document
@@ -9444,6 +9523,13 @@ Print exact Markdown bytes
 .TP
 .B "Argument 1 (wiki\-page)"
 Wiki page ID
+.TP
+.B "Argument 2 (wiki\-heading)"
+Heading text or #anchor within the page
+.PP
+.nf
+dots wiki show Neovim 'Inspect and set up safely'
+.fi
 .SS "dots wttr"
 Show weather, query fields or browse forecasts
 .PP
@@ -9658,6 +9744,145 @@ Print version
 .TP
 .B "Argument 1 (choice:location,attribution,condition,code,icon,temperature,unit,feels_like,humidity,wind,wind_unit,wind_direction,precipitation,precipitation_unit,sunrise,sunset,daylight,age,stale,stale_marker,wind_icon,sunrise_icon,sunset_icon,humidity_icon,precip_icon,location_icon)"
 Weather field
+.SS "dots www"
+Open an HTTPS address, search Google or browse bookmarks
+.PP
+.B "dots www [URL | TEXT... | \-\-open URL | \-\-search [TEXT...] | bookmarks [OPTIONS]]"
+.TP
+.B "\-\-open, \-o VALUE"
+Open a secure URL or dotted hostname
+.TP
+.B "\-\-search, \-s VALUE"
+Search Google for literal text
+.TP
+.B "\-\-query, \-q VALUE"
+Search Google (also accepts the : shortcut)
+.TP
+.B "\-\-google, \-g VALUE"
+Search Google
+.TP
+.B "\-\-help, \-h"
+Show usage without opening a browser
+.TP
+.B "Argument * (string)"
+URL, search text, or bookmarks
+.PP
+.nf
+dots www
+.fi
+.PP
+.nf
+dots www example.com
+.fi
+.PP
+.nf
+dots www \-\-search \(dqrandom string\(dq
+.fi
+.PP
+.nf
+dots www bookmarks
+.fi
+.SS "dots www bookmarks"
+Save, edit, remove, open and pick global or profile bookmarks
+.PP
+.B "dots www bookmarks [edit [TARGET] | \-\-edit [TARGET] | \-\-add URL | \-\-remove TARGET | \-\-open TARGET | \-\-pick] [\-\-url URL] [\-\-name NAME] [\-\-icon GLYPH] [\-\-global | \-\-profile] [\-\-inline | \-\-popup]"
+.TP
+.B "\-\-add, \-a VALUE"
+Save an HTTPS bookmark
+.TP
+.B "\-\-save VALUE"
+Save an HTTPS bookmark
+.TP
+.B "\-\-edit, \-e VALUE"
+Edit a saved name or URL, or pick a bookmark interactively
+.TP
+.B "\-\-url VALUE"
+Set a new HTTPS address when editing
+.TP
+.B "\-\-name VALUE"
+Set the bookmark name (empty clears the name when editing)
+.TP
+.B "\-\-icon VALUE"
+Set a bookmark glyph (empty restores the automatic site icon)
+.TP
+.B "\-\-open, \-o VALUE"
+Open a saved name or URL in the browser
+.TP
+.B "\-\-remove, \-r VALUE"
+Remove a saved name or URL
+.TP
+.B "\-\-pick"
+Find and open a saved bookmark (default action)
+.TP
+.B "\-\-popup"
+Use a tmux popup for the picker or editor
+.TP
+.B "\-\-inline"
+Use the current terminal for the picker or editor
+.TP
+.B "\-\-global"
+Use the checkout\-wide bookmarks
+.TP
+.B "\-\-profile"
+Use the active profile bookmarks
+.TP
+.B "\-\-help, \-h"
+Show bookmark usage
+.PP
+.nf
+dots www bookmarks \-\-open dots
+.fi
+.PP
+.nf
+dots www bookmarks \-\-add example.com \-\-name Example \-\-icon '★'
+.fi
+.PP
+.nf
+dots www bookmarks \-\-edit Example \-\-url https://example.org
+.fi
+.SS "dots www bookmarks edit"
+Edit a saved bookmark’s URL, name or icon
+.PP
+.B "dots www bookmarks edit [NAME_OR_URL] [\-\-url URL] [\-\-name NAME] [\-\-icon GLYPH] [\-\-global | \-\-profile] [\-\-inline | \-\-popup]"
+.TP
+.B "\-\-url VALUE"
+Replace the address with an HTTPS URL or dotted hostname
+.TP
+.B "\-\-name VALUE"
+Replace the name (empty clears it)
+.TP
+.B "\-\-icon VALUE"
+Replace the glyph (empty restores the automatic site icon)
+.TP
+.B "\-\-global"
+Edit a checkout\-wide bookmark
+.TP
+.B "\-\-profile"
+Edit an active\-profile bookmark
+.TP
+.B "\-\-inline"
+Use the current terminal for interactive editing
+.TP
+.B "\-\-popup"
+Use the originating tmux client for interactive editing
+.TP
+.B "\-\-help, \-h"
+Show edit usage
+.TP
+.B "Argument 1 (string)"
+Saved name or URL (omit to choose interactively)
+.PP
+.nf
+dots www bookmarks edit
+.fi
+.PP
+.nf
+dots www bookmarks edit Example \-\-url https://example.org \-\-icon '★'
+.fi
+.PP
+.nf
+dots www bookmarks edit Example \-\-icon=
+.fi
 .SS "dots commands"
 List or validate registered commands
 .PP

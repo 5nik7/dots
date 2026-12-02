@@ -147,7 +147,7 @@ Rendering uses a private local snapshot without waiting for aistat. Refreshes ru
 | `apps.tmux.codex_usage` thresholds | `green_at=50`, `yellow_at=25`, `orange_at=10`; integer percentages in strictly ascending orange/yellow/green order. Green at ≥50%, yellow at ≥25%, orange at ≥10%, otherwise red. |
 | `colors.apps.tmux.codex_usage` | Base attributes, including `bold=true`; state roles `.good`, `.medium`, `.low`, `.critical`, `.unknown` default to green/yellow/orange/red/muted. State foregrounds override the base foreground. |
 | `colors.apps.tmux.codex_usage.{icon,text,surround,spacer}` | Independent foreground/background and attributes. Unset values inherit the base/state; each span restores the containing style. |
-| `icons.apps.tmux.codex_usage` | Inherits the canonical configured Codex icon; an empty string hides it and its spacer. |
+| `icons.apps.tmux.codex_usage` | Inherits the [Codex identity](configuration.md#application-identities), including `apps.tmux.icons.codex`. An empty string hides the quota icon and its spacer. |
 | `formatting.apps.tmux.codex_usage` | `before=" "`, `after=""`, `spacer=" "`, `width=0` (natural percentage width; maximum 20), `alignment="right"` (`left`, `center`, `right`). |
 | `formatting.apps.tmux.codex_usage.git_separator` | `" ·"`; Gitmux's normal leading padding completes `72% · 󰊤 main` for a GitHub remote. Empty text hides it. It appears only when both widgets are visible and quota immediately precedes Gitmux on the same side of a row. |
 | `colors.apps.tmux.codex_usage.git_separator` | Foreground defaults to theme `muted`; background inherits the row, with normal weight. Foreground/background and attributes are independently configurable. |

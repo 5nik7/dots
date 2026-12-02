@@ -127,7 +127,7 @@ class Browsing(unittest.TestCase):
         for columns in (40,80,120):
             for color in (False,True):
                 stream=io.StringIO();ui=Presentation(stream,terminal=True);ui.width=columns;ui.color=color;ui.icons=False
-                listing(ui,result)
+                listing(ui,result,view='classic')
                 text=re.sub(r'\x1b\[[0-9;]*m','',stream.getvalue())
                 self.assertTrue(all(cells(line)<=columns for line in text.splitlines()),text)
                 self.assertIn('termux (DROIDOTS)',text)
@@ -147,7 +147,7 @@ class Browsing(unittest.TestCase):
         raw=run('list','--json',DOTS_COLOR='never',DOTS_ICONS='never').stdout
         for native in (False,True):
             self.assertEqual(run('list','--json',native=native,DOTS_COLOR='always',DOTS_ICONS='always').stdout,raw)
-            human=run('list',native=native,DOTS_COLOR='always',DOTS_ICONS='never').stdout
+            human=run('list','--classic',native=native,DOTS_COLOR='always',DOTS_ICONS='never').stdout
             self.assertIn('‒ ',human)
             self.assertEqual(run('get','DOTS_COLOR',native=native).stdout,'auto\n')
 
@@ -156,7 +156,7 @@ class Browsing(unittest.TestCase):
         for setting in (0,16,'40%'):
             fixtures.Alignment.configure(self,cli={'label_width':setting,'label_gap':3,'indent':4})
             stream=io.StringIO();ui=Presentation(stream,terminal=True);ui.color=False;ui.icons=False;ui.width=80
-            listing(ui,dict(profile=self.platform,path=str(self.path),config={'settings':{'Key':'VALUE'}}))
+            listing(ui,dict(profile=self.platform,path=str(self.path),config={'settings':{'Key':'VALUE'}}),view='classic')
             line=next(line for line in stream.getvalue().splitlines() if 'VALUE' in line)
             self.assertEqual(cells(line[:line.index('VALUE')]),4+max(cells('‒ Key'),width(setting,80,indent=4,gap=3))+3)
 
@@ -187,7 +187,7 @@ class Browsing(unittest.TestCase):
             self.assertIn('\x1b[0;1;38;2;255;255;255;48;2;17;34;68m',text)
             self.assertIn('\x1b[0;1;38;5;208mS\x1b[0m',text)
             self.assertIn('\x1b[0;38;5;0mH\x1b[0m',text)
-            joined=''.join(plain.split())
+            joined=''.join(plain.replace('│', '').split())
             self.assertIn('highfg:warning,bold,underline',joined)
             self.assertIn('fg:null,bold:false',joined)
             self.assertIn('colors.icons.git.branch.fg',joined)

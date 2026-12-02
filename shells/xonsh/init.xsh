@@ -19,3 +19,6 @@ if $XONSH_INTERACTIVE:
         _dots_hook = _dots_os.path.join(_dots_hook_dir, 'local.xsh')
         if _dots_os.path.isfile(_dots_hook):
             source @(_dots_hook)
+    from shell.xonsh_tools import prune_path as _dots_prune_path
+    _dots_prune_path(__xonsh__.env)
+    del _dots_prune_path

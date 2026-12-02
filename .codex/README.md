@@ -32,6 +32,7 @@ This is the authoritative family-to-primary-skill mapping. Select the family own
 | `todo` | [dots-todo-maintenance](skills/dots-todo-maintenance/SKILL.md) |
 | `wiki` | [dots-wiki-maintenance](skills/dots-wiki-maintenance/SKILL.md) |
 | `wttr`, Windows `location` | [dots-wttr-maintenance](skills/dots-wttr-maintenance/SKILL.md) |
+| `www` | [dots-command-maintenance](skills/dots-command-maintenance/SKILL.md) |
 
 ## Shared and task workflows
 

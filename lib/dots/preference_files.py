@@ -49,9 +49,82 @@ def _parsed(raw):
     return data
 
 
+def control_reference(key, value, *, public):
+    """Translate references only in typed color slots, including FZF attribute lists."""
+    if not isinstance(value, str) or not ('applications.' in value or '.colors.' in value):
+        return value
+    from config_keys import identity_reference, internal
+    from config_values import constraints, parts
+    owner = internal(key)
+    if parts(owner)[:3] == ('apps', 'fzf', 'colors'):
+        return ':'.join(identity_reference(token, public=public) for token in value.split(':'))
+    if constraints({}, owner).get('type') == 'color':
+        return identity_reference(value, public=public)
+    return value
+
+
+def typed_references(data, *, public):
+    """Translate values within supported app controls, leaving other JSON literal."""
+    from config_values import leaves, name
+    result = data
+    for group in ('apps', 'colors', 'formatting'):
+        for tail, value in leaves(data.get(group, {})):
+            if isinstance(value, str) and ('applications.' in value or '.colors.' in value):
+                key = name((group, *tail))
+                translated = control_reference(key, value, public=public)
+                if translated != value:
+                    if result is data:
+                        result = copy.deepcopy(data)
+                    put(result, key, translated)
+    return result
+
+
+class StyleDeclarations(dict):
+    """Internal visual fields with the exact identity spelling used by the source."""
+    def __init__(self, values=()):
+        super().__init__(values)
+        self.origins = dict(getattr(values, 'origins', {}))
+
+
+def split_style_values(group, values, *, public=False, strict=False):
+    """Translate semantic TOML positions independently of native [controls]."""
+    from config_keys import identity_internal, identity_public, identity_reference, style_spelling
+    result = StyleDeclarations()
+    origins = {}
+    conflicts = []
+    # At equal layer and consumer specificity the newest spelling wins on reads.
+    def spelling_order(key):
+        old = identity_internal(key)
+        return 0 if old is None else 2 if identity_public(old) == key else 1
+
+    for key in sorted(values, key=spelling_order):
+        internal = identity_internal(key)
+        if internal and internal.partition('.')[0] != group:
+            raise ValueError('identity declaration belongs in another preference file: ' + key)
+        old = internal or group + '.' + key
+        identity = identity_public(old)
+        if public:
+            target = identity or style_spelling(group, key)
+        else:
+            target = internal.partition('.')[2] if internal else key
+        value = values[key]
+        if group == 'colors' and old.rsplit('.', 1)[-1] in ('fg', 'bg'):
+            value = identity_reference(value, public=public)
+        if strict and target in result and (type(result[target]) is not type(value) or result[target] != value):
+            conflicts.append(origins[target] + ' and ' + key + ' -> ' + target)
+            continue
+        result[target] = value
+        origins[target] = key
+        if identity:
+            result.origins[target] = key if internal else old
+    if conflicts:
+        raise ValueError('conflicting configuration aliases: ' + ', '.join(conflicts))
+    return result
+
+
 def unified_document(typed, styles):
     """Encode one layer. Reject conflicting owners before returning a document."""
-    from config_keys import document, public_styles
+    from config_keys import document, identity_internal
     from config_namespace import app_field
     from config_values import leaves, name, parts
     from style_catalog import canonical as icon_role, split
@@ -68,14 +141,17 @@ def unified_document(typed, styles):
             raise ValueError('conflicting configuration aliases: ' + name(path))
         node[key] = copy.deepcopy(value)
 
-    public = document({g: typed[g] for g in GROUPS if typed.get(g)}, strict=True)
+    public = typed_references(document({g: typed[g] for g in GROUPS if typed.get(g)}, strict=True), public=True)
     for path, value in leaves(public):
         if not path:
             continue
         if path[0] == 'settings':
             place(path, value)
         else:
-            field = app_field(name(path))
+            key = name(path)
+            if identity_internal(key):
+                raise ValueError('typed preference conflicts with visual configuration: ' + key)
+            field = app_field(key)
             if not field:
                 if value == {} and path[0] in ('apps', 'formatting'):
                     continue
@@ -83,7 +159,10 @@ def unified_document(typed, styles):
             app, kind, tail = field
             place(('apps', app, kind, *tail), value)
     for group in ('colors', 'icons'):
-        for key, value in public_styles(group, styles.get(group, {}), strict=True).items():
+        for key, value in split_style_values(group, styles.get(group, {}), public=True, strict=True).items():
+            if identity_internal(key):
+                place(parts(key), value)
+                continue
             app, role = split(key)
             relative = parts(icon_role(role) if group == 'icons' else role)
             if app and typed_style(app, group, relative):
@@ -108,9 +187,9 @@ def typed_style(app, group, tail):
     return False
 
 
-def unified_values(document):
+def unified_values(document, *, strict=False):
     """Decode schema 2 into existing typed values and literal flat style maps."""
-    from config_keys import document as translate, MOVES
+    from config_keys import document as translate, identity_internal, MOVES
     from config_namespace import NATIVE_GROUPS
     from config_values import leaves, name, parts, lookup, MISSING
     typed = {'schema': 1}
@@ -130,17 +209,36 @@ def unified_values(document):
             if path:
                 styles[group][name(path)] = value
     for app, groups in document.get('apps', {}).items():
-        if not isinstance(groups, dict) or set(groups) - {'settings', 'formatting', *styles}:
+        if not isinstance(groups, dict) or set(groups) - {'settings', 'formatting', 'identity', 'icon', *styles}:
             raise ValueError('unknown application preference group: ' + app)
         for group, values in groups.items():
+            if group == 'icon':
+                key = name(('apps', app, group))
+                if not identity_internal(key) or not isinstance(values, str):
+                    raise ValueError('expected an application icon string: ' + key)
+                styles['icons'][key] = values
+                continue
             if not isinstance(values, dict):
                 raise ValueError('application preference groups must be objects: ' + app)
+            if group == 'identity':
+                for tail, value in leaves(values):
+                    key = name(('apps', app, group, *tail))
+                    owner = identity_internal(key)
+                    if not owner:
+                        raise ValueError('unknown identity preference: ' + key)
+                    styles[owner.partition('.')[0]][key] = value
+                continue
             if group in ('settings', 'formatting'):
                 if values:
                     if group == 'settings':
                         reserved = {'settings','formatting','colors','icons'} | {k for a,k in NATIVE_GROUPS if a == app}
                         if reserved & values.keys():
                             raise ValueError('preference belongs to another application group: ' + app)
+                        for tail, _ in leaves(values):
+                            key = name(('apps', app, *tail))
+                            if identity_internal(key):
+                                source = name(('apps', app, group, *tail))
+                                raise ValueError('application setting ' + source + ' conflicts with visual configuration ' + key)
                     prefix = ('apps', app) if group == 'settings' else ('formatting', 'apps', app)
                     for old, _ in MOVES:
                         path = parts(old)
@@ -161,8 +259,16 @@ def unified_values(document):
                         path = ('apps', app, group, *tail)
                     put(typed, name(path), value)
                 elif tail:
-                    styles[group][name(('apps', app, *tail))] = value
-    return translate(typed, public=False, strict=True), styles
+                    key = name(('apps', app, group, *tail))
+                    stored = key if identity_internal(key) else name(('apps', app, *tail))
+                    if stored in styles[group] and styles[group][stored] != value:
+                        raise ValueError('conflicting semantic configuration declarations: ' + key)
+                    styles[group][stored] = value
+    for group, values in styles.items():
+        if strict:
+            split_style_values(group, values, public=True, strict=True)
+        styles[group] = split_style_values(group, values)
+    return typed_references(translate(typed, public=False, strict=True), public=False), styles
 
 
 @lru_cache(maxsize=16)
@@ -207,16 +313,21 @@ def preference_path(directory, key, root):
     return directory/appearance_file(key)
 
 
-def style_layers(directory, group, replacements=None):
+def style_layers(directory, group, replacements=None, *, strict=False):
     from style_config import read
     directory = Path(directory)
     replacements = replacements or {}
     path = directory/'config.json'
-    _, decoded = _layer(directory, replacements)
+    data, decoded = _layer(directory, replacements)
     if decoded is not None:
-        return [(path, dict(decoded[1][group]))]
+        if strict:
+            decoded = unified_values(data, strict=True)
+        return [(path, StyleDeclarations(decoded[1][group]))]
     path = directory/(group+'.toml')
-    return [(path, replacements[path] if path in replacements else read(path))]
+    values = replacements[path] if path in replacements else read(path)
+    if strict:
+        split_style_values(group, values, public=True, strict=True)
+    return [(path, split_style_values(group, values))]
 
 
 def style_sections(raw):
@@ -260,9 +371,13 @@ def controls(path):
 
 
 def appearance_file(key):
-    from config_keys import canonical
+    from config_keys import canonical, identity_internal
     from config_values import parts
-    path=parts(canonical(key)) if key else ()
+    public=canonical(key) if key else ''
+    identity=identity_internal(public)
+    if identity:
+        return identity.partition('.')[0] + '.toml'
+    path=parts(public) if public else ()
     if path[:3]==('apps','nvim','icons'):return 'icons.toml'
     if path[:1]==('colors',) or path[:3] in (('apps','fzf','colors'),('apps','nvim','highlights'),('apps','nvim','icon_styles')):
         return 'colors.toml'
@@ -303,13 +418,13 @@ def layers(directory, legacy=None, replacements=None):
     if legacy is not None:
         path = directory/'profile.json'
         data = replacements.get(path, legacy)
-        result.append((path, document({g: data[g] for g in GROUPS if g in data}, public=False)))
+        result.append((path, typed_references(document({g: data[g] for g in GROUPS if g in data}, public=False), public=False)))
     path = directory/'config.json'
     data, decoded = _layer(directory, replacements)
     if decoded is not None:
         inputs = [(directory/'profile.json', {})] if legacy is not None else []
         return [*inputs, (path, copy.deepcopy(decoded[0]))]
-    data = document(data, public=False)
+    data = typed_references(document(data, public=False), public=False)
     if data.get('colors'): raise ValueError('unrecognized typed colors in configuration')
     result.append((path, data))
     for filename in ('colors.toml','icons.toml'):
@@ -320,7 +435,7 @@ def layers(directory, legacy=None, replacements=None):
         if values is None:
             values = {}
             for key, value in controls(path).items(): put(values, key, value)
-        result.append((path, document(values, public=False)))
+        result.append((path, typed_references(document(values, public=False), public=False)))
     return result
 
 
@@ -335,7 +450,7 @@ def partition(data):
     from config_keys import document
     from config_values import leaves, name
     result = {'config.json': {'schema': 1}, 'colors.toml': {}, 'icons.toml': {}}
-    public = document({g: data[g] for g in GROUPS if g in data})
+    public = typed_references(document({g: data[g] for g in GROUPS if g in data}), public=True)
     for path, value in leaves(public):
         if not path: continue
         key = name(path); filename = appearance_file(key)
@@ -405,7 +520,7 @@ class PreferencePlan:
         self.unified = uses_unified(self.directory, root)
         self.style_values = {group: {} for group in ('icons', 'colors')}
         if self.unified and self.path.is_file():
-            self.style_values = unified_values(json_document(self.path))[1]
+            self.style_values = unified_values(json_document(self.path), strict=True)[1]
         self.before = combined(self.directory, self.legacy)
         self.data = copy.deepcopy(self.before)
         self.items = []; self.operations = []; self.replacements = {}

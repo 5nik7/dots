@@ -6,6 +6,8 @@ from pathlib import Path
 import select
 import shutil
 import signal
+import subprocess
+import sys
 import time
 import unittest
 from unittest.mock import patch
@@ -16,6 +18,64 @@ FZF_TAB=Path(os.environ.get('DOTS_TEST_FZF_TAB') or Path.home()/'.local/share/zi
 
 class Completion(unittest.TestCase):
     setUp=fixtures.Alignment.setUp
+
+    def test_list_app_names_are_scoped_and_broad_completion_skips_native_stores(self):
+        from config_completion import list_candidates
+        profile = json.loads(self.path.read_text())
+        profile['files'] = {'dots': [dict(self.resource, app='fixture-app')]}
+        self.path.write_text(json.dumps(profile))
+        def rows(kind='config-list-filter', positionals=(), **options):
+            return dict(list_candidates(self.root, kind, '', positionals, **options))
+        with patch('config_pkgs.Native', side_effect=AssertionError('opened package settings')), \
+             patch('config_wttr.Native', side_effect=AssertionError('opened weather settings')), \
+             patch('environment.inspect', side_effect=AssertionError('executed environment inspection')):
+            first = rows()
+            self.assertEqual(first['files'], 'Configuration category')
+            self.assertEqual(first['fixture-app'], 'Application')
+            self.assertNotIn('fixture-app', rows(defaults=True))
+            self.assertEqual(rows('config-list-app')['files'], 'Application')
+            self.assertEqual(rows('config-list-app')['all'], 'Application')
+            self.assertNotIn('tmux', rows(positionals=('colors',)))
+            self.assertEqual(set(rows(app='fixture-app')), {'all', 'apps', 'files'})
+
+    def test_list_completion_app_flags_and_categories_across_frontends(self):
+        def records(shell, *tail):
+            words = ['config', 'list', *tail]
+            if shell == 'native':
+                cmd = [sys.executable, '-B', str(self.root/'lib/dots/cli.py'), '__complete', *words]
+            else:
+                typed = ['--display-types'] if shell == 'zsh' else []
+                cmd = [str(self.root/'bin/dots'), '__complete', shell, str(len(words)), *typed, '--', 'dots', *words]
+            out = subprocess.run(cmd, env=self.env, text=True, capture_output=True, check=True, timeout=30)
+            rows = [line.split('\t') for line in out.stdout.splitlines()]
+            self.assertEqual(out.stderr, '')
+            if shell == 'zsh':
+                self.assertTrue(all(row[3] == 'value' for row in rows))
+            return {row[1]: row[2] for row in rows}
+        for shell in ('bash', 'zsh', 'fish', 'nu', 'xonsh', 'native'):
+            with self.subTest(shell=shell):
+                self.assertEqual(records(shell, '--app=fil'), {'--app=files': 'Application'})
+        for shell in ('bash', 'native'):
+            with self.subTest(shell=shell):
+                self.assertEqual(records(shell, '--profile', self.platform, 'tmu'), {'tmux': 'Application'})
+                self.assertEqual(records(shell, 'icons', '--app', 'tm'), {'tmux': 'Application'})
+                expected = {'colors': 'Configuration category', 'color': 'Configuration category'}
+                self.assertEqual(records(shell, 'tmux', 'icons', 'co'), expected)
+                self.assertEqual(records(shell, 'icon', '--app', 'tmux', 'co'), expected)
+
+    def test_list_app_selector_native_tab(self):
+        for shell in ('bash', 'zsh', 'fish'):
+            if shutil.which(shell):
+                with self.subTest(shell=shell):
+                    self.assertEqual(self.capture(shell, 'dots config list --app=fil\t'),
+                                     'dots config list --app=files ')
+
+    def test_list_view_native_tab(self):
+        for shell in ('bash', 'zsh', 'fish'):
+            if shutil.which(shell):
+                with self.subTest(shell=shell):
+                    self.assertEqual(self.capture(shell, 'dots config list tmux --view cla\t'),
+                                     'dots config list tmux --view classic ')
 
     def test_typed_key_candidates_match_full_inventory(self):
         from config_completion import key_candidates
@@ -108,6 +168,12 @@ class Completion(unittest.TestCase):
         for shell in ('nu','xonsh','powershell'):
             for words, expected in ((['config','set','fzf.settings.preview_w'],'fzf.settings.preview_window'),
                                     (['config','get','colors.fzf.ui.cursor.f'],'colors.fzf.ui.cursor.fg'),
+                                    (['config','list','--app=fil'],'--app=files'),
+                                    (['config','list','tmux','--view=c'],'--view=classic'),
+                                    (['config','list','--view','tr'],'tree'),
+                                    (['config','list','tmux','--cl'],'--classic'),
+                                    (['config','list','icons','--tr'],'--tree'),
+                                    (['config','set','apps.config.list_view','cla'],'classic'),
                                     (['config','set','settings.git.view','sho'],'short')):
                 with self.subTest(shell=shell, words=words):
                     rows=complete(self.root,shell,['dots',*words])

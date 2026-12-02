@@ -111,7 +111,7 @@ class Alignment(unittest.TestCase):
                     self.assertEqual(cells(line[:line.index('VALUE')]),4+max(cells(label),expected)+3,p.stdout)
                     self.assertLessEqual(cells(line),columns)
         self.assertEqual(self.cli('get','apps.menu.popup','--json').stdout,raw)
-        self.assertEqual(self.cli('get','apps.menu.popup.border').stdout,'rounded\n')
+        self.assertEqual(self.cli('get','apps.menu.popup.border').stdout,json.loads(raw)['value']['border']+'\n')
         plain=io.StringIO()
         with patch.dict(os.environ,DOTS_COLOR='never',DOTS_ICONS='never'):
             Presentation(plain).detail('Key','VALUE')

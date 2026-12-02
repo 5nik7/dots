@@ -197,6 +197,9 @@ class Compiler:
         # Add installed tools before profile/checkout directories establish
         # their precedence. Expansions remain local to this shell and HOME.
         for placement, variable, suffix in TOOL_PATHS:
+            if profile['facts']['platform'] == 'termux' and variable == 'HOME' and suffix == '.dotnet/tools':
+                body += '_dots_termux_dotnet_path\n'
+                continue
             ending = '/' + suffix if suffix else ''
             body += f'[[ -z "${{{variable}:-}}" ]] || _dots_tool_path {placement} "${{{variable}}}{ending}"\n'
         body += '_dots_env_publish_origins\n'

@@ -52,6 +52,29 @@ class NativeCompletion(unittest.TestCase):
     def query(self, *words, shell='nu'):
         return completion.complete(self.repo, shell, list(words))
 
+    def wiki_heading_fixture(self):
+        (self.repo/'.dots').mkdir(exist_ok=True)
+        shutil.copy2(ROOT/'.dots/wiki.json', self.repo/'.dots/wiki.json')
+        (self.repo/'docs').mkdir(exist_ok=True)
+        (self.repo/'docs/neovim.md').write_text(
+            "# Neovim\n## Reader's guide\n### Setup\n## Advanced\n### Setup\n", encoding='utf-8')
+
+    def test_wiki_heading_completion_and_editor_quoting(self):
+        self.wiki_heading_fixture()
+        words = ['dots', 'wiki', 'show', 'Neovim', '--source', '']
+        for shell in ('powershell', 'nu', 'xonsh'):
+            with self.subTest(shell=shell):
+                rows = self.query(*words, shell=shell)
+                self.assertEqual([r['value'] for r in rows], ["Reader's guide", '#setup', 'Advanced', '#setup-1'])
+                self.assertIn('Setup', rows[1]['description'])
+                self.assertIn('Advanced', rows[3]['description'])
+                self.assertTrue(all('quote' not in row for row in rows))
+                completion.mark_editor_quoting(words, rows)
+                self.assertEqual([r['value'] for r in rows if r.get('quote')],
+                                 ["Reader's guide", '#setup', '#setup-1'])
+                self.assertEqual(self.query(*words[:-1], 'Missing', shell=shell), [])
+                self.assertEqual(self.query('dots', 'wiki', 'show', 'Neovim', '', shell=shell), [])
+
     def test_patina_styles_and_shims(self):
         for shell in ('powershell', 'nu', 'xonsh'):
             expected = [{'value':'shaded', 'description':''}]
@@ -59,6 +82,32 @@ class NativeCompletion(unittest.TestCase):
                 self.assertEqual(self.query(*prefix, '--style','sh',shell=shell),expected)
                 for flag, fragment, value in (('--style','al','alloy'),('--style','ha','harmonize'),('--style','gr','gradient'),('--style','ni','night'),('--format','we','webp'),('--mode','pen','pentadic'),('--harmony','com','complementary'),('--stops','blue,gr','blue,green')):
                     self.assertEqual(self.query(*prefix, flag, fragment, shell=shell),[{'value':value, 'description':''}])
+
+    def test_debug_bindings_and_path_completion(self):
+        name = 'fixture-command.ps1' if os.name == 'nt' else 'fixture-command'
+        executable = self.home/name
+        executable.write_text('unused')
+        executable.chmod(0o755)
+        with patch.dict(os.environ, PATH=str(self.home), _DOTS_DEBUG_FUNCTION_NAMES='fixture-function',
+                        _DOTS_DEBUG_ALIAS_NAMES='fixture-alias'):
+            for shell in ('powershell', 'nu', 'xonsh'):
+                for route in (('whch',), ('dots', 'debug', 'command', '--source'), ('dots-debug-command', '--edit')):
+                    self.assertEqual({r['value'] for r in self.query(*route, 'fixture-', shell=shell)},
+                                     {name, 'fixture-function', 'fixture-alias'})
+                self.assertEqual(self.query('pth', '~', shell=shell), [dict(value='~', description='PATH directory')])
+                if shell != 'nu':
+                    self.assertEqual(self.query('path', '~', shell=shell), self.query('pth', '~', shell=shell))
+            self.assertIsNone(self.query('path', '~', shell='nu'))
+
+        special = 'fixture alias $(touch called)'
+        with patch.dict(os.environ, _DOTS_DEBUG_ALIAS_NAMES=special):
+            for shell in ('nu', 'xonsh'):
+                for route in (['whch'], ['dots', 'debug', 'command', '-s']):
+                    words = [*route, 'fixture alias']
+                    rows = self.query(*words, shell=shell)
+                    self.assertEqual(rows, [dict(value=special, description='Shell alias')])
+                    completion.mark_editor_quoting(words, rows)
+                    self.assertTrue(rows[0]['quote'])
 
     def test_all_standalones_use_inert_existing_grammar_without_shells(self):
         before = list(self.home.rglob('*'))
@@ -112,7 +161,7 @@ class NativeCompletion(unittest.TestCase):
         nu_guard = nu.split('let basename = ($spans.0 | path basename)', 1)[1].split('if $env.dots_options.DOTS_INIT_COMPLETION', 1)[0]
         self.assertIn("if $nu.os-info.name == 'windows' { $basename | str lowercase } else { $basename }", nu_guard)
         self.assertIn("$identity | str replace --regex '\\.ps1$' ''", nu_guard)
-        self.assertIn('--complete nu ...$spans', nu)
+        self.assertIn('--complete-editor nu ...$spans', nu)
         entry = (self.repo/'lib/dots/shell/init.xsh').read_text(encoding='utf-8')
         self.assertIn('from shell.xonsh_integration import initialize', entry)
         xonsh = (self.repo/'lib/dots/shell/xonsh_integration.py').read_text(encoding='utf-8')
@@ -179,9 +228,14 @@ let child = (_dots-python $env.TEST_CHILD)
 
     @unittest.skipUnless(os.name == 'nt', 'actual native Windows PowerShell acceptance')
     def test_powershell_tab_expansion_clipboard_weather_and_literal_context(self):
+        self.wiki_heading_fixture()
         cases = ['wttr --h', 'wttr.ps1 --h', 'cpy --h', 'cpy.ps1 --h', 'pst --h', 'pst.ps1 --h', 'CPY.PS1 --h',
                  'cpy ', "cpy '' ", 'cpy -- ', 'pst -- ',
-                 'cpy $(Set-Content -LiteralPath injected -Value bad) --h']
+                 'whch --so', 'whch Find-DotsSourceFi', 'dots.ps1 debug command -s Find-DotsSourceFi',
+                 'whch find-dotsaliasfi', 'dots.ps1 debug command -e find-dotsaliasfi',
+                 'whch Find-DotsQuoted', 'dots.ps1 debug command -s Find-DotsQuoted',
+                 'cpy $(Set-Content -LiteralPath injected -Value bad) --h',
+                 'dots.ps1 wiki show --source Neovim ']
         cases.append("& '" + str(self.repo/'bin/cpy.ps1').replace("'", "''") + "' --h")
         code = r'''
 $ErrorActionPreference = 'Stop'
@@ -191,6 +245,10 @@ $env:PATH = Join-Path $env:DOTS 'bin'
 . ([scriptblock]::Create([IO.File]::ReadAllText($completion)))
 . ([scriptblock]::Create([IO.File]::ReadAllText($completion)))
 $env:PATH += [IO.Path]::PathSeparator + $env:TEST_PYTHON_DIR
+function global:whch { throw 'completion called the shortcut' }
+function global:Find-DotsSourceFixture { throw 'completion executed a function' }
+Set-Alias -Name Find-DotsAliasFixture -Value Find-DotsSourceFixture
+Set-Alias -Name "Find-DotsQuoted Alias's" -Value Find-DotsSourceFixture
 $global:LASTEXITCODE = 23
 $rows = @()
 foreach ($line in (ConvertFrom-Json $env:TEST_COMPLETION_LINES)) {
@@ -222,6 +280,17 @@ $later = @((TabExpansion2 $line $line.Length).CompletionMatches | ForEach-Object
                 for row in data['rows']:
                     if row['line'] in ('cpy -- ', 'pst -- '):
                         self.assertNotIn('--help', row['values'])
+                    elif row['line'] == 'whch --so':
+                        self.assertIn('--source', row['values'])
+                    elif row['line'].endswith('Find-DotsSourceFi'):
+                        self.assertIn('Find-DotsSourceFixture', row['values'])
+                    elif row['line'].endswith('find-dotsaliasfi'):
+                        self.assertIn('Find-DotsAliasFixture', row['values'])
+                    elif row['line'].endswith('Find-DotsQuoted'):
+                        self.assertIn("'Find-DotsQuoted Alias''s'", row['values'])
+                    elif row['line'].startswith('dots.ps1 wiki show'):
+                        self.assertIn("'Reader''s guide'", row['values'])
+                        self.assertIn("'#setup-1'", row['values'])
                     else: self.assertIn('--help', row['values'], data)
                     self.assertEqual(row['lastExit'], 23)
                 self.assertEqual(data['later'], ['later-provider'])

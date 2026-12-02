@@ -186,9 +186,46 @@ class Preferences(unittest.TestCase):
                     self.assertEqual(document['apps']['bak']['settings'],{'mode':'copy'})
                     self.assertNotIn('environment',document)
                     self.assertNotIn('settings',document)
-                    self.assertEqual(document['icons'],{'applications':{'codex':''}})
+                    self.assertEqual(document['apps']['codex']['icon'],'')
                     self.assertFalse((other/'icons.toml').exists())
         self.assertEqual(defaults.read_bytes(),defaults_before)
+
+    def test_split_identity_keys_keep_comments_and_translate_only_color_references(self):
+        from config_migration import KeyPlan, LayoutReviewError
+        directory = self.path.parent
+        icons = directory/'icons.toml'
+        colors = directory/'colors.toml'
+        icons.write_text('# glyphs\n[applications] # category\nnvim="shared" # keep name\n'
+                         '[apps.cli.applications]\nnvim=""\n'
+                         '[apps.nvim.identity]\nicon="shared" # intermediate\n'
+                         '[apps.nvim]\nicon="shared" # canonical\n')
+        old = 'colors.icons.applications.nvim.fg'
+        new = 'apps.nvim.colors.fg'
+        colors.write_text('[icons.applications.nvim]\nfg = "blue"\n[ui.heading]\nfg = "' + old +
+                          '" # shared ref\n[controls] # native\n"apps.fzf.colors.fg" = "' + old + ':bold" # attributes\n')
+        before = {p:p.read_bytes() for p in (icons,colors)}
+        selected = context(self.root)
+        KeyPlan(self.root, selected).apply()
+        self.assertIn('[apps.nvim]\n# category\nicon="shared" # keep name', icons.read_text())
+        self.assertIn('[apps.cli.icons]\nnvim=""', icons.read_text())
+        self.assertEqual(icons.read_text().count('[apps.nvim]'), 1)
+        self.assertIn('# intermediate', icons.read_text())
+        self.assertIn('# canonical', icons.read_text())
+        self.assertIn('fg = "' + new + '" # shared ref', colors.read_text())
+        self.assertIn('[controls] # native', colors.read_text())
+        self.assertIn(new + ':bold" # attributes', colors.read_text())
+        self.assertEqual(Styles(self.root, selected).icon('applications.nvim', app='cli'), '')
+        self.assertEqual(KeyPlan(self.root, selected).operations, [])
+        for path, original in before.items():
+            path.write_bytes(original)
+        icons.write_text(icons.read_text().replace('"shared" # intermediate', '"unequal" # intermediate'))
+        original = icons.read_bytes()
+        with self.assertRaises(LayoutReviewError) as blocked:
+            KeyPlan(self.root, selected)
+        self.assertEqual(blocked.exception.problems[0]['path'], str(icons))
+        self.assertIn('apps.nvim.icon', blocked.exception.problems[0]['reason'])
+        self.assertEqual(icons.read_bytes(), original)
+        self.assertEqual(colors.read_bytes(), before[colors])
 
     def test_default_explicit_profile_settings_and_typed_colors(self):
         self.cli('set','formatting.apps.cli.indent','5','--no-refresh')

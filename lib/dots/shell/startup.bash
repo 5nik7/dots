@@ -57,6 +57,7 @@ else
   else
     printf 'dots: startup preparation unavailable; loading minimal integration\n' >&2
     source "$DOTS/lib/dots/shell/environment_runtime.bash"
+    if [[ $DOTS_PLATFORM == termux ]]; then _dots_termux_dotnet_path; fi
     source "$DOTS/lib/dots/shell/integration.bash" || return
   fi
 fi
@@ -68,6 +69,27 @@ if [[ ${_DOTS_STARTUP_MODE:-integration} != early && $- == *i* ]]; then
     _dots_shell_paths
   else
     _dots_manual_path
+  fi
+  if [[ ${_DOTS_STARTUP_MODE:-integration} == full ]]; then
+    # Personal and profile hooks have finished. Use a lexical comparison so a
+    # symlink and its target, or "bin" and "./bin", keep their own positions.
+    _dots_prune_personal_path() {
+      local rest=${PATH-}: entry key result=''
+      local -A seen=()
+      while [[ -n $rest ]]; do
+        entry=${rest%%:*}
+        rest=${rest#*:}
+        [[ -n $entry && -d $entry ]] || continue
+        key=$entry
+        while [[ $key == */ && $key != / ]]; do key=${key%/}; done
+        [[ -z ${seen[$key]+present} ]] || continue
+        seen[$key]=1
+        result+=${result:+:}$entry
+      done
+      if [[ ${PATH-} != "$result" ]]; then export PATH="$result"; fi
+    }
+    _dots_prune_personal_path
+    unset -f _dots_prune_personal_path
   fi
 fi
 unset _dots_startup_path _dots_startup_roots

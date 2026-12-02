@@ -35,6 +35,10 @@ Core setup provides `codex-usage` on Termux, Linux and WSL and `codex-usage.ps1`
 
 The standalone [clipboard commands](shell-utils.md#system-clipboard-commands) select Android on Termux, Wayland/X11 on Linux, and the Windows clipboard on WSL/native Windows. WSL access uses Windows executable interop without translating filesystem paths. Native PowerShell adapters require Python, not Bash. App destinations and PATH precedence are unchanged. Provider-selection and literal-stream fixtures run on Termux; real Android app, Linux desktop, WSL interop, and Windows PowerShell 5.1/7 desktop acceptance remain pending.
 
+## Browser opening
+
+`www` detects the running platform on invocation. Termux uses `termux-open-url`, desktop Linux uses `xdg-open`, and native Windows opens the URL through the Windows default HTTPS association. WSL uses Windows PowerShell interop to start the Windows default browser. An unavailable or failed opener produces an error. [Usage and bookmarks](shell-utils.md#web-links-and-bookmarks)
+
 ## Personal fonts
 
 Installed discovery uses optional fontconfig on Termux/Linux/WSL and HKCU/HKLM font registrations on Windows. Migration is limited to supported user-owned roots; system fonts are copy-only. App choices retain files in the active profile and save `fonts.json`, with explicit Restore on every shared frontend. Mocked Windows migration/registration fixtures do not establish native font visibility or file-lock behavior.

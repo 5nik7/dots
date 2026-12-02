@@ -36,7 +36,15 @@ catch { [Console]::Error.WriteLine('dots: cannot read PowerShell loader: ' + $lo
 }
 try {
     . (Join-Path $setupRoot 'lib/dots/files/entry.ps1')
-    Invoke-DotsFiles $setupRoot 'cli' $originalArguments $presentation
+    if ($Arguments.Count -ge 4 -and $Arguments[0] -ceq 'debug' -and $Arguments[1] -ceq 'command' -and
+        $Arguments[2] -cin @('-a', '--all', '-s', '--source', '-e', '--edit') -and
+        (($Arguments.Count -eq 4 -and -not $Arguments[3].StartsWith('-')) -or
+         ($Arguments.Count -eq 5 -and $Arguments[3] -ceq '--'))) {
+        . (Join-Path $setupRoot 'lib/dots/shell/debug-command.ps1')
+        Invoke-DotsDebugCommand $setupRoot $Arguments[2] $Arguments[-1] $originalArguments $presentation
+    } else {
+        Invoke-DotsFiles $setupRoot 'cli' $originalArguments $presentation
+    }
     exit $script:DotsFilesExitCode
 } catch {
     Write-DotsMessage ('dots: ' + $_.Exception.Message) error $presentation

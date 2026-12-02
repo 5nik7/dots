@@ -92,6 +92,10 @@ fingerprints detect source changes, and foreign/unsafe pointers still refuse
 automatic replacement. Shell startup only reads publication state and maintains
 its existing rebuildable caches; it does not perform this repair.
 
+## Web bookmarks
+
+Adding, editing or removing a bookmark updates one checkout catalog through the file transaction store. An edit validates the replacement fields and checks for name and URL collisions before writing. The interactive editor guards the catalog version it showed and commits the complete edit in one transaction. Each change retains a recovery record. Browser handoff accepts validated HTTPS destinations. Completion inserts an argument into the editor, and cancelling a prompt discards the pending edit. [Bookmark file format](specification.md#web-bookmarks)
+
 ## Bash Command Framework
 
 The Bash dispatcher reads trusted command directories and optional static metadata.
@@ -583,6 +587,14 @@ curated self-tests use disposable public sources and owned runtime roots. Trace 
 do not source cached guards, rebuild caches during inspection, or execute routes
 to explain resolution. See [debugging](debug.md).
 
+Command inspection looks up the requested name in the caller's aliases and
+functions and checks same-name executables on PATH. Explicit `debug command
+--source` displays the selected alias declaration, function definition or
+readable text file. Alias expansions and function bodies stay out of listings,
+completion, recordings and traces. Inspection never evaluates an alias.
+Explicit `--edit` hands the binding's known writable regular text file to the
+configured editor with literal arguments. The editor owns any subsequent save.
+
 Platform file-ID normalization is an in-memory read step. It must not rewrite receipts or historical journals during inspection or unchanged installation. When an authorized transaction updates a receipt, original backups and drift guards survive the canonical ID change; undo/recovery continue to use the original journal data. See [identity contracts](specification.md#canonical-platform-file-identities).
 
 Opt-in PATH recording installs native hooks only when generated start code is explicitly evaluated or `DOTS_DEBUG_RECORD=path` is supplied before startup. It writes only PATH/location metadata to private bounded temporary storage, preserves conflicting hooks by refusing activation, keeps subshell changes separate, and removes its own recording on normal exit. It does not promise to reconstruct history before activation. A stopped recorder retains evidence until shell exit; abrupt termination can leave disposable temporary files. Ordinary PATH/status inspection does not install hooks or run startup.
@@ -818,7 +830,7 @@ The terminal wizard is read-only until explicit preparation approval. Dry-run ne
 
 Expected catalog directory links may translate child operations to an ordinary physical source path, guarded by the exact mapping and lexical link. Foreign/broken/nested links remain refused; legacy receipt reconciliation preserves original backup references. Leaf fetches only its pinned public source into owned storage, refuses changed cache/source evidence, and publishes a verified regular executable with retained backup. WinGet is restricted to exact community IDs and explicit scope, without implicit elevation, source acceptance, provider bootstrap or trust changes.
 
-Configuration key migration (`config migrate --keys`) is explicit and preview-first. It guards shared inputs and affected profile chains, rejects contradictory aliases and compares effective consumer values before a retained Store transaction. It preserves unrelated fields and TOML comments; interrupted writes use normal recovery, and undo refuses drift. It never selects a theme or activates a profile.
+Configuration key migration (`config migrate --keys`) is explicit and preview-first. It guards shared inputs and affected profile chains, rejects contradictory aliases and compares effective consumer values before a retained Store transaction. For an application identity, contradictory declarations in the same scope report both spellings and the source before any write. A profile override keeps its scope even when its current value equals an inherited value. The migration preserves unrelated fields and TOML comments; interrupted writes use normal recovery, and undo refuses drift. It never selects a theme or activates a profile.
 
 
 ## Moving backups and reviewed replacement

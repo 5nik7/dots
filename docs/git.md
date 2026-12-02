@@ -24,23 +24,22 @@ Terminal reports use `apps.git.view`, initially `default`. Select a view for one
 
 | View | Status and operation reports |
 | --- | --- |
-| `default` | Compact repository/branch/state/cached tracking header, followed by one counted heading per distinct status and a file list nested beneath it. Index and worktree states share a heading; renames show `old → new`. Clean repositories need only a header. |
+| `default` | Compact repository/branch/state/cached tracking header, followed by one counted heading per distinct status and a file list nested beneath it. The root status box summarizes working-tree and index changes. Renames show `old → new`. |
 | `short` | Compact headers, a state-count summary such as `States  [ M] (2) / [??] (1)`, and Git-style two-column XY file states. |
-| `verbose` | Counted status groups with bracketed XY codes, repository metadata and operation phase details. No patches or file contents. |
+| `verbose` | A status box for each available repository, counted status groups with bracketed XY codes, and operation phase details. No patches or file contents. |
 
 Default and verbose status group matching full index/worktree states within each repository, keeping first-seen group order and file order inside each group. For example:
 
 
 ```text
 󰊤 dots main 󱦲1󱦳2
-│┌───────────────────────┐
-││ Host      github.com  │
-││ Protocol  ssh         │
-││ Remote    origin      │
-││ Upstream  origin/main │
-││ Owner     5nik7       │
-││ Root      ~/dots      │
-│└───────────────────────┘
+│┌─────────────────────┐
+││ Status     modified │
+││ Staged     0        │
+││ Unstaged   1        │
+││ Untracked  0        │
+││ Conflicts  0        │
+│└─────────────────────┘
 │  unstaged modified (1)
 │ └  .dots/sources.json
 │
@@ -50,7 +49,9 @@ Default and verbose status group matching full index/worktree states within each
 󱔘 dots.wiki master
 ```
 
-The default info and status reports show the root metadata box. Repository headers show the branch or detached commit and nonzero cached tracking counts. Configured file colors and icons identify changed paths. A heading icon identifies the change type and shares its status color. Configure it with `icons.git.status.*`; [status icon settings](configuration.md#git-status-icons) lists defaults and examples. Disabled icons or an empty glyph leave the label at the same indentation without an extra separator. Combined states such as `staged modified + unstaged modified` remain a single heading. When types differ, the icon follows conflict, deleted, renamed, copied, added, type changed, then modified precedence; the full label always remains visible. Counts are files in that complete state within the current repository; a combined staged/unstaged state or rename pair counts once. A changed submodule entry counts once in its parent, with child files counted separately in the child repository. Verbose headings include XY, for example ` [ M] unstaged modified (2)`, with files nested beneath. Short retains individual XY rows beneath its compact count summary. Clean repositories omit empty groups, and unavailable inspection does not imply zero changes. This layout also applies to submodule/Wiki status and the mock Git gallery.
+The status box counts paths in the current repository. A path with both staged and unstaged changes counts in both rows. An unmerged path counts only under **Conflicts**, and ignored paths are excluded. A clean repository shows zero in all four rows. If Dots finds local changes but cannot inspect submodules, the box shows the observed counts and the reason traversal was blocked. If the repository itself is unavailable, the report gives the reason and omits the counts. Use `dots git info` or `git-it info` to see **Host**, **Protocol**, **Remote**, **Upstream**, **Owner**, and **Root** in the top box.
+
+Repository headers show the branch or detached commit and nonzero cached tracking counts. Configured file colors and icons identify changed paths. A heading icon identifies the change type and shares its status color. Configure it with `icons.git.status.*`; [status icon settings](configuration.md#git-status-icons) lists defaults and examples. Disabled icons or an empty glyph leave the label at the same indentation without an extra separator. Combined states such as `staged modified + unstaged modified` remain a single heading. When types differ, the icon follows conflict, deleted, renamed, copied, added, type changed, then modified precedence; the full label always remains visible. Counts are files in that complete state within the current repository; a combined staged/unstaged state or rename pair counts once. A changed submodule entry counts once in its parent, with child files counted separately in the child repository. Verbose headings include XY, for example ` [ M] unstaged modified (2)`, with files nested beneath. Short retains individual XY rows beneath its compact count summary. Clean repositories omit empty groups, and unavailable inspection does not imply zero changes. This layout also applies to submodule/Wiki status and the mock Git gallery.
 
 Info and submodule trees keep their inspection structure and show the same per-state counts in compact change summaries, without file lists. Publish reviews selected paths once under counted headings (or a short summary and XY rows), then reports phases and outcomes; counts cover only selected paths, package-manifest notes remain visible, and prospective child-pointer staging stays explicit. Sync groups paths changed between the actual before/after commits after an update, using change-kind headings such as `modified (3)` rather than staging labels. Its dry-run does not invent an incoming file list before fetching. Every view retains blockers and recovery instructions.
 
@@ -339,8 +340,8 @@ apply. New views and Bash submodule selection require Python 3.9+ in addition to
 Git; named contextual help also requires Python but never queries Git.
 Basic group help remains dependency-light.
 
-Outer repository guides and metadata box borders use the theme's
-`dark_foreground`. Each file's `├` or `└` uses its Git status foreground,
+Outer repository guides and box borders use the theme’s `lighter_background`
+foreground. Each file's `├` or `└` uses its Git status foreground,
 including individual XY rows in the short view. A wrapped path keeps a
 matching inner `│` while another file follows. The final file wraps with a
 blank inner column. These tree guides stay Unicode when icons are disabled.

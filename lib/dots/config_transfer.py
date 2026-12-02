@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from preference_files import (PreferencePlan, FILES, appearance_file, unified_operation,
-    combined, overlay, partition, encode_style, style_layers)
+    combined, overlay, partition, encode_style, style_layers, split_style_values)
 from config_values import leaves, name, parts, assign
 from config_keys import canonical
 from profile_config import context
@@ -17,6 +17,7 @@ DISPLAY_KEYS = {
     'apps.fonts.list_details', 'apps.fonts.provenance', 'apps.fonts.menu_descriptions',
     'apps.fonts.preview.enabled', 'apps.fonts.preview.sample',
     'apps.files.list_view', 'apps.files.group_by_status',
+    'apps.config.list_view',
     'apps.yazi.tab_bar.hide_in_tmux', 'apps.yazi.tab_bar.only_with_multiple_tabs',
     'apps.yazi.tab_bar.labels', 'apps.yazi.tab_bar.width',
     'apps.wiki.list_details', 'apps.wiki.search_snippets', 'apps.wiki.search_urls',
@@ -75,7 +76,7 @@ class TransferPlan:
                     path=directory/filename;parents_safe(path);guard_values({str(path):digest(path)})
                 values=overlay(values,combined(directory,legacy))
                 for group in appearances:
-                    for _, declarations in style_layers(directory, group):
+                    for _, declarations in style_layers(directory, group, strict=True):
                         appearances[group].update(canonical_styles(group, declarations))
             for path,value in leaves(values):
                 if not path or value == {}: continue
@@ -114,7 +115,8 @@ class TransferPlan:
             if source is None:self.items += [dict(action='separate-preferences',path=op['path']) for op in plan.operations]
         for path, values in self.styles.items():
             plan=self.plans[path.parent]
-            content=encode_style(path,partition(plan.data)[path.name],encode_styles(values))
+            content=encode_style(path,partition(plan.data)[path.name],encode_styles(
+                split_style_values(path.stem, values, public=True, strict=True)))
             self.operations=[op for op in self.operations if op['path']!=str(path)]
             before=path.read_text(encoding='utf-8-sig') if path.exists() else ''
             if content != before:

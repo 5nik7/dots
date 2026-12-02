@@ -100,12 +100,16 @@ class ToastConfig(unittest.TestCase):
         draft=Draft(inventory,inventory.find(KEYS[3])).prepare('true')
         self.assertTrue(draft.proposed);self.assertIn('five seconds',draft.review())
         self.assertEqual(Native(self.root).values['toast'],DEFAULTS)
-        self.assertFalse(any(r.key.startswith('apps.codex.') for r in Inventory(self.root,'defaults').rows))
+        defaults = [r.key for r in Inventory(self.root, 'defaults').rows if r.key.startswith('apps.codex.')]
+        self.assertIn('apps.codex.icon', defaults)
+        self.assertTrue(all(key == 'apps.codex.icon' or key.startswith('apps.codex.colors.') for key in defaults))
         other='windows' if self.platform!='windows' else 'linux'
         with self.assertRaises(ValueError): Native(self.root,context(self.root,other))
         raw=json.loads(self.cli('list','apps','--json').stdout)
         self.assertEqual(raw['config']['apps']['codex']['toast'],DEFAULTS)
-        self.assertNotIn('codex',json.loads(self.cli('list','apps','--defaults','--json').stdout)['config']['apps'])
+        shared = json.loads(self.cli('list','apps','--defaults','--json').stdout)['config']['apps']['codex']
+        self.assertEqual(shared['icon'], shared['identity']['icon'])
+        self.assertNotIn('toast', shared)
         palette=self.home/'state/dots/current/theme/palette.json'
         palette.parent.mkdir(parents=True)
         palette.write_text(json.dumps({'colors':{'warning':'#123456','dark_background':'#abcdef','blue':'#345678'},'palette':{'custom':'#567890'}}))
@@ -122,7 +126,7 @@ class ToastConfig(unittest.TestCase):
                 ui=Presentation(io.StringIO(),terminal=True);ui.width=width;ui.color=colored
                 listing(ui,raw)
                 text=re.sub(r'\x1b\[[0-9;]*m','',ui.stream.getvalue())
-                self.assertIn('codex-alerts.toml',text)
+                self.assertIn('codex-alerts.toml',''.join(text.replace('│', '').split()))
                 self.assertTrue(all(cells(line)<=width for line in text.splitlines()))
         with patch('config_refresh.effective',side_effect=AssertionError('native save does not activate consumers')):
             draft.save()
@@ -142,6 +146,20 @@ class ToastConfig(unittest.TestCase):
         self.cli('set',KEYS[2],'middle','--dry-run','--json')
         self.cli('get','apps.codex.toast.unknown','--json',code=1)
         self.cli('get',KEYS[0],'--defaults','--json',code=1)
+
+    def test_toast_can_reference_a_shared_application_identity_color(self):
+        from codex_toast import color
+        reference = 'apps.codex.colors.fg'
+        self.cli('set', reference, '#2468ac', '--no-refresh')
+        for spelling in ('colors.icons.applications.codex.fg', 'apps.codex.identity.colors.fg', reference):
+            plan = NativePlan(self.root, self.selected)
+            plan.edit(KEYS[0], spelling)
+            plan.apply('set')
+            stored = Native(self.root).resolve(KEYS[0])['value']
+            self.assertEqual(stored, reference)
+            self.assertEqual(color(stored, {}, self.root, '#000000'), '#2468ac')
+        with self.assertRaises(ValueError):
+            NativePlan(self.root, self.selected).edit(KEYS[0], 'apps.cli.colors.icons.codex.fg')
 
     def test_background_opacity_flags_bounds_reset_and_completion(self):
         from codex_toast import background

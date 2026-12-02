@@ -15,7 +15,7 @@ import unicodedata
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from progress import configure, tracked
-from resources import Resources, wrap as resource_wrap, cells as resource_cells
+from resources import Resources, wrap as resource_wrap, wrap_spans, cells as resource_cells
 from file_platform import permissions, sync_dir, open_nofollow, lock as lock_file
 from interaction import SelectionEnded
 from identities import canonical, document as canonical_document, validate_cli
@@ -158,36 +158,41 @@ class Presentation:
         """Render a heading with independently styled, inert text spans."""
         self._spans(spans)
 
-    def detail_spans(self, label, spans, *, label_width=None, label_gap=None, indent=None, label_code='94'):
+    def detail_spans(self, label, spans, *, label_width=None, label_gap=None, indent=None, label_code='94', guides=None):
+        """Align a field, optionally inside first-line and continuation tree guides."""
         label = self.clean(label)
         label_width=self.formatting.get('label_width',10) if label_width is None else label_width
         label_gap=self.formatting.get('label_gap',1) if label_gap is None else label_gap
         indent = self.detail_indent if indent is None else indent
-        if self.human:
+        if self.human or guides:
             from row_layout import width, pad
-            indent = min(indent, max(0,self.width-8))
-            label_gap = min(label_gap, max(0,self.width-indent-8))
-            label_width = width(label_width,self.width,indent=indent,gap=label_gap)
+            options = {'guides': guides} if guides else {}
+            guide_width = max(sum(resource_cells(part) for part, _ in guide) for guide in guides) if guides else 0
+            available = self.width - guide_width
+            indent = min(indent, max(0,available-8))
+            label_gap = min(label_gap, max(0,available-indent-8))
+            label_width = width(label_width,self.width,indent=indent+guide_width,gap=label_gap)
             if ((label_width and resource_cells(label)>label_width) or
-                    resource_cells(label)+indent+label_gap>self.width-8):
-                self._spans([(label,label_code)],self.indentation(indent))
-                self._spans(spans,' '*(indent+label_width+label_gap))
+                    resource_cells(label)+indent+label_gap>available-8):
+                self._spans([(label,label_code)],self.indentation(indent),**options)
+                if guides:
+                    options['guides'] = (guides[1], guides[1])
+                self._spans(spans,' '*(indent+label_width+label_gap),**options)
             else:
                 prefix=self.indentation(indent)+pad(label,label_width,self.formatting.get('alignment','left'))+' '*label_gap
-                self._spans(spans,prefix,label_code)
+                self._spans(spans,prefix,label_code,**options)
             return
         padding=max(0,label_width-resource_cells(label));align=self.formatting.get('alignment','left')
         left=padding if align=='right' else padding//2 if align=='center' else 0
         prefix = self.indentation(indent)+' '*left+label+' '*(padding-left+label_gap)
         self._spans(spans, prefix, label_code)
 
-    def _spans(self, spans, prefix='', prefix_code=None, *, continuation_prefix=None, icon_styles=True):
+    def _spans(self, spans, prefix='', prefix_code=None, *, continuation_prefix=None, icon_styles=True, guides=None):
         """Wrap inert text first, then color independently styled value spans."""
         # Keep existing paint overrides compatible unless the caller explicitly
         # owns the entire span style (including any repeated UI glyph).
         paint_options = {} if icon_styles else {'icon_styles': False}
         spans = [(self.clean(text), code) for text, code in spans if str(text)]
-        index, offset = 0, 0
         def margin(value, code):
             # A tree can have two guide colors on the same physical line.
             if isinstance(value, list):
@@ -201,20 +206,16 @@ class Presentation:
             next_width, following = first_width, ' ' * first_width
         else:
             next_width, following = margin(continuation_prefix, prefix_code)
+        if guides:
+            lead_width, lead = margin(guides[0], None)
+            tail_width, tail = margin(guides[1], None)
+            first_width, first = first_width + lead_width, lead + first
+            next_width, following = next_width + tail_width, tail + following
         width = max(1, self.width - max(first_width, next_width))
-        for number, part in enumerate(resource_wrap(''.join(text for text, _ in spans), width)):
+        for number, (_, pieces) in enumerate(wrap_spans(spans, width)):
             line = following if number else first
-            remaining = len(part)
-            while remaining:
-                text, code = spans[index]
-                count = min(remaining, len(text) - offset)
-                piece = text[offset:offset + count]
+            for piece, code in pieces:
                 line += self.paint(piece, code, **paint_options) if code else piece
-                remaining -= count
-                offset += count
-                if offset == len(text):
-                    index += 1
-                    offset = 0
             self.emit(line)
 
     def path_spans(self, path, display, *, kind=None, mime=None, code=None, icon=True):

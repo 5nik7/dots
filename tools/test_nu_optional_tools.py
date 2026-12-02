@@ -88,10 +88,14 @@ class OptionalTools(unittest.TestCase):
         for installed in (True, False):
             with self.subTest(installed=installed), interactive_fixture(ROOT, 'nu', installed=installed) as (env, home, argv, _):
                 directory = Path(env['PATH'])
+                shims, profile_bin = home/'fixture-shims', home/'fixture-profile'
+                shims.mkdir()
+                profile_bin.mkdir()
                 commands = {
                     'zoxide': 'def z [] { "jump" }',
                     'mise': ('export-env { $env.__MISE_ORIG_PATH = ($env.PATH | str join (char esep)); '
-                             '$env.PATH = ($env.PATH | prepend "/fixture-shims") }\nexport def main [] { "managed" }'),
+                             '$env.PATH = (["missing-tool-bin" ($nu.home-dir | path join fixture-shims)] ++ $env.PATH) }\n'
+                             'export def main [] { "managed" }'),
                     'starship': 'export-env { $env.PROMPT_COMMAND = {|| "generated "}; $env.STARSHIP_SHELL = "nu" }',
                     'atuin': 'def fixture_atuin [] { "history" }',
                     'tv': ('def tv_smart_autocomplete [] { "television" }\n'
@@ -117,7 +121,7 @@ class OptionalTools(unittest.TestCase):
                     profile_dir = repo/'profiles'/profile/'shells'
                     profile_dir.mkdir(exist_ok=True)
                     (profile_dir/'init.nu').write_text("$env.dots_shell_tools = ['all']\n")
-                    data = '$env.PATH = ($env.PATH | prepend "/fixture-profile")\n'
+                    data = '$env.PATH = ($env.PATH | prepend ($nu.home-dir | path join fixture-profile))\n'
                     if installed:
                         data += '$env.PROMPT_COMMAND = {|| "retained "}\n'
                     (profile_dir/'local.nu').write_text(data)
@@ -139,7 +143,8 @@ class OptionalTools(unittest.TestCase):
                 self.assertIn('tv_added', result['bind'])
                 self.assertNotIn('tv_conflict', result['bind'])
                 self.assertEqual((result['pwd'], result['gone'], result['pending']), (home.name, True, 0))
-                self.assertTrue({'/fixture-shims', '/fixture-profile'} <= set(result['path']))
+                self.assertEqual([path for path in result['path'] if path in ('missing-tool-bin', str(shims), str(profile_bin))],
+                                 [str(shims), str(profile_bin)])
                 skipped = 'starship' if installed else 'atuin'
                 self.assertCountEqual((home/'calls').read_text().splitlines(),
                                       [tool for tool in GENERATORS if tool != skipped])

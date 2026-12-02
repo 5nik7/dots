@@ -73,14 +73,20 @@ class Row:
     explanation: object = None
     constraints: object = None
     visual_key: str = ''
+    display_group: str = ''
 
     @property
-    def group(self): return self.key.split('.', 1)[0]
+    def group(self): return self.display_group or self.key.split('.', 1)[0]
 
     @property
     def owner_group(self):
         from config_keys import internal
         return internal(self.key).split('.',1)[0]
+
+    @property
+    def style_parts(self):
+        from config_keys import internal
+        return internal(self.visual_key or self.key).split('.', 1)
 
 
 class Inventory:
@@ -183,17 +189,18 @@ class Inventory:
         except (OSError, ValueError): self.published = {}
         self.active_profile = profile_context(self.root)['current']
         from style_catalog import known_keys,constraints as visual_constraints
-        from config_keys import canonical
+        from config_keys import style_spelling
         for group in self.styles.values:
             destination = str(self.styles.path(group))
-            for key in sorted({canonical(group+'.'+key).partition('.')[2] for key in known_keys(group,self.styles)}):
+            for key in sorted({style_spelling(group,key) for key in known_keys(group,self.styles)}):
                 resolved=self.styles.resolve(group,key)
                 value,source=resolved['value'],resolved['source'] or 'Not configured'
                 kind = 'boolean' if group == 'colors' and key.rsplit('.', 1)[-1] in ATTRS else 'color' if group == 'colors' else 'text'
                 self.rows.append(Row(group+'.'+key, value, source, destination,
                                      'Visual preference · '+group, source == destination, kind, constraints=visual_constraints(group,key), visual_key=group+'.'+key))
-        from config_keys import canonical,description
-        self.rows=list({canonical(row.key):replace(row,key=canonical(row.key),description=description(row.key)+'; '+row.description) for row in self.rows}.values())
+        from config_keys import canonical, description, public_value
+        self.rows=list({canonical(row.key):replace(row,key=canonical(row.key),value=public_value(row.key,row.value),
+                         description=description(row.key)+'; '+row.description) for row in self.rows}.values())
         self.rows.sort(key=lambda row: (CATEGORIES.index(row.group), row.key))
         from config_namespace import Namespace
         self.namespace = Namespace((row.key for row in self.rows),
@@ -219,11 +226,12 @@ class Inventory:
         return replace(row, explanation=bindings)
 
     def app_row(self, row, app):
-        name = re.sub(r'^apps\.[^.]+\.', '', row.key.split('.', 1)[1])
-        key = row.group+'.apps.'+app+'.'+name
+        group, name = row.style_parts
+        name = re.sub(r'^apps\.[^.]+\.', '', name)
+        key = group+'.apps.'+app+'.'+name
         existing = self.find(key)
         if existing: return existing
-        base = self.find(row.group+'.'+name)
+        base = self.find(group+'.'+name)
         return replace(base or row, key=key, local=False)
 
 
@@ -254,10 +262,11 @@ class Draft:
         plan = copy.deepcopy(self.base)
         name = self.row.key.split('.', 1)[1]
         if isinstance(plan, StylePlan):
+            group, name = self.row.style_parts
             plan.edit(name, value, unset=reset)
             styles = Styles(self.inventory.root, self.inventory.selected, defaults=self.inventory.defaults,
                             replacements=plan.replacements)
-            proposed = styles.resolve(self.row.group, name)['value']
+            proposed = styles.resolve(group, name)['value']
         elif self.row.kind=='native':
             from config_values import lookup,parts
             from wttr.configuration import validate
@@ -287,7 +296,8 @@ class Draft:
             for layer in self.inventory.selected['layers'][:-1]: values.update(layer.get(self.row.group, {}))
             values.update(plan.data.get(self.row.group, {}))
             proposed = plan.data.get('alias') if self.row.group == 'profile' else values.get(name)
-        self.plan, self.proposed, self.reset = plan, proposed, reset
+        from config_keys import public_value
+        self.plan, self.proposed, self.reset = plan, public_value(self.row.key, proposed), reset
         return self
 
     def review(self):
@@ -307,6 +317,7 @@ class Draft:
               '; '+effect['reason'] if key.startswith('apps.yazi.tab_bar.') and effect else
               '; next Fonts invocation or popup' if key.startswith('apps.fonts.') else
               '; next dots files list invocation' if key == 'apps.files' or key.startswith('apps.files.') else
+              '; next dots config list invocation' if key == 'apps.config.list_view' else
               '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.')) else
               '; next popup' if key.startswith('apps.menu.popup.') else '; refresh: '+(', '.join(effect['consumers']) or 'no active change') if effect else '')),
             ('Recovery', 'Retained transaction; undo command shown after saving')], ui=ui)
@@ -424,20 +435,24 @@ def tree_rows(inventory, branch='', search=False, query=''):
         rows = [replace(row, key=inventory.namespace.query_key(row.key, branch)
                         if row.mapping and branch != category else inventory.namespace.view_key(row.key, category))
                 for row in rows]
+        if category in ('icons', 'colors'):
+            rows = [replace(row, display_group=category) if row.visual_key and row.owner_group == category else row
+                    for row in rows]
     if search and not branch:
         unique = {row.key: row for row in rows}
         return [unique[key] for key in sorted(unique)]
     for row in rows:
         chain=prefixes(row.key)
         if len(chain)>1 and row.key[len(chain[-2])+1:] in fields and (
-                row.group=='colors' or inventory.namespace.owner(row.key).startswith(('colors.', 'apps.nvim.highlights[','apps.wttr.icon_colors','apps.wttr.night_icon_colors'))):
+                row.owner_group=='colors' or inventory.namespace.owner(row.key).startswith(('colors.', 'apps.nvim.highlights[','apps.wttr.icon_colors','apps.wttr.night_icon_colors'))):
             groups.setdefault(chain[-2],[]).append(row)
-    if branch in groups:return groups[branch]
     result={}
     for row in rows:
-        if branch and not under(row.key,branch):continue
+        if branch and not under(row.key,branch):
+            if branch not in ('icons', 'colors') or row.owner_group != branch or not row.visual_key:
+                continue
         chain=prefixes(row.key)
-        key=next((key for key in reversed(chain) if key in groups),None) if not search else None
+        key=next((key for key in reversed(chain) if key != branch and key in groups),None) if not search else None
         if key:
             if key in result:continue
             children=groups[key]
@@ -447,7 +462,7 @@ def tree_rows(inventory, branch='', search=False, query=''):
                             next(iter(sources)) if len(sources)==1 else 'Multiple sources; inspect fields' if sources else 'Not configured',
                             next(iter(destinations)) if len(destinations)==1 else 'Multiple destinations; inspect fields',
                             'Enter to inspect or edit individual style fields',
-                            any(child.local for child in children),kind='branch')
+                            any(child.local for child in children),kind='branch',display_group=children[0].display_group)
         else:result[row.key]=row
     return [result[key] for key in sorted(result)]
 
@@ -488,7 +503,10 @@ def pick(inventory, category, frame, context):
     branch=frame.get('branch', '' if category=='all' else category)
     rows=tree_rows(inventory,branch,frame.get('search_all',False),frame.get('query',''))
     from config_keys import under
-    if frame.get('filter_prefix'):rows=[row for row in rows if under(row.key,frame['filter_prefix'])]
+    if frame.get('filter_prefix'):
+        target = frame['filter_prefix']
+        rows=[row for row in rows if under(row.key,target) or
+              target in ('icons','colors') and row.visual_key and row.owner_group == target]
     order=frame.get('sort','key')
     rows.sort(key=lambda row:((not row.local) if order=='local' else False,row.key),reverse=order=='reverse')
     styles = named_styles(ui)
@@ -544,7 +562,7 @@ def pick(inventory, category, frame, context):
 
 def input_value(row, initial, context, *, root=None, profile=None):
     spec = row.constraints or {}
-    if row.group=='icons' or row.key.startswith(('apps.nvim.icons.','apps.wttr.icons[')):
+    if row.owner_group=='icons' or row.key.startswith(('apps.nvim.icons.','apps.wttr.icons[')):
         value=select('Icon', [('search','Search Nerd Fonts'),('custom','Literal text (empty hides icon)')],context)
         if value is None:return None
         if value=='search':
@@ -620,7 +638,7 @@ def actions(inventory, row, context):
                 items += [('mapping','Edit mapping with dots files'), ('rename','Rename ID'), ('browse','Browse managed files')]
         else:
             from style_catalog import supported
-            if row.owner_group not in ('icons','colors') or supported(row.group, row.key.split('.',1)[1]):
+            if row.owner_group not in ('icons','colors') or supported(*row.style_parts):
                 items.insert(0, ('edit','Edit value'))
             if row.local and not inventory.defaults: items.insert(1, ('reset','Reset override'))
             if row.owner_group in ('icons','colors') and not row.key.startswith(('colors.apps.todo.','colors.apps.fonts.','colors.apps.wiki.','colors.apps.menu.')):
@@ -639,7 +657,9 @@ def actions(inventory, row, context):
             code = file_action(inventory.root, inventory.scope, row, action, context, new_id)
             return 'File workflow finished'+(' · status '+str(code) if code else '')
         elif action == 'app':
-            app = select('Application', [(name,name) for name in APPS if __import__('style_catalog').supported(row.group, 'apps.'+name+'.'+re.sub(r'^apps\.[^.]+\.', '', row.key.split('.',1)[1]))], context)
+            group, role = row.style_parts
+            role = re.sub(r'^apps\.[^.]+\.', '', role)
+            app = select('Application', [(name,name) for name in APPS if supported(group, 'apps.'+name+'.'+role)], context)
             if app: return actions(inventory, inventory.app_row(row, app), context)
         else:
             return edit(inventory, row, context, reset=action == 'reset')
@@ -687,7 +707,7 @@ def _browse(root, selected, args):
         if row.mapping: return file_action(root,scope,row,'mapping',context)
         if row.owner_group in ('icons','colors'):
             from style_catalog import supported
-            if not supported(row.group,key.split('.',1)[1]): raise ValueError('unsupported visual consumer or field: '+key)
+            if not supported(*row.style_parts): raise ValueError('unsupported visual consumer or field: '+key)
         notice = edit(inventory,row,context)
         if notice:
             ui=Presentation();ui.heading('Dots config');ui.detail('Result',notice)

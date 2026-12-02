@@ -137,7 +137,7 @@ def file_rows(root, selected):
             yield owner + ':' + row['id'], layer, row
 
 
-def keys(root=None, identity=None, *, defaults=False, app=None):
+def keys(root=None, identity=None, *, defaults=False, app=None, native=True):
     result = set(schema()) | {'settings.files.backup', 'profile.alias'}
     selected = context(root, identity or None)
     for layer in [] if defaults else selected['layers']:
@@ -148,29 +148,30 @@ def keys(root=None, identity=None, *, defaults=False, app=None):
     result.add('files')
     from style_config import Styles, APPS
     from style_catalog import supported,known_keys
+    from config_keys import canonical, identity_public
     styles=Styles(root,selected,defaults=defaults)
     for group in styles.values:
         result.add(group)
         for key in known_keys(group,styles):
             if not supported(group, key): continue
-            parts = key.split(".")
-            result.update(group + "." + ".".join(parts[:i]) for i in range(1,len(parts)+1))
+            physical = group + '.' + key
+            path = (identity_public(physical) or physical).split('.')
+            result.update('.'.join(path[:i]) for i in range(1,len(path)+1))
     from config_values import Controls
     result.update(Controls(root,selected,defaults=defaults).keys())
-    if app in (None, 'wttr') and not defaults and sys.version_info>=(3,11) and (checkout(root)/'config/wttr/config.toml').is_file() and selected['current']==context(root)['current']:
+    if native and app in (None, 'wttr') and not defaults and sys.version_info>=(3,11) and (checkout(root)/'config/wttr/config.toml').is_file() and selected['current']==context(root)['current']:
         from config_wttr import Native
         try: result.update(Native(checkout(root),selected).keys())
         except (OSError,ValueError): pass  # Invalid optional weather input cannot hide core config keys.
-    if app in (None, 'pkgs') and not defaults:
+    if native and app in (None, 'pkgs') and not defaults:
         try:
             from config_pkgs import Native
             result.update(Native(root or checkout(), selected).keys())
         except (OSError, ValueError, ImportError):
             pass
-    if app in (None, 'codex') and not defaults and sys.version_info>=(3,11) and (checkout(root)/'config/tmux/codex-alerts.toml').is_file() and selected['current']==context(root)['current']:
+    if native and app in (None, 'codex') and not defaults and sys.version_info>=(3,11) and (checkout(root)/'config/tmux/codex-alerts.toml').is_file() and selected['current']==context(root)['current']:
         from codex_notifications import KEYS
         result.update(KEYS)
-    from config_keys import canonical
     return sorted({canonical(key) for key in result})
 
 
@@ -211,7 +212,7 @@ def main(args):
     elif args == ['__style-inputs']:
         from style_config import Styles
         from config_values import Controls
-        for path in [*Styles().paths, *Controls().paths, LIB/'preference_files.py', LIB/'style_config.py', LIB/'theme_styles.py', LIB/'style_catalog.py', LIB/'config_values.py',LIB/'config_keys.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',checkout()/'config/tmux/tmux.conf', checkout()/'default/config.json', LIB/'resources.tsv', checkout()/'config/gitmux/gitmux.conf']:
+        for path in [*Styles().paths, *Controls().paths, LIB/'preference_files.py', LIB/'style_config.py', LIB/'theme_styles.py', LIB/'style_catalog.py', LIB/'config_values.py',LIB/'config_keys.py',LIB/'keys'/'model.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',checkout()/'config/tmux/tmux.conf', checkout()/'default/config.json', LIB/'resources.tsv', checkout()/'config/gitmux/gitmux.conf']:
             if path.is_file(): print(path)
     elif len(args) >= 2 and args[0] == '__paths':
         for name in args[1:]: print(config_path(name))

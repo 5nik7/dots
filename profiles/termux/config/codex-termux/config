@@ -1,1 +1,2 @@
 connect_backend=runit
+proxy_allow=mcp.public.com,prod-api.154310543964.hellopublic.com

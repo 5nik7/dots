@@ -193,20 +193,20 @@ class StylePlan:
         self.group, self.defaults = group, defaults
         self.path = self.style.path(group)
         self.unified = self.path.name == 'config.json'
-        self.before = style_layers(self.path.parent, group)[0][1]
+        self.before = style_layers(self.path.parent, group, strict=True)[0][1]
         self.replacements = {}
         if self.unified:
             raw = json_document(self.path) if self.path.exists() else {'schema': 2}
-            self.typed, self.style_values = unified_values(raw)
+            self.typed, self.style_values = unified_values(raw, strict=True)
         self.data = dict(self.before)
         self.items, self.operations = [], []
 
     def edit(self, name, value, unset=False, json_value=False):
-        from config_keys import canonical
+        from config_keys import canonical, identity_public, identity_reference, style_spelling
         from style_catalog import canonical as icon_role, split
 
         def style_name(key):
-            key=canonical(self.group+'.'+key).partition('.')[2]
+            key=style_spelling(self.group,key)
             if self.group == 'icons':
                 app, role = split(key)
                 return ('apps.'+app+'.' if app else '')+icon_role(role)
@@ -228,6 +228,8 @@ class StylePlan:
             if not json_value and self.group == 'colors' and name.rsplit('.',1)[-1] not in ('fg','bg') and value in ('true','false'):
                 value = value == 'true'
             updates = flatten({name:value}) if isinstance(value,dict) else {name:value}
+            if self.group == 'colors':
+                updates = {key: identity_reference(value, public=False) for key, value in updates.items()}
             validate_styles(self.group, updates)
             from style_catalog import supported
             if any(not supported(self.group, key) for key in updates):
@@ -248,13 +250,17 @@ class StylePlan:
             updated = self.data
         self.replacements = {self.path: updated}
         Styles(self.style.root, self.style.selected, defaults=self.defaults, replacements=self.replacements)
-        self.items.append(dict(action='unset' if unset else 'set', key=self.group+'.'+name))
+        key = self.group + '.' + name
+        field = identity_public(key + '.fg')
+        public = field.rsplit('.', 1)[0] if field else canonical(key)
+        self.items.append(dict(action='unset' if unset else 'set', key=public))
         self.operations = []
         if self.unified and self.data != self.before:
             self.operations=[unified_operation(self.path, updated, sparse=not self.defaults)]
         elif self.data != self.before:
-            from preference_files import encode_style, controls
-            self.operations=[dict(path=str(self.path),text=encode_style(self.path,controls(self.path),encode_styles(self.data)))]
+            from preference_files import encode_style, controls, split_style_values
+            stored = split_style_values(self.group, self.data, public=True, strict=True)
+            self.operations=[dict(path=str(self.path),text=encode_style(self.path,controls(self.path),encode_styles(stored)))]
 
     def apply(self, action):
         from preference_files import clear_current
@@ -321,9 +327,9 @@ class ControlPlan(PreferencePlan):
 
 def style_value(styles,group,key):
     from style_catalog import supported, known_keys
-    from config_keys import canonical
-    candidates={canonical(group+'.'+k).partition('.')[2] for k in known_keys(group,styles)}
-    key=canonical(group+'.'+key).partition('.')[2]
+    from config_keys import style_spelling
+    candidates={style_spelling(group,k) for k in known_keys(group,styles)}
+    key=style_spelling(group,key)
     if key in candidates:
         return styles.resolve(group,key)['value']
     prefix=key+'.' if key else ''
@@ -332,9 +338,29 @@ def style_value(styles,group,key):
     return nested(children)
 
 
+def identity_views(styles, *, legacy=False):
+    """Project declared shared glyphs and explicit overrides into each app."""
+    from config_keys import identity_public, identity_legacy, identity_reference
+    from preference_files import put
+    result = {}
+    for group, declarations in styles.values.items():
+        for role in declarations:
+            key = identity_public(group + '.' + role)
+            if key:
+                value = styles.resolve(group, role)['value']
+                if group == 'colors':
+                    value = identity_reference(value)
+                put(result, key[5:], value)
+                if legacy:
+                    alias = identity_legacy(group + '.' + role)
+                    put(result, alias[5:], value)
+    return result
+
+
 def print_value(result,key,value,as_json=False):
-    from config_keys import canonical
+    from config_keys import canonical, public_value
     key=canonical(key)
+    value = public_value(key, value)
     if as_json:print(json.dumps(dict(result,key=key,value=value),ensure_ascii=True))
     elif isinstance(value,(dict,list)):render(dict(result,key=key,value=value))
     elif value is None and sys.stdout.isatty():
@@ -378,12 +404,113 @@ def render_refresh(ui, result):
     if result['status'] in ('failed','pending'): ui.detail('Retry', 'dots config refresh')
 
 
-def render(result):
-    ui = Presentation()
-    if 'config' in result and ui.human:
+def full_config(root, selected, *, defaults, legacy, work=None):
+    """Collect the whole profile for List and the composite apps query."""
+    from config_values import Controls
+    styles = Styles(root, selected, defaults=defaults)
+    controls = Controls(root, selected, defaults=defaults)
+    if work is not None:
+        work.update('Read profile settings and files', 1, 4)
+    merged = dict(settings={key:default for key,(_,default,_) in schema().items()},environment={},files={})
+    merged['settings']['files.backup']=False
+    flat_files = not defaults and any(isinstance(i.get('files'), list) for i in selected['layers'])
+    for item in selected['layers'] if not defaults else []:
+        merged['environment'].update(item.get('environment', {}))
+        if not flat_files: merged['files'].update(item.get('files', {}))
+    if flat_files:
+        from profile_config import file_rows
+        file_items = {identity: row for identity, layer_info, row in file_rows(root, selected)}
+        merged['files'] = list(file_items.values())
+    if not defaults: merged['profile'] = dict(alias=selected['layers'][-1].get('alias'))
+    from profile_config import settings as resolved_settings
+    merged['settings'].update({k:v['value'] for k,v in resolved_settings(root,selected,defaults=defaults).items()})
+    merged = public_report(merged)
+    merged.update({key:nested(values) for key,values in styles.values.items()})
+    merged.update(controls.values)
+    if work is not None:
+        work.update('Read application settings', 2, 4)
+    active_profile = not defaults and selected['current'] == context(root)['current']
+    if active_profile and (root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
+        from config_wttr import Native
+        merged.setdefault('apps',{})['wttr']=Native(root,selected).values
+    if active_profile and (root/'plugins/pkgs').is_dir():
+        from config_pkgs import Native
+        merged.setdefault('apps',{})['pkgs']=Native(root,selected).values
+    if active_profile and (root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
+        from config_codex import Native
+        merged.setdefault('apps',{})['codex']=Native(root,selected).values
+    if work is not None:
+        work.update('Resolve configuration keys', 3, 4)
+    from config_keys import document,public_styles
+    merged.update({g:nested(public_styles(g,styles.values[g])) for g in ('icons','colors')})
+    from preference_files import overlay
+    merged['apps'] = overlay(merged['apps'], identity_views(styles, legacy=legacy))
+    return document(merged), controls
+
+
+def run_listing(result, args, root, selected):
+    from io import StringIO
+    from progress import configured, eligible, permanent_output, sequence
+    from config_namespace import app_config
+
+    categories = getattr(args, 'categories', ())
+
+    def collect(work=None):
+        controls = None
+        if args.app is None:
+            result['config'], controls = full_config(root, selected, defaults=args.defaults, legacy=args.json, work=work)
+        else:
+            result.update(app=args.app, config=app_config(root, selected, args.app, categories, defaults=args.defaults, work=work))
+        if categories:
+            result['categories'] = categories
+        return controls
+
+    human = not (args.json or args.dry_run or os.environ.get('DOTS_MENU_CAPTURE') == '1')
+    with configured(human):
+        if not eligible():
+            controls = collect()
+            return print_listing(result, args, root, selected, controls)
+        with StringIO() as output:
+            with sequence('List configuration', 2) as phases:
+                label = f'Read {args.app} configuration' if args.app else 'Read configuration'
+                with phases.step(label) as work:
+                    controls = collect(work)
+                with phases.step('Format configuration') as work:
+                    print_listing(result, args, root, selected, controls, output=output, work=work)
+            with permanent_output():
+                sys.stdout.write(output.getvalue())
+                sys.stdout.flush()
+    return 0
+
+
+def print_listing(result, args, root, selected, controls=None, *, output=None, work=None):
+    """Choose presentation only after routing the structured and redirected reports."""
+    ui = None if args.json else Presentation(force_human=args.view == 'tree')
+    if ui is not None and (ui.human or 'app' in result):
+        # Resolve terminal width, color and icons on stdout before buffering.
+        if output is not None:
+            ui.stream = output
+        view = args.view
+        if view is None and ui.human:
+            from config_values import Controls, lookup
+            if controls is None:
+                controls = Controls(root, selected, defaults=args.defaults)
+            view = lookup(controls.values, ('apps', 'config', 'list_view')) or 'tree'
         from config_view import listing
-        listing(ui,result)
-        return
+        alias = selected['layers'][-1].get('alias') if 'app' in result and ui.human and not args.defaults else None
+        listing(ui, result, view=view or 'classic', profile_alias=alias, work=work)
+    else:
+        if result.get('categories') and 'app' not in result:
+            result = dict(result, config={key: result['config'].get(key, {}) for key in result['categories']})
+        if args.json:
+            print(json.dumps(result, ensure_ascii=True))
+        else:
+            render(result, ui)
+    return 0
+
+
+def render(result, ui=None):
+    ui = ui or Presentation()
     ui.heading('Dots config')
     ui.detail('Profile', result['profile'], '94')
     if result.get('path'): ui.resource_detail('File', result['path'])
@@ -429,7 +556,13 @@ def main(argv=None):
     parser.add_argument('operands', nargs='*')
     parser.add_argument('--profile')
     from style_catalog import APPS
-    parser.add_argument('--app', choices=APPS)
+    parser.add_argument('--app', action='append', metavar='APP',
+                        help='Select an application for list or a consumer for explain')
+    from config_values import CONFIG_LIST_VIEWS
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument('--view', choices=CONFIG_LIST_VIEWS)
+    views.add_argument('--tree', dest='view', action='store_const', const='tree')
+    views.add_argument('--classic', dest='view', action='store_const', const='classic')
     parser.add_argument('--no-refresh', action='store_true')
     parser.add_argument('--query', help='Initial browser search')
     parser.add_argument('--client', help='Initiating tmux client')
@@ -441,12 +574,20 @@ def main(argv=None):
     parser.add_argument('--keys', action='store_true', help='Migrate legacy configuration key names')
     parser.add_argument('--all-profiles', action='store_true', help='Migrate every declared profile')
     args = parser.parse_intermixed_args(argv)
+    if args.view is not None and args.action != 'list':
+        parser.error('--view, --tree and --classic require config list')
+    apps = args.app or []
+    if args.action == 'list' and len(set(apps)) > 1:
+        parser.error('select one configuration application per list')
+    args.app = apps[-1] if apps else None
     args.key=args.operands[0] if args.operands else None
     args.value=args.operands[1] if len(args.operands)>1 else None
     if args.action=='list':
-        from config_sections import categories
-        try:args.categories=categories(args.operands)
-        except ValueError as error:parser.error(str(error))
+        from config_sections import list_filters
+        try:
+            args.app, args.categories = list_filters(args.operands, args.app)
+        except ValueError as error:
+            parser.error(str(error))
         args.key=args.value=None
     elif len(args.operands)>2:parser.error('too many arguments')
     from config_keys import internal,canonical
@@ -469,7 +610,11 @@ def main(argv=None):
     if args.apply or args.yes:
         if args.action not in ('migrate','import') or not args.apply or not args.yes: parser.error('migration apply requires --apply --yes')
     if args.json_value and args.action != 'set': parser.error('--json-value requires set')
-    if args.app and args.action != 'explain': parser.error('--app requires explain')
+    if args.app is not None:
+        if automatic or args.action not in ('list', 'explain'):
+            parser.error('--app requires list or explain')
+        if args.action == 'explain' and any(app not in APPS for app in apps):
+            parser.error('unknown configuration consumer; choose '+', '.join(APPS))
     if args.no_refresh and args.action not in ('set','unset','migrate','import'): parser.error('--no-refresh requires a preference edit')
     if args.action == 'refresh' and (args.profile or args.defaults): parser.error('refresh uses the active profile')
     if args.defaults and args.profile: parser.error('--defaults and --profile are mutually exclusive')
@@ -480,8 +625,13 @@ def main(argv=None):
     if not selected['layers'] and not args.defaults: raise ValueError('no profile definition in this checkout')
     if args.key and args.action != 'import':
         from config_namespace import resolve_request
-        args.key, view = resolve_request(root, selected, args.key, args.action, defaults=args.defaults, value=args.value)
+        args.key, view = resolve_request(root, selected, args.key, args.action, defaults=args.defaults,
+                                         value=args.value, legacy=args.json)
         if view is not None:
+            if args.json and args.key.startswith('apps.') and args.key.count('.') == 1 and isinstance(view['value'], dict):
+                from preference_files import overlay
+                additions = identity_views(Styles(root, selected, defaults=args.defaults), legacy=True).get(args.key[5:], {})
+                view['value'] = overlay(view['value'], additions)
             if args.action == 'explain' and not args.json:
                 render(dict(view, key=args.key))
             else:
@@ -493,8 +643,13 @@ def main(argv=None):
         from config_transfer import run
         return run(root,selected,args)
     if args.action=='migrate' and args.keys:
-        from config_migration import KeyPlan
-        plan=KeyPlan(root,selected,all_profiles=args.all_profiles)
+        from config_migration import KeyPlan, LayoutReviewError
+        try:
+            plan=KeyPlan(root,selected,all_profiles=args.all_profiles)
+        except LayoutReviewError as error:
+            if not args.json: raise
+            print(json.dumps(dict(schema=1, status='blocked', problems=error.problems)))
+            return 1
         preview=args.dry_run or not args.apply
         result=dict(schema=1,profile=selected['current'],path=str(root),status='preview',items=plan.items)
         if not preview:
@@ -509,6 +664,20 @@ def main(argv=None):
     if guided and args.key is not None:
         from config_menu import browse
         return browse(root, selected, args)
+    if args.action == 'path' and re.fullmatch(r'apps\.[a-z][a-z0-9_]*\.identity(?:\..*)?', args.key or ''):
+        from preference_files import preference_path
+        from profile_config import keys
+        directory = root/'default' if not args.profile else Path(selected['layers'][-1]['root'])
+        from config_keys import identity_internal, identity_legacy
+        paths = {preference_path(directory, owner, root)
+                 for key in keys(root, selected['current'], defaults=args.defaults)
+                 if (owner := identity_internal(key)) and identity_legacy(owner).startswith(args.key + '.')}
+        if len(paths) != 1:
+            raise ValueError('choose an individual identity icon or color field for its configuration path')
+        path = str(next(iter(paths)))
+        print(json.dumps(dict(schema=1, profile=selected['current'] if args.profile else 'defaults', path=path))
+              if args.json else path)
+        return 0
     native_app = next((app for app in ('wttr','pkgs','codex') if args.key == 'apps.'+app or (args.key or '').startswith('apps.'+app+'.')), None)
     native_key = native_app is not None
     if native_key:
@@ -523,7 +692,12 @@ def main(argv=None):
         activation = __import__('codex_toast').ACTIVATION if native_app=='codex' else 'next invocation'
         result=dict(schema=1,profile=selected['current'],path=str(native.original))
         if args.action in ('get','explain'):
-            resolved=native.resolve(args.key) if args.key!='apps.'+native_app else dict(value=native.values,source=str(native.original))
+            if args.key == 'apps.' + native_app:
+                from preference_files import overlay
+                identity = identity_views(Styles(root, selected), legacy=args.json).get(native_app, {})
+                resolved = dict(value=overlay(native.values, identity), source=str(native.original))
+            else:
+                resolved=native.resolve(args.key)
             if args.action == 'explain' and native_app in ('pkgs','codex'):
                 from importlib import import_module
                 constraints=import_module('config_'+native_app).constraints
@@ -554,7 +728,10 @@ def main(argv=None):
         from config_values import Controls, constraints, constraint_details,activation
         controls=Controls(root,selected,defaults=args.defaults)
         resolved=controls.resolve(args.key)
-        from config_keys import description
+        from config_keys import description, public_value
+        resolved['value'] = public_value(args.key, resolved['value'])
+        for declaration in resolved['declarations']:
+            declaration['value'] = public_value(args.key, declaration['value'])
         result=dict(schema=1,key=canonical(args.key),description=description(args.key),profile='defaults' if args.defaults else selected['current'],
                     constraints=constraints(controls.defaults,args.key),**resolved)
         result['consumer'],result['activation']=activation(args.key)
@@ -625,6 +802,12 @@ def main(argv=None):
     layer = selected['layers'][-1] if selected['layers'] else None
     path = root/'default' if args.defaults else Path(layer['root'])/'profile.json'
     result = dict(schema=1, profile='defaults' if args.defaults else layer['id'], path=str(path))
+    if args.action == 'list':
+        from config_namespace import UnknownConfigApp
+        try:
+            return run_listing(result, args, root, selected)
+        except UnknownConfigApp:
+            parser.error('unknown configuration category or application: '+args.app)
     group, _, style_key = (args.key or '').partition('.')
     is_style = group in ('icons','colors')
     is_control = group in ('formatting','apps')
@@ -642,6 +825,10 @@ def main(argv=None):
             value = resolved['value']
             if isinstance(value, dict):
                 value = lookup(document(controls.values), parts(canonical(args.key)), value)
+                if args.key.startswith('apps.') and args.key.count('.') == 1:
+                    from preference_files import overlay
+                    identity = identity_views(Styles(root, selected, defaults=args.defaults), legacy=args.json).get(args.key[5:], {})
+                    value = overlay(value, identity)
             result['path'] = resolved['source'] or str(preference_path(directory, args.key, root))
         elif is_style:
             styles = Styles(root, selected, defaults=args.defaults)
@@ -748,58 +935,20 @@ def main(argv=None):
                 from config_values import current as controls_current
                 controls_current.cache_clear()
                 result['refresh'] = after_save(root, before)
-    else:
+    elif args.action == 'check':
+        from config_values import Controls, validate_effective
+        from profile_config import settings as resolved_settings
         styles = Styles(root, selected, defaults=args.defaults)
-        from config_values import Controls
-        controls=Controls(root,selected,defaults=args.defaults)
-        if args.action == 'check':
-            if not args.defaults: validate(root, selected, read_json(path))
-            from profile_config import settings as resolved_settings
-            from config_values import validate_effective
-            resolved_settings(root,selected,defaults=args.defaults)
-            validate_effective(controls.values,controls.defaults,styles,selected['facts']['platform'])
-            result['status'] = 'valid'
-        else:
-            merged = dict(settings={key:default for key,(_,default,_) in schema().items()},environment={},files={})
-            merged['settings']['files.backup']=False
-            file_items = {}
-            flat_files = not args.defaults and any(isinstance(i.get('files'), list) for i in selected['layers'])
-            for item in selected['layers'] if not args.defaults else []:
-                merged['environment'].update(item.get('environment', {}))
-                if not flat_files: merged['files'].update(item.get('files', {}))
-            if flat_files:
-                from profile_config import file_rows
-                file_items = {identity: row for identity, layer_info, row in file_rows(root, selected)}
-                merged['files'] = list(file_items.values())
-            if not args.defaults: merged['profile'] = dict(alias=layer.get('alias'))
-            from profile_config import settings as resolved_settings
-            merged['settings'].update({k:v['value'] for k,v in resolved_settings(root,selected,defaults=args.defaults).items()})
-            merged = public_report(merged)
-            merged.update({key:nested(values) for key,values in styles.values.items()})
-            merged.update(controls.values)
-            if not args.defaults and selected['current']==context(root)['current'] and (root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
-                from config_wttr import Native
-                merged.setdefault('apps',{})['wttr']=Native(root,selected).values
-            if not args.defaults and selected['current']==context(root)['current'] and (root/'plugins/pkgs').is_dir():
-                from config_pkgs import Native
-                merged.setdefault('apps',{})['pkgs']=Native(root,selected).values
-            if not args.defaults and selected['current']==context(root)['current'] and (root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
-                from config_codex import Native
-                merged.setdefault('apps',{})['codex']=Native(root,selected).values
-            from config_keys import document,public_styles
-            merged.update({g:nested(public_styles(g,styles.values[g])) for g in ('icons','colors')})
-            result['config'] = document(merged)
-            if args.action == 'get':  # Complete application tree, including native stores.
-                value = result.pop('config')['apps']
-                result['path'] = controls.resolve('apps')['source'] or str(controls.paths[-1])
-                print_value(result, args.key, value, args.json)
-                return 0
-            if args.action=='list':
-                categories=getattr(args,'categories',[])
-                if categories:
-                    result['categories']=categories
-    if result.get('categories') and (args.json or not Presentation().human):
-        result['config']={key:result['config'].get(key,{}) for key in result['categories']}
+        controls = Controls(root, selected, defaults=args.defaults)
+        if not args.defaults: validate(root, selected, read_json(path))
+        resolved_settings(root,selected,defaults=args.defaults)
+        validate_effective(controls.values,controls.defaults,styles,selected['facts']['platform'])
+        result['status'] = 'valid'
+    else:  # Composite get apps, including native stores.
+        config, controls = full_config(root, selected, defaults=args.defaults, legacy=args.json)
+        result['path'] = controls.resolve('apps')['source'] or str(controls.paths[-1])
+        print_value(result, args.key, config['apps'], args.json)
+        return 0
     print(json.dumps(result, ensure_ascii=True)) if args.json else render(result)
     return int(result.get('refresh',{}).get('status') == 'failed' or any(isinstance(row,dict) and row.get('status')=='failed' for row in result.get('refresh',{}).get('consumers',[])))
 

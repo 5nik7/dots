@@ -156,6 +156,12 @@ Also run the existing Todo planning clipboard regression and affected Fonts brow
 
 ## Shared shell utilities
 
+Bookmark icon checks cover URL matching, shared and profile glyph overrides, icon suppression, and literal URL insertion. Run the bookmark case in `tools/test_style_config.py` for Config discovery and overrides. The bookmark and popup suites exercise the rendered listing, receipts, and real FZF rows.
+
+For the browser command, run `python3 -B tools/test_www.py`, `tools/test_www_bookmarks.py`, `tools/test_www_completion.py` and `tools/test_www_popup.py` with the same Python interpreter. The tests use temporary Git remotes and bookmark files, recording browser providers, and private tmux clients. The popup test covers literal selection and cancellation at 40, 80 and 120 columns, plus inline FZF inside tmux. Run the bookmark case in `tools/test_completion_colors.py` for Zsh fzf-tab editor insertion. Live browser handoff is a separate native check. [Browser command acceptance](../plans/www.md)
+
+Run `python3 -B tools/test_menu_launcher.py` for the `www` submenu and the main menu’s **bookmarks** picker shortcut. Exercise the current-directory action, URL and Google search prompts, bookmark picker, help and return navigation. Use recording openers to check literal prompt input. From **www → add bookmark**, check URL validation, the optional name and icon, and cancellation before saving. From **www → edit bookmark**, verify selection, prefilled fields, the saved result and its undo command on the originating client. Use test-owned catalogs for invalid URLs, cross-scope ambiguity, collisions, concurrent changes, no-op edits and byte-exact undo.
+
 Run `python3 -B tools/test_common.py` for sourceable `bin/lib/common.sh` behavior in disposable Bash/Zsh homes. The suite covers literal PATH membership, idempotence, empty PATH, multiple source arguments, source status and side effects, running-shell module lookup, broken links, mkdir refusal/failure, single command execution, filename/dirname oracles, optional eza, raw data, case conversion, message policy and stubbed package queries. It also covers quiet loading, exact/repeated global array construction, independence from retired color globals, dirout policy for the shell helper and standalone script (including symlinked invocation and missing-renderer fallback), formatting, and spinner status, interruption, cleanup and trap preservation. It never reads the live package database. Missing interpreters are explicit skips. Also run shell syntax checks, `shellcheck -x bin/lib/common.sh`, the shell-init/dispatcher/Zsh suites below and the isolated Zsh PTY runner.
 
 Use `python3 -B tools/bench_common.py --before /path/to/saved-helper.sh --samples 5 --iterations 100` to compare a saved pre-change source with current helpers; omit `--before` for current-only measurements. The saved helper must provide the utility API used by the benchmark; the pre-consolidation utility snapshot is also supported. The runner copies each source into owned runtime roots and retains source hashes, platform identity and every sample in the printed temporary directory. Warm batches measure utility loading, PATH membership, directory formatting, case conversion and single-file sourcing, including shell process startup. Run sequentially without other tests or builds. These are advisory microbenchmarks, not full startup or desktop-platform claims. Results and integration limits for the current change are recorded in [the common-helper plan](../plans/common-helpers.md).
@@ -1116,6 +1122,8 @@ Run `python3 -B tools/test_shell_bootstrap.py` for standalone cold and warm entr
 
 `python3 -B tools/test_fzf_preview.py` exercises renderer ordering, app aliases, missing tools, quoted filenames, FZF selection at three widths and the fzf-tab adapter. Native terminal evidence and platform-specific skips are recorded in the [startup and Config plan](../plans/init-config-refactor.md).
 
+The personal startup tests in `tools/test_shell_profile_hooks.py` check the PATH inherited by the first command after a late profile hook adds duplicates, missing directories, a file and a broken symlink. `tools/test_nu_optional_tools.py` checks entries added by generated tool hooks. `tools/test_powershell_init.py` covers ordered cleanup and native Windows case and slash handling.
+
 ## Profile/debug diagnostics
 
 Run `python3 -B tools/test_profile_debug.py` for profile views, read-only plans,
@@ -1123,6 +1131,14 @@ cache invalidation, PATH/command resolution, trace attribution, secret sentinels
 interruption/timeout and presentation boundaries. `dots debug test --list` lists
 the smaller runtime-owned isolated suites. No automated diagnostic test uses
 the developer's live startup. Native acceptance remains separate.
+
+For the compact PATH and command modes, run `tools/test_debug_compact.py`,
+`tools/test_debug_shell_shortcuts.py` and `tools/test_debug_native_shortcuts.py`
+with `python3 -B`. They cover the complete PATH with matches and misses in order, palette spans at 40/80/120 columns,
+alias precedence, literal declarations, function and binary sources, editor
+arguments, shell-specific shortcuts and older route fallbacks. Run the completion catalog and native completion suites for
+flag and operand changes. On native Windows, exercise both PowerShell engines,
+the PATHEXT fixture, and a function loaded from a UTF-16 PowerShell script.
 
 `python3 -B tools/bench_debug_startup.py --samples 7` measures the same isolated
 public startup with diagnostic calls removed and with tracing disabled. Runs are
@@ -1404,6 +1420,14 @@ the existing key set, never execute native configuration or inventory additional
 options, respect profile/default scope, and retain exact declared JSON values.
 It covers literal FZF styles and source precedence, repeated category arguments,
 errors, shared frontend completion, and plain/colored views at 40/80/120 columns.
+The app-scoped cases compare profile and default values, singular and plural
+selectors, app names that also name categories, native FZF settings, file
+mappings and environment redaction.
+
+Use the same suite for terminal tree and classic layouts, their command flags,
+box widths, redirected reports and exact JSON. `tools/test_config_browsing.py`
+covers the classic report, and the Config value and completion suites cover
+`apps.config.list_view` and the layout choices.
 
 ## Selective setup and WinGet
 
@@ -1418,6 +1442,8 @@ Run `python3 -B tools/test_wiki_topics.py` for source-only ranking, duplicate/Un
 Run `python3 -B tools/generate_dots_manual.py --check` and `python3 -B tools/test_manual.py` for deterministic static coverage, roff escaping, optional mandoc lint/rendering, and temporary-prefix/home installation lifecycle. Run `tools/test_file_platform.py` before installation safety tests. Manual fixtures cover platform destinations, core selection, preexisting links, collisions, source drift, rollback, interrupted recovery, idempotence and drift-safe removal. Native viewers and PowerShell evidence remain separate from adapter fixtures.
 
 Changes also run the affected wiki/wiki-Git, command/completion, menu/pager, installation and native-controller suites sequentially. The manually dispatched repository workflow checks manual freshness and these focused documentation regressions on Linux and Windows. `python3 -B tools/verify_docs.py`, source-only wiki validation and `git diff --check` cover source consistency; local wiki regeneration is an explicit retained transaction.
+
+Run `python3 -B tools/test_config_identity.py` for app glyphs, shared and renderer-specific colors, alias compatibility, Config discovery and editing, and native-map ownership in isolated roots.
 
 Configuration discovery and component acceptance: `python3 -B tools/test_config_discovery.py` checks canonical aliases, interrupted migration/undo/stale guards, symbolic references, cached candidates and native literal formats. `python3 -B tools/test_config_browsing.py` covers smart style/icon endpoints, filtering/sorting, finite Allowed values, categorized human trees, compact exact color/style previews and icon color provenance at 40/80/120 columns and exact data/frontend contracts. It compares menu/status/resource samples with their consumers, checks native rule inheritance and per-entry overrides, and prevents another profile from borrowing the active publication. `python3 -B tools/test_config_completion.py` drives real native Tab insertion, full-key defaults, consumed `..` branches, Allowed values and Zsh fzf-tab blank-query selection/cancellation in owned shells. `python3 -B tools/test_config_layout.py` tests generated controls with private tmux clients at 40/80/120 columns, span isolation, alerts and reload/provider failures. `python3 -B tools/test_config_activity.py` exercises published activity markers, singleton labels and session borrowing with native process/title transitions. Run these alongside the existing config, popup, style, tmux and Fonts/weather suites, sequentially on Termux. Native PowerShell 5.1/7 and desktop Linux/WSL remain separate acceptance environments.
 

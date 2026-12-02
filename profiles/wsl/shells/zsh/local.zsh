@@ -46,8 +46,6 @@ spath() {
   echo "${args[@]}" | sed "s|${HOME}|~|" | sed "s|${PREFIX}|/usr|"
 }
 
-alias path='spath "$(echo -e ${PATH//:/\\n})"'
-
 alias "p:"='spath "$(echo $PATH | tr ":"  "\n")"'
 
 # vim: set noet ft=zsh tw=4 sw=4 ff=unix

@@ -1,5 +1,6 @@
 # Native completion; data comes from trusted Dots readers, never an extension.
 $dotsCompletionNames = @('dots', 'dots.ps1', 'theme', 'theme.ps1', 'anodize', 'anodize.ps1', 'patina', 'patina.ps1', 'blastoff', 'blastoff.ps1', 'pkgs', 'pkgs.ps1', 'todo', 'todo.ps1', 'fonts', 'fonts.ps1', 'nf', 'nf.ps1', 'bak', 'bak.ps1', 'dots-bak', 'dots-bak.ps1', 'wttr', 'wttr.ps1', 'cpy', 'cpy.ps1', 'pst', 'pst.ps1')
+$dotsCompletionNames += @('whch', 'pth', 'path', 'dots-debug-command', 'dots-debug-path')
 $global:_DotsUtilityCompletionNames = @('codex-usage', 'linked', 'lnkd', 'cpwd', 'pathout', 'dirout', 'isdir', 'isfile', 'fzcmd', 'fzenv', 'fzfd', 'fzfig', 'fzg', 'fzopt', 'fzpyfig', 'fzrg', 'fzrg3', 'cht', 'httpGet', 'www')
 $dotsCompletionNames += @($global:_DotsUtilityCompletionNames | ForEach-Object { $_; $_ + '.ps1' })
 $dotsCompletionState = if ($global:dot -and $global:dot.state) { $global:dot.state } elseif ($env:DOTS_STATE_DIR) { $env:DOTS_STATE_DIR } elseif ($env:XDG_STATE_HOME) { Join-Path $env:XDG_STATE_HOME 'dots' } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'dots' } else { Join-Path $HOME '.local/state/dots' }
@@ -46,8 +47,12 @@ $dotsCompleter = {
     $commandElement = $commandAst.CommandElements[0]
     $commandLiteral = if ($commandElement -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $commandElement.Value } else { $commandElement.Extent.Text }
     $commandName = [IO.Path]::GetFileNameWithoutExtension($commandLiteral)
-    $sharedStandaloneCompletion = $commandName -in @('cpy', 'pst') -or $commandName -in $global:_DotsUtilityCompletionNames
-    if ($commandName -eq 'theme') { $words = @('theme') + $words }
+    $sharedStandaloneCompletion = $commandName -in @('cpy', 'pst', 'whch', 'pth', 'path', 'dots-debug-command', 'dots-debug-path') -or $commandName -in $global:_DotsUtilityCompletionNames
+    if ($commandName -eq 'www') {
+        $words = @('www') + $words
+        $sharedStandaloneCompletion = $false
+    }
+    elseif ($commandName -eq 'theme') { $words = @('theme') + $words }
     elseif ($commandName -eq 'todo') { $words = @('__todo_standalone') + $words }
     elseif ($commandName -in @('bak', 'dots-bak')) { $words = @('bak') + $words }
     elseif ($commandName -eq 'nf') { $words = @('fonts', 'icons') + $words }
@@ -59,7 +64,22 @@ $dotsCompleter = {
         $words = @('theme', $global:_DotsThemeCommandMap[$commandName]) + $words
     }
     $savedExit = $global:LASTEXITCODE
+    $debugBindings = $commandName -eq 'whch' -or
+                      ($commandName -eq 'dots' -and $words -contains 'debug' -and $words -contains 'command')
+    $previousFunctions = $env:_DOTS_DEBUG_FUNCTION_NAMES
+    $previousAliases = $env:_DOTS_DEBUG_ALIAS_NAMES
     try {
+        if ($debugBindings) {
+            $prefix = ([string]$wordToComplete).Trim("'", '"')
+            foreach ($provider in 'Function', 'Alias') {
+                $names = foreach ($item in (Microsoft.PowerShell.Management\Get-ChildItem -LiteralPath ($provider + ':'))) {
+                    if ($item.Name.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+                        $item.Name -notmatch '[\r\n\t]') { $item.Name }
+                }
+                if ($provider -eq 'Alias') { $env:_DOTS_DEBUG_ALIAS_NAMES = $names -join "`n" }
+                else { $env:_DOTS_DEBUG_FUNCTION_NAMES = $names -join "`n" }
+            }
+        }
         if ($sharedStandaloneCompletion) {
             # Load the literal native bridge only when completion is requested.
             # Static standalone grammar never invokes clipboard/network/pickers.
@@ -72,7 +92,9 @@ $dotsCompleter = {
             }
             foreach ($row in $candidates) {
                 if (-not $row.value) { continue }
-                $insert = if ($row.value -match '[\s\x27"`$;&|()]') { "'" + $row.value.Replace("'", "''") + "'" } else { $row.value }
+                $insert = if (($debugBindings -and $row.value -notmatch '^[a-zA-Z0-9_.-]+$') -or $row.value -match '[\s\x27"`$;&|()]') {
+                    "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($row.value) + "'"
+                } else { $row.value }
                 $description = if ($row.description) { $row.description } else { $row.value }
                 [System.Management.Automation.CompletionResult]::new($insert, $row.value, 'ParameterValue', $description)
             }
@@ -82,6 +104,16 @@ $dotsCompleter = {
         if (-not $rows) {
             if ($global:_DotsTabRequest) { $global:_DotsTabRequest.Empty = $true }
             return
+        }
+        $literalValues = $false
+        if ($words -ccontains 'www' -or $words -ccontains 'wiki') {
+            for ($index = 0; $index -lt $words.Count - 1; $index++) {
+                if ($words[$index] -ceq '--command-dir') { $index++; continue }
+                if ($words[$index] -cmatch '^--(color|icons)=' -or $words[$index] -cin @('--raw', '-r')) { continue }
+                $literalValues = $words[$index] -ceq 'www' -or
+                    ($words[$index] -ceq 'wiki' -and $words[$index + 1] -ceq 'show')
+                break
+            }
         }
         foreach ($row in $rows) {
             $fields = $row -split "`t", 4
@@ -106,7 +138,12 @@ $dotsCompleter = {
                 }
             } elseif ($fields[0] -eq 'candidate') {
                 $value = $fields[1]
-                $insert = if ($value -match '[\s\x27"`$;&|()]') { "'" + $value.Replace("'", "''") + "'" } else { $value }
+                $literalOperand = $literalValues -and $fields.Count -gt 3 -and $fields[3] -eq 'value'
+                $debugOperand = $debugBindings -and $fields.Count -gt 3 -and $fields[3] -eq 'command'
+                $insert = if (($debugOperand -and $value -notmatch '^[a-zA-Z0-9_.-]+$') -or
+                              ($literalOperand -and $value -notmatch '^[a-zA-Z0-9_./:%=+-]+$') -or $value -match '[\s\x27"`$;&|()]') {
+                    "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($value) + "'"
+                } else { $value }
                 $description = if ($fields.Count -ge 3 -and $fields[2]) { $fields[2] } else { $value }
                 if ($global:_DotsTabRequest -and $fields.Count -gt 3 -and $fields[3] -in 'branch', 'tag', 'remote') {
                     $global:_DotsTabRequest.Roles[$insert] = $fields[3]
@@ -118,7 +155,13 @@ $dotsCompleter = {
                 [System.Management.Automation.CompletionResult]::new($insert, $value, $kind, $description)
             }
         }
-    } finally { $global:LASTEXITCODE = $savedExit }
+    } finally {
+        if ($debugBindings) {
+            $env:_DOTS_DEBUG_FUNCTION_NAMES = $previousFunctions
+            $env:_DOTS_DEBUG_ALIAS_NAMES = $previousAliases
+        }
+        $global:LASTEXITCODE = $savedExit
+    }
 }
 if ($dotsNewCompletionNames.Count -gt 0) {
     Register-ArgumentCompleter -Native -CommandName $dotsNewCompletionNames -ScriptBlock $dotsCompleter

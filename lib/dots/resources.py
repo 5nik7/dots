@@ -44,6 +44,25 @@ def wrap(value, width):
     yield part
 
 
+def wrap_spans(spans, width):
+    """Yield each wrapped line of clean text and its original style spans."""
+    index, offset = 0, 0
+    for line in wrap(''.join(text for text, _ in spans), width):
+        pieces = []
+        remaining = len(line)
+        while remaining:
+            text, style = spans[index]
+            count = min(remaining, len(text) - offset)
+            if count:
+                pieces.append((text[offset:offset + count], style))
+            remaining -= count
+            offset += count
+            if offset == len(text):
+                index += 1
+                offset = 0
+        yield line, pieces
+
+
 def read_data(path):
     try:
         # Refuse FIFOs/devices and symlinked payloads; generation directories may be links.

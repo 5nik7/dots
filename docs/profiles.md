@@ -167,6 +167,8 @@ popup on the initiating client. Elsewhere it uses the current terminal, includin
 native Windows. An unavailable FZF or preview shell produces a report instead.
 `--client CLIENT` is for a launcher with explicit originating tmux context.
 
+Use Set to edit `apps.config.list_view`, which selects the terminal report layout. The popup’s List action opens its searchable key picker. If the picker is unavailable, the fallback report uses the selected layout. See [List layouts](configuration.md#choose-the-list-layout).
+
 The first screen offers List, Get, Set, Import appearance and Refresh active visuals. List shows all smart endpoints; Get
 and Set first choose a category and show all endpoints within it. An icon is a
 leaf; a color style groups its fg/bg/attribute fields until Enter opens it.
@@ -434,17 +436,14 @@ Configuration edits use retained file transactions: `--dry-run` previews, result
 
 ### Effective visual values and refresh
 
-`dots config explain icons.applications.codex` shows each supported consumer’s
+`dots config explain apps.codex.icon` shows each supported consumer’s
 value, winning source, declarations and publication state. Add `--app tmux`,
 `--profile NAME`, `--defaults` or `--json` for a specific inspection. Explain
 accepts an individual icon or color field. Existing `get` scalars and get/list
 JSON keep their saved-configuration contracts; the browser’s Details view shows
 the effective values alongside saved ones.
 
-`icons.applications.codex` is the common Codex identity icon. The older
-`navigation.codex` spelling remains a compatibility alias. At equal layer and
-app specificity, the canonical spelling wins. Working/waiting status symbols
-and Todo window icons keep their own roles.
+`apps.codex.icon` is the shared Codex glyph. Use `apps.tmux.icons.codex` to give tmux its own glyph. The working, waiting and Todo window icons have their own roles. Earlier spellings and migration examples appear in [application identities](configuration.md#application-identities).
 
 The supported-control catalog filters new edits, app choices and completion.
 Existing unused entries are retained and explain reports them as unsupported;

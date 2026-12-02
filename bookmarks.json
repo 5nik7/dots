@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "bookmarks": [
+    {
+      "name": "dots",
+      "url": "https://github.com/5nik7/dots"
+    },
+    {
+      "name": "Termux",
+      "url": "https://termux.dev"
+    },
+    {
+      "name": "Termux Github",
+      "url": "https://github.com/termux/termux-app"
+    },
+    {
+      "name": "Fzf Github",
+      "url": "https://github.com/junegunn/fzf"
+    }
+  ]
+}

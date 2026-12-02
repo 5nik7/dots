@@ -428,6 +428,67 @@ manage.main()
             self.assertNotIn(b'Inspecting repositor', data)
             self.assertEqual(len(json.loads(data)['repositories']), 1)
 
+    def test_config_list_progress_clears_before_global_and_app_reports(self):
+        from test_config_alignment import Alignment
+        fixture = Alignment()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        lib = fixture.root / 'lib/dots'
+        # Give the two real phases time to appear in this small checkout,
+        # retaining the renderer's normal delay and frame interval.
+        with (lib / 'progress.py').open('a') as timing:
+            timing.write('''
+_enter_step = Work.__enter__
+def enter_slow_step(self):
+    work = _enter_step(self)
+    time.sleep(0.7)
+    return work
+Work.__enter__ = enter_slow_step
+''')
+        env = dict(fixture.env, DOTS_PROGRESS='auto', DOTS_COLOR='never', DOTS_ICONS='never')
+        commands = (
+            [BASH, str(fixture.root / 'bin/dots'), 'config', 'list', 'settings', '--classic'],
+            [sys.executable, '-B', str(lib / 'cli.py'), 'config', 'list', 'tmux', 'colors', 'icons', '--tree'],
+        )
+        reports = []
+        for command in commands:
+            with self.subTest(command=command):
+                code, data = self.terminal(command, env)
+                self.assertEqual(code, 0, data)
+                before, heading, report = data.partition(b'Dots config\r\n')
+                self.assertTrue(heading, data)
+                self.assertRegex(before, rb'\[-+\] 0(?:\.0)?%')
+                self.assertRegex(before, rb'\[#+-+\] 50(?:\.0)?%')
+                self.assertRegex(before, rb'\n\r[|/\\-] \S')
+                self.assertIn(b'Read tmux configuration' if 'tmux' in command else b'Read configuration', before)
+                self.assertIn(b'Format configuration', before)
+                self.assertTrue(before.endswith(b'\r\x1b[2K\x1b[1A\r\x1b[2K\r'), before)
+                self.assertNotIn(b'\x1b', report)
+                reports.append((command, heading + report))
+
+                self.assertEqual(self.terminal([*command, '--dry-run'], env), (0, heading + report))
+                self.assertEqual(self.terminal(command, dict(env, DOTS_MENU_CAPTURE='1')), (0, heading + report))
+                code, terminal_json = self.terminal([*command, '--json'], env)
+                self.assertEqual(code, 0, terminal_json)
+                piped = subprocess.run([*command, '--json'], env=env, cwd=fixture.home,
+                                       capture_output=True, check=True, timeout=12)
+                self.assertEqual(piped.stderr, b'')
+                self.assertEqual(terminal_json.replace(b'\r\n', b'\n'), piped.stdout)
+                self.assertIn('config', json.loads(piped.stdout))
+
+                # A terminal on stderr alone is common when the report is piped.
+                redirected = fixture.home / 'list.out'
+                code, status = self.terminal([BASH, '-c', 'exec "$@" > "$HOME/list.out"', '_', *command], env)
+                self.assertEqual((code, status), (0, b''))
+                plain = redirected.read_bytes()
+                self.assertIn(b'Dots config', plain)
+                self.assertNotIn(b'\x1b', plain)
+
+        fixture.path.with_name('config.json').write_text(json.dumps({
+            'schema': 2, 'apps': {'cli': {'settings': {'progress': 'none'}}}}))
+        for command, report in reports:
+            self.assertEqual(self.terminal(command, env), (0, report))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -108,9 +108,10 @@ def browse(root, query, ui):
                 return 0
             page = page_rows[chosen]
             sections = [r for r in records if r['page'] == page['page'] and r['anchor']]
+            label_key = 'relative_breadcrumb' if preference('section_breadcrumbs', True) else 'heading'
             entries = [choice('whole', 'Whole page'),
-                       *[choice('heading:' + r['anchor'], r['breadcrumb'] if preference('section_breadcrumbs', True)
-                                else r['heading']) for r in sections], choice('back', 'Back', navigation=True)]
+                       *(choice('heading:' + r['anchor'], r[label_key]) for r in sections),
+                       choice('back', 'Back', navigation=True)]
             while True:
                 chosen = select(page['title'], entries, 'wiki:sections:' + page['page'])
                 if chosen is None or chosen == len(sections) + 1:

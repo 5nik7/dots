@@ -1,12 +1,72 @@
 # Shared shell utilities
 
+## Web links and bookmarks
+
+`www` and `dots www` accept the same arguments. Use `www -h` or `www bookmarks --help` for usage.
+
+```sh
+www example.com/docs
+www --open 'https://example.org/docs?q=one&lang=en#examples'
+www "random string"
+www --search example.com
+www --search -- git --help
+www
+```
+
+A dotted hostname gains `https://`. Explicit addresses must use HTTPS and omit embedded login credentials. Quote URLs containing shell punctuation. Ordinary words become a Google search. Use `-o` / `--open` to require an address and `-s` / `--search` to search for literal text, even a domain name. The older search spellings `:`, `-q`, `--query`, `-g` and `--google` still work.
+
+With no arguments, `www` checks the current directory for a Git repository. It opens the fetch URL for `origin`, then the branch's tracking remote if origin is absent, then the first remaining remote by name. SSH remotes open at the corresponding HTTPS address. An unsupported remote produces an error. Outside a repository, with no remote, or without Git, it opens `https://google.com`. The old `WWW` environment variable is no longer consulted.
+
+In `dots menu`, choose **www**, then **open current repository or Google** to use the same shortcut from the launcher's working directory. Choose **open URL** to enter an HTTPS address or dotted hostname, or **search Google** to enter search text. Enter the text directly in the prompt, including spaces or punctuation. To return to the submenu, press Escape in the Gum prompt. At the plain prompt, enter `/cancel` or press Ctrl-C. The **bookmarks** choice opens saved links and **help** shows usage.
+
+Choose **www → add bookmark** in `dots menu` to save a link in `$DOTS/bookmarks.json`. Enter an HTTPS URL or a dotted hostname such as `example.com`, which becomes `https://example.com`. After the address passes validation, you can enter a name and an icon. Leave the name blank to display the URL and the icon blank to use the site default. Cancelling a prompt leaves the catalog untouched. After a new entry is saved, the result shows the confirmation and the `dots files undo` command.
+
+```sh
+www bookmarks --open dots
+www bookmarks --add https://docs.python.org/3/ --name Python --icon ''
+www bookmarks edit Python --url https://docs.python.org/3/tutorial/
+www bookmarks -e Python --name 'Python tutorial' --icon=
+www bookmarks --profile --save https://termux.dev --name Termux
+dots www bookmarks
+www bookmarks --inline
+www bookmarks --profile --remove Termux
+```
+
+`--add` (also `-a` or `--save`) saves in `$DOTS/bookmarks.json`. Supply `--profile` to save in the active Dots profile's `bookmarks.json`. Open, edit or remove an entry by its exact name or URL. Use `--global` or `--profile` when both scopes match. Repeating the same save preserves the entry. A conflicting name or URL in the same file produces an error. Each change prints its `dots files undo` command. [Bookmark file format](specification.md#web-bookmarks)
+
+For a guided edit, run `www bookmarks edit` or choose **www → edit bookmark** in `dots menu`. Pick the saved entry, then edit its prefilled URL, name and icon. When the plain prompt shows `/keep`, enter it to retain the displayed value. Supplying a target, as in `www bookmarks edit Python`, skips the picker.
+
+For scripts, use `edit TARGET` or `--edit TARGET` (`-e TARGET`) with any combination of `--url`, `--name` and `--icon`. Omitted fields keep their values. Use `--name=` to clear the name and `--icon=` to return to automatic icons. Edits validate the new URL and save all changes together in the selected bookmark's original scope.
+
+For a bookmark named after an option, attach the name with `=`. For example, save it with `--name=--help` and open it with `--open=--help`.
+
+The root **bookmarks** shortcut in `dots menu` opens the picker directly. From the shell, run `www bookmarks` or `www bookmarks --pick` to find an entry by name or URL. Each row identifies its scope. Enter opens the selected entry and Escape cancels. Under tmux the picker uses the invoking client's popup. Use `--inline` for the regular terminal picker or `--popup` to require a tmux popup. The default command prints the bookmarks when redirected or when FZF is unavailable.
+
+Bookmark rows and change confirmations show the bookmark's custom icon when set. Otherwise, the first matching URL rule supplies its Nerd Font icon. Hostname rules include subdomains.
+
+| Icon | URL match | Setting |
+| --- | --- | --- |
+| 󰊤 | `github` anywhere in the URL, in any letter case | `icons.www.github` |
+|  | `gitlab.com` | `icons.www.gitlab` |
+|  | `bitbucket.org` | `icons.www.bitbucket` |
+|  | `youtube.com` or `youtu.be` | `icons.www.youtube` |
+|  | `wikipedia.org` | `icons.www.wikipedia` |
+|  | `stackoverflow.com` | `icons.www.stackoverflow` |
+|  | `reddit.com` or `redd.it` | `icons.www.reddit` |
+|  | `termux.dev` or `termux.com` | `icons.www.termux` |
+| 󰖟 | All other URLs | `icons.www.bookmark` |
+
+Use `dots config browse --query icons.www` to customize these defaults, or set `DOTS_ICONS=never` to hide the icons. Existing bookmarks use the current settings on display.
+
+After `www `, `dots www `, or `--open `, Tab offers saved URLs for insertion. With Dots completion styling enabled, Zsh’s fzf-tab picker shows the effective glyph beside each saved link. Bookmark open, edit and remove offer names and URLs from the selected scope. After `--icon`, completion can also offer glyphs from the local Nerd Font catalog. [Browser openers by platform](platforms.md#browser-opening)
+
 ## Native Windows standalone adapters
 
 The existing standalone names `linked`, `lnkd`, `cpwd`, `pathout`, `dirout`,
 `isdir`, `isfile`, `fzcmd`, `fzenv`, `fzfd`, `fzfig`, `fzg`, `fzopt`, `fzpyfig`,
 `fzrg`, `fzrg3`, `cht`, `httpGet` and `www` have native `scripts/*.ps1` adapters.
 They use Python and native providers without Bash or WSL. The existing scripts
-directory supplies discovery; no new `dots` routes are added. Contextual
+directory supplies standalone discovery. Contextual
 completion uses inert metadata and retains each platform's actual options.
 These source adapters do not install optional executables or activate clipboard,
 network, browser, editor or notification workflows during startup/help/completion.
@@ -46,8 +106,7 @@ The `id` command is an explicit identity display/create boundary. Standalone
 installation, self-update, stealth selection monitoring and persistent native
 line editing/history remain unsupported
 native operations; use the existing reviewed installation/update owners for
-source delivery. `httpGet` selects an available native HTTP client. `www` opens
-HTTPS using an explicit URL/search, or Git origin, `WWW`, then Google.
+source delivery. `httpGet` selects an available native HTTP client.
 
 Owned tests cover native invocation and substituted providers. Real clipboard,
 browser/editor launches and 40/80/120-column visible picker acceptance remain

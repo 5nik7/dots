@@ -63,9 +63,11 @@ class HelpStyles:
         # Global accent's normal ANSI-blue fallback is deliberately not used
         # for the tagline. Explicit non-accent user colors still win.
         if role == 'tagline':
-            token=fields.get('fg');seen=set()
+            from config_keys import identity_reference
+            token=identity_reference(fields.get('fg'), public=False);seen=set()
             while isinstance(token,str) and token.startswith('colors.') and token not in seen:
-                seen.add(token);token=styles.resolve('colors',token[7:])['value']
+                seen.add(token)
+                token=identity_reference(styles.resolve('colors',token[7:])['value'], public=False)
             self.tagline_fallback = token == 'accent' and not styles.palette.get('accent')
             if self.tagline_fallback:
                 fields['fg'] = styles.style('ui.foreground', app='cli').get('fg', 'foreground')

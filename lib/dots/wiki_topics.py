@@ -1,4 +1,5 @@
 """Ephemeral topic records over canonical documentation; no persistent index."""
+from collections import Counter
 import re
 import unicodedata
 from urllib.parse import quote
@@ -7,7 +8,8 @@ from urllib.parse import quote
 def headings(text):
     counts, stack, rows = {}, [], []
     fence = None
-    for index, line in enumerate(text.splitlines(keepends=True)):
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
         marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
         if marker:
             run, tail = marker.groups()
@@ -18,24 +20,66 @@ def headings(text):
             continue
         if fence:
             continue
-        match = re.match(r'^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$', line)
+        match = re.match(r'^ {0,3}(#{1,6})[ \t]+(.+?)\s*$', line)
         if not match:
             continue
-        level, title = len(match[1]), match[2]
+        level = len(match[1])
+        title = re.sub(r'(?:^|[ \t]+)#+$', '', match[2])
         value = re.sub(r'<[^>]+>', '', title).lower()
         value = re.sub(r'\[([^]]+)\]\([^)]*\)', r'\1', value)
         slug = ''.join(c for c in value if c in '-_ ' or unicodedata.category(c)[0] in ('L', 'N', 'M')).replace(' ', '-')
-        count = counts.get(slug, 0)
-        counts[slug] = count + 1
-        anchor = slug + ('-' + str(count) if count else '')
+        anchor = slug
+        while anchor in counts:
+            counts[slug] += 1
+            anchor = f'{slug}-{counts[slug]}'
+        counts[anchor] = 0
         plain = re.sub(r'\[([^]]+)\]\([^)]*\)', r'\1', re.sub(r'<[^>]+>', '', title))
         plain = plain.replace('`', '').replace('**', '')
-        while stack and stack[-1][0] >= level:
-            stack.pop()
-        stack.append((level, plain))
-        rows.append(dict(index=index, level=level, heading=plain, anchor=anchor,
-                         breadcrumb=' / '.join(item[1] for item in stack)))
+        if rows:
+            rows[-1]['own_end'] = index
+        while stack and stack[-1]['level'] >= level:
+            stack.pop()['end'] = index
+        row = dict(index=index, level=level, heading=plain, anchor=anchor,
+                   end=len(lines), own_end=len(lines))
+        stack.append(row)
+        row['breadcrumb'] = ' / '.join(item['heading'] for item in stack)
+        row['relative_breadcrumb'] = ' / '.join(item['heading'] for item in stack if item['level'] > 1)
+        rows.append(row)
     return rows
+
+
+def section_headings(text):
+    return [row for row in headings(text) if row['level'] > 1]
+
+
+def select_section(text, page, selector):
+    rows = section_headings(text)
+    matches = [row for row in rows if '#' + row['anchor'] == selector]
+    if not matches:
+        matches = [row for row in rows if row['heading'].casefold() == selector.casefold()]
+    if not matches:
+        raise ValueError(f'unknown wiki heading on {page}: {selector}')
+    if len(matches) > 1:
+        anchors = ', '.join('#' + row['anchor'] for row in matches)
+        raise ValueError(f'ambiguous wiki heading on {page}: {selector}; use one of {anchors}')
+    row = matches[0]
+    return ''.join(text.splitlines(keepends=True)[row['index']:row['end']])
+
+
+def section_candidates(text):
+    rows = section_headings(text)
+    counts = Counter(row['heading'].casefold() for row in rows)
+    candidates = []
+    for row in rows:
+        title = row['heading']
+        if not title or counts[title.casefold()] > 1 or title.startswith(('-', '#')) or not title.isprintable():
+            value = '#' + row['anchor']
+        else:
+            value = title
+        context = row['relative_breadcrumb'] if value != title else ''
+        description = ''.join(c if c.isprintable() else ' ' for c in context)
+        candidates.append((value, description))
+    return candidates
 
 
 def snapshot(root):
@@ -55,16 +99,14 @@ def snapshot(root):
         url = spec['web_url'].rstrip('/') + '/' + quote(page['id'], safe='-_')
         records.append(dict(base, heading='', breadcrumb=page['title'], anchor='', line=1,
                             url=url, content=''.join(lines[:intro_end])))
-        for i, heading in enumerate(rows):
+        for heading in rows:
             if heading['level'] == 1:
                 continue
-            end = next((h['index'] for h in rows[i + 1:] if h['level'] <= heading['level']), len(lines))
             # Matching only a section's own text avoids parent/child duplicate hits.
-            own_end = rows[i + 1]['index'] if i + 1 < len(rows) else len(lines)
-            records.append(dict(base, **{k: heading[k] for k in ('heading', 'breadcrumb', 'anchor')},
+            records.append(dict(base, **{k: heading[k] for k in ('heading', 'breadcrumb', 'relative_breadcrumb', 'anchor')},
                                 line=heading['index'] + 1, url=url + '#' + quote(heading['anchor'], safe='-_'),
-                                content=''.join(lines[heading['index']:end]),
-                                match_content=''.join(lines[heading['index']:own_end])))
+                                content=''.join(lines[heading['index']:heading['end']]),
+                                match_content=''.join(lines[heading['index']:heading['own_end']])))
     return pages, records
 
 
