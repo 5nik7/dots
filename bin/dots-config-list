@@ -8,8 +8,11 @@
 # dots:option=--classic||flag|Use the classic layout
 # dots:option=--defaults||flag|List shared defaults
 # dots:option=--profile||profile-id|Select a profile without activating it
+# dots:option=--highlights||choice:simple,all|Select shared and custom Neovim colors or the full native highlight inventory
+# dots:option=--all-highlights||flag|Show all native Neovim highlights
 # dots:option=--json||flag|Print structured configuration data
 # dots:example=dots config list tmux colors icons
+# dots:example=dots config list nvim colors --all-highlights
 # dots:example=dots config list --app files settings --json
 DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
 exec python3 -B "$DOTS/lib/dots/config_cli.py" list "$@"

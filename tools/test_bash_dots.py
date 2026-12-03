@@ -283,11 +283,11 @@ dots::error 'Error'
         shutil.copytree(REPO / 'default', self.repo / 'default')
         controls = self.repo / 'default/config.json'
         document = json.loads(controls.read_text())
-        document['apps']['cli']['settings']['tagline'] = 'Fixture tagline ü $(touch nope)'
+        document['cli']['settings']['tagline'] = 'Fixture tagline ü $(touch nope)'
         colors = dict(executable='#112233', command='#223344', subcommand='#334455',
                       option='#445566', argument='#556677', heading='#667788',
                       description='#778899', punctuation='#8899aa', tagline='#99aabb')
-        document['apps']['cli']['colors']['help'] = {role:{'fg':value} for role,value in colors.items()}
+        document['cli']['colors']['help'] = {role:{'fg':value} for role,value in colors.items()}
         controls.write_text(json.dumps(document))
         self.command('samples', header='# dots:summary=Manage samples\n# dots:example=dots samples deep -- --literal dots')
         self.command('samples-deep', header='''# dots:summary=Use dots help samples for details; --flavor chooses a value.
@@ -304,7 +304,7 @@ dots::error 'Error'
         for locale in ('C', 'C.UTF-8'):
             with self.subTest(locale=locale):
                 root = self.run_dots('--color=always', 'help', env=dict(self.env, LC_ALL=locale)).stdout
-                self.assertIn(span('tagline', document['apps']['cli']['settings']['tagline']), root)
+                self.assertIn(span('tagline', document['cli']['settings']['tagline']), root)
                 for role, text in [('executable', 'dots'), ('option', 'OPTIONS'),
                                    ('command', 'COMMAND'), ('argument', 'ARGS')]:
                     self.assertIn(span(role, text), root)
@@ -327,7 +327,7 @@ dots::error 'Error'
             visible = re.sub(r'\x1b\[[0-9;]*m', '', output)
             self.assertIn('Fixture tagline', visible)
             self.assertTrue(all(len(line) <= int(width) for line in visible.splitlines()), visible)
-        document['apps']['cli']['settings']['tagline'] = ''
+        document['cli']['settings']['tagline'] = ''
         controls.write_text(json.dumps(document))
         empty = self.run_dots('help').stdout
         self.assertTrue(empty.startswith('Usage\n'))
@@ -510,7 +510,7 @@ printf '%s' "$REPLY"
         plain='\n'.join(artwork)+'\n\n'
         self.assertTrue(self.run_dots('help').stdout.startswith(plain))
         self.assertTrue(self.run_dots('--color=never','help').stdout.startswith(plain))
-        self.assertEqual({row[1] for row in self.complete('config','set','apps.cli.logo_gradient','')},{'classic','installer'})
+        self.assertEqual({row[1] for row in self.complete('config','set','cli.logo_gradient','')},{'classic','installer'})
         before=sorted(str(p) for p in self.home.rglob('*'))
         self.assertEqual(self.run_dots('--color=always','--raw','--dir').stdout,str(self.repo)+'\n')
         self.assertEqual(before,sorted(str(p) for p in self.home.rglob('*')))

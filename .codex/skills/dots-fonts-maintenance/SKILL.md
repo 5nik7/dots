@@ -17,7 +17,7 @@ Select `tools/test_fonts.py`, `tools/test_font_directories.py`, `tools/test_font
 
 Display work also uses `tools/test_fonts_presentation.py`. Fonts reports bind shared
 CLI rendering in `fonts/presentation.py`; selectors bind shared menu spans. Keep
-`apps.fonts` controls, nullable `colors.fonts.*` roles, Config discovery/activation
+`fonts` controls, nullable `colors.fonts.*` roles, Config discovery/activation
 and menu links synchronized. Render preview metadata at the actual pane width.
 Use render-local preference snapshots for large catalogs; preserve plain captured
 human layout via `DOTS_MENU_CAPTURE` and exact redirected/JSON/path/glyph output.

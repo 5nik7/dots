@@ -2,7 +2,13 @@
 dt_pywal_load() {
   local line key value count=0 LC_ALL=C
   local assignment="^[[:space:]]*(background|foreground|cursor|color[0-9]+)=(['\"])(#[a-fA-F0-9]{6})(['\"])[[:space:]]*$"
-  DT_PYWAL_FILE=${DOTS_PYWAL_FILE:-${PYWAL_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/wal}/colors.sh}
+  if [[ -n ${DOTS_PYWAL_FILE:-} ]]; then
+    DT_PYWAL_FILE=$DOTS_PYWAL_FILE
+  else
+    local cache=${PYWAL_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/wal}
+    [[ $cache == /* ]] || cache=$HOME/$cache
+    DT_PYWAL_FILE=$cache/colors.sh
+  fi
   [[ -f $DT_PYWAL_FILE && -r $DT_PYWAL_FILE ]] || { dt_error 'pywal16 colors.sh is unavailable; generate a palette with wal first or set DOTS_PYWAL_FILE'; return 1; }
   DT_DATA=() DT_KEYS=()
   # Bound the entire read before parsing, including ignored wallpaper/FZF lines.

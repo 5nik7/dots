@@ -24,6 +24,10 @@ ID = re.compile(r"^[a-z][a-z0-9_-]*$")
 PLATFORMS = {"termux", "linux", "wsl", "windows"}
 
 
+class ResourceStyle(str):
+    """A numeric style for an identified resource glyph or path span."""
+
+
 class Presentation:
     """Python rendering of the same terminal/color/icon policy as ui.bash."""
     def __init__(self, stream=None, *, terminal=None, detail_indent=None, force_human=False, minimum_width=24):
@@ -89,6 +93,8 @@ class Presentation:
 
     def paint(self, value, code, *, preferences=None, icon_styles=True):
         from style_config import code as style_code, current
+        if isinstance(code, ResourceStyle):
+            icon_styles = False
         if self.color: code = preferences.code(code) if preferences is not None else style_code(code)
         value = self.clean(value)
         # Apply independent icon styles only where a configured glyph occurs as
@@ -149,10 +155,8 @@ class Presentation:
         text = self.clean(self.path(path) if display is None else display)
         if path is None or not self.human or not (self.color or self.icons):
             return text
-        _, icon, style = self.resources.describe(path, kind, mime)
-        if self.icons:
-            text = icon + ' ' + text
-        return self.paint(text, code or style)
+        spans = self.resource_spans(path, text, kind=kind, mime=mime, code=code)
+        return ''.join(self.paint(piece, style) for piece, style in spans)
 
     def heading_spans(self, spans):
         """Render a heading with independently styled, inert text spans."""
@@ -218,14 +222,38 @@ class Presentation:
                 line += self.paint(piece, code, **paint_options) if code else piece
             self.emit(line)
 
-    def path_spans(self, path, display, *, kind=None, mime=None, code=None, icon=True):
-        """Directory prefixes keep the directory style, including missing paths."""
-        _, glyph, resolved = self.resources.describe(path, kind, mime)
+    def resource_spans(self, path, display, *, kind=None, mime=None, code=None, icon=True, components=False):
+        """Keep the selected file icon and the path in their own terminal styles."""
+        _, glyph, resolved, role = self.resources.describe_with_role(path, kind, mime)
+        file_style = ResourceStyle(code or resolved)
         text = str(display)
+        prefix = []
+        if icon and self.icons:
+            fields = {}
+            if self.color and role and glyph:
+                from style_config import current
+                prefs = current()
+                if prefs:
+                    fields = prefs.style('icons.' + role, app='cli')
+            if fields:
+                from terminal_style import overlay_sgr
+                glyph_style = ResourceStyle(overlay_sgr(prefs.code(file_style), fields, prefs))
+                if not components:
+                    return [(glyph, glyph_style), (' ' + text, file_style)]
+                prefix = [(glyph, glyph_style), (' ', file_style)]
+            else:
+                if not components:
+                    return [(glyph + ' ' + text, file_style)]
+                prefix = [(glyph + ' ', file_style)]
+        if not components:
+            return [(text, file_style)]
         boundary = max(text.rfind('/'), text.rfind('\\') if os.name == 'nt' else -1) + 1
         directory, _ = self.resources.match_style('', kind='dir')
-        spans = [(glyph + ' ', code or resolved)] if icon and self.icons else []
-        return spans + [(text[:boundary], directory), (text[boundary:], code or resolved)]
+        return prefix + [(text[:boundary], ResourceStyle(directory)), (text[boundary:], file_style)]
+
+    def path_spans(self, path, display, *, kind=None, mime=None, code=None, icon=True):
+        """Directory prefixes keep the directory style, including missing paths."""
+        return self.resource_spans(path, display, kind=kind, mime=mime, code=code, icon=icon, components=True)
 
     def resource_detail(self, label, path, display=None, kind=None, mime=None, code=None, label_code=None, *, label_width=None, path_components=False, previous=None, listed=False):
         text = self.clean(self.path(path) if display is None else display)
@@ -233,22 +261,18 @@ class Presentation:
                 ('/' in text or os.name == 'nt' and '\\' in text or previous)):
             spans = self.path_spans(path, text, kind=kind, mime=mime, code=code)
             if previous:
-                prefix = spans[:1] if self.icons else []
-                spans = (prefix + self.path_spans(*previous, icon=False) + [(' → ', '2')] +
-                         (spans[1:] if self.icons else spans))
+                spans = spans[:-2] + self.path_spans(*previous, icon=False) + [(' → ', '2')] + spans[-2:]
             if listed: return self._spans(spans, prefix='      ')
             return self.detail_spans(label, spans, label_width=label_width,
                                      label_code='94' if label_code is None else label_code)
         if previous: text = self.clean(previous[1]) + ' → ' + text
         style = code
+        spans = [(text, style)]
         if path is not None and self.human and (self.color or self.icons):
-            _, icon, resolved = self.resources.describe(path, kind, mime)
-            style = code or resolved
-            if self.icons:
-                text = icon + ' ' + text
-        if listed: return self._spans([(text, style)], prefix='      ')
+            spans = self.resource_spans(path, text, kind=kind, mime=mime, code=code)
+        if listed: return self._spans(spans, prefix='      ')
         if self.human:
-            return self.detail_spans(label,[(text,style)],label_width=label_width,
+            return self.detail_spans(label,spans,label_width=label_width,
                                      label_code='94' if label_code is None else label_code)
         if label_width is None: label_width=10
         indent = ' ' * self.detail_indent
@@ -278,12 +302,10 @@ class Presentation:
             if index and source is not None:
                 spans.append((' -> ', None))
             text = ui.clean(ui.path(path))
-            style = None
             if ui.human and (ui.color or ui.icons):
-                _, icon, style = ui.resources.describe(path, intended)
-                if ui.icons:
-                    text = icon + ' ' + text
-            spans.append((text, style))
+                spans.extend(ui.resource_spans(path, text, kind=intended))
+            else:
+                spans.append((text, None))
         if reason:
             spans.append(((' — ' if source is not None else '') + ui.clean(reason), '90'))
         # Use shared path-aware wrapping on inert text, then restore span styles.

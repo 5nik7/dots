@@ -2411,6 +2411,12 @@ Use shared preference defaults
 .B "\-\-profile VALUE"
 Select a profile without activating it
 .TP
+.B "\-\-highlights simple,all"
+Select shared and custom Neovim colors or the full native highlight inventory
+.TP
+.B "\-\-all\-highlights"
+Show all native Neovim highlights
+.TP
 .B "\-\-json"
 Print structured configuration data
 .TP
@@ -2429,6 +2435,12 @@ Use shared color and icon defaults
 .TP
 .B "\-\-profile VALUE"
 Select a profile without activating it
+.TP
+.B "\-\-highlights simple,all"
+Select shared and custom Neovim colors or the full native highlight inventory
+.TP
+.B "\-\-all\-highlights"
+Show all native Neovim highlights
 .TP
 .B "\-\-query VALUE"
 Initial browser search
@@ -2489,11 +2501,25 @@ Use shared color and icon defaults
 .B "\-\-profile VALUE"
 Select a profile without activating it
 .TP
+.B "\-\-highlights simple,all"
+Select shared and custom Neovim colors or the full native highlight inventory
+.TP
+.B "\-\-all\-highlights"
+Show all native Neovim highlights
+.TP
 .B "\-\-json"
 Print structured configuration data
 .TP
 .B "Argument 1 (config\-key)"
 Setting or full option; Tab lists full keys; .. then Tab browses branches
+.PP
+.nf
+dots config get bash.colors.bg
+.fi
+.PP
+.nf
+dots config get colors.bash.bg
+.fi
 .SS "dots config import"
 Merge portable appearance from another profile into shared defaults or a
 selected profile
@@ -2546,6 +2572,12 @@ List shared defaults
 .B "\-\-profile VALUE"
 Select a profile without activating it
 .TP
+.B "\-\-highlights simple,all"
+Select shared and custom Neovim colors or the full native highlight inventory
+.TP
+.B "\-\-all\-highlights"
+Show all native Neovim highlights
+.TP
 .B "\-\-json"
 Print structured configuration data
 .TP
@@ -2554,6 +2586,10 @@ Application followed by optional categories, or categories alone
 .PP
 .nf
 dots config list tmux colors icons
+.fi
+.PP
+.nf
+dots config list nvim colors \-\-all\-highlights
 .fi
 .PP
 .nf
@@ -2621,6 +2657,12 @@ Edit shared visual, application and formatting defaults
 .B "\-\-profile VALUE"
 Select a profile without activating it
 .TP
+.B "\-\-highlights simple,all"
+Select shared and custom Neovim colors or the full native highlight inventory
+.TP
+.B "\-\-all\-highlights"
+Show all native Neovim highlights
+.TP
 .B "\-\-no\-refresh"
 Save visual preferences without refreshing consumers
 .TP
@@ -2638,6 +2680,14 @@ Setting or full option; Tab lists full keys; .. then Tab browses branches
 .TP
 .B "Argument 2 (config\-value)"
 Literal value; omit in a terminal to open the editor
+.PP
+.nf
+dots config set nvim.dashboard.header.mode static
+.fi
+.PP
+.nf
+dots config set nvim.color_groups.borders.fg accent
+.fi
 .SS "dots config unset"
 Remove a profile option override
 .PP
@@ -9979,7 +10029,7 @@ dots help files
 dots menu
 dots files install --dry-run
 dots wiki search "config precedence" --topics
-dots config explain apps.menu.popup.width
+dots config explain menu.formatting.popup.width
 .fi
 .SH ENVIRONMENT
 .TP

@@ -189,7 +189,7 @@ class Configuration(MenuFixture):
         env.pop('PYTHONPATH', None)
         result = subprocess.run([
             *command,
-            'set', 'apps.cli.markdown_viewer', 'cat', '--profile', selected,
+            'set', 'cli.markdown_viewer', 'cat', '--profile', selected,
             '--dry-run', '--json',
         ], env=env, cwd=self.home, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)

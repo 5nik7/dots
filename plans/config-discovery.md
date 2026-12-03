@@ -4,6 +4,20 @@ Status: implemented and locally verified on Termux. Native acceptance limits are
 
 Primary owner: dots-config. Configuration assessment: update existing controls and add the requested tmux bindings. Menu assessment: update Config and its value editors; retain the root launcher. Follow the [presentation gate](../docs/presentation.md#acceptance-gate), [configuration contract](../docs/profiles.md), and [safety rules](../docs/safety.md).
 
+## Short key migration and the Neovim catalog
+
+The current Config interface uses one field owner for each app-first and type-first spelling. The schema-3 preference file stores application groups at the root. Schema-2 List JSON groups the whole checkout by type. Migration reads prior layouts, previews the affected files and checks effective values across inherited profiles. Split layers retain their sidecars. The Config browser and shell completions use the same short-key resolver as the two dispatchers.
+
+The Neovim bridge exposes shipped icons and named highlight groups from an offline catalog. Native defaults are visible in Config and only explicit overrides are published. The dashboard supports independent motion and color choices. Its fallback path also works with no preferences, palette publication or local Anodize plugin. See [Neovim appearance](../docs/neovim.md#neovim-colors-icons-and-dashboard) and [Config migration](../docs/configuration.md#canonical-keys-and-completion).
+
+The retained key migration converted the shared defaults and the Linux, Termux and Windows preference files. WSL inherited its effective settings. Comparison across the four profile chains passed and a repeat preview was empty. Split preference fixtures cover merged sign and highlight fields, conflicting declarations, preserved comments and exact undo. Bash, the shared native controller and headless Neovim on Termux exercised the public keys. Native PowerShell and desktop editor sessions remain separate acceptance checks.
+
+The existing Config browser exposes these controls, and the shell adapters use its key and value vocabulary for completion. The existing installer already consumes the shipped shared defaults and optional Neovim checkout. The root README’s setup and first commands still apply.
+
+Three interleaved Termux fixture runs compared the previous checkout with the enlarged catalog. Median elapsed time for tmux colors and icons fell from 4.84 to 2.03 seconds. Neovim colors and icons went from 3.99 to 4.58 seconds. Full JSON went from 16.5 to 165.4 KB and from 2.12 to 3.09 seconds. Profile and shared-default scope checks compared every registered app against the full catalog. Large browser previews use private pages with the existing per-file size limit.
+
+The historical sections below describe earlier layouts and their compatibility contracts.
+
 ## Agreed contract
 
 Normalize existing Dots-owned keys under colors, icons, formatting.apps.FEATURE and apps.FEATURE. Feature names replace renderer-specific feature paths. Keep native adapter paths, DOTS/environment names, file IDs and quoted native keys. Old paths remain aliases; writes use canonical keys. Preserve layer-first inheritance, then shared/surface/feature specificity. One feature style applies to reports and popups. Retain unsupported existing records for inspection/removal.
@@ -231,3 +245,19 @@ In an isolated Termux checkout, Bash and the native Python controller both saved
 All nine manual tests passed, and the generated manual is current. Static metadata validated 322 commands. The source documentation check passed 1,625 links in 184 files. The local wiki refreshed seven pages and its inventory, passed its freshness check and returned an empty repeat preview.
 
 The Config List suite passed all 11 cases, and Config browsing passed all 15. Across five global and app filter selections, ten classic terminal/redirected comparisons and ten JSON comparisons matched the pre-change bytes. The aggregate `config` and `apps.config` reads keep their existing file mappings alongside `list_view`.
+
+## Neovim highlight discovery
+
+The Config family owns the simple and full highlight views. The simple catalog combines 131 native highlights in 27 reviewed families and keeps personal definitions and explicit native overrides individually visible. JSON preserves the full inventory by default. The Neovim consumer applies configured fields when it loads published preferences. Membership, field inheritance and rollback to native links are covered by isolated catalog and headless Neovim checks. [Config usage](../docs/neovim.md#neovim-colors-icons-and-dashboard)
+
+Configuration integration adds sparse Neovim family preferences to the existing layers. Menu integration updates the shared Get/Set picker with the same inventory selection. Shell entry points and completion providers share the option grammar. Existing checkout installation delivers the controllers and Neovim configuration to their normal destinations. The root README continues to link to the guides. Native Windows PowerShell and native Linux/WSL terminal rendering require separate acceptance.
+
+Termux verification covered all 525 shipped highlights, the ten dashboard groups, simple and full reads through both command controllers, and boxed and classic output in private terminals at 40, 80 and 120 columns. Headless Neovim exercised foreground edits over a customized link target, native overrides, theme changes and restoration on unset. Config List passed 22 cases, the browser passed 15 and Config completion passed 14. The generated manual and local wiki passed their freshness checks.
+
+## Effective colors in Config List
+
+Both human List layouts use the active consumer's style for color rows, including sparse file icon overrides. Filename and suffix examples identify the file rule used for the sample. For shared styles with differing consumers, the report shows common fields and identifies the variation. Unavailable runtime colors carry a short label. Default and inactive profiles use their own declared fields and portable fallbacks. Machine reads retain the original schema and values.
+
+Configuration integration updates the existing List renderer and CLI file glyph styling. The Config menu's report fallback uses the same renderer. The command grammar, completion, preference storage and installer inputs already cover this change. The root README's introduction and first commands are unaffected. Acceptance covers both shared command frontends, tree and classic, published and missing file styles, explicit false attributes, narrow widths, JSON and piped scalar reads. Native Windows, Linux desktop and WSL console rendering require separate platform checks.
+
+On Termux, 12 private-terminal runs covered both layouts at 40, 80 and 120 columns through Bash and the native command controller. Both frontends preserved JSON nulls and piped scalar output for unset file icon colors. Tests compared file glyphs with their real renderer, including repeated glyphs with distinct roles, a filename containing the glyph, and a published style with both bold and dim. A separate conflict exists in generic Git identity headings, where combining a foreground and `bold:false` can leave the host or branch icon bold. List displays the result of that Git renderer.

@@ -122,7 +122,16 @@ def constraints(group,name):
     return dict(type='color',syntax='Semantic role, #RRGGBB, palette.NAME or shared .fg/.bg configuration reference; reset inherits')
 
 
-def known_keys(group,styles):
+def known_keys(group, styles, *, app=None):
+    """Enumerate all bindings or only sources that can project into an app view."""
+    from config_keys import FEATURES
+    # These paths own the depicted application's identity and shared role names.
+    shared = (app, f'applications.{app}', f'icons.applications.{app}')
+    shared_prefixes = (f'{app}.', f'icons.applications.{app}.')
+
+    def shared_with_app(key):
+        return key in shared or key.startswith(shared_prefixes) or app == 'codex' and key == 'navigation.codex'
+
     result=set(styles.values[group])
     from tmux_controls import ROLES,ICONS
     if group=='icons':result.update('apps.tmux.'+key for key in ICONS)
@@ -139,13 +148,29 @@ def known_keys(group,styles):
                {'wiki.'+name for name in WIKI}|
                {'pkgs.'+name for name in PKGS}|
                {'menu.'+name for name in ('icon','label','description','shortcut','state')})
-        shared={key.rsplit('.',1)[0] for key in styles.values['colors'] if not key.startswith('apps.')}
-        roles={role for role in roles if role not in ROLES or role in shared or role in TMUX}
-        bases={role+'.'+field for role in roles for app in APPS for field in fields(role,app)}
+        declared = {key.rsplit('.',1)[0] for key in styles.values['colors'] if not key.startswith('apps.')}
+        roles = {role for role in roles if role not in ROLES or role in declared or role in TMUX}
+        bases = {role + '.' + field for role in roles
+                 for consumer in (APPS if app is None or shared_with_app(role) else (app,))
+                 for field in fields(role, consumer)}
     # Help/progress are CLI-owned surfaces; expose their app namespace, not a second
     # global set of controls alongside it.
     from completion_preferences import ROLES as COMPLETION_ROLES
     result.update(key for key in bases if not key.startswith(('help.','progress.')) and key.split('.')[0] not in COMPLETION_ROLES)
+    if app is not None:
+        prefix = 'apps.' + app + '.'
+        # CLI stores several shared command color families under their legacy CLI spelling.
+        legacy = 'apps.cli.' + app + '.' if group == 'colors' and app in FEATURES else None
+        result = {key for key in result if key.startswith(prefix) or shared_with_app(key)
+                  or legacy and key.startswith(legacy)}
+        for key in bases:
+            if group == 'colors':
+                role, _, field = key.rpartition('.')
+                if field in fields(role, app):
+                    result.add(prefix + key)
+            elif app in consumers(group, key):
+                result.add(prefix + key)
+        return result
     for key in bases:
-        result.update('apps.'+app+'.'+key for app in consumers(group,key))
+        result.update('apps.'+consumer+'.'+key for consumer in consumers(group,key))
     return result

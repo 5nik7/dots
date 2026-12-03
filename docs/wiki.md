@@ -40,32 +40,32 @@ The Wiki family is owned by `dots-wiki-maintenance`. Menu assessment: **update**
 
 ## Output preferences
 
-Every Wiki report uses shared color/icon policy and CLI spacing, with semantic status text, page counts and explicit empty results. `show` and the browser share the configured Markdown renderer. The Wiki submenu's **wiki configuration** entry opens the existing Config browser filtered to Wiki; `dots config browse --query wiki` does the same from either shell frontend. **Markdown viewer** opens the existing Config editor for `apps.cli.markdown_viewer`.
+Every Wiki report uses shared color/icon policy and CLI spacing, with semantic status text, page counts and explicit empty results. `show` and the browser share the configured Markdown renderer. The Wiki submenu's **wiki configuration** entry opens the existing Config browser filtered to Wiki; `dots config browse --query wiki` does the same from either shell frontend. **Markdown viewer** opens the existing Config editor for `cli.markdown_viewer`.
 
 | Key | Default | Human view |
 | --- | --- | --- |
-| `apps.wiki.list_details` | `summary` | `full` adds canonical source paths or generated-source explanations to page listings. |
-| `apps.wiki.search_snippets` | `true` | Show matching text in literal/topic reports and topic picker descriptions. |
-| `apps.wiki.search_urls` | `true` | Show GitHub heading URLs in topic reports. |
-| `apps.wiki.menu_descriptions` | `true` | Show page categories and topic snippets in selectors. |
-| `apps.wiki.section_breadcrumbs` | `true` | Show parent section headings below the page title. Set to `false` to show only the individual heading. |
-| `apps.wiki.reader` | `auto` | `auto` follows `apps.cli.markdown_viewer`; `plain` keeps the legacy sanitized Markdown override without an external renderer. |
-| `formatting.apps.wiki.row_gap` | `1` | Integer `0..4` blank lines between report records. |
+| `wiki.list_details` | `summary` | `full` adds canonical source paths or generated-source explanations to page listings. |
+| `wiki.search_snippets` | `true` | Show matching text in literal/topic reports and topic picker descriptions. |
+| `wiki.search_urls` | `true` | Show GitHub heading URLs in topic reports. |
+| `wiki.menu_descriptions` | `true` | Show page categories and topic snippets in selectors. |
+| `wiki.section_breadcrumbs` | `true` | Show parent section headings below the page title. Set to `false` to show only the individual heading. |
+| `wiki.reader` | `auto` | `auto` follows `cli.markdown_viewer`; `plain` keeps the legacy sanitized Markdown override without an external renderer. |
+| `formatting.wiki.row_gap` | `1` | Integer `0..4` blank lines between report records. |
 
 ```sh
-dots config set apps.wiki.list_details full
-dots config set apps.wiki.search_urls false
-dots config set apps.wiki.reader plain
-dots config set formatting.apps.wiki.row_gap 0
-dots config explain apps.wiki.reader
-dots config unset apps.wiki.reader
+dots config set wiki.list_details full
+dots config set wiki.search_urls false
+dots config set wiki.reader plain
+dots config set formatting.wiki.row_gap 0
+dots config explain wiki.reader
+dots config unset wiki.reader
 ```
 
 These typed settings follow profile/parent/default inheritance, support null/unset reset, and apply on the next invocation or reopened popup without theme publication. Config exposes their types, finite choices and provenance. They affect human views only: JSON records, raw/redirected documents, scalar paths/URLs, completion and ordinary redirected reports retain their complete established output. Search matching and ordering do not depend on display preferences.
 
-Wiki-specific color/icon changes also apply on the next invocation or popup without publishing a theme. CLI styles are `colors.apps.wiki.heading`, `label`, `page`, `section`, `snippet` and `url`, each with `fg`, `bg`, `bold`, `dim`, `italic`, `underline`, `reverse` and `strikethrough` fields. Unset fields inherit their enclosing semantic role; `colors.apps.wiki.*` provides the normal per-app override. Status colors retain shared success/warning/error meanings, and real paths use shared file-type styles. `icons.menu.wiki` sets the heading/page glyph; an empty string hides it. `colors.icons.menu.wiki.*` styles that icon independently. Disabled colors/icons and `NO_COLOR` retain readable plain output.
+Wiki-specific color/icon changes also apply on the next invocation or popup without publishing a theme. CLI styles are `colors.wiki.heading`, `label`, `page`, `section`, `snippet` and `url`, each with `fg`, `bg`, `bold`, `dim`, `italic`, `underline`, `reverse` and `strikethrough` fields. Unset fields inherit their enclosing semantic role; `colors.wiki.*` provides the normal per-app override. Status colors retain shared success/warning/error meanings, and real paths use shared file-type styles. `icons.menu.wiki` sets the heading/page glyph; an empty string hides it. `colors.icons.menu.wiki.*` styles that icon independently. Disabled colors/icons and `NO_COLOR` retain readable plain output.
 
-Reuse `formatting.apps.cli` for indentation, tab stops, label width/gap and alignment, and `formatting.apps.menu` for selector rows. FZF and the numbered fallback use shared `colors.apps.menu.*` field styles. Stable per-entry overrides use keys such as `colors.apps.menu.entries["wiki:pages:Core"].label.fg` and `colors.apps.menu.entries["wiki:sections:Core:whole"].label.fg`. Shared `formatting.apps.menu.popup` and `colors.apps.menu.popup` own popup placement, sizing, frame and colors; no live tmux reload is needed. External editor/browser output and Git/Wiki reports retain their own owners.
+Reuse `formatting.cli` for indentation, tab stops, label width/gap and alignment, and `formatting.menu` for selector rows. FZF and the numbered fallback use shared `colors.menu.*` field styles. Stable per-entry overrides use keys such as `colors.menu.entries["wiki:pages:Core"].label.fg` and `colors.menu.entries["wiki:sections:Core:whole"].label.fg`. Shared `formatting.menu.popup` and `colors.menu.popup` own popup placement, sizing, frame and colors; no live tmux reload is needed. External editor/browser output and Git/Wiki reports retain their own owners.
 
 Build preparation and approved build/clone work use the shared delayed two-row progress policy. Builds reserve rendering, application and finalization shares; clone remains an opaque step. JSON, dry runs and redirected execution do not animate; failure diagnostics remain on stderr and retained transaction/journal paths stay available.
 

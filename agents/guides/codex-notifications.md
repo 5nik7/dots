@@ -14,11 +14,11 @@ SQLite. Do not replace that boundary with a `mode=ro` connection: reading a WAL
 database can create a shared-memory sidecar. Existing POSIX event/acknowledgement
 paths remain owned by their established tmux adapter.
 
-The five toast fields are exposed as `apps.codex.alerts.{regular,finished}.toast.{fg,bg,position,short,bg_opacity}`
+The five toast fields are exposed as `codex.alerts.{regular,finished}.toast.{fg,bg,position,short,bg_opacity}`
 through the existing Config CLI/popup, retaining the native TOML owner. See
 [toast configuration](../../docs/configuration.md#codex-warning-toast). Include
 `tools/test_codex_toast_config.py` when changing these bindings. The sibling
-`apps.codex.alerts.{regular,finished}.vibrate.{duration,force,count}` controls bounded pulses; use
+`codex.alerts.{regular,finished}.vibrate.{duration,force,count}` controls bounded pulses; use
 `tools/test_codex_vibration.py` for its native edits, finite helper and explicit
 `dots debug alert` test. Keep read-only discovery/native edits separate from
 worker activation and device delivery; never add device tests to curated suites.

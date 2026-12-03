@@ -354,6 +354,8 @@ For Leaf templates/connectors, run `python3 -B tools/test_leaf_theme.py -v`; set
 
 For generated theme-file inspection, run `python3 -B tools/test_theme_files.py` and affected Bash dispatcher, theme-command, native CLI and resource tests sequentially. Keep source resolution distinct from historical provenance, read only known destinations/transaction metadata, and verify inspection and cancellation create no persistent state. Follow [the test contract](../../docs/testing.md#generated-theme-file-inspection); do not refresh the live theme to test inspection.
 
+For the Pywal adapter, run the [scheme and plugin tests](../../docs/testing.md#shared-themes) with a disposable home, config and Wal cache. Keep the imported `pywal16-current` files intact across refresh and include a user template in real Wal checks.
+
 For theme-file directory/highlighted previews and consumer evidence, also run `python3 -B tools/test_theme_file_views.py`, plus relevant plugin/Starship pure-parser and presentation regressions. The only permitted inspection subprocess is the bounded optional text renderer; configuration/environment verification must remain inert. Preserve ordinary `check` status separately from explicit `--consumers`.
 
 For shared tmTheme reference or color-token changes, run `python3 -B tools/test_syntax_theme.py` and the explicitly selected regressions in [shared syntax verification](../../docs/testing.md#shared-syntax-reference). Preserve pinned source attribution, dynamic colors, all-palette renderer parity and isolated real-consumer evidence. Font declarations alone are not proof of rendered attributes.
@@ -431,6 +433,6 @@ Verify selected colors, exact insertion, group/preview identity, plain modes,
 reload compatibility and unchanged-prompt subprocess counts. Keep native desktop
 and optional binary-plugin evidence separate; see [completion checks](../../docs/testing.md#shell-completion-colors).
 
-For the optional Codex quota widget, run `tools/test_tmux_quota.py` and the affected widget/Gitmux/status/Config suites sequentially. Use only synthetic aistat providers and owned credential metadata; follow [quota acceptance](../../docs/testing.md#codex-quota-widget).
+For the optional Codex quota widget, run `tools/test_codex_status.py` and `tools/test_tmux_quota.py`, then the affected widget/Gitmux/status/Config suites sequentially. Use an owned procfs fixture for quota presence, synthetic aistat providers and owned credential metadata. Follow [quota acceptance](../../docs/testing.md#codex-quota-widget).
 
 For startup timing use the isolated shell-readiness PTY runner serially with stable before/after inputs. For bootstrap acquisition keep Git transport local and use temporary homes. Use the [startup verification guide](../../docs/testing.md#platform-profiles-and-startup-bundles) for interactive first-use, installer migration and preview regressions.

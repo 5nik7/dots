@@ -7,6 +7,15 @@ declare -gA DT_SEMANTIC=()
 DT_USER_THEMES=${XDG_CONFIG_HOME:-$HOME/.config}/dots/themes
 DT_TEMPLATES=${DOTS_THEME_TEMPLATES:-${DT_LIB%/lib/dots/themes}/default/themed}
 DT_USER_TEMPLATES=$(python3 -B "${DT_LIB%/themes}/profile_config.py" __path themed) || return
+dt_template_paths() {
+  local dir bundled=${DT_LIB%/lib/dots/themes}/default/themed/pywal.json.tpl
+  DT_TEMPLATE_PATHS=("$DT_USER_TEMPLATES/"*.tpl "$DT_TEMPLATES/"*.tpl)
+  # Older custom roots can omit the scheme consumed by the Pywal plugin.
+  for dir in "$DT_USER_TEMPLATES" "$DT_TEMPLATES"; do
+    if [[ -f $dir/pywal.json.tpl && ! -L $dir/pywal.json.tpl ]]; then return 0; fi
+  done
+  if [[ -f $bundled && ! -L $bundled ]]; then DT_TEMPLATE_PATHS+=("$bundled"); fi
+}
 dt_find_theme() {
   dt_theme_id "$1" || return 1
   DT_THEME_DIR=$DT_ROOT/$1
@@ -144,7 +153,7 @@ dt_render() {
   done <<< "$token_data"
   # Only bundled app overrides are trusted. Installed repositories supply colors/images only.
   if [[ $DT_THEME_DIR == "$DT_ROOT/"* ]]; then
-    for filename in kitty.conf tmux.conf btop.theme termux.properties bat.tmTheme yazi.toml fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml; do
+    for filename in kitty.conf tmux.conf btop.theme termux.properties bat.tmTheme yazi.toml fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml pywal.json; do
       if [[ -f $DT_THEME_DIR/$filename && ! -L $DT_THEME_DIR/$filename ]]; then
         cp -- "$DT_THEME_DIR/$filename" "$dir/$filename" || return
         [[ $filename != vivid.yml ]] || vivid_source=$DT_THEME_DIR/$filename
@@ -152,7 +161,8 @@ dt_render() {
       fi
     done
   fi
-  for template in "$DT_USER_TEMPLATES/"*.tpl "$DT_TEMPLATES/"*.tpl; do
+  dt_template_paths
+  for template in "${DT_TEMPLATE_PATHS[@]}"; do
     [[ -f $template && ! -L $template ]] || continue
     filename=${template##*/}; filename=${filename%.tpl}
     [[ $filename =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || { dt_error 'invalid template output name'; return 1; }

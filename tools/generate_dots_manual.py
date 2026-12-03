@@ -49,7 +49,7 @@ def manual(root=ROOT):
             lines += ['.PP', '.nf', roff(example), '.fi']
     lines += ['.SH EXAMPLES', '.nf',
               'dots help files', 'dots menu', 'dots files install --dry-run',
-              'dots wiki search "config precedence" --topics', 'dots config explain apps.menu.popup.width',
+              'dots wiki search "config precedence" --topics', 'dots config explain menu.formatting.popup.width',
               '.fi', '.SH ENVIRONMENT',
               '.TP', '.B DOTS', 'Select the checkout used by command adapters.',
               '.TP', '.B DOTS_COLOR, DOTS_ICONS, NO_COLOR',

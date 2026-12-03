@@ -74,8 +74,7 @@ reload can update a previous default without overwriting a later user override.
 The `LESS=--mouse` application default merges mouse support with inherited pager options, such as batpipe's `-R`, instead of replacing them or being suppressed by them. Existing mouse options are preserved. A different profile default for `LESS` retains the ordinary precedence rule; see [less mouse support](shell-environment.md#global-less-mouse-support).
 
 A profile's `profile.json` stores `files` alongside `environment` and profile identity.
-Shell settings, application behavior, formatting, colors and icons share an optional schema-2 `config.json` beside the manifest. Legacy split and inline preferences remain
-readable until an explicit [layout migration](configuration.md#preference-files-and-appearance-import).
+Shell settings, application behavior, formatting, colors and icons share an optional schema-3 `config.json` beside the manifest. Older keys convert through the [key and layout migration](configuration.md#preference-files-and-appearance-import).
 The `files` array lists source and target mappings and supports explicit resource `replaces` declarations. Each source starts with `${DOTS}`, `${PROFILE}`, or `${THEME}`. Replacing a whole application directory must
 use an explicit directory mapping; there is no automatic file-format or tree
 merge. Installation, backups and undo stay in the managed-files workflow.
@@ -154,7 +153,7 @@ dots config check
 dots config list --profile windows --json
 ```
 
-Bare `dots config` browses in a terminal and lists when redirected. Use explicit `list` for a noninteractive report. `get KEY` prints an undecorated scalar, or a styled report for a structured value; `--json` selects structured output. `list` and `get` merge configured values from the active inheritance layers; they do not substitute process overrides or built-in defaults. Use `dots env` for effective settings and their origins. `path [NAME]` prints the destination inside the selected profile; `path themes` retains the user theme directory. Every route accepts `--json` and `--profile`.
+Bare `dots config` browses in a terminal and lists when redirected. Use explicit `list` for a noninteractive report. `get KEY` prints an undecorated scalar, or a styled report for a structured value; `--json` selects structured output. `list` and `get` merge configured values from the active inheritance layers; the Neovim appearance catalog also supplies known native defaults. Use `dots env` for effective settings and their origins. `path [NAME]` prints the destination inside the selected profile; `path themes` retains the user theme directory. Every route accepts `--json` and `--profile`.
 
 `set KEY VALUE` and `unset KEY` save immediately through a retained file transaction. Both accept `--dry-run`; `set --json-value` parses the value as JSON. Bare `DOTS_*` names select `settings`; explicit names use `settings.NAME`, `environment.NAME`, `files`, or `profile.alias`. Shell settings use their existing string values (`0`/`1`, for example); `settings.files.backup` is a JSON boolean. Environment strings remain literal templates. Sensitive declarations must reference an environment variable, and their values are redacted in inspection. An explicit `--profile NAME` unset removes that profile's override and reveals inherited values; unqualified writes target shared preferences. Saving does not reload shells, install files, publish themes, or run hooks.
 
@@ -167,7 +166,7 @@ popup on the initiating client. Elsewhere it uses the current terminal, includin
 native Windows. An unavailable FZF or preview shell produces a report instead.
 `--client CLIENT` is for a launcher with explicit originating tmux context.
 
-Use Set to edit `apps.config.list_view`, which selects the terminal report layout. The popup’s List action opens its searchable key picker. If the picker is unavailable, the fallback report uses the selected layout. See [List layouts](configuration.md#choose-the-list-layout).
+Use Set to edit `config.list_view`, which selects the terminal report layout. The popup’s List action opens its searchable key picker. If the picker is unavailable, the fallback report uses the selected layout. See [List layouts](configuration.md#choose-the-list-layout).
 
 The first screen offers List, Get, Set, Import appearance and Refresh active visuals. List shows all smart endpoints; Get
 and Set first choose a category and show all endpoints within it. An icon is a
@@ -214,9 +213,9 @@ usable terminal. `dots config set KEY` jumps directly to that option's picker or
 text editor and returns after reviewed Save or cancellation. For example:
 
 ```sh
-dots config set colors.apps.todo.field.acceptance.value.fg
+dots config set colors.todo.field.acceptance.value.fg
 dots config set icons.git.branch
-dots config set formatting.apps.menu.popup.border
+dots config set formatting.menu.popup.border
 ```
 
 The direct editor preserves `--profile`, `--defaults` and `--no-refresh`. It skips
@@ -246,6 +245,8 @@ A profile can declare repository and generated sources together.
 Rows take effect directly. A child inherits individual qualified IDs and may override or disable them. Inherited `${PROFILE}` paths stay anchored to the declaring layer. Grouped legacy manifests keep their original whole-owner replacement behavior. File editors save to the active leaf by default. Explicit `files edit --platform windows` edits the Windows base profile. See [file ownership and formats](files.md#ownership-and-formats).
 
 Format-specific configuration lives beside `profile.json`: `file-colors.toml`, `git.conf`, `theme-plugins.json`, `hooks/`, `file-colors/`, `themed/`, `backgrounds/`, and `projects.json`. Readers choose the most specific existing profile input, then fall back to the legacy Dots config directory. File-style and plugin-selection edits write the current profile. These inherited files are selected as a whole; parent and child documents are not recursively merged. The visual preference files `icons.toml` and `colors.toml` use per-key inheritance as described below. The files retain their existing format-specific validation. `themes/` continues under the platform user configuration directory.
+
+The Linux profile supplies a Pywal plugin default when neither the profile chain nor the legacy user config supplies `theme-plugins.json`. An explicit selection, including an empty one, takes precedence. Other bundled base profiles include Pywal in their existing selections. [Plugin selection](theme-plugins.md#selection-and-discovery)
 
 ### Migrate existing configuration
 
@@ -408,9 +409,9 @@ dots config get icons.git
 dots config set icons.git.branch ''
 dots config set colors.ui.heading.fg cyan
 dots config set colors.ui.heading.bold false
-dots config set colors.apps.tmux.ui.accent.fg blue
-dots config set icons.apps.yazi.git.branch 'git'
-dots config unset icons.apps.yazi.git.branch
+dots config set colors.tmux.ui.accent.fg blue
+dots config set icons.yazi.git.branch 'git'
+dots config unset icons.yazi.git.branch
 dots config get icons --defaults
 dots config set colors.ui.muted.fg muted --defaults
 dots config path icons --profile windows
@@ -422,7 +423,7 @@ The `apps` namespace provides overrides for `cli`, `tmux`, `yazi`, `fzf`, `gum`,
 
 | Consumer | Preference binding | When changes appear |
 | --- | --- | --- |
-| Dots human reports, resources, Git, Todo, menus, keys, weather detail icons and Bash utility presentation | Shared UI/status/file/Git/navigation roles; `apps.cli` overrides | Next command invocation |
+| Dots human reports, resources, Git, Todo, menus, keys, weather detail icons and Bash utility presentation | Shared UI/status/file/Git/navigation roles; `cli` overrides | Next command invocation |
 | FZF and Gum templates | UI/status fg/bg, with their app overrides | Visual config save/refresh; existing shells follow at the next prompt |
 | tmux and Termux activity | UI/status fg/bg and working/waiting/Codex icons | Visual config save/refresh; verified tmux servers receive the owned visual fragment |
 | Gitmux adapter | Git symbols in generated config; existing Git color roles | Published generation used by next status read |
@@ -436,14 +437,14 @@ Configuration edits use retained file transactions: `--dry-run` previews, result
 
 ### Effective visual values and refresh
 
-`dots config explain apps.codex.icon` shows each supported consumer’s
+`dots config explain codex.icon` shows each supported consumer’s
 value, winning source, declarations and publication state. Add `--app tmux`,
 `--profile NAME`, `--defaults` or `--json` for a specific inspection. Explain
 accepts an individual icon or color field. Existing `get` scalars and get/list
 JSON keep their saved-configuration contracts; the browser’s Details view shows
 the effective values alongside saved ones.
 
-`apps.codex.icon` is the shared Codex glyph. Use `apps.tmux.icons.codex` to give tmux its own glyph. The working, waiting and Todo window icons have their own roles. Earlier spellings and migration examples appear in [application identities](configuration.md#application-identities).
+`codex.icon` is the shared Codex glyph. Use `tmux.icons.codex` to give tmux its own glyph. The working, waiting and Todo window icons have their own roles. Earlier spellings and migration examples appear in [application identities](configuration.md#application-identities).
 
 The supported-control catalog filters new edits, app choices and completion.
 Existing unused entries are retained and explain reports them as unsupported;
@@ -452,11 +453,11 @@ new saves instead of silently doing nothing. The added controls are:
 
 | Keys | Consumers |
 | --- | --- |
-| `colors.ui.border.fg`, `ui.cursor.fg`, `ui.match.fg`, `ui.separator.fg` | Applicable FZF/Gum and tmux adapters; use `apps.APP` for an override |
-| `colors.apps.todo.status.open`, `doing`, `blocked`, `done`, `removed` | Todo reports, browser rows and previews; fg/bg and CLI attributes |
-| `colors.apps.todo.priority.high`, `normal`, `low` | Todo priority presentation; fg/bg and CLI attributes |
-| `colors.apps.tmux.windows.active`, `inactive`, `alert` | Window base fg/bg spans; existing name contrast spans remain separate |
-| `colors.apps.tmux.pane.active_border.fg`, `inactive_border.fg` | Pane borders |
+| `colors.ui.border.fg`, `ui.cursor.fg`, `ui.match.fg`, `ui.separator.fg` | Applicable FZF/Gum and tmux adapters; use `APP` for an override |
+| `colors.todo.status.open`, `doing`, `blocked`, `done`, `removed` | Todo reports, browser rows and previews; fg/bg and CLI attributes |
+| `colors.todo.priority.high`, `normal`, `low` | Todo priority presentation; fg/bg and CLI attributes |
+| `colors.tmux.windows.active`, `inactive`, `alert` | Window base fg/bg spans; existing name contrast spans remain separate |
+| `colors.tmux.pane.active_border.fg`, `inactive_border.fg` | Pane borders |
 
 Defaults preserve current appearance, including the inactive tmux window colors that WSL inherits from Linux. Specialized weather condition artwork, notification behavior,
 layout sizes, application-native settings and arbitrary theme plugins remain
@@ -498,26 +499,26 @@ consumer activation is reported pending without selecting a theme.
 
 ## Application and formatting controls
 
-`apps.cli.logo_gradient` selects root usage artwork coloring: `classic` preserves vertical blue/cyan, while `installer` (the shared default) uses the horizontal published theme hint/info/accent gradient. Both values are available in Config editing and value completion. The setting follows profile inheritance and null/unset reset, activates on the next command invocation, and does not refresh the theme or applications.
+`cli.logo_gradient` selects root usage artwork coloring: `classic` preserves vertical blue/cyan, while `installer` (the shared default) uses the horizontal published theme hint/info/accent gradient. Both values are available in Config editing and value completion. The setting follows profile inheritance and null/unset reset, activates on the next command invocation, and does not refresh the theme or applications.
 
-`default/config.json` declares shared styles and shell settings alongside app-specific settings, formatting, colors and icons. Each profile can override individual fields in a schema-2 `config.json`. Earlier split layouts still resolve typed appearance from their adjacent TOML files. Resolution is selected
+`default/config.json` declares shared styles and shell settings alongside app-specific settings, formatting, colors and icons. Each profile can override individual fields in a schema-3 `config.json`. Earlier split layouts still resolve typed appearance from their adjacent TOML files. Resolution is selected
 profile, inherited parents, shared defaults, then null. A profile `null` or
 `config unset` removes the override; false, zero, empty strings and empty lists
 remain values. Shared nonnullable defaults must remain defined.
 
-Recognized unset `get` keys return `null` (muted in a human terminal). Scalar and
+Recognized unset `get` keys return `null` unless a catalog supplies a known native default, as for Neovim icons. Scalar and
 JSON output remain exact; unknown keys and malformed files are errors. Application
 color reads include the general-role fallback within each layer. For example,
-`dots config get colors.apps.tmux.status.warning.fg` resolves `warning` unless
+`dots config get colors.tmux.status.warning.fg` resolves `warning` unless
 overridden. `explain` reports provenance. Literal native names use JSON bracket
 quoting; the quotes are part of the key and must survive shell argument parsing.
 
 ```sh
-dots config get 'apps.nvim.highlights["@variable.member"].fg'
-dots config set 'apps.nvim.highlights["@variable.member"].fg' '#aabbcc'
-dots config set formatting.apps.todo.list_type regular
-dots config set 'apps.fzf.colors["bg+"]' '#223344'
-dots config set apps.fzf.default_opts '["--layout=reverse","--border=rounded"]' --json-value
+dots config get 'nvim.colors["@variable.member"].fg'
+dots config set 'nvim.colors["@variable.member"].fg' '#aabbcc'
+dots config set formatting.todo.list_type regular
+dots config set 'fzf.colors["bg+"]' '#223344'
+dots config set fzf.default_opts '["--layout=reverse","--border=rounded"]' --json-value
 ```
 
 The Config popup includes **Formatting** and **Apps**, with typed literal JSON
@@ -529,9 +530,9 @@ additional candidates without adding runtime scans.
 
 ### Dots popup appearance
 
-Wiki reports and selectors expose `apps.wiki` display controls, `formatting.apps.wiki.row_gap`, `colors.apps.wiki.*` spans and `icons.menu.wiki`. They reuse the shared CLI/menu columns and popup controls. See [Wiki output preferences](wiki.md#output-preferences) for defaults, consumer boundaries and examples. Typed changes apply on the next invocation or popup; raw/data and ordinary redirected reports retain their existing output.
+Wiki reports and selectors expose `wiki` display controls, `formatting.wiki.row_gap`, `colors.wiki.*` spans and `icons.menu.wiki`. They reuse the shared CLI/menu columns and popup controls. See [Wiki output preferences](wiki.md#output-preferences) for defaults, consumer boundaries and examples. Typed changes apply on the next invocation or popup; raw/data and ordinary redirected reports retain their existing output.
 
-`formatting.apps.menu.popup` and `colors.apps.menu.popup` own the Dots selector frame independently of ordinary FZF defaults. `position` accepts `center` (default), `top`, `bottom`, `left` or `right`; it supplies FZF's `--popup` position while preserving each controller's bounded width and height. `border` accepts `rounded` (default), `sharp`, `double`, `bold` or `none`. Shell `apps.fzf.default_opts` such as `--border=none` no longer remove Dots menu borders.
+`formatting.menu.popup` and `colors.menu.popup` own the Dots selector frame independently of ordinary FZF defaults. `position` accepts `center` (default), `top`, `bottom`, `left` or `right`; it supplies FZF's `--popup` position while preserving each controller's bounded width and height. `border` accepts `rounded` (default), `sharp`, `double`, `bold` or `none`. Shell `fzf.default_opts` such as `--border=none` no longer remove Dots menu borders.
 
 `width` and `height` each default to `auto`. Size is resolved when the popup opens against the invoking client's columns/rows, including when another tmux client has a different size:
 
@@ -545,21 +546,21 @@ Wiki reports and selectors expose `apps.wiki` display controls, `formatting.apps
 
 Explicit sizes have a 32-column/6-row minimum when space permits and never exceed the client. Small previews reserve room for selection controls. Content fitting measures display cells, including Unicode and wrapped rows, without executing preview commands. Inline FZF supports height; floating width and positioning require the popup backend. These are opening-time sizes, not query-driven resizing.
 
-`colors.apps.menu.popup` provides `border.fg` (theme `accent` by default), `body.fg`, `body.bg`, `label.fg`, `preview.border.fg`, `preview.label.fg`, `preview.fg` and `preview.bg`. Colors accept a semantic role, `palette.NAME`, a global `colors.ROLE.fg/bg` reference, `#RRGGBB`, a quoted terminal color index, or `default`; nullable slots inherit the existing picker color. Normal profile/parent/default inheritance and `unset` apply. Labels and preview fields affect FZF; border/fg/bg also style Dots-owned tmux terminal hosts. Disabled color retains a readable frame, and disabled icons use ASCII borders.
+`colors.menu.popup` provides `border.fg` (theme `accent` by default), `body.fg`, `body.bg`, `label.fg`, `preview.border.fg`, `preview.label.fg`, `preview.fg` and `preview.bg`. Colors accept a semantic role, `palette.NAME`, a global `colors.ROLE.fg/bg` reference, `#RRGGBB`, a quoted terminal color index, or `default`; nullable slots inherit the existing picker color. Normal profile/parent/default inheritance and `unset` apply. Labels and preview fields affect FZF; border/fg/bg also style Dots-owned tmux terminal hosts. Disabled color retains a readable frame, and disabled icons use ASCII borders.
 
 ```sh
-dots config get formatting.apps.menu.popup.position
-dots config set formatting.apps.menu.popup.position center
-dots config set formatting.apps.menu.popup.border rounded
-dots config set colors.apps.menu.popup.border.fg blue
-dots config set colors.apps.menu.popup.body.bg '#181825'
-dots config unset colors.apps.menu.popup.body.bg
-dots config explain formatting.apps.menu.popup.border
-dots config explain formatting.apps.menu.popup.width --json
-dots config set formatting.apps.menu.popup.width '90%'
-dots config set formatting.apps.menu.popup.height fit
-dots config set formatting.apps.menu.popup.height 24
-dots config unset formatting.apps.menu.popup.height
+dots config get formatting.menu.popup.position
+dots config set formatting.menu.popup.position center
+dots config set formatting.menu.popup.border rounded
+dots config set colors.menu.popup.border.fg blue
+dots config set colors.menu.popup.body.bg '#181825'
+dots config unset colors.menu.popup.body.bg
+dots config explain formatting.menu.popup.border
+dots config explain formatting.menu.popup.width --json
+dots config set formatting.menu.popup.width '90%'
+dots config set formatting.menu.popup.height fit
+dots config set formatting.menu.popup.height 24
+dots config unset formatting.menu.popup.height
 ```
 
 These controls appear under Formatting and Colors in the Config popup and in completion. Reopening a popup reads the effective settings; no theme refresh or server reload is required. `config explain` reports `next popup` activation. Native Windows and ordinary terminals use the same FZF frame/colors without floating positioning; native tmux hosts apply per-popup flags rather than changing server options. The existing menu identities, previews, approvals and exact data interfaces are unchanged.
@@ -568,82 +569,76 @@ For typed controls, `config explain KEY` lists the type, finite allowed values a
 
 ### Shared row alignment
 
-Shared human CLI details and popup rows use `formatting.apps.cli` and `formatting.apps.menu`, respectively. `label_width` accepts a character-cell count (`0`–`4096`) or an integer percentage (`1%`–`100%`) of the terminal width or popup content width. `0` puts the value after the key with only `label_gap` spaces. `alignment` accepts `left`, `right` or `center` within the key column. Width and gap are bounded on narrow displays to leave room for values; long CLI and Config-browser keys stack above the value instead of being discarded. Specialized views can retain explicit column overrides.
+Shared human CLI details and popup rows use `formatting.cli` and `formatting.menu`, respectively. `label_width` accepts a character-cell count (`0`–`4096`) or an integer percentage (`1%`–`100%`) of the terminal width or popup content width. `0` puts the value after the key with only `label_gap` spaces. `alignment` accepts `left`, `right` or `center` within the key column. Width and gap are bounded on narrow displays to leave room for values; long CLI and Config-browser keys stack above the value instead of being discarded. Specialized views can retain explicit column overrides.
 
 ```sh
-dots config set formatting.apps.cli.label_width '40%'
-dots config set formatting.apps.cli.label_gap 3
-dots config set formatting.apps.menu.label_width 24
-dots config set formatting.apps.menu.label_gap 2
-dots config set formatting.apps.menu.alignment right
+dots config set formatting.cli.label_width '40%'
+dots config set formatting.cli.label_gap 3
+dots config set formatting.menu.label_width 24
+dots config set formatting.menu.label_gap 2
+dots config set formatting.menu.alignment right
 # Spacing-only CLI rows:
-dots config set formatting.apps.cli.label_width 0
+dots config set formatting.cli.label_width 0
 # Restore the inherited width:
-dots config unset formatting.apps.cli.label_width
+dots config unset formatting.cli.label_width
 ```
 
 These settings apply on the next command invocation or popup without publishing a theme. Scalar `get`, JSON, completion records and ordinary redirected output retain their data contracts. `config explain` and value completion expose the width syntax and presets. Key completion remains read-only even with native weather configuration present; invalid optional weather TOML does not hide unrelated configuration keys.
 
 ### Other application controls
 
-- `formatting.apps.cli` controls shared human detail indentation, tab stops,
+- `formatting.cli` controls shared human detail indentation, tab stops,
   label width/gap and alignment. Tabs expand at configured stops before wrapping.
-  `formatting.apps.menu` controls menu indentation, padding, label spacing,
+  `formatting.menu` controls menu indentation, padding, label spacing,
   alignment and listing row gaps. Entry styles address stable `MENU:ENTRY` keys
-  under `colors.apps.menu.entries`, with `icon`, `label`, `description`,
-  `shortcut` and `state` style objects. `colors.apps.menu.*` supplies semantic defaults.
+  under `colors.menu.entries`, with `icon`, `label`, `description`,
+  `shortcut` and `state` style objects. `colors.menu.*` supplies semantic defaults.
 - `colors.icons.ROLE.{fg,bg,...}` gives shared human icon tokens independent
-  styles; absent fields inherit the enclosing span. `colors.apps.todo.field.FIELD`
+  styles; absent fields inherit the enclosing span. `colors.todo.field.FIELD`
   has separate `label` and `value` styles. Status/priority retain their specialized
   roles unless a field style overrides them. Todo formatting adds `level_indent`,
   `row_gap` and `list_type`; see [Todo views](todo.md#human-tree-views).
-- The native fields of `apps.fzf.colors` use FZF color slots (bracket quoting for `+` or other native
+- The native fields of `fzf.colors` use FZF color slots (bracket quoting for `+` or other native
   punctuation), palette names/hex/ANSI indices and colon-separated attributes.
   `nth` accepts attributes only. `default_opts` is a literal argument list;
   `bindings`, `preview` and `preview_window` follow native FZF syntax. Shell
   generations replace their managed defaults instead of repeatedly appending.
   Dots pickers accept compatible matching/presentation preferences and safe
   navigation bindings; they own record delimiters, identities, previews,
-  action/approval bindings and terminal selection. `config explain apps.fzf`
+  action/approval bindings and terminal selection. `config explain fzf`
   lists ignored/protected picker preferences.
-- `apps.nvim` covers editor options, diagnostic toggles, autoformat/animation,
-  Anodize transparency/terminal colors, literal highlight maps and LazyVim icons.
-  `icon_styles` supports diagnostic sign identities (`diagnostics.Error`, `Warn`,
-  `Info`, `Hint`); other icons use their application's highlight groups. The
-  nested Neovim bridge reads published JSON, preserves its last good snapshot,
-  and applies updates on focus/resume or `:DotsThemeReload`. It uses public Anodize
-  APIs; it does not edit the separate plugin repository or choose language tools.
-- `formatting.apps.tmux` places the existing session, windows, Git, indicators,
+- `nvim` controls editor options, diagnostics, dashboard appearance, native highlight groups and the shipped plugin icon providers. See [Neovim appearance](neovim.md#neovim-colors-icons-and-dashboard) for defaults and refresh behavior.
+- `formatting.tmux` places the existing session, windows, Git, indicators,
   clock, tabs and battery components in left/right arrays on the main/Termux rows.
   `rows=0` chooses the platform default; null row indices retain native ordering.
   Nonexistent/overlapping rows are rejected. Termux-only components remain absent
-  elsewhere. `formatting.apps.nvim.lualine.sections` uses native `a/b/c/x/y/z`
+  elsewhere. `formatting.nvim.lualine.sections` uses native `a/b/c/x/y/z`
   arrays of named existing components; nullable padding retains component defaults.
   Neither interface accepts arbitrary executable components.
 
 ### Native Codex toast configuration
 
-Codex toast appearance has a separate native binding at `apps.codex.toast`.
-The sibling `apps.codex.vibrate` group adds duration, force and count. These eight
+Codex toast appearance has a separate native binding at `codex.alerts.regular.toast`.
+The sibling `codex.alerts.regular.vibrate` group adds duration, force and count. These eight
 fields edit the checkout's `config/tmux/codex-alerts.toml` directly,
 without profile inheritance or `--defaults`; see
 [toast controls](configuration.md#codex-warning-toast).
 
 ### Native weather configuration
 
-`apps.wttr.*` is an adapter to wttr's **active native TOML**, not a new profile
+`wttr.*` is an adapter to wttr's **active native TOML**, not a new profile
 layer. It selects the platform user `wttr/config.toml` when present, otherwise
 `config/wttr/config.toml` in this checkout. `--defaults` and inactive-profile
-access are refused. Read the destination with `dots config path apps.wttr`.
+access are refused. Read the destination with `dots config path wttr`.
 Edits require the optional `tomlkit` dependency declared in
 `tools/requirements-config.txt`; reads do not. Comments and unknown native fields
 are preserved, native validation runs before saving, and Store retains undo.
 
 ```sh
-dots config get 'apps.wttr.icons["113"]'
-dots config set apps.wttr.units metric
-dots config set 'apps.wttr.icon_colors["113"].bg' '#112233'
-dots config set 'apps.wttr.icon_colors["113"].bg' null --json-value
+dots config get 'wttr.icons["113"]'
+dots config set wttr.units metric
+dots config set 'wttr.icon_colors["113"].bg' '#112233'
+dots config set 'wttr.icon_colors["113"].bg' null --json-value
 ```
 
 Weather color styles accept the existing strings/ANSI colors or objects with

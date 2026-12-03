@@ -29,7 +29,7 @@ Machine-output interfaces continue to bypass human sanitization.
 
 First-party help and usage, including bundled applications and shipped standalone aliases, use shared semantic spans. The executable, first command, deeper subcommands, options/flags and arguments have separate roles throughout synopses, rows, examples, explicit inline references and parser-error usage. Option values and finite choices are arguments; brackets, equals signs, separators and ellipses are punctuation. Ordinary prose is not colored merely because a word matches a command. Existing section layouts, root command grouping, authored logos and theme-preview palettes retain their owners.
 
-| Config role under `colors.apps.cli.help` | Default |
+| Config role under `colors.cli.help` | Default |
 | --- | --- |
 | `executable` | Theme cyan, terminal cyan fallback |
 | `command` | Theme blue, terminal blue fallback |
@@ -41,13 +41,16 @@ First-party help and usage, including bundled applications and shipped standalon
 | `punctuation` | Existing muted style |
 | `tagline` | Theme accent when present, otherwise ordinary foreground |
 
-All roles support the existing foreground, background and text-attribute fields. These syntax hues identify token types; they do not indicate success, warning or error. Help-only saves take effect on the next invocation without publishing a theme or reloading applications. `apps.cli.tagline` controls the phrase beneath root artwork and defaults to `Manage your dotfiles and more...`; empty text hides the line, and reset inherits. Artwork remains governed by its existing controls. See [help configuration](configuration.md#help-and-usage-preferences).
+All roles support the existing foreground, background and text-attribute fields. These syntax hues identify token types; they do not indicate success, warning or error. Help-only saves take effect on the next invocation without publishing a theme or reloading applications. `cli.tagline` controls the phrase beneath root artwork and defaults to `Manage your dotfiles and more...`; empty text hides the line, and reset inherits. Artwork remains governed by its existing controls. See [help configuration](configuration.md#help-and-usage-preferences).
 
 Structured views wrap inert spans before painting. Parser adapters preserve their existing plain grammar layout and apply spans only when emitting to the selected stream. Examples are never evaluated. Successful help uses stdout; parser-error usage follows stderr's own terminal/color policy. Plain output, completion, JSON, scalar/raw output and generated shell code preserve their contracts. Basic Bash and PowerShell help use built-in default text/colors when Python preference resolution is unavailable; this fallback does not read arbitrary saved appearance overrides.
 
 Config's human list uses compact color/style samples, such as
 `fg:warning,bold,underline`, rendered with the represented style and reset before
-the next span. Icon samples use their resolved style with muted color names or
+the next span. Color rows omit unset attributes, preserve explicit false values,
+and identify the sample filename or runtime context when the result depends on it.
+An icon can override one style field while retaining its other file colors and
+attributes. The filename uses its original file style. Icon samples use their resolved style with muted color names or
 supplying configuration keys. Menu icons follow the shared menu icon accent and
 role-specific overrides; ordinary foreground fallbacks have no annotation.
 Samples retain selected-profile inheritance and
@@ -61,13 +64,13 @@ These annotations do not add keys or alter stored, JSON or scalar values.
 
 Fonts reports, help, reviews, diagnostics and compatibility human listings reuse
 the CLI field/resource renderer. Nested choices and catalog/glyph rows reuse menu
-spans and shared popup appearance. `apps.fonts` controls human detail and previews;
-`colors.apps.fonts.*` provides nullable font field styles and `icons.menu.fonts` supplies
+spans and shared popup appearance. `fonts` controls human detail and previews;
+`colors.fonts.*` provides nullable font field styles and `icons.menu.fonts` supplies
 the font symbol. See [font output preferences](fonts.md#output-preferences).
 Preview snapshots render at the actual pane width without invoking providers.
 JSON, exact paths/glyphs and ordinary redirected output bypass these preferences.
 
-Root usage artwork keeps its classic vertical blue/cyan coloring by default. `apps.cli.logo_gradient=installer` selects the same horizontal published hint/info/accent gradient as setup, through a shared renderer; missing palette stops leave the artwork plain. Config saves apply on the next invocation. The optional Python renderer preserves a builtin classic fallback for dependency-free basic help. Setup's Profile display uses a blue label, bold yellow profile ID, and parenthesized directory in dim terminal foreground, abbreviating only the home prefix to `~`. These owner-requested accents and green guidance/cyan preference heading remain separate from completion statuses.
+Root usage artwork keeps its classic vertical blue/cyan coloring by default. `cli.logo_gradient=installer` selects the same horizontal published hint/info/accent gradient as setup, through a shared renderer; missing palette stops leave the artwork plain. Config saves apply on the next invocation. The optional Python renderer preserves a builtin classic fallback for dependency-free basic help. Setup's Profile display uses a blue label, bold yellow profile ID, and parenthesized directory in dim terminal foreground, abbreviating only the home prefix to `~`. These owner-requested accents and green guidance/cyan preference heading remain separate from completion statuses.
 
 Use the live [presentation controls](commands.md#presentation-helpers): prefix `--color=auto|always|never` and `--icons=auto|always|never`, backed by `DOTS_COLOR` and `DOTS_ICONS`. Flags precede the route. These are the implemented controls; draft future flags are not aliases.
 
@@ -177,13 +180,13 @@ After selection has returned, `run_action` either inherits a normal terminal, op
 
 Blastoff current, theme list (including list aliases), theme save, backup list and doctor, plus pkgs help, operation previews, list, managers and doctor, use the shared Python presentation layer in terminals and menu readers. Reports have cyan headings/counts, blue labels/identities, quiet source prefixes, green current/success markers, yellow attention states and red errors. Paths use published resource styles and optional icons. Theme provenance retains its distinction between exact current content and last-loaded history. Package doctor expands FZF and completion records into labeled sections; package lists retain their installed/external markers. All views wrap complete values at narrow widths.
 
-Package reports, pickers, previews, formatted streams and progress use profile-aware `colors.apps.pkgs` styles. Manager names use bold theme `accent` and package names use bold theme `bright_magenta` by default. FZF package descriptions default to theme `light_foreground` and middle dots to the muted foreground. Statuses, labels and skip counts have their own styles. See [package picker rows](packages.md#package-picker-rows) and [package output](packages.md#output).
+Package reports, pickers, previews, formatted streams and progress use profile-aware `colors.pkgs` styles. Manager names use bold theme `accent` and package names use bold theme `bright_magenta` by default. FZF package descriptions default to theme `light_foreground` and middle dots to the muted foreground. Statuses, labels and skip counts have their own styles. See [package picker rows](packages.md#package-picker-rows) and [package output](packages.md#output).
 
 The private capture context selects a human layout independently of color/icons; disabling both still leaves a readable popup. Existing application color flags override Dots color settings, then pkgs configuration supplies its fallback. Dots automatic/forced color and independent icon rules apply to these reports. Ordinary redirected output, JSON, raw TOML and generated completion bytes retain their formats. Save prompts keep their existing choices and cancellation behavior. Blastoff help artwork and application pickers retain their own presentation. Package help derives commands/options from its grammar without manager probes; plain terminal help retains the same layout. Owned pkgs subprocess streams use the shared semantic palette in terminal/menu contexts; `pkgs format` explicitly formats stdin. Raw mode and ordinary redirected subprocess bytes remain unchanged. Formatted APT output suppresses its exact unstable-CLI advisory. Other warnings, full unknown messages and partial prompts remain visible; formatting never determines process status. See [package output](packages.md#output).
 
 ## Operation progress
 
-Slow human views use a shared transient display on stderr. Animation starts after 500 ms; fast work remains quiet. Both stdout and stderr must be terminals, and `TERM` must not be `dumb`. `apps.cli.progress` controls existing consumers, independently of colors and icons, and defaults to `both`.
+Slow human views use a shared transient display on stderr. Animation starts after 500 ms; fast work remains quiet. Both stdout and stderr must be terminals, and `TERM` must not be `dumb`. `cli.progress` controls existing consumers, independently of colors and icons, and defaults to `both`.
 
 The first row shows only a full-width bar and overall percentage, such as `[━━--------] 27%`. The second row orders the spinner, bare current-step count (`1/2`), activity, bar and measured percentage. It omits the `Overall` label, root manager/repository counts and count unit words. Equal sibling managers, repositories or groups receive equal shares; known steps divide their parent's reserved share. Totals are fixed before crediting work. Later discovery happens inside a reserved step, so it cannot reset or expand the overall denominator.
 
@@ -200,7 +203,7 @@ Overall progress measures completed work, not elapsed time. Opaque commands hold
 
 Bars fill the available terminal width, reserving its last column to prevent wrapping. The current row reserves eight interior bar cells when possible, truncates transient activity first, and expands the bar into unused space. Only extremely narrow rows shrink or omit the bar. Both rows follow terminal resizing; actual terminal dimensions take priority over stale `COLUMNS`. Unknown activity has no invented percentage.
 
-`icons.progress.bar.filled|empty|left|right` defaults to `━`, `-`, `[` and `]`. Each is one printable display cell; only surrounds may be empty. Config offers individual glyph suggestions, not presets. `colors.apps.cli.progress.filled|empty|surround|percentage` supports foreground, background and shared attributes. Filled cells and percentages retain the heading color (aqua in the current theme); surrounds and empty cells use theme muted. Spinner and activity styles stay separate. These controls use normal Config inheritance and apply at the next invocation without publishing a theme. See [progress appearance](configuration.md#progress-appearance).
+`icons.progress.bar.filled|empty|left|right` defaults to `━`, `-`, `[` and `]`. Each is one printable display cell; only surrounds may be empty. Config offers individual glyph suggestions, not presets. `colors.cli.progress.filled|empty|surround|percentage` supports foreground, background and shared attributes. Filled cells and percentages retain the heading color (aqua in the current theme); surrounds and empty cells use theme muted. Spinner and activity styles stay separate. These controls use normal Config inheritance and apply at the next invocation without publishing a theme. See [progress appearance](configuration.md#progress-appearance).
 
 | Family | Progress coverage |
 | --- | --- |
@@ -248,7 +251,7 @@ Preserve the unified theme data interfaces and palette helper APIs. The singular
 
 Todo human views use a scoped semantic mapping: titles are bold theme `bright_magenta`, alias values are bold theme `accent` (including parent aliases), open status is bold `bright_green` (bold ANSI bright green when the palette role is unavailable), and high/normal/low priorities are respectively bold `warning`, regular `orange`, and bold `muted`. Missing warning roles fall back to bold ANSI yellow. Notes and acceptance text keep normal foreground. Other statuses retain their blue/green/yellow/muted roles. List rows, expanded details, mutation results, popup rows and previews share these spans; identifiers and separators remain independent. Todo uses a two-space base indent for help, detail/result fields, notes, acceptance items and popup previews, with flush-left headings. Human lists put the alias or short UUID above the title/status/priority summary at that same indent; Project/Goals fields have single label/value gaps. One blank line separates goal blocks, including implicit/`--print` lists and the missing-FZF fallback. Wrapped title/identifier lines retain the two-space base indent, other labeled views retain value alignment, and popup selection rows stay compact. Shared presentation defaults for other command families are unchanged. Alias labels fall back to short UUIDs, while detail views retain full UUID metadata and readable notes/acceptance blocks. Argparse coloring is disabled where available; Todo help renders plain usage definitions through Dots, avoiding nested ANSI sanitization. See [todo](todo.md).
 
-Shared human detail/resource rows in Python and Bash read `formatting.apps.cli`; shared menu rows and Config browser details read `formatting.apps.menu`. Use the [existing width, gap and alignment controls](profiles.md#shared-row-alignment) rather than introducing per-command padding settings. Python `row_layout.py` resolves display-cell widths, percentage columns and padding; Bash uses builtins and validated literal settings. Explicit domain column overrides remain supported. CLI and Config-browser keys longer than their columns stack above aligned values, retaining their complete text. Config selector display lines may be multiline; numeric selection identities and search keys remain separate inert data. Verify ordinary redirected output and scalar/JSON contracts independently of human layouts.
+Shared human detail/resource rows in Python and Bash read `formatting.cli`; shared menu rows and Config browser details read `formatting.menu`. Use the [existing width, gap and alignment controls](profiles.md#shared-row-alignment) rather than introducing per-command padding settings. Python `row_layout.py` resolves display-cell widths, percentage columns and padding; Bash uses builtins and validated literal settings. Explicit domain column overrides remain supported. CLI and Config-browser keys longer than their columns stack above aligned values, retaining their complete text. Config selector display lines may be multiline; numeric selection identities and search keys remain separate inert data. Verify ordinary redirected output and scalar/JSON contracts independently of human layouts.
 
 ## Acceptance Gate
 

@@ -7,11 +7,11 @@ from pathlib import Path
 import re
 import sys
 
-from config_keys import canonical, identity_internal, identity_legacy
+from config_keys import canonical, identity_internal
 from config_values import name, parts
 
 TYPES = ('colors', 'icons', 'formatting', 'settings', 'env', 'files')
-RESERVED = {*TYPES, 'apps', 'environment', 'profile'}
+RESERVED = {*TYPES, 'icon', 'apps', 'environment', 'profile'}
 # Native adapters retain their own field names. Only their presentation group changes.
 NATIVE_GROUPS = {
     ('nvim', 'highlights'): 'colors', ('nvim', 'icon_styles'): 'colors',
@@ -22,7 +22,7 @@ ENV_TO_APP = {'GOBIN': 'go', 'GOPATH': 'go', 'GOROOT': 'go', 'LESS': 'less',
               'LESS_TERMCAP_so': 'less', 'LESS_TERMCAP_se': 'less',
               '_PREVIEW_': 'fzf', 'ZSHCOMP': 'zsh'}
 ENVIRONMENT_APPS = frozenset(ENV_TO_APP.values()) | {'bat', 'cargo', 'systemd'}
-APP_GROUPS = ('icon', 'icons', 'colors', 'formatting', 'settings', 'env', 'files')
+APP_GROUPS = ('icon', 'icons', 'color_groups', 'colors', 'formatting', 'settings', 'env', 'files')
 
 
 class UnknownConfigApp(ValueError):
@@ -43,7 +43,7 @@ def native_apps(root, selected, defaults):
 
 
 def app_category(kind):
-    return {'icon': 'icons', 'env': 'environment'}.get(kind, kind)
+    return {'icon': 'icons', 'color_groups': 'colors', 'env': 'environment'}.get(kind, kind)
 
 
 # These shipped mappings formerly used the generic application name "config".
@@ -95,6 +95,8 @@ def app_field(key):
     path = split(public)
     if len(path) >= 3 and path[1] == 'apps' and path[0] in TYPES:
         return path[2], path[0], path[3:]
+    if path[:3] == ('apps', 'nvim', 'color_groups'):
+        return 'nvim', 'color_groups', path[3:]
     if len(path) >= 3 and path[0] == 'apps':
         app, field = path[1:3]
         if field in ('colors', 'icons', 'formatting', 'settings') or field == 'icon' and identity_internal(public):
@@ -107,20 +109,101 @@ def app_field(key):
     return None
 
 
+def public_field(owner):
+    field = app_field(owner)
+    if field and field[:2] == ('nvim', 'colors') and field[2][:1] == ('highlights',):
+        return 'nvim', 'colors', field[2][1:]
+    return field
+
+
 def paths(app, kind, tail):
-    yield name(('apps', app, kind, *tail))
-    if app not in RESERVED:
-        yield name((app, kind, *tail))
-    if kind == 'icon':
-        return
+    yield name((app, kind, *tail))
     yield name((kind, app, *tail))
-    yield name((kind, 'apps', app, *tail))
+
+
+def public_key(owner, *, type_first=False):
+    """Name a controller-owned key without changing the controller's storage vocabulary."""
+    owner = canonical(owner)
+    if owner == 'apps':
+        return ''
+    if owner in ('icons.apps', 'colors.apps', 'formatting.apps'):
+        return owner.split('.')[0]
+    if owner.startswith(('environment.', 'files.')):
+        return owner
+    field = public_field(owner)
+    if field:
+        app, kind, tail = field
+        if type_first:
+            return name((kind, app, *tail))
+        if kind == 'settings' and tail:
+            return name((app, *tail))
+        return name((app, kind, *tail))
+    if owner.startswith('apps.'):
+        return owner[5:]
+    return owner
+
+
+def check_public_key(key):
+    """Recognize retired namespace segments only at grammar positions."""
+    if not key:
+        return
+    try:
+        path = split(key)
+    except ValueError:
+        return  # config path also accepts filesystem names
+    field = field_path(path)
+    app, kind, tail = field or (None, None, ())
+    old_visual = (kind == 'icons' and app not in ('nvim', 'wttr') and
+                  (tail[:1] == ('applications',) or tail == ('navigation', 'codex')) or
+                  kind == 'colors' and tail[:2] == ('icons', 'applications') or
+                  kind == 'settings' and tail[:1] == ('identity',))
+    codex_alias = (path[:1] == ('codex',) and path[1:2] in (('toast',), ('vibrate',)) or
+                   path[:2] in (('codex', 'settings'), ('settings', 'codex')) and
+                   path[2:3] in (('toast',), ('vibrate',)))
+    if (path[0] in ('apps', 'applications') or path == ('icons', 'navigation', 'codex') or codex_alias or old_visual or
+            path[:2] in (('nvim', 'highlights'), ('nvim', 'icon_styles')) or
+            path[:3] in (('nvim', 'colors', 'icon_styles'), ('colors', 'nvim', 'icon_styles'),
+                         ('nvim', 'settings', 'highlights'), ('settings', 'nvim', 'highlights'),
+                         ('nvim', 'settings', 'icon_styles'), ('settings', 'nvim', 'icon_styles')) or
+            len(path) > 1 and (path[0] in (*TYPES, 'icon') and path[1] in ('apps', 'applications') or
+                              path[1] in ('identity', 'overrides') and path[0] not in RESERVED) or
+            path[:2] == ('colors', 'icons') and path[2:3] == ('applications',)):
+        replacement = public_key(key)
+        if path in (('apps',), ('applications',)):
+            replacement = 'dots config list'
+        elif path == ('icons', 'applications'):
+            replacement = 'icon'
+        if path[:2] == ('nvim', 'highlights'):
+            replacement = name(('nvim', 'colors', *path[2:]))
+        if path[:2] == ('nvim', 'icon_styles') and len(path) >= 3:
+            from nvim_catalog import sign_group
+            group = sign_group(path[2])
+            if group:
+                replacement = name(('nvim', 'colors', group, *path[3:]))
+        if codex_alias:
+            tail = path[1:] if path[1] in ('toast', 'vibrate') else path[2:]
+            replacement = name(('codex', 'alerts', 'regular', *tail))
+        if old_visual:
+            physical = name(('apps', app, *tail)) if kind == 'settings' else name((kind, 'apps', app, *tail))
+            replacement = public_key(physical)
+        if replacement == key and path[1:2] == ('identity',):
+            replacement = public_key('apps.' + key)
+        if path[0] == 'applications' and len(path) > 1:
+            replacement = public_key(name(('apps', *path[1:])))
+        suggestion = ' (use ' + replacement + ')' if replacement and replacement != key else ''
+        raise ValueError('retired configuration key: ' + key + suggestion)
 
 
 def field_path(path):
-    """Parse either orientation. Callers decide whether the named app exists."""
+    """Parse either orientation, preserving structural roots and qualified file IDs."""
     first, *rest = path
-    if first in TYPES:
+    if path[:2] in (('nvim', 'color_groups'), ('color_groups', 'nvim')):
+        return 'nvim', 'color_groups', path[2:]
+    if first in ('files', 'profile') and rest and rest[0] in (*TYPES, 'icon'):
+        return first, rest[0], tuple(rest[1:])
+    if first == 'files' and rest and rest[0] in ('list_view', 'group_by_status'):
+        return first, 'settings', tuple(rest)
+    if first in (*TYPES, 'icon'):
         if rest[:1] == ['apps']:
             rest = rest[1:]
         return (rest[0], first, tuple(rest[1:])) if rest else None
@@ -132,7 +215,7 @@ def field_path(path):
         app = first
     else:
         return None
-    return (app, rest[0], tuple(rest[1:])) if rest and rest[0] in (*TYPES, 'identity') else (app, None, tuple(rest))
+    return (app, rest[0], tuple(rest[1:])) if rest and rest[0] in (*TYPES, 'icon', 'identity') else (app, None, tuple(rest))
 
 
 def direct_owner(key):
@@ -141,9 +224,11 @@ def direct_owner(key):
     Composite app and type roots, environment declarations and file identities
     need their own layer data. They return None here.
     """
+    if key == 'files.settings.backup':
+        return 'settings.files.backup'
     if key and key.startswith('settings.DOTS_'):
         return key[9:]
-    if not key or key.startswith(('DOTS_', 'profile.')) or key == 'settings.files.backup':
+    if not key or (key.startswith('DOTS_') or key == 'profile.alias') or key == 'settings.files.backup':
         return key
     # Native icon maps accept user-defined nested names and literal keys.
     # Catch their type-first spelling before translating visual role aliases.
@@ -161,8 +246,12 @@ def direct_owner(key):
     if not field:
         return None
     app, kind, tail = field
+    if (app, kind) == ('nvim', 'color_groups'):
+        return name(('apps', 'nvim', 'color_groups', *tail))
     if kind == 'identity':
         return None
+    if kind == 'icon' and not tail:
+        return name(('apps', app, 'icon'))
     if not tail or kind in ('env', 'files') or path[0] == 'environment':
         return None
     if kind in ('icons', 'colors'):
@@ -171,6 +260,9 @@ def direct_owner(key):
             return public
         if tail and identity_internal(public + '.fg'):
             return identity_internal(public + '.fg').rsplit('.', 1)[0]
+    if (app, kind) == ('nvim', 'colors'):
+        from nvim_catalog import highlight_group
+        return name(('apps', 'nvim', 'highlights', highlight_group(tail[0]), *tail[1:]))
     if kind in (None, 'settings'):
         return canonical(name(('apps', app, *tail)))
     if kind == 'formatting':
@@ -201,7 +293,7 @@ def needs_namespace(key, action):
     first = path[0]
     if first == 'environment':
         return True
-    if first == 'profile' or first.startswith('DOTS_'):
+    if key == 'profile.alias' or first.startswith('DOTS_'):
         return False
     if action == 'path' and first not in RESERVED and len(path) > 1 and path[-1] in ('toml','json','conf'):
         return False
@@ -237,7 +329,7 @@ class Namespace:
         self.fields = defaultdict(dict)
         environment_fields = []
         for key in sorted(self.owners):
-            field = app_field(key)
+            field = public_field(key)
             if key.startswith('files.') and key[6:] in self.files:
                 app = self.files[key[6:]].get('app')
                 if app:
@@ -249,7 +341,7 @@ class Namespace:
                 else:
                     self.apps.add(app)
                     # A declared native map can have no children yet.
-                    if tail or key == name(('apps', app, kind)):
+                    if tail or key == name(('apps', app, kind)) or kind == 'icon':
                         self.fields[app, kind][tail] = key
         if legacy_files:
             for identity, app in TERMUX_CONFIG_FILE_APPS.items():
@@ -330,6 +422,8 @@ class Namespace:
             return 'environment.' + tail[0]
         if kind == 'settings':
             return name(('apps', app, *tail))
+        if (app, kind) == ('nvim', 'colors') and tail:
+            return direct_owner(key)
         if kind == 'icons' and app in ('nvim', 'wttr'):
             return name(('apps', app, 'icons', *tail))
         if kind in ('colors', 'icons', 'formatting'):
@@ -342,55 +436,33 @@ class Namespace:
     @cached_property
     def forms(self):
         forms = {'env.' + key: 'environment.' + key for key in self.environment}
+        if 'settings.files.backup' in self.owners:
+            forms['files.settings.backup'] = 'settings.files.backup'
         for (app, kind), entries in self.fields.items():
             for tail, owner in entries.items():
                 for spelling in paths(app, kind, tail):
                     forms.setdefault(spelling, owner)
-                if owner.startswith('apps.' + app + '.') and app not in RESERVED:
-                    forms.setdefault(owner[5:], owner)
+                if kind == 'settings' and tail:
+                    forms.setdefault(name((app, *tail)), owner)
         return forms
-
-    def default_app_root(self, app):
-        prefix = 'apps.' + app + '.'
-        keys = {key for key in self.owners if key.startswith(prefix)}
-        styles = {key for key in keys if identity_internal(key)}
-        parents = {parent for key in styles for parent in ('.'.join(key.split('.')[:i])
-                   for i in range(3, len(key.split('.'))))}
-        return bool(keys - styles - parents)
 
     def view_key(self, owner, group):
         """A single display path for the selected category."""
-        if identity_internal(owner):
-            return owner
-        if group not in (*TYPES, 'apps'):
-            return owner
-        if group == 'apps' and owner.startswith('files.'):
-            app = self.files.get(owner[6:], {}).get('app')
-            if app:
-                return name(('apps', app, 'files', owner[6:]))
-        for app, kind, tail in self.locations.get(owner, ()):
-            if group == 'apps':
-                return name(('apps', app, kind, *tail))
-            if group == kind:
-                # Preserve established type-first labels in the category.
-                return owner if owner.startswith(kind + '.') else name((kind, 'apps', app, *tail))
-        return owner
+        if group == 'env' and owner.startswith('environment.'):
+            return 'env.' + owner[12:]
+        if group in TYPES and group not in ('files', 'env'):
+            return public_key(owner, type_first=True)
+        return public_key(owner)
 
     def query_key(self, owner, query):
-        """Keep a user's app- or type-first spelling visible and searchable."""
-        head, _, rest = query.partition('.')
-        second = rest.split('.',1)[0].split('[',1)[0]
-        third = rest.partition('.')[2].split('.', 1)[0].split('[', 1)[0]
+        """Keep the requested app- or type-first orientation in search results."""
+        head = query.partition('.')[0]
         for app, kind, tail in self.locations.get(owner, ()):
-            if head == app and app not in RESERVED:
+            if head == app:
                 return name((app, kind, *tail))
-            if head == 'apps' and second == app:
-                return name(('apps', app, kind, *tail))
-            if head == kind and second == app:
+            if head == kind or (head, kind) == ('colors', 'color_groups'):
                 return name((kind, app, *tail))
-            if head == kind and second == 'apps' and app.startswith(third):
-                return name((kind, 'apps', app, *tail))
-        return owner
+        return public_key(owner)
 
     @cached_property
     def locations(self):
@@ -425,6 +497,8 @@ class Namespace:
             raise ValueError('group fields have distinct configuration owners; edit each field individually')
         if roots:
             root = roots.pop()
+        elif (app, kind) == ('nvim', 'colors'):
+            raise ValueError('group fields have distinct configuration owners; edit a highlight or an individual color field')
         elif (app, kind) in (('fzf','colors'), ('nvim','icons'), ('wttr','icons')):
             # The app's existing native map remains the bulk reset target.
             root = ('apps', app, kind)
@@ -439,7 +513,7 @@ class Namespace:
                 raise ValueError('group fields have distinct configuration owners; edit each field individually')
         return name(root)
 
-    def read_group(self, app, kind, root, selected, defaults=False, legacy=False, readers=None):
+    def read_group(self, app, kind, root, selected, defaults=False, *, readers=None, highlights='all'):
         """Resolve each leaf through its real consumer, reusing readers within this view."""
         from config_values import Controls
         from config_keys import internal, public_value
@@ -460,20 +534,19 @@ class Namespace:
                 environment = environment_rows(root, selected, runtime=True)
             return {key: value for key, (value, _) in environment.items() if env_app(key) == app}
         entries = dict(self.fields.get((app, kind), {}))
+        if highlights == 'simple' and (app, kind) == ('nvim', 'colors'):
+            from nvim_color_groups import simple_native_groups
+            if 'controls' not in readers:
+                readers['controls'] = Controls(root, selected, defaults=defaults)
+            visible = simple_native_groups(readers['controls'].values.get('apps', {}).get('nvim', {}))
+            entries = {tail: key for tail, key in entries.items() if not tail or tail[0] in visible or
+                       not key.startswith(('apps.nvim.highlights.', 'apps.nvim.highlights['))}
         if kind == 'icon':
             if 'styles' not in readers:
                 readers['styles'] = Styles(root, selected, defaults=defaults)
             return readers['styles'].resolve('icons', 'applications.' + app)['value']
-        if legacy and kind in ('icons', 'colors'):
-            # Existing composite reads include their consumer-specific styles,
-            # including identity fields now discovered under the depicted app.
-            prefix = f'{kind}.apps.{app}.'
-            for key in self.owners:
-                physical = identity_internal(key)
-                if physical and physical.startswith(prefix):
-                    entries[parts(physical[len(prefix):])] = key
         if not entries:
-            raise ValueError('unknown configuration group: ' + name(('apps', app, kind)))
+            raise ValueError('unknown configuration group: ' + name((app, kind)))
         # Discovery includes branches for style records. Resolve only leaves so
         # fieldwise inheritance and literal map entries have one owner each.
         parents = {tail[:length] for tail in entries for length in range(1, len(tail))}
@@ -502,7 +575,7 @@ class Namespace:
         return result
 
 
-def app_config(root, selected, app, categories=(), *, defaults=False, work=None):
+def app_config(root, selected, app, categories=(), *, defaults=False, work=None, highlights='all'):
     """List one app's effective owners in canonical app-first groups."""
     from config_sections import categories as normalize_categories
     from importlib import import_module
@@ -524,22 +597,31 @@ def app_config(root, selected, app, categories=(), *, defaults=False, work=None)
     if app not in ns.apps and app not in available:
         raise UnknownConfigApp('unknown configuration application: ' + app)
     groups = [kind for category in wanted for kind in APP_GROUPS if app_category(kind) == category] if wanted else APP_GROUPS
-    groups = [kind for kind in groups if (app, kind) in ns.fields]
+    groups = [kind for kind in groups if (app, kind) in ns.fields and (kind != 'color_groups' or highlights == 'simple')]
     result = {}
     # Discovery is complete. Each matching group supplies one more unit of work.
     for index, kind in enumerate(groups, 1):
         if work is not None:
             work.update(f'Read {app} {kind}', index, len(groups) + 1)
-        result[kind] = ns.read_group(app, kind, root, selected, defaults, readers=readers)
+        result[kind] = ns.read_group(app, kind, root, selected, defaults, readers=readers, highlights=highlights)
     return result
 
 
-def resolve_request(root, selected, key, action, *, defaults=False, value=None, legacy=False):
+def resolve_request(root, selected, key, action, *, defaults=False, value=None, highlights='all'):
     """Return the owner key, plus an inspection record for composite/structural reads."""
+    check_public_key(key)
     if action != 'path' or '.' in key and not key.endswith(('.json', '.toml', '.conf')):
         direct = direct_owner(key)
         if direct is not None:
             return direct, None
+    if key == 'profile':
+        if action in ('get', 'explain'):
+            if defaults:
+                raise ValueError('profile metadata belongs to a profile')
+            return key, dict(schema=1, profile=selected['current'], value={'alias': selected['layers'][-1].get('alias')})
+        if action == 'path':
+            return 'profile.alias', None
+        raise ValueError('choose an individual profile field')
     if not needs_namespace(key, action):
         return key, None
     path = split(key)
@@ -566,49 +648,25 @@ def resolve_request(root, selected, key, action, *, defaults=False, value=None, 
     inspecting = action in ('get','explain')
     if field:
         app, kind, tail = field
-        if kind == 'identity':
-            branch = name(('apps', app, kind, *tail))
-            # A color record belongs to one style editor and supports the
-            # same bulk set/reset operations as its historical color path.
-            color_field = identity_internal(branch + '.fg')
-            if color_field and action in ('set', 'unset', 'path'):
-                return color_field.rsplit('.', 1)[0], None
-            if action == 'path':
-                return branch, None
-            if not inspecting:
-                raise ValueError('choose an individual identity icon or color field')
-            from style_config import Styles
-            from style_catalog import known_keys
-            from preference_files import put
-            from config_keys import public_value
-            styles = Styles(root, selected, defaults=defaults)
-            value = {}
-            for group in ('icons', 'colors'):
-                for role in known_keys(group, styles):
-                    compat = identity_legacy(group + '.' + role)
-                    if compat and compat.startswith(branch + '.'):
-                        put(value, compat[len(branch)+1:], public_value(compat, styles.resolve(group, role)['value']))
-            if not value:
-                raise ValueError('unknown configuration key: ' + branch)
-            return branch, dict(report, value=value)
-        # Config already exposed profile file and environment groups before
-        # gaining its own list preference. Keep these in its aggregate reads.
-        config_groups = app == 'config' and any((app, group) in namespace.fields for group in ('files', 'env'))
-        if kind is None and not tail and inspecting and (config_groups or not namespace.default_app_root(app)):
-            value = {group: namespace.read_group(app, group, root, selected, defaults, legacy)
-                     for candidate, group in namespace.fields if candidate == app}
-            if config_groups:
-                value.update(value.pop('settings', {}))
+        if kind is None and not tail and inspecting:
+            readers = {}
+            value = {group: namespace.read_group(app, group, root, selected, defaults, readers=readers, highlights=highlights)
+                     for candidate, group in namespace.fields if candidate == app and
+                     (group != 'color_groups' or highlights == 'simple')}
             return 'apps.'+app, dict(report, value=value)
         # Preserve files.OWNER even when an application shares that owner name.
         file_owner = kind == 'files' and key.startswith('files.') and (
             key in namespace.owners or any(key == 'files.' + identity.split(':',1)[0] for identity in namespace.files))
         if kind and not tail and not file_owner:
             if inspecting:
-                value = namespace.read_group(app, kind, root, selected, defaults, legacy)
+                readers = {}
+                value = namespace.read_group(app, kind, root, selected, defaults, readers=readers, highlights=highlights)
+                if (app, kind, highlights) == ('nvim', 'colors', 'simple'):
+                    value = {'color_groups': namespace.read_group(app, 'color_groups', root, selected, defaults, readers=readers),
+                             'colors': value}
                 if action == 'explain':
-                    report['owners'] = sorted(set(namespace.fields.get((app,kind), {}).values()))
-                    report['constraints'] = dict(type='array' if isinstance(value, list) else 'object')
+                    report['owners'] = sorted({public_key(k) for k in namespace.fields.get((app,kind), {}).values()})
+                    report['constraints'] = dict(type='array' if isinstance(value, list) else 'string' if kind == 'icon' else 'object')
                 return name(('apps', app, kind)), dict(report, value=value)
             if action in ('set','unset'):
                 return namespace.group_edit_owner(app, kind, json.loads(value) if value is not None else None), None

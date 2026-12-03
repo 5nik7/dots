@@ -40,7 +40,7 @@ identify commands explicitly. Standalone plugin/project adapters need their own
 coverage alongside `dots FAMILY`; test actual registered functions and aliases.
 Use `tools/test_project_completion_menus.py` for available associated checkouts
 and `tools/check_project_completions.py --repos-root PATH --check` for ownership
-discovery. Reuse `apps.completion`/`colors.apps.completion` preferences; never
+discovery. Reuse `completion`/`colors.completion` preferences; never
 hard-code a provider palette or add startup repository scans.
 Scope styling to registered first-party providers and their aliases/shortcuts;
 native tags alone do not authorize recoloring Git or associated projects. Keep

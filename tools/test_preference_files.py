@@ -27,13 +27,14 @@ class Preferences(unittest.TestCase):
         directory=self.root/'default'
         path=directory/'config.json'
         document=json.loads(path.read_text())
-        if document['schema']==2:
+        if document['schema'] in (2, 3):
             typed, styles=unified_values(document)
             pieces=partition(typed)
-            path.write_text(json.dumps(pieces['config.json']))
+            from preference_files import unified_document, stored_styles
+            path.write_text(json.dumps({**unified_document(pieces['config.json'], {}), 'layout':'split'}))
             for group, values in styles.items():
                 target=directory/(group+'.toml')
-                target.write_text(encode_style(target, pieces[target.name], encode(values)))
+                target.write_text(encode_style(target, pieces[target.name], encode(stored_styles(group, values))))
         self.environ=patch.dict(os.environ,self.env,clear=True)
         self.environ.start();self.addCleanup(self.environ.stop)
 
@@ -84,9 +85,9 @@ class Preferences(unittest.TestCase):
         self.assertFalse((self.home/'state').exists())
         result = json.loads(self.cli('migrate','--layout=unified','--profile',self.platform,'--apply','--yes','--json').stdout)
         stored = json.loads(config.read_text())
-        self.assertEqual(stored['schema'], 2)
-        self.assertEqual(stored['apps']['fzf']['settings']['preview'], '')
-        self.assertIs(stored['apps']['nvim']['colors']['highlights']['@comment.todo']['bold'], False)
+        self.assertEqual(stored['schema'], 3)
+        self.assertEqual(stored['fzf']['settings']['preview'], '')
+        self.assertIs(stored['nvim']['colors']['@comment.todo']['bold'], False)
         self.assertEqual(stored['icons']['status']['ok'], '')
         self.assertNotIn('environment', stored)
         self.assertEqual(json.loads(manifest.read_text())['environment'], doc['environment'])
@@ -119,7 +120,7 @@ class Preferences(unittest.TestCase):
         source.write_text('[applications]\ncodex="changed"\n')
         with self.assertRaises((ValueError, RuntimeError)):
             plan.apply()
-        self.assertEqual(json.loads((self.root/'default/config.json').read_text())['schema'],2)
+        self.assertEqual(json.loads((self.root/'default/config.json').read_text())['schema'],3)
         self.assertFalse((self.path.parent/'config.json').exists())
 
     def test_unified_mixed_legacy_sidecars_require_review_and_exact_undo_on_failure(self):
@@ -183,10 +184,10 @@ class Preferences(unittest.TestCase):
                 if dest == target:
                     self.assertEqual(settings(self.root,scope),{})
                     document=json.loads((other/'config.json').read_text())
-                    self.assertEqual(document['apps']['bak']['settings'],{'mode':'copy'})
+                    self.assertEqual(document['bak']['settings'],{'mode':'copy'})
                     self.assertNotIn('environment',document)
                     self.assertNotIn('settings',document)
-                    self.assertEqual(document['apps']['codex']['icon'],'')
+                    self.assertEqual(document['codex']['icon'],'')
                     self.assertFalse((other/'icons.toml').exists())
         self.assertEqual(defaults.read_bytes(),defaults_before)
 
@@ -200,15 +201,15 @@ class Preferences(unittest.TestCase):
                          '[apps.nvim.identity]\nicon="shared" # intermediate\n'
                          '[apps.nvim]\nicon="shared" # canonical\n')
         old = 'colors.icons.applications.nvim.fg'
-        new = 'apps.nvim.colors.fg'
+        new = 'nvim.colors.fg'
         colors.write_text('[icons.applications.nvim]\nfg = "blue"\n[ui.heading]\nfg = "' + old +
                           '" # shared ref\n[controls] # native\n"apps.fzf.colors.fg" = "' + old + ':bold" # attributes\n')
         before = {p:p.read_bytes() for p in (icons,colors)}
         selected = context(self.root)
         KeyPlan(self.root, selected).apply()
-        self.assertIn('[apps.nvim]\n# category\nicon="shared" # keep name', icons.read_text())
-        self.assertIn('[apps.cli.icons]\nnvim=""', icons.read_text())
-        self.assertEqual(icons.read_text().count('[apps.nvim]'), 1)
+        self.assertIn('[nvim]\n# category\nicon="shared" # keep name', icons.read_text())
+        self.assertIn('[cli.icons]\nnvim=""', icons.read_text())
+        self.assertEqual(icons.read_text().count('[nvim]'), 1)
         self.assertIn('# intermediate', icons.read_text())
         self.assertIn('# canonical', icons.read_text())
         self.assertIn('fg = "' + new + '" # shared ref', colors.read_text())
@@ -227,20 +228,47 @@ class Preferences(unittest.TestCase):
         self.assertEqual(icons.read_bytes(), original)
         self.assertEqual(colors.read_bytes(), before[colors])
 
+    def test_split_diagnostic_sign_fields_merge_and_conflicts_name_both_sources(self):
+        from config_migration import KeyPlan, LayoutReviewError
+        colors = self.path.parent/'colors.toml'
+        icon_key = 'apps.nvim.icon_styles["diagnostics.Error"].fg'
+        highlight = 'apps.nvim.highlights.diagnosticsignerror'
+        original = ('[controls]\n' + json.dumps(icon_key) + ' = "red" # glyph\n'
+                    + json.dumps(highlight + '.fg') + ' = "red" # original highlight\n'
+                    + json.dumps(highlight + '.bold') + ' = false\n'
+                    + '"apps.nvim.icon_styles" = {} # old placeholder\n')
+        colors.write_text(original)
+        selected = context(self.root)
+        saved = KeyPlan(self.root, selected).apply()
+        self.assertEqual(colors.read_text(), '[controls]\n"nvim.colors.DiagnosticSignError.fg" = "red" # glyph\n'
+                         '# original highlight\n"nvim.colors.DiagnosticSignError.bold" = false\n'
+                         '"nvim.colors" = {} # old placeholder\n')
+        self.assertEqual(KeyPlan(self.root, selected).operations, [])
+        store = Store(self.home/'state/dots')
+        ops, guards, catalogs = store.inverse(saved['id'])
+        store.apply('undo', ops, guards, retain=True, catalogs=catalogs)
+        self.assertEqual(colors.read_text(), original)
+        colors.write_text(original.replace('"red" # glyph', '"blue" # glyph'))
+        with self.assertRaises(LayoutReviewError) as blocked:
+            KeyPlan(self.root, selected)
+        for key in (icon_key, highlight + '.fg'):
+            self.assertIn(key, str(blocked.exception))
+        self.assertEqual(blocked.exception.problems[0]['path'], str(colors))
+
     def test_default_explicit_profile_settings_and_typed_colors(self):
-        self.cli('set','formatting.apps.cli.indent','5','--no-refresh')
-        self.assertEqual(json.loads((self.root/'default/config.json').read_text())['formatting']['apps']['cli']['indent'],5)
-        self.cli('set','formatting.apps.cli.indent','1','--profile',self.platform,'--no-refresh')
+        self.cli('set','formatting.cli.indent','5','--no-refresh')
+        self.assertEqual(json.loads((self.root/'default/config.json').read_text())['cli']['formatting']['indent'],5)
+        self.cli('set','formatting.cli.indent','1','--profile',self.platform,'--no-refresh')
         self.assertEqual(Controls(self.root).resolve('formatting.apps.cli.indent')['value'],1)
         self.cli('set','DOTS_INIT_COLORS','0')
         self.assertEqual(settings(self.root)['DOTS_INIT_COLORS']['source'],str(self.root/'default/config.json'))
-        self.cli('set','colors.apps.menu.popup.border.fg','blue','--no-refresh')
+        self.cli('set','colors.menu.popup.border.fg','blue','--no-refresh')
         self.assertEqual(controls(self.root/'default/colors.toml')['colors.apps.menu.popup.border.fg'],'blue')
-        self.cli('set','apps.nvim.icons["diagnostics.Error"]','雪','--no-refresh')
+        self.cli('set','nvim.icons["diagnostics.Error"]','雪','--no-refresh')
         self.assertEqual(controls(self.root/'default/icons.toml')['apps.nvim.icons["diagnostics.Error"]'],'雪')
         self.assertNotIn('apps',json.loads(self.path.read_text()))
-        self.assertEqual(self.cli('get','colors.apps.menu.popup.border.fg').stdout,'blue\n')
-        self.cli('unset','colors.apps.menu.popup.border.fg','--no-refresh')
+        self.assertEqual(self.cli('get','colors.menu.popup.border.fg').stdout,'blue\n')
+        self.cli('unset','colors.menu.popup.border.fg','--no-refresh')
         self.assertIsNone(controls(self.root/'default/colors.toml')['colors.apps.menu.popup.border.fg'])
 
     def test_import_merge_exclusions_and_idempotence(self):
@@ -250,8 +278,8 @@ class Preferences(unittest.TestCase):
         p=self.root/'profiles'/target/'config.json'
         p.write_text(json.dumps({'schema':1,'apps':{'cli':{'logo_gradient':'classic'},'bak':{'mode':'copy'}},'formatting':{'apps':{'cli':{'label_gap':4}}}}))
         before=json.loads((p.parent/'profile.json').read_text())
+        self.cli('migrate','--keys','--all-profiles','--apply','--yes','--json')
         self.cli('import',self.platform,'--profile',target,'--json',native=True)
-        self.assertFalse((self.home/'state').exists())
         result=json.loads(self.cli('import',self.platform,'--profile',target,'--apply','--yes','--json').stdout)
         self.assertEqual(result['status'],'complete')
         c=Controls(self.root,context(self.root,target))
@@ -327,7 +355,7 @@ class Preferences(unittest.TestCase):
         from config_menu import Inventory,Draft
         self.cli('migrate','--layout','--all-profiles','--apply','--yes','--json')
         inventory=Inventory(self.root,'defaults',no_refresh=True)
-        self.assertEqual(inventory.find('colors.apps.menu.popup.border.fg').destination,str(self.root/'default/colors.toml'))
+        self.assertEqual(inventory.find('colors.menu.popup.border.fg').destination,str(self.root/'default/colors.toml'))
         draft=Draft(inventory,inventory.find('settings.DOTS_INIT_COLORS')).prepare('0')
         draft.plan.apply('set')
         self.assertEqual(settings(self.root)['DOTS_INIT_COLORS']['value'],'0')

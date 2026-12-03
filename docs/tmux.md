@@ -41,24 +41,24 @@ see [live Zsh capture](keys.md#live-zsh-bindings-from-the-tmux-shortcut).
 
 ## Component preferences
 
-Use Config's `apps.tmux`, `formatting.apps.tmux`, `colors.apps.tmux` and
-`icons.apps.tmux` branches. Fields inherit from the selected profile, its parents
+Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and
+`icons.tmux` branches. Fields inherit from the selected profile, its parents
 and shared defaults. Literal surrounds and text never execute tmux or shell
 formats. Null/unset inherits; false attributes and empty icons remain explicit.
 Config details and `dots config explain KEY` show the actual owner and source. Human `dots config list icons` includes all four tmux activity keys, including inherited question/working/waiting glyphs and their source; JSON and redirected listings retain declared values.
 
 | Component | Controls and supported spans |
 | --- | --- |
-| Clock (Termux) | `apps.tmux.clock.icon_mode`: `none` (default), `fixed`, `daylight`. Icons: `icons.apps.tmux.clock.{fixed,day,night,unknown}`. `formatting.apps.tmux.clock.format` is a strftime format. Independent `clock.icon`, `clock.text`, `clock.surround`, `clock.spacer` styles. |
-| Termux tabs | `tabs.{active,inactive,alert}` base styles and `.number`, `.icon`, `.surround`, `.spacer`; generic span styles provide defaults. Before/after surrounds, alert surrounds, separator and marker spacer live under `formatting.apps.tmux.tabs`. Zero/one-tab suppression includes all upper-row attention badges and overflow; current-client identity remains intact. |
-| Battery (Termux) | `apps.tmux.battery.critical`/`.low` are nullable percentage thresholds; null inherits the battery tool. When both are set, critical must be lower. `charging_style` is false by default. Icons use `icons.apps.tmux.battery.{critical,low,normal,charging,unknown}`; absent icons inherit the provider. Icon/text colors and attributes are separate, including state overrides. Formatting provides surrounds, spacer and percentage slot width. The default `after` surround is empty and percentage `width` is 3; a two-digit percentage has only the reserved stale-marker space after `%`, followed by the existing outside margin. `100%` expands naturally without truncation. |
-| Sessions | `apps.tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The existing `repository_icon` switch controls the automatic host icon beside the Git branch. `icons.apps.tmux.session.default` sets an independent session badge, including an empty badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.apps.tmux`. |
-| Multiple sessions | `apps.tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
-| Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.apps.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
-| Git | `colors.apps.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.apps.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
-| Indicators | `apps.tmux.indicators.{copy,prefix,zoom,open,working,waiting,question,attention}.text` changes displayed text. Open/working/waiting/question inherit `icons.apps.tmux.status.{open,working,waiting,question}` when null; an empty icon/text suppresses the marker and its gap. Open defaults to `` with `colors.apps.tmux.indicators.open.fg=muted`, `bold=false`, `dim=false` and inherited background; attention keeps its existing bracket treatment until text is supplied. Each supports base, surround and spacer styles and literal formatting. Question defaults to bold bright-red ``; priority is question > working > waiting > open. Acknowledgement clears unread brackets while a pending question remains. Finished alert styles use `colors.apps.tmux.{windows,tabs,session,indicators}.finished`; they keep the bracket shape and bold weight, defaulting to bright green. |
+| Clock (Termux) | `tmux.clock.icon_mode`: `none` (default), `fixed`, `daylight`. Icons: `icons.tmux.clock.{fixed,day,night,unknown}`. `formatting.tmux.clock.format` is a strftime format. Independent `clock.icon`, `clock.text`, `clock.surround`, `clock.spacer` styles. |
+| Termux tabs | `tabs.{active,inactive,alert}` base styles and `.number`, `.icon`, `.surround`, `.spacer`; generic span styles provide defaults. Before/after surrounds, alert surrounds, separator and marker spacer live under `formatting.tmux.tabs`. Zero/one-tab suppression includes all upper-row attention badges and overflow; current-client identity remains intact. |
+| Battery (Termux) | `tmux.battery.critical`/`.low` are nullable percentage thresholds; null inherits the battery tool. When both are set, critical must be lower. `charging_style` is false by default. Icons use `icons.tmux.battery.{critical,low,normal,charging,unknown}`; absent icons inherit the provider. Icon/text colors and attributes are separate, including state overrides. Formatting provides surrounds, spacer and percentage slot width. The default `after` surround is empty and percentage `width` is 3; a two-digit percentage has only the reserved stale-marker space after `%`, followed by the existing outside margin. `100%` expands naturally without truncation. |
+| Sessions | `tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The existing `repository_icon` switch controls the automatic host icon beside the Git branch. `icons.tmux.session.default` sets an independent session badge, including an empty badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.tmux`. |
+| Multiple sessions | `tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
+| Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
+| Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
+| Indicators | `tmux.indicators.{copy,prefix,zoom,open,working,waiting,question,attention}.text` changes displayed text. Open/working/waiting/question inherit `icons.tmux.status.{open,working,waiting,question}` when null; an empty icon/text suppresses the marker and its gap. Open defaults to `` with `colors.tmux.indicators.open.fg=muted`, `bold=false`, `dim=false` and inherited background; attention keeps its existing bracket treatment until text is supplied. Each supports base, surround and spacer styles and literal formatting. Question defaults to bold bright-red ``; priority is question > working > waiting > open. Acknowledgement clears unread brackets while a pending question remains. Finished alert styles use `colors.tmux.{windows,tabs,session,indicators}.finished`; they keep the bracket shape and bold weight, defaulting to bright green. |
 
-Style names in the table are relative to `colors.apps.tmux` unless stated
+Style names in the table are relative to `colors.tmux` unless stated
 otherwise. Styles support fg/bg, bold, dim, italic, underline, reverse and
 strikethrough only where consumed. Shared `colors.status.working`/`.waiting`
 and `colors.icons.status.working`/`.waiting` now reach lower-row activity markers;
@@ -66,8 +66,8 @@ the component indicator style overrides them. Termux tab markers inherit their
 active/inactive/alert state, with explicit indicator and tab-icon overrides.
 Battery state colors are reusable
 `colors.battery.{critical,low,normal,charging,unknown}.fg` globals. A continuous battery
-background uses all four `colors.apps.tmux.battery.{icon,text,spacer,surround}.bg`
-controls; `formatting.apps.tmux.battery.before` and `.after` add the outer padding.
+background uses all four `colors.tmux.battery.{icon,text,spacer,surround}.bg`
+controls; `formatting.tmux.battery.before` and `.after` add the outer padding.
 The Termux profile uses `dark_background` for those four spans and a space on
 either side, matching the clock background. State-specific icon/text overrides
 still take precedence; the fixed percentage slot width remains independent. Clock time
@@ -75,12 +75,12 @@ uses `colors.daylight.day.fg` and `.night.fg`. Weather's sunrise/sunset defaults
 use the corresponding shared roles unless its native configuration overrides them.
 
 ```sh
-dots config set colors.apps.tmux.clock.icon.fg colors.daylight.sunrise.fg
-dots config set formatting.apps.tmux.clock.format '%H:%M'
-dots config set colors.apps.tmux.windows.active.number.bold false
-dots config set apps.tmux.indicators.prefix.text P
-dots config set formatting.apps.tmux.session.name.before '['
-dots config set formatting.apps.tmux.session.name.after ']'
+dots config set colors.tmux.clock.icon.fg colors.daylight.sunrise.fg
+dots config set formatting.tmux.clock.format '%H:%M'
+dots config set colors.tmux.windows.active.number.bold false
+dots config set tmux.indicators.prefix.text P
+dots config set formatting.tmux.session.name.before '['
+dots config set formatting.tmux.session.name.after ']'
 ```
 
 Saved visuals publish resolved data and the owned `tmux-controls.conf` fragment;
@@ -115,9 +115,9 @@ The Termux clock retains validated sunrise/sunset schedules independently of wea
 
 | Config control | Default and behavior |
 | --- | --- |
-| `apps.tmux.clock.auto_location` | `false` in shared defaults; `true` in the tracked Termux profile. Attached tmux clients may schedule quiet `termux-geo --json` acquisition. |
-| `apps.tmux.clock.location_refresh_seconds` | `21600` (six hours), integer 3600–86400. Successful acquisition resets the interval. |
-| `apps.tmux.clock.sun_times_max_stale_seconds` | `604800` (seven days), integer 86400–604800. Reads never renew the successful acquisition timestamp. |
+| `tmux.clock.auto_location` | `false` in shared defaults; `true` in the tracked Termux profile. Attached tmux clients may schedule quiet `termux-geo --json` acquisition. |
+| `tmux.clock.location_refresh_seconds` | `21600` (six hours), integer 3600–86400. Successful acquisition resets the interval. |
+| `tmux.clock.sun_times_max_stale_seconds` | `604800` (seven days), integer 86400–604800. Reads never renew the successful acquisition timestamp. |
 
 Config uses the existing profile > parent > shared-default precedence and published preference refresh. A configured weather location bypasses automatic device acquisition. Geo failures retry after 5, 15, then 60 minutes; the helper retains responsibility for longer address-service cooldowns. Workers suppress output and keep no raw coordinates or provider diagnostics in widget records. Ordinary weather cache-only commands, previews, help and completion keep their existing acquisition policy.
 
@@ -135,7 +135,9 @@ A fresh reading prints immediately. On a cache miss or when refresh is due, the 
 
 Core setup provides the standalone launcher on POSIX and native PowerShell. You can also run `./scripts/codex-usage` or `.\scripts\codex-usage.ps1` from the checkout. The standalone command looks for `aistat` on PATH, then in Go’s install directory (`GOBIN`, or the first `GOPATH` entry’s `bin`, defaulting to `~/go/bin`).
 
-When optional `aistat` is available, any foreground Codex pane on the same tmux server enables the weekly quota in every session that displays the widget. This includes idle, working and waiting Codex in a detached session. Closing or suspending the last foreground Codex hides quota on the next status update. The active pane still determines Git status. For example, the Termux lower row can show `󱙺 10% · 󰊤 main !32 ?1 +558-83` while you work in a shell. Outside a repository, only quota appears in this pair. Linux and WSL use their main row. Native Windows has no tmux consumer.
+When `aistat` is available, the weekly quota appears across your local tmux servers while a Codex client is running under your user account. An interactive session, a client connected to a remote server, or a headless task such as `codex exec` counts. The client can run outside tmux, in the background, or suspended. After the last client exits, the next status update hides the widget and its separator, even if `codex app-server` is still running.
+
+The active pane determines Git status. For example, the Termux lower row can show `󱙺 10% · 󰊤 main !32 ?1 +558-83` while you work in a shell. Outside a repository, only quota appears in this pair. Linux and WSL use their main row. Native Windows has no tmux consumer.
 
 A detached worker invokes `aistat usage codex`, parses the single `active: true` account's `limits.seven_day.remaining_percent`, and rounds down for display. It never substitutes five-hour, code-review or inactive-account limits. This is weekly quota remaining, not an exact token counter. No jq is needed. Missing aistat, a disabled widget, or placement outside the displayed rows prevents automatic quota acquisition; missing/ambiguous data displays muted `?%`. A valid zero is `0%`.
 
@@ -143,14 +145,14 @@ Rendering uses a private local snapshot without waiting for aistat. Refreshes ru
 
 | Config family | Controls and defaults |
 | --- | --- |
-| `apps.tmux.codex_usage` | `enabled=true`, `refresh_seconds=90` (15–3600), `timeout_seconds=15` (1–60), `max_stale_seconds=300` (15–86400, at least the refresh interval). |
-| `apps.tmux.codex_usage` thresholds | `green_at=50`, `yellow_at=25`, `orange_at=10`; integer percentages in strictly ascending orange/yellow/green order. Green at ≥50%, yellow at ≥25%, orange at ≥10%, otherwise red. |
-| `colors.apps.tmux.codex_usage` | Base attributes, including `bold=true`; state roles `.good`, `.medium`, `.low`, `.critical`, `.unknown` default to green/yellow/orange/red/muted. State foregrounds override the base foreground. |
-| `colors.apps.tmux.codex_usage.{icon,text,surround,spacer}` | Independent foreground/background and attributes. Unset values inherit the base/state; each span restores the containing style. |
-| `icons.apps.tmux.codex_usage` | Inherits the [Codex identity](configuration.md#application-identities), including `apps.tmux.icons.codex`. An empty string hides the quota icon and its spacer. |
-| `formatting.apps.tmux.codex_usage` | `before=" "`, `after=""`, `spacer=" "`, `width=0` (natural percentage width; maximum 20), `alignment="right"` (`left`, `center`, `right`). |
-| `formatting.apps.tmux.codex_usage.git_separator` | `" ·"`; Gitmux's normal leading padding completes `72% · 󰊤 main` for a GitHub remote. Empty text hides it. It appears only when both widgets are visible and quota immediately precedes Gitmux on the same side of a row. |
-| `colors.apps.tmux.codex_usage.git_separator` | Foreground defaults to theme `muted`; background inherits the row, with normal weight. Foreground/background and attributes are independently configurable. |
-| `formatting.apps.tmux.main_right` | Shared default `["codex_usage", "git", "indicators"]`; main left defaults to session/windows. Explicit layout overrides are retained; saved copies of the old default layout keep Gitmux right-aligned and omit quota. `codex_usage` is also available in custom component lists. |
+| `tmux.codex_usage` | `enabled=true`, `refresh_seconds=90` (15–3600), `timeout_seconds=15` (1–60), `max_stale_seconds=300` (15–86400, at least the refresh interval). |
+| `tmux.codex_usage` thresholds | `green_at=50`, `yellow_at=25`, `orange_at=10`; integer percentages in strictly ascending orange/yellow/green order. Green at ≥50%, yellow at ≥25%, orange at ≥10%, otherwise red. |
+| `colors.tmux.codex_usage` | Base attributes, including `bold=true`; state roles `.good`, `.medium`, `.low`, `.critical`, `.unknown` default to green/yellow/orange/red/muted. State foregrounds override the base foreground. |
+| `colors.tmux.codex_usage.{icon,text,surround,spacer}` | Independent foreground/background and attributes. Unset values inherit the base/state; each span restores the containing style. |
+| `icons.tmux.codex_usage` | Inherits the [Codex identity](configuration.md#application-identities), including `tmux.icons.codex`. An empty string hides the quota icon and its spacer. |
+| `formatting.tmux.codex_usage` | `before=" "`, `after=""`, `spacer=" "`, `width=0` (natural percentage width; maximum 20), `alignment="right"` (`left`, `center`, `right`). |
+| `formatting.tmux.codex_usage.git_separator` | `" ·"`; Gitmux's normal leading padding completes `72% · 󰊤 main` for a GitHub remote. Empty text hides it. It appears only when both widgets are visible and quota immediately precedes Gitmux on the same side of a row. |
+| `colors.tmux.codex_usage.git_separator` | Foreground defaults to theme `muted`; background inherits the row, with normal weight. Foreground/background and attributes are independently configurable. |
+| `formatting.tmux.main_right` | Shared default `["codex_usage", "git", "indicators"]`; main left defaults to session/windows. Explicit layout overrides are retained; saved copies of the old default layout keep Gitmux right-aligned and omit quota. `codex_usage` is also available in custom component lists. |
 
 Use `dots config browse --query codex_usage` or the normal Config get/set/explain commands. Profile > parent > shared-default precedence, null reset, previews, completion and published preference refresh are shared with other widgets. Changing the refresh interval does not bypass aistat's own cache. Styling and placement use normal Config publication; loading the updated base tmux configuration is explicit. The optional executable is not a bootstrap dependency.

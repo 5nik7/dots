@@ -696,7 +696,7 @@
         },
         {
           "name": "glslang",
-          "observed_version": "16.6.0",
+          "observed_version": "16.7.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -724,7 +724,7 @@
         },
         {
           "name": "go-task",
-          "observed_version": "3.54.0-1",
+          "observed_version": "3.55.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1571,7 +1571,7 @@
         },
         {
           "name": "oh-my-posh",
-          "observed_version": "33.4.1",
+          "observed_version": "33.4.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1767,14 +1767,14 @@
         },
         {
           "name": "proot",
-          "observed_version": "5.1.107.102",
+          "observed_version": "5.1.107.104",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "proot-distro",
-          "observed_version": "5.10.3",
+          "observed_version": "5.11.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2565,7 +2565,7 @@
         },
         {
           "name": "uv",
-          "observed_version": "0.13.10",
+          "observed_version": "0.13.12",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2930,7 +2930,7 @@
         },
         {
           "name": "ghostty",
-          "observed_version": "1.4.0-1",
+          "observed_version": "1.4.0-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3564,7 +3564,7 @@
         },
         {
           "name": "proot-distro",
-          "observed_version": "5.10.3",
+          "observed_version": "5.11.0",
           "pin": null,
           "selection": "explicit",
           "enabled": false,
@@ -3866,7 +3866,7 @@
         },
         {
           "name": "astroid",
-          "observed_version": "4.4.0",
+          "observed_version": "4.4.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3902,6 +3902,13 @@
         {
           "name": "pytoolconfig",
           "observed_version": "1.4.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "snowballstemmer",
+          "observed_version": "3.2.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true

@@ -23,7 +23,9 @@ from file_platform import config_root, state_root, native_link_text, open_nofoll
 from progress import Progress, configure, sequence, permanent_output
 
 PATTERN = re.compile(r'([0-9]+)-([a-z][a-z0-9-]*)\.(?:sh|ps1)\Z')
-BUNDLED = {'gtk': ('gtk-launch', 'gtk-3.0'), 'qt6ct': ('qt6ct', 'qt6ct'), 'starship': ('starship', None)}
+BUNDLED = {'gtk': ('gtk-launch', 'gtk-3.0'), 'qt6ct': ('qt6ct', 'qt6ct'),
+           'pywal': ('wal', None), 'starship': ('starship', None)}
+PORTABLE = {'pywal', 'starship'}
 
 from profile_config import config_path
 from windows_colors import ROLES as WINDOWS_COLORS
@@ -99,7 +101,7 @@ def discover(config, selected):
 def availability(row, config):
     if row['problems']:
         return 'invalid', '; '.join(row['problems'])
-    native_bundled = os.name == 'nt' and row['origin'] == 'bundled' and row['name'] == 'starship'
+    native_bundled = os.name == 'nt' and row['origin'] == 'bundled' and row['name'] in PORTABLE
     native_hook = row.get('file', '').endswith('.ps1')
     if os.name == 'nt' and not native_bundled and not native_hook:
         return 'unavailable', 'this hook requires Linux, WSL, or Termux; use a native .ps1 hook on Windows'
@@ -125,7 +127,7 @@ def availability(row, config):
                     return 'unavailable', 'no Starship configuration or saved dots theme'
             except (ValueError, OSError) as error:
                 return 'unavailable', str(error)
-        elif not (config / directory).is_dir():
+        elif directory and not (config / directory).is_dir():
             return 'unavailable', 'app configuration directory is absent: ' + directory
     return 'available', ''
 
@@ -279,9 +281,15 @@ def inspect(rows, config, state):
                 code, _ = child([bash, '--noprofile', '--norc', '-n', '--', row['path']], env, roots()[0])
                 if code:
                     row['problems'].append('Bash syntax check failed')
-            if row['origin'] == 'bundled' and generation and row['availability'] == 'available':
+            if row['origin'] == 'bundled' and generation:
                 from plugin_apps import prepare
                 try:
+                    if row['name'] == 'pywal':
+                        from pywal_export import describe
+                        row['checks'].append(describe(generation, palette['id']))
+                        continue
+                    if row['availability'] != 'available':
+                        continue
                     if row['name'] in WINDOWS_COLORS:
                         from windows_colors import inspect as inspect_color
                         inspect_color(row, state, palette)
@@ -346,6 +354,11 @@ def main(argv=None, reason=None):
         if opt.name in WINDOWS_COLORS:
             from windows_colors import apply as apply_color
             print(json.dumps(apply_color(opt.name, state, palette)))
+        elif opt.name == 'pywal':
+            from pywal_export import apply as export_pywal
+            report = export_pywal(generation, palette['id'])
+            print(json.dumps(report))
+            return 77 if report['status'] == 'skipped' else 0
         else:
             print(json.dumps(apply(opt.name, config, state, generation)))
         return 0

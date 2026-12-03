@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "enabled": {
+    "pywal": "bundled/20-pywal.sh",
     "starship": "bundled/30-starship.sh",
     "gtk": "bundled/10-gtk.sh",
     "windows-accent": "bundled/40-windows-accent.ps1"

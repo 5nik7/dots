@@ -1,4 +1,5 @@
 """Bounded, inert projections of visual preferences for managed consumers."""
+import copy
 import json
 from pathlib import Path
 import re
@@ -6,6 +7,8 @@ import re
 from style_config import Styles, ATTRS
 from style_catalog import APPS
 
+NVIM_INPUTS = tuple(Path(__file__).with_name(name)
+                    for name in ('nvim_dashboard.py', 'nvim_catalog.py', 'nvim_inventory.json', 'nvim_color_groups.py'))
 
 def snapshot(palette, root=None, *, styles=None,controls=None):
     styles = styles or Styles(root, palette=palette)
@@ -41,7 +44,18 @@ def snapshot(palette, root=None, *, styles=None,controls=None):
                 target['options'] = {k:v for k,v in target['options'].items() if k != 'previewers'}
             target['formatting']=controls.get('formatting',{}).get('apps',{}).get(app,{})
     result['config']=controls
-    native=result['apps']['nvim']['options']
+    from nvim_dashboard import project
+    native = copy.deepcopy(result['apps']['nvim']['options'])
+    result['apps']['nvim']['options'] = native
+    project(native, styles)
+    from nvim_catalog import grouped_highlights, project_icons
+    project_icons(native)
+    if native.get('color_groups') or native.get('highlights'):
+        changes, links = grouped_highlights(native)
+        native['highlights'] = changes
+        if links:
+            native['color_group_links'] = links
+    native.pop('color_groups', None)
     for group in ('highlights','icon_styles'):
         for fields in native.get(group,{}).values():
             for field in ('fg','bg','sp'):

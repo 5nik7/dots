@@ -20,7 +20,7 @@ Adjacent submodules have no spacer row. When a wiki follows, the last direct
 submodule uses `├`. Otherwise it closes the branch with `└`. A repository
 displayed on its own has no outer guide beside its metadata or changed files.
 
-Terminal reports use `apps.git.view`, initially `default`. Select a view for one command with `--view default|short|verbose`, `-s`/`--short`, or `-v`/`--verbose`. Conflicting selectors are errors. These options work across status, info, publish, sync, registered/named submodules and Wiki routes. Tree `--details` remains a compatibility spelling for verbose output.
+Terminal reports use `git.view`, initially `default`. Select a view for one command with `--view default|short|verbose`, `-s`/`--short`, or `-v`/`--verbose`. Conflicting selectors are errors. These options work across status, info, publish, sync, registered/named submodules and Wiki routes. Tree `--details` remains a compatibility spelling for verbose output.
 
 | View | Status and operation reports |
 | --- | --- |
@@ -73,8 +73,8 @@ Saved views apply in terminals and existing menu report captures. Ordinary redir
 dots git status --short
 dots git status --view default
 dots git info --verbose
-dots config set apps.git.view short
-dots config set apps.cli.progress both
+dots config set git.view short
+dots config set cli.progress both
 ```
 
 Shared [progress preferences](presentation.md#operation-progress) control transient activity independently of these views. An overall row tracks equal repository shares and their reserved phases; a second row shows the current step. Unknown work holds its overall position, and network transfer percentages are not inferred. Verbose phase evidence remains available when transient progress is disabled. Preferences apply on the next invocation or popup without theme publication or application reload.

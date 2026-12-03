@@ -9,14 +9,15 @@ import tempfile
 from test_themes import REPO, NVIM
 
 
-def install(test):
-    plugin = Path(os.environ.get('ANODIZE_NVIM_DIR') or Path.home() / 'repos/Anodize.nvim')
-    if not (plugin / 'lua/anodize/init.lua').is_file():
-        test.skipTest('Anodize.nvim source unavailable; set ANODIZE_NVIM_DIR')
+def install(test, *, with_anodize=True):
     target = test.root / 'Anodize plugin ü'
-    target.mkdir()
-    for name in ('lua', 'colors', 'plugin'):
-        shutil.copytree(plugin / name, target / name)
+    if with_anodize:
+        plugin = Path(os.environ.get('ANODIZE_NVIM_DIR') or Path.home() / 'repos/Anodize.nvim')
+        if not (plugin / 'lua/anodize/init.lua').is_file():
+            test.skipTest('Anodize.nvim source unavailable; set ANODIZE_NVIM_DIR')
+        target.mkdir()
+        for name in ('lua', 'colors', 'plugin'):
+            shutil.copytree(plugin / name, target / name)
     config = test.root / 'editor config ü'
     for name in ('util', 'config/highlights', 'plugins'):
         (config / 'lua' / name).mkdir(parents=True, exist_ok=True)
@@ -94,9 +95,9 @@ def _run_posix(argv, *, env, cwd, output_root, timeout=40):
                                            output.decode('utf-8'), errors.decode('utf-8'))
 
 
-def run(test, body, marker='ANODIZE_NVIM_OK'):
+def run(test, body, marker='ANODIZE_NVIM_OK', *, prelude=PRELUDE):
     script = test.root / 'check_editor.lua'
-    script.write_text(PRELUDE + '\n' + body + '\nprint(' + repr(marker) + ')\n')
+    script.write_text(prelude + '\n' + body + '\nprint(' + repr(marker) + ')\n', encoding='utf-8')
     command = [NVIM, '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', str(script)]
     if os.name == 'posix':
         result = _run_posix(command, env=test.env, cwd=test.home, output_root=test.root)

@@ -17,6 +17,7 @@ ENUMS = {'list_type': ('tree', 'regular'), 'indent_style': ('spaces', 'tabs'),
          'alignment': ('left', 'right', 'center'), 'position': ('top', 'bottom'),
          'signcolumn': ('auto', 'yes', 'no', 'number')}
 DYNAMIC = {('apps','fzf','bindings'): 'string', ('apps','nvim','highlights'): 'highlights',
+           ('apps','nvim','color_groups'): 'highlights',
            ('apps','nvim','icons'): 'icons', ('apps','nvim','icon_styles'): 'highlights',
            ('formatting','apps','menu','entries'): 'entries'}
 STYLE_FIELDS = {'fg','bg','sp','bold','italic','underline','undercurl','strikethrough','reverse','blend','link'}
@@ -113,13 +114,19 @@ def dynamic(path):
 
 
 def recognized(defaults,path):
+    if path[:3] == ('apps', 'nvim', 'color_groups'):
+        from nvim_color_groups import FAMILIES
+        return len(path) == 3 or path[3] in FAMILIES and (
+            len(path) == 4 or len(path) == 5 and path[4] in STYLE_FIELDS and path[4] != 'link')
     if path[:3]==('apps','nvim','icon_styles') and len(path)>3 and path[3] not in ('diagnostics.Error','diagnostics.Warn','diagnostics.Info','diagnostics.Hint'):return False
     if lookup(defaults,path,MISSING) is not MISSING:return True
     prefix,kind=dynamic(path)
     if not kind or len(path)<=len(prefix):return False
     rest=path[len(prefix):]
     if kind=='string':return len(rest)==1
-    if kind=='icons':return len(rest)<=6
+    if kind == 'icons':
+        from nvim_catalog import known_icon
+        return len(rest) <= 6 and known_icon(rest)
     if kind=='highlights':return len(rest)==1 or len(rest)==2 and rest[1] in STYLE_FIELDS
     if kind=='entries':return len(rest)==1 or len(rest)==2 and rest[1] in ('icon','label','description','shortcut','state') or len(rest)==3 and rest[1] in ('icon','label','description','shortcut','state') and rest[2] in MENU_FIELDS
     return False
@@ -148,6 +155,22 @@ def enum_choices(path):
 def validate_value(defaults,path,value):
     if not recognized(defaults,path):raise ValueError('unknown configuration key: '+name(path))
     if value is None:return
+    if path[:3] == ('apps', 'nvim', 'color_groups'):
+        if len(path) == 5:
+            style({path[-1]: value})
+            return
+        if not isinstance(value, dict):
+            raise ValueError('Neovim color groups require a style object')
+        for key, item in value.items():
+            validate_value(defaults, (*path, key), item)
+        return
+    if path[:3] == ('apps', 'nvim', 'icons') and len(path) > 3:
+        from nvim_catalog import validate_icon
+        validate_icon(path[3:], value)
+    if path[:4] == ('apps', 'nvim', 'dashboard', 'header') and len(path) == 5:
+        from nvim_dashboard import validate
+        validate(path[3:], value)
+        return
     if path[:3] == ('apps', 'fzf', 'previewers') and len(path) == 4:
         from fzf_config import validate_previewers
         validate_previewers(path[-1], value)
@@ -324,6 +347,9 @@ def validate_groups(root,data,defaults=None):
 def constraints(defaults, key):
     from config_keys import internal
     key=internal(key)
+    if key.startswith('apps.nvim.dashboard.header.'):
+        from nvim_dashboard import constraints as header_constraints
+        return header_constraints(parts(key)[-1])
     if key == 'apps.yazi.tab_bar.labels':
         return dict(type='string', choices=list(YAZI_TAB_LABELS))
     if key == 'apps.yazi.tab_bar.width':
@@ -469,9 +495,14 @@ def validate_effective(values, defaults, styles, platform):
     from config_keys import identity_reference
     for path,value in leaves(values):
         if path[:1] not in (('apps',),('formatting',)):continue
-        if isinstance(value,str) and (path[:3]==('apps','fzf','colors') or constraints(defaults,name(path)).get('type')=='color'):
-            for token in value.split(':'):
-                if identity_reference(token, public=False).startswith('colors.'):styles.color(token)
+        if path == ('apps', 'nvim', 'dashboard', 'header', 'gradient') and isinstance(value, list):
+            colors = value
+        elif isinstance(value,str) and (path[:3]==('apps','fzf','colors') or constraints(defaults,name(path)).get('type')=='color'):
+            colors = value.split(':')
+        else:
+            continue
+        for token in colors:
+            if identity_reference(token, public=False).startswith('colors.'):styles.color(token)
     from tmux_config import validate_layout
     validate_layout(lookup(values,('formatting','apps','tmux'),{}),platform)
     battery=lookup(values,('apps','tmux','battery'),{})
@@ -495,6 +526,7 @@ class Controls:
         from profile_config import checkout,context
         from preference_files import layers, combined
         self.root=checkout(root)
+        self.defaults_only = defaults
         default_document=combined(self.root/'default', replacements=replacements)
         self.defaults={g:default_document.get(g,{}) for g in GROUPS}
         self.selected=selected if selected is not None else context(self.root)
@@ -508,6 +540,32 @@ class Controls:
             values={g:data.get(g,{}) for g in GROUPS}
             self.layers.append((path,values));self.values=merge(self.values,values)
 
+    @property
+    def nvim_view(self):
+        if not hasattr(self, '_nvim_view'):
+            from nvim_catalog import defaults
+            import stat
+            from files.file_platform import state_root
+            from profile_config import context
+            palette = {}
+            if not self.defaults_only and self.selected['layers'] == context(self.root)['layers']:
+                try:
+                    p = state_root()/'current/theme/palette.json'
+                    metadata = p.lstat()
+                    if stat.S_ISREG(metadata.st_mode) and metadata.st_size <= 2 * 1024 * 1024:
+                        candidate = json.loads(p.read_text(encoding='utf-8'))
+                        if isinstance(candidate, dict) and isinstance(candidate.get('colors'), dict):
+                            palette = candidate
+                except (OSError, ValueError):
+                    pass
+            native = self.values.get('apps', {}).get('nvim', {})
+            self._nvim_view = {**native, **defaults(native, palette)}
+            self._nvim_view.pop('icon_styles', None)
+        return self._nvim_view
+
+    def catalog_values(self):
+        return {**self.values, 'apps': {**self.values.get('apps', {}), 'nvim': self.nvim_view}}
+
     def resolve(self,key):
         from config_keys import internal
         key=internal(key)
@@ -517,9 +575,26 @@ class Controls:
         for source,doc in self.layers:
             value=lookup(doc,path,MISSING)
             if value is not MISSING and value is not None:declarations.append(dict(value=value,source=str(source)))
-        return dict(value=lookup(self.values,path),source=declarations[-1]['source'] if declarations else None,declarations=declarations)
+        native = path[:2] == ('apps', 'nvim') and path[2:3] in (('icons',), ('highlights',), ('color_groups',), ())
+        value = lookup(self.nvim_view, path[2:]) if native else lookup(self.values, path)
+        source = declarations[-1]['source'] if declarations else None
+        if not source and len(path) == 5 and path[:3] == ('apps', 'nvim', 'highlights'):
+            from nvim_catalog import inherited_field
+            from config_namespace import public_key
+            origin = inherited_field(self.values.get('apps', {}).get('nvim', {}), *path[3:])
+            if origin and origin != path[2:]:
+                owner = name((*path[:2], *origin))
+                return dict(self.resolve(owner), value=value, inherited_from=public_key(owner))
+        if native and not source:
+            if value is not None:
+                source = 'Neovim shipped defaults'
+            elif path[2:3] in (('highlights',), ('color_groups',)):
+                source = 'Neovim colorscheme at runtime'
+        return dict(value=value, source=source, declarations=declarations)
 
-    def keys(self):return sorted({name(path) for path,_ in leaves(self.values)}|set(GROUPS))
+    def keys(self, *, nvim=True):
+        values = self.catalog_values() if nvim else self.values
+        return sorted({name(path) for path, _ in leaves(values)} | set(GROUPS))
 
 
 @lru_cache(maxsize=1)

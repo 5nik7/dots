@@ -3,11 +3,15 @@
 # dots:usage=[KEY [VALUE]] [OPTIONS]
 # dots:option=--defaults||flag|Edit shared visual, application and formatting defaults
 # dots:option=--profile||profile-id|Select a profile without activating it
+# dots:option=--highlights||choice:simple,all|Select shared and custom Neovim colors or the full native highlight inventory
+# dots:option=--all-highlights||flag|Show all native Neovim highlights
 # dots:option=--no-refresh||flag|Save visual preferences without refreshing consumers
 # dots:option=--json||flag|Print structured configuration data
 # dots:option=--dry-run||flag|Preview without writing files
 # dots:option=--json-value||flag|Parse VALUE as literal JSON
 # dots:argument=1|config-key|Setting or full option; Tab lists full keys; .. then Tab browses branches
 # dots:argument=2|config-value|Literal value; omit in a terminal to open the editor
+# dots:example=dots config set nvim.dashboard.header.mode static
+# dots:example=dots config set nvim.color_groups.borders.fg accent
 DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
 exec python3 -B "$DOTS/lib/dots/config_cli.py" set "$@"

@@ -187,6 +187,8 @@ undo/recovery. Copies stay fixed after disabling. Disable neither deletes output
 nor restores old settings. Automatic failures leave the theme published and report
 a retry path; malformed/ambiguous plugin configuration prevents execution.
 
+The bundled Pywal adapter passes the validated scheme to Wal after publication. Wal owns its template cache, including the palette read by a future `pywal16-current` import. Those writes take place outside the Dots transaction. A failed run can be retried, and disabling the plugin stops future calls. [Pywal template export](theme-plugins.md#pywal-template-export)
+
 ## Secrets
 
 - Checkout setup does not initialize private sources.
@@ -782,7 +784,7 @@ newer source builds can leave a compatible installed version unchanged. uv uses
 build/binary controls, named targets and replacement recipes preserve native behavior.
 Impossible resolutions remain failures; there is no automatic source-build retry.
 
-Automatic gem upgrades honor a self-update restriction declared by the selected RubyGems runtime. The dry run shows the skip reason. Otherwise the plan includes the native `gem update --system --no-document` command, which enforces its own permission and distribution checks. Set `apps.pkgs.upgrade.gem_system` to false to disable this step.
+Automatic gem upgrades honor a self-update restriction declared by the selected RubyGems runtime. The dry run shows the skip reason. Otherwise the plan includes the native `gem update --system --no-document` command, which enforces its own permission and distribution checks. Set `pkgs.upgrade.gem_system` to false to disable this step.
 
 Default Go upgrades compare installed build versions with native latest-module
 queries and install only newer eligible tools through `go install PACKAGE@latest`.
@@ -853,4 +855,4 @@ The documented tmux widgets may schedule bounded disposable-cache workers during
 
 ## Optional tmux quota provider
 
-Automatic quota refresh runs the installed `aistat usage codex` in a bounded worker while the visible window contains foreground Codex. An explicit `codex-usage` invocation can start or join the same refresh from a shell. It never installs the tool, switches accounts or parses credentials. aistat owns its existing account store, usage cache and any OAuth refresh/write-back it performs; those external provider operations are outside Dots managed-file transactions. Dots reads authentication-file metadata solely for cache invalidation and stores sanitized quota data in private disposable snapshots. Provider stdout is size-limited and parsed as data; stderr, emails, tokens and raw response bodies are not retained or shown. Tests replace the provider and own all home/config/cache/state paths. Config reads, help, completion and publication never fetch usage.
+A visible quota widget can start a bounded `aistat usage codex` refresh while a Codex client exists under the current user account. The status helper inspects a bounded prefix of the invocation only for live processes named `codex` under that account. Only a client-presence flag enters the status output. Argument values stay out of logs and caches. An explicit `codex-usage` invocation can start or join the same refresh from a shell. It never installs the tool, switches accounts or parses credentials. aistat owns its existing account store, usage cache and any OAuth refresh/write-back it performs; those external provider operations are outside Dots managed-file transactions. Dots reads authentication-file metadata solely for cache invalidation and stores sanitized quota data in private disposable snapshots. Provider stdout is size-limited and parsed as data; stderr, emails, tokens and raw response bodies are not retained or shown. Tests replace the provider and own all home/config/cache/state paths. Config reads, help, completion and publication never fetch usage.

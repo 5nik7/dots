@@ -229,6 +229,7 @@ POSIX theme architecture. Execution supports Linux, WSL and Termux capability
 boundaries; unsupported POSIX platforms report skipped execution. GTK 3 requires
 `gtk-launch` plus an existing GTK 3 config directory; Qt6ct requires `qt6ct` plus
 its config directory. Missing optional apps skip without installing anything.
+Pywal uses the native `wal` executable and its local configuration and cache on all four platforms. The Windows adapter invokes it directly from Python. [Pywal export paths](themes.md#pywal-template-export)
 Native Windows runs local PowerShell hooks and supplies independent [Windows accent and Explorer background plugins](theme-plugins.md#windows-accent-and-explorer-background). WSL uses its own POSIX plugin selection. Native Termux fixture tests with
 stub apps do not establish live GTK/Qt appearance or desktop reload behavior.
 
@@ -355,7 +356,7 @@ The optional `dots git it` plugin runs with Bash 5 on Termux, Linux and WSL. Nat
 
 ### Codex attention notifications
 
-The `apps.codex.toast` and `apps.codex.vibrate` Config bindings share the Bash/native Python
+The `codex.alerts.regular.toast` and `codex.alerts.regular.vibrate` Config bindings share the Bash/native Python
 controller and edit the checkout-owned TOML without changing application
 destinations. Python 3.11+ is required; edits also require tomlkit. Native Windows
 can edit these portable settings but has no Android delivery adapter. Actual

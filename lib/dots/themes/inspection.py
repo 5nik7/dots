@@ -29,7 +29,7 @@ DERIVED = {'yazi/flavor.toml': 'yazi.toml', 'yazi/tmtheme.xml': 'bat.tmTheme'}
 SHARED = {'palette.json', 'shell.tsv', 'init.zsh', 'init.fish', 'init.ps1',
           'colors.json', 'colors.lua', 'ls_colors', 'file-styles.tsv', 'git-styles.tsv'}
 OVERRIDES = set('kitty.conf tmux.conf btop.theme termux.properties bat.tmTheme yazi.toml '
-                'fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml'.split())
+                'fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml pywal.json'.split())
 # Non-link consumers describe integration mechanisms, not live process state.
 CONSUMERS = {
     'bat.tmTheme': [('bat', 'environment', 'BAT_THEME=Dots; generation-local BAT_CACHE_PATH')],
@@ -53,6 +53,7 @@ CONSUMERS = {
     'gtk.css': [('gtk', 'plugin', 'Optional GTK plugin')],
     'qt6ct.conf': [('qt6ct', 'plugin', 'Optional Qt plugin')],
     'blastoff.toml': [('starship', 'plugin', 'Optional Starship/Blastoff palette merge')],
+    'pywal.json': [('pywal', 'plugin', 'Pywal template export through wal')],
 }
 BAD = {'missing', 'broken', 'points-elsewhere', 'regular-file', 'unavailable', 'pinned'}
 
@@ -143,6 +144,8 @@ class Inspection:
             candidates.append(('bundled-override', bundled / name))
         candidates += [('personal-template', self.personal / (name + '.tpl')),
                        ('default-template', self.templates / (name + '.tpl'))]
+        if name == 'pywal.json':
+            candidates.append(('default-template', self.checkout / 'default/themed/pywal.json.tpl'))
         for kind, path in candidates:
             try:
                 if path.is_symlink() or not path.is_file():
@@ -274,6 +277,9 @@ class Inspection:
                     if name in INTERNAL or name.startswith('.'): continue
                     if name == 'yazi': continue
                     self.add(name)
+                pywal_source = self.checkout / 'default/themed/pywal.json.tpl'
+                if pywal_source.is_file() and not pywal_source.is_symlink():
+                    self.add('pywal.json', required=True)
                 for base in (self.personal, self.templates):
                     templates = list(itertools.islice(base.glob('*.tpl'), 1025))
                     if len(templates) > 1024: raise ValueError('too many templates')

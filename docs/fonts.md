@@ -36,7 +36,7 @@ styles. All Fonts selectors use shared menu field/icon styles and layout. Catalo
 previews wrap at the actual preview-pane width. JSON, exact `path`, single-glyph
 formats and ordinary redirected output retain their data/undecorated formats.
 
-Slow font operations follow `apps.cli.progress`. The default `both` shows an
+Slow font operations follow `cli.progress`. The default `both` shows an
 overall bar plus a current-step spinner and measured bar when available.
 Preparation counts selected families or installed files within its reserved
 share, followed by application and finalization. Provider requests show local
@@ -48,19 +48,19 @@ dry-run and redirected output do not animate.
 ### Output preferences
 
 ```sh
-dots config browse --query apps.fonts
-dots config set apps.fonts.list_details full
-dots config set formatting.apps.fonts.preview.position right
-dots config set formatting.apps.fonts.preview.size 40
-dots config set apps.fonts.preview.sample false
-dots config unset formatting.apps.fonts.preview.position
+dots config browse --query fonts
+dots config set fonts.list_details full
+dots config set formatting.fonts.preview.position right
+dots config set formatting.fonts.preview.size 40
+dots config set fonts.preview.sample false
+dots config unset formatting.fonts.preview.position
 ```
 
 These controls inherit shared defaults, parent profiles and the current profile.
 They apply on the next Fonts command or reopened picker, including after returning
 from its Configuration menu. They do not set a font or publish a theme.
 
-| Key under `apps.fonts` | Default | Human consumer |
+| Key under `fonts` | Default | Human consumer |
 | --- | --- | --- |
 | `list_details` | `summary` | `summary` counts retained faces in list/search/installed/downloaded reports; `full` expands faces and provenance. `show` and previews retain details. |
 | `provenance` | `true` | Show provenance in detailed human reports and previews; JSON and redirected output always retain it. |
@@ -71,17 +71,17 @@ from its Configuration menu. They do not set a font or publish a theme.
 | `preview.size` | `33` | Integer percentage from 10 through 80 of the picker height or width. |
 | `preview.wrap` | `true` | Wrap preview text in FZF. |
 
-Use existing `formatting.apps.cli` and `formatting.apps.menu` for indentation,
-tab stops, label width/gap and alignment; use `formatting.apps.menu.popup` and `colors.apps.menu.popup` for the shared popup
+Use existing `formatting.cli` and `formatting.menu` for indentation,
+tab stops, label width/gap and alignment; use `formatting.menu.popup` and `colors.menu.popup` for the shared popup
 frame, position, dimensions and colors. Font-specific report style roles are
-`colors.apps.fonts.heading`, `label`, `identity`, `version`, `source`, `face` and `glyph`.
+`colors.fonts.heading`, `label`, `identity`, `version`, `source`, `face` and `glyph`.
 Each supports foreground, background and text attributes, inheriting the shared
 semantic style until overridden. CLI-scoped overrides use
-`colors.apps.fonts.<role>.<field>`. The font icon is `icons.menu.fonts`, with
+`colors.fonts.<role>.<field>`. The font icon is `icons.menu.fonts`, with
 independent styling in `colors.icons.menu.fonts`. Null/unset resets an override.
 
-Nested choices use shared `colors.apps.menu.*` roles and per-entry
-`colors.apps.menu.entries["fonts:MENU:ENTRY"]` overrides. Examples are
+Nested choices use shared `colors.menu.*` roles and per-entry
+`colors.menu.entries["fonts:MENU:ENTRY"]` overrides. Examples are
 `fonts:Fonts:installed`, `fonts:Actions:show`, `fonts:catalog:nerd:JetBrainsMono`
 and `fonts:icons:ICON_NAME`; field suffixes such as `.label.fg` style only that
 entry. Display preferences never change the literal command arguments or glyphs.
@@ -358,7 +358,7 @@ Use `--version` to choose one explicitly.
 Copy, insert and print use the marked glyphs in **mark order**, joined without
 spaces or a newline. With an empty selection they use the focused glyph.
 The first column stays visible as you search long names. Its foreground inherits
-the theme accent and can be changed with `dots config set colors.apps.fonts.glyph.fg bright_cyan`.
+the theme accent and can be changed with `dots config set colors.fonts.glyph.fg bright_cyan`.
 The terminal font must contain the glyph to render its shape.
 
 With the Dots Zsh fzf-tab integration, type `echo nf` and press Tab immediately

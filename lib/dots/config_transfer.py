@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from preference_files import (PreferencePlan, FILES, appearance_file, unified_operation,
-    combined, overlay, partition, encode_style, style_layers, split_style_values)
+    combined, overlay, partition, encode_style, style_layers, stored_styles)
 from config_values import leaves, name, parts, assign
 from config_keys import canonical
 from profile_config import context
@@ -32,7 +32,7 @@ def portable(key):
     """Explicit portable display fields; exclude behavior, paths and native files."""
     key = canonical(key)
     return (appearance_file(key) != 'config.json' or key.startswith('formatting.') or
-            key in DISPLAY_KEYS or key.startswith('apps.tmux.indicators.') and key.endswith('.text'))
+            key.startswith('apps.nvim.dashboard.header.') or key in DISPLAY_KEYS or key.startswith('apps.tmux.indicators.') and key.endswith('.text'))
 
 
 def canonical_styles(group, values):
@@ -116,7 +116,7 @@ class TransferPlan:
         for path, values in self.styles.items():
             plan=self.plans[path.parent]
             content=encode_style(path,partition(plan.data)[path.name],encode_styles(
-                split_style_values(path.stem, values, public=True, strict=True)))
+                stored_styles(path.stem, values)))
             self.operations=[op for op in self.operations if op['path']!=str(path)]
             before=path.read_text(encoding='utf-8-sig') if path.exists() else ''
             if content != before:
@@ -125,7 +125,7 @@ class TransferPlan:
             effective=Controls(root,plan.selected,defaults=plan.defaults,replacements=replacements)
             from config_values import validate_effective
             style=Styles(root,plan.selected,defaults=plan.defaults,replacements={
-                **self.styles, **{p:v for p,v in replacements.items() if p.name=='config.json' and v.get('schema')==2}})
+                **self.styles, **{p:v for p,v in replacements.items() if p.name=='config.json' and v.get('schema') in (2, 3)}})
             validate_effective(effective.values,effective.defaults,style,plan.selected['facts']['platform'])
             settings(root,plan.selected,defaults=plan.defaults,replacements=replacements)
         if source is None:

@@ -35,33 +35,26 @@ class Discovery(unittest.TestCase):
         controls.cache_clear();styles.cache_clear()
         self.addCleanup(controls.cache_clear);self.addCleanup(styles.cache_clear)
 
-    def test_custom_map_roots_and_empty_icon_aliases(self):
-        from config_values import DYNAMIC, constraints, name, read_defaults
+    def test_native_icon_catalog_and_literal_map_keys(self):
+        from nvim_catalog import catalog
         from config_menu import Inventory
-        defaults = read_defaults(self.root)
-        for path in DYNAMIC:
-            self.assertEqual(constraints(defaults, name(path))['type'], 'object', path)
-
-        aliases = ('apps.nvim.icons', 'nvim.icons', 'icons.nvim', 'icons.apps.nvim')
+        defaults = catalog()['icons']
+        aliases = ('nvim.icons', 'icons.nvim')
         inventory = Inventory(self.root, self.platform)
+        self.assertEqual(inventory.find('icons.nvim.diagnostics.Error').value, defaults['diagnostics']['Error'])
         for key in aliases:
-            self.assertEqual(inventory.find(key).value, {}, key)
             info = json.loads(self.run_config('explain', key, '--json').stdout)
-            self.assertEqual(info['value'], {}, key)
-            self.assertEqual(info['constraints']['type'], 'object', key)
-        self.assertIn('nvim.icons', dict(key_candidates(self.root, 'nvim.ico', self.platform)))
-        self.assertEqual(json.loads(self.run_config('get', 'icons.nvim', '--json', native=True).stdout)['value'], {})
-        bindings = json.loads(self.run_config('explain', 'fzf.settings.bindings', '--json', native=True).stdout)
-        self.assertEqual(bindings['constraints']['type'], 'object')
-        self.assertEqual(bindings['value']['ctrl-x'], 'toggle-preview')
-        self.assertEqual(constraints(defaults, 'apps.fzf.bindings.ctrl-x')['type'], 'string')
+            self.assertEqual(info['value'], defaults)
+            self.assertEqual(info['constraints']['type'], 'object')
         child = 'nvim.icons["diagnostics.Error"]'
         self.run_config('set', child, '!', '--no-refresh', native=True)
-        self.assertEqual(json.loads(self.run_config('get', 'icons.nvim', '--json').stdout)['value'],
-                         {'diagnostics.Error': '!'})
+        saved = json.loads(self.run_config('get', 'icons.nvim', '--json').stdout)['value']
+        self.assertEqual(saved, {**defaults, 'diagnostics.Error': '!'})
         self.run_config('unset', child, '--no-refresh')
-        self.assertEqual(json.loads(self.run_config('get', 'icons.nvim', '--json').stdout)['value'], {})
-        self.assertEqual(constraints(defaults, 'apps.' + child)['type'], 'string')
+        self.assertEqual(json.loads(self.run_config('get', 'icons.nvim', '--json').stdout)['value'], defaults)
+        literal = 'icons.nvim["applications"]["apps.with.dots"]'
+        self.run_config('set', literal, '!', '--no-refresh')
+        self.assertEqual(self.run_config('get', 'nvim.icons.applications["apps.with.dots"]').stdout.strip(), '!')
         self.run_config('get', 'nvim.unrecognized', code=1)
 
     def test_scalar_get_loads_only_its_owners(self):
@@ -82,26 +75,69 @@ class Discovery(unittest.TestCase):
         for native in (False, True):
             def read(key):
                 return json.loads(self.run_config('get', key, '--json', native=native).stdout)['value']
-            self.assertEqual(read('fzf'), read('apps.fzf'))
-            values = [read(key) for key in ('apps.fzf.colors', 'fzf.colors', 'colors.fzf')]
+            self.assertIn('settings', read('fzf'))
+            for old in ('apps.fzf', 'apps.fzf.colors', 'colors.apps.fzf', 'icons.applications.fzf',
+                        'icons.navigation.codex', 'cli.icons.applications.nvim',
+                        'colors.cli.icons.applications.nvim.fg', 'settings.bash.identity.colors.bg',
+                        'codex.toast', 'settings.codex.vibrate'):
+                self.assertIn('retired', self.run_config('get', old, native=native, code=1).stderr)
+            values = [read(key) for key in ('fzf.colors', 'colors.fzf')]
             self.assertEqual(values[0], values[1])
-            self.assertEqual(values[1], values[2])
             human = self.run_config('get','fzf.colors',native=native).stdout
             self.assertIn('cursor', human)
             self.assertIn('fg+', values[0])
             self.assertIn('fg', values[0]['ui']['cursor'])
-            for spelling in ('fzf.colors["fg+"]', 'colors.fzf["fg+"]', 'colors.apps.fzf["fg+"]'):
+            for spelling in ('fzf.colors["fg+"]', 'colors.fzf["fg+"]'):
                 self.run_config('set', spelling, 'red:bold', '--no-refresh', native=native)
-                self.assertEqual(read('apps.fzf.colors["fg+"]'), 'red:bold')
+                self.assertEqual(read('fzf.colors["fg+"]'), 'red:bold')
                 self.run_config('unset', spelling, '--no-refresh', native=native)
             for spelling in ('fzf.settings.preview_window', 'settings.fzf.preview_window'):
-                self.assertEqual(read(spelling), read('apps.fzf.preview_window'))
+                self.assertEqual(read(spelling), read('fzf.preview_window'))
             self.assertEqual(read('files'), {})
-            self.assertEqual(read('apps.files.list_view'), 'short')
+            self.assertEqual(read('files.list_view'), 'short')
+
+    def test_short_pairs_update_one_store_and_one_typed_listing_leaf(self):
+        for app_first, type_first, value in (
+                ('bash.colors.bg', 'colors.bash.bg', 'yellow'),
+                ('nvim.colors.Normal.fg', 'colors.nvim.normal.fg', 'magenta'),
+                ('nvim.icons.diagnostics.Error', 'icons.nvim.diagnostics.Error', '!'),
+                ('files.list_view', 'settings.files.list_view', 'verbose')):
+            with self.subTest(app_first=app_first):
+                before = json.loads(self.run_config('get', app_first, '--json').stdout)['value']
+                self.run_config('set', type_first, value, '--no-refresh')
+                read = json.loads(self.run_config('get', app_first, '--json', native=True).stdout)
+                self.assertEqual(read['value'], value)
+                self.assertEqual(read['key'], app_first)
+                for route in ('path', 'explain'):
+                    a = json.loads(self.run_config(route, app_first, '--json').stdout)
+                    b = json.loads(self.run_config(route, type_first, '--json').stdout)
+                    self.assertEqual({k: v for k, v in a.items() if k != 'key'},
+                                     {k: v for k, v in b.items() if k != 'key'})
+                self.run_config('unset', app_first, '--no-refresh', native=True)
+                self.assertEqual(json.loads(self.run_config('get', type_first, '--json').stdout)['value'], before)
+        report = json.loads(self.run_config('list', 'colors', 'icons', '--json').stdout)
+        self.assertEqual(report['schema'], 2)
+        self.assertIn('bg', report['config']['colors']['bash'])
+        self.assertIn('Normal', report['config']['colors']['nvim'])
+        self.assertIn('nvim', report['config']['icon'])
+        self.assertIn('Error', report['config']['icons']['nvim']['diagnostics'])
+        self.assertNotIn('apps', report['config']['colors'])
+        self.assertNotIn('highlights', report['config']['colors']['nvim'])
+
+    def test_popup_aggregate_aliases_and_partial_native_icon_maps(self):
+        def read(action, key):
+            return json.loads(self.run_config(action, key, '--json').stdout)['value']
+        menu = read('get', 'menu.popup')
+        for key in ('menu.formatting.popup', 'formatting.menu.popup'):
+            for action in ('get', 'explain'):
+                self.assertEqual(read(action, key), {field: menu[field] for field in ('position', 'width', 'height', 'border')})
+        icons = read('get', 'nvim.icons.diagnostics')
+        self.run_config('set', 'icons.nvim.diagnostics.Error', '!', '--no-refresh')
+        self.assertEqual(read('get', 'nvim.icons.diagnostics'), {**icons, 'Error': '!'})
 
     def test_group_edits_use_one_owner_and_reject_cross_owner_writes(self):
         colors = self.path.with_name('config.json')
-        for key in ('apps.fzf.colors', 'fzf.colors', 'colors.fzf'):
+        for key in ('fzf.colors', 'colors.fzf'):
             change = self.run_config('set', key, '{"border":"red","fg+":"bold:white"}',
                                      '--json-value','--no-refresh','--json')
             self.assertEqual(json.loads(change.stdout)['path'], str(colors))
@@ -112,9 +148,9 @@ class Discovery(unittest.TestCase):
             self.assertEqual(colors.read_bytes(), original)
             self.run_config('unset', key, '--no-refresh')
         result = self.run_config('set','settings.fzf.preview_window','down:30%','--dry-run','--json')
-        self.assertEqual(json.loads(result.stdout)['items'][0]['key'],'apps.fzf.preview_window')
+        self.assertEqual(json.loads(result.stdout)['items'][0]['key'],'fzf.preview_window')
         result = self.run_config('explain','fzf.colors["fg+"]','--json')
-        self.assertEqual(json.loads(result.stdout)['key'],'apps.fzf.colors["fg+"]')
+        self.assertEqual(json.loads(result.stdout)['key'],'fzf.colors["fg+"]')
 
     def test_application_env_file_and_browser_views(self):
         data=json.loads(self.path.read_text())
@@ -123,10 +159,10 @@ class Discovery(unittest.TestCase):
         self.path.write_text(json.dumps(data))
         def read(key):
             return json.loads(self.run_config('get',key,'--json').stdout)['value']
-        self.assertEqual(read('apps.fzf.env'),read('env.fzf'))
+        self.assertEqual(read('fzf.env'),read('env.fzf'))
         self.assertEqual(read('fzf.env.FZF_API_KEY'),'[redacted]')
         self.assertEqual(read('env.TEAM_PRIVATE_TOKEN'),'[redacted]')
-        self.run_config('get','apps.team.env','--json',code=1)
+        self.run_config('get','team.env','--json',code=1)
         hidden = self.run_config('get','fzf.env.FZF_DEFAULT_OPTS','--json',
                                  FZF_DEFAULT_OPTS='private sentinel',DOTS_ENV_HOOKS='FZF_DEFAULT_OPTS:local:1:set')
         self.assertEqual(json.loads(hidden.stdout)['value'],'[redacted]')
@@ -134,13 +170,13 @@ class Discovery(unittest.TestCase):
         self.run_config('set','env.fzf.FZF_OPTION','saved')
         self.assertEqual(read('environment.FZF_OPTION'),'saved')
         self.assertEqual(read('app.files'),[self.resource])
-        self.assertEqual(read('files.app'),read('apps.app.files'))
+        self.assertEqual(read('files.app'),read('app.files'))
         self.assertEqual(read('app.files["dots:app"]'), self.resource)
-        self.run_config('unset','apps.app.files',code=1)
+        self.run_config('unset','app.files',code=1)
         inventory=__import__('config_menu').Inventory(self.root,self.platform)
         self.assertEqual(inventory.find('fzf.settings.preview_window').key, 'apps.fzf.preview_window')
-        app_rows=__import__('config_menu').tree_rows(inventory,'apps.fzf.colors')
-        self.assertTrue(any(row.key=='apps.fzf.colors.ui.cursor' for row in app_rows))
+        app_rows=__import__('config_menu').tree_rows(inventory,'fzf.colors')
+        self.assertTrue(any(row.key=='fzf.colors.ui.cursor' for row in app_rows))
         self.assertTrue(any(key.startswith('colors.fzf.') for key,_ in key_candidates(self.root,'colors.fzf.')))
         self.assertIn('fzf.settings.preview_window',dict(key_candidates(self.root,'fzf.settings.preview_w')))
         self.assertEqual(list(dict(key_candidates(self.root,'fzf.colors.bord'))), ['fzf.colors.border'])
@@ -151,12 +187,12 @@ class Discovery(unittest.TestCase):
         plan=ControlPlan(self.root,selected)
         plan.edit('formatting.apps.menu.popup.width','75%');plan.apply('set')
         saved=json.loads(self.path.with_name('config.json').read_text())
-        self.assertEqual(saved['apps']['menu']['formatting']['popup']['width'],'75%')
+        self.assertEqual(saved['menu']['formatting']['popup']['width'],'75%')
         self.assertEqual(Controls(self.root).resolve('apps.menu.popup.width')['value'],'75%')
         plan=StylePlan(self.root,context(self.root),'colors')
         plan.edit('apps.cli.todo.field.alias.value.fg','#112233');plan.apply('set')
         raw=json.loads(self.path.with_name('config.json').read_bytes())
-        self.assertEqual(raw['apps']['todo']['colors']['field']['alias']['value']['fg'],'#112233')
+        self.assertEqual(raw['todo']['colors']['field']['alias']['value']['fg'],'#112233')
         self.assertEqual(Styles(self.root).style('todo.field.alias.value',app='cli')['fg'],'#112233')
 
     def test_migration_comments_values_idempotence_and_undo(self):
@@ -198,7 +234,7 @@ class Discovery(unittest.TestCase):
         with patch.object(transactions.os,'rename',side_effect=interrupt_once),self.assertRaises(KeyboardInterrupt):plan.apply()
         self.assertTrue(interrupted)
         self.assertEqual({p:p.read_bytes() for p in before},before)
-        self.assertEqual(len(KeyPlan(self.root,context(self.root)).operations),2)
+        self.assertEqual(len(KeyPlan(self.root,context(self.root)).operations),len(plan.operations))
 
     def test_references_fallback_cycles_and_layer_precedence(self):
         path=self.path.parent/'colors.toml'
@@ -218,17 +254,18 @@ class Discovery(unittest.TestCase):
         self.assertEqual(branches(keys,''),[('apps.',True),('colors.',True)])
         self.assertEqual(branches(keys,'apps.nvim.highlights['),[('apps.nvim.highlights["@variable.member"].',True)])
         root={v for v,_ in key_candidates(self.root,'..')}
-        self.assertTrue({'apps.','colors.','icons.','formatting.'}<=root)
+        self.assertTrue({'nvim.','colors.','icons.','formatting.'}<=root)
+        self.assertNotIn('apps.', root)
         self.assertFalse(any(v.startswith('colors.apps.') for v in root))
-        self.assertIn(('true',''),value_candidates(self.root,'apps.tmux.session.multiple'))
-        self.assertTrue(any(k=='colors.daylight.day.fg' for k,_ in value_candidates(self.root,'colors.apps.todo.field.alias.value.fg')))
+        self.assertIn(('true',''),value_candidates(self.root,'tmux.session.multiple'))
+        self.assertTrue(any(k=='colors.daylight.day.fg' for k,_ in value_candidates(self.root,'colors.todo.field.alias.value.fg')))
 
     def test_browser_branch_and_canonical_editor(self):
         from config_menu import Inventory,Draft,tree_rows
         inventory=Inventory(self.root,self.platform,no_refresh=True)
-        rows=tree_rows(inventory,'colors.apps.todo.field.alias.value')
+        rows=tree_rows(inventory,'colors.todo.field.alias.value')
         self.assertTrue(any(r.key.endswith('.fg') and r.kind=='color' for r in rows))
-        row=inventory.find('colors.apps.menu.popup.border.fg')
+        row=inventory.find('colors.menu.popup.border.fg')
         self.assertIsNotNone(row)
         draft=Draft(inventory,row).prepare('accent')
         self.assertIsInstance(draft.plan,ControlPlan)
@@ -237,15 +274,15 @@ class Discovery(unittest.TestCase):
     def test_open_indicator_browser_and_completion_controls(self):
         from config_menu import Inventory,Draft
         inventory=Inventory(self.root,self.platform,no_refresh=True)
-        for key in ('icons.apps.tmux.status.open','icons.apps.tmux.status.working',
-                    'icons.apps.tmux.status.waiting','colors.apps.tmux.indicators.open.fg',
-                    'colors.apps.tmux.indicators.open.bg','colors.apps.tmux.indicators.open.bold',
-                    'apps.tmux.indicators.open.text','formatting.apps.tmux.indicators.open.before',
-                    'formatting.apps.tmux.indicators.open.after','formatting.apps.tmux.indicators.open.spacer'):
+        for key in ('icons.tmux.status.open','icons.tmux.status.working',
+                    'icons.tmux.status.waiting','colors.tmux.indicators.open.fg',
+                    'colors.tmux.indicators.open.bg','colors.tmux.indicators.open.bold',
+                    'tmux.indicators.open.text','formatting.tmux.indicators.open.before',
+                    'formatting.tmux.indicators.open.after','formatting.tmux.indicators.open.spacer'):
             with self.subTest(key=key):
                 self.assertIsNotNone(inventory.find(key))
                 self.assertIn(key,{k for k,_ in key_candidates(self.root,key.rsplit('.',1)[0]+'.')})
-        draft=Draft(inventory,inventory.find('colors.apps.tmux.indicators.open.fg')).prepare('accent')
+        draft=Draft(inventory,inventory.find('colors.tmux.indicators.open.fg')).prepare('accent')
         self.assertEqual(draft.proposed,'accent')
         self.assertEqual(Controls(self.root).resolve('apps.tmux.indicators.open.text')['value'],None)
 

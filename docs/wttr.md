@@ -343,7 +343,7 @@ The focused suites use isolated homes/caches, mocked HTTP/location, native Termu
 
 The [native Config adapter](profiles.md#native-weather-configuration) exposes
 supported wttr settings, condition/detail icons, colors, temperature scales and
-widget/display options as `apps.wttr.*`. It edits the active native TOML and
+widget/display options as `wttr.*`. It edits the active native TOML and
 preserves comments and unrelated values with retained undo. Color styles also
 accept `{ fg = "cyan", bg = "#112233", bold = true }`; omitted/null-reset fields
 inherit the native context. Foreground/background styles render in both ANSI

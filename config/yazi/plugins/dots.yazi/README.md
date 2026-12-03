@@ -105,11 +105,11 @@ The example above shows the whole header outside tmux when at least two tabs are
 | `only_with_multiple_tabs` | `false` | Show the header only with two or more open tabs. |
 | `labels` | Existing `tab_width` behavior | `"auto"` adds names when tabs differ, `"name"` uses each tab’s Yazi name, and `"number"` uses its current position alone. |
 | `width` | Inherits `dotline.tab_width` (normally 20) | Maximum cells per numbered label before padding. Values 0–2 show just the number. Accepts integers from 0 to 4096. |
-| `from_dots_config` | `false` | Once per launch, read the effective `apps.yazi.tab_bar` options from Dots Config. |
+| `from_dots_config` | `false` | Once per launch, read the effective `yazi.settings.tab_bar` options from Dots Config. |
 
 With `labels = "auto"`, two tabs visiting the same `src` directory display `1` and `2`. Add a tab visiting `docs` and the labels become `1 src`, `2 src`, and `3 docs`. Different directories named `api` use as much parent path as needed, such as `1 work/api` and `2 home/api`. Renaming one of two tabs in the same directory to `review` gives `1 api` and `2 review`. Numbers follow the displayed order when you move a tab. A header disabled with `display_header_line = false` stays hidden.
 
-For Dots-managed setups, set `from_dots_config = true` in the table above. Yazi starts with the Lua settings and applies the resolved profile values when the startup read succeeds. Use `dots config browse --query apps.yazi.tab_bar` to edit them, then start a new Yazi instance.
+For Dots-managed setups, set `from_dots_config = true` in the table above. Yazi starts with the Lua settings and applies the resolved profile values when the startup read succeeds. Use `dots config browse --query yazi.settings.tab_bar` to edit them, then start a new Yazi instance.
 
 ### Hover styling and layout
 
@@ -347,6 +347,6 @@ and [contributing](CONTRIBUTING.md). Repository workflows are in [.codex](.codex
 
 With Dots enabled, omitted Githead colors follow shared roles for repository, owned repository, branch, ahead/behind, staged/modified/untracked and conflict state. Ownership still comes from the existing git-it integration and its configuration. Per-file Git indicators use complete Dots Git styles, including backgrounds, resets and explicit false attributes; `th.git` overrides win. Signs and hovered-row styling are preserved, and file names keep their file-type/MIME styling.
 
-Githead also follows published Dots icon preferences for branch, ahead, behind, stash, staged, modified and untracked markers. For example, a change to `icons.apps.yazi.git.branch` updates the symbol beside the current branch when the running plugin receives the Dots theme notification.
+Githead also follows published Dots icon preferences for branch, ahead, behind, stash, staged, modified and untracked markers. For example, a change to `icons.yazi.git.branch` updates the symbol beside the current branch when the running plugin receives the Dots theme notification.
 
 For remote installations, publish source changes first and update with `ya pkg upgrade 5nik7/dots`. Do not patch installed package files or edit their manifest hash. Restart Yazi once to load new plugin code; subsequent Dots palette publications update the running UI.

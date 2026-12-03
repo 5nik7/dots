@@ -47,6 +47,32 @@ class ConfigMenu(unittest.TestCase):
         operations, guards, catalogs = store.inverse(identity)
         return store.apply('undo', operations, guards, retain=True, catalogs=catalogs)
 
+    def test_nvim_family_inherited_source_and_shipped_default_reset_review(self):
+        family = 'nvim.color_groups.borders.fg'
+        self.run_config('set', family, '#01abcd', '--no-refresh', '--json')
+        inventory = self.inventory()
+        direct = inventory.find(family)
+        member = inventory.find('nvim.colors.LazyBorder.fg')
+        self.assertTrue(direct.local)
+        self.assertFalse(member.local)
+        self.assertEqual(member.inherited_from, family)
+        self.assertEqual(member.source, direct.source)
+        self.assertIn(family, menu.details(member))
+
+        shipped = self.inventory('defaults').find(family).value
+        self.assertIsNotNone(shipped)
+        self.run_config('set', family, '#111234', '--defaults', '--no-refresh', '--json')
+        shared = menu.Inventory(self.root, 'defaults', no_refresh=True)
+        row = shared.find(family)
+        self.assertTrue(row.local)
+        draft = menu.Draft(shared, row).prepare(reset=True)
+        self.assertEqual(draft.proposed, shipped)
+        self.assertIn('Restore the shipped color group', draft.review())
+        self.assertEqual(self.inventory('defaults').find(family).value, '#111234')
+        with patch.object(menu, 'select', return_value=None) as select:
+            menu.actions(shared, row, None)
+        self.assertIn(('reset', 'Reset override'), select.call_args.args[1])
+
     def test_reviewed_setting_undo_noop_and_drift(self):
         inventory = self.inventory(); row = inventory.find('settings.DOTS_COLOR')
         before = self.path.read_bytes()
@@ -160,7 +186,7 @@ class ConfigMenu(unittest.TestCase):
                 if args[0]=='get': continue
                 with redirect_stdout(io.StringIO()) as output:
                     self.assertEqual(config_cli.main(args),0)
-                    if '--json' in args: self.assertEqual(json.loads(output.getvalue())['schema'],1)
+                    if '--json' in args: self.assertEqual(json.loads(output.getvalue())['schema'],2)
         for native in ((True,) if os.name == 'nt' else (False,True)):
             listed=json.loads(self.run_config('list','--json',native=native).stdout)
             self.assertEqual(json.loads(self.run_config('browse','--json',native=native).stdout),listed)
@@ -245,8 +271,8 @@ class ConfigMenu(unittest.TestCase):
         keys = [('DOTS_COLOR','settings.DOTS_COLOR','style'),
                 ('colors.todo.field.acceptance.value.fg','colors.apps.todo.field.acceptance.value.fg','color'),
                 ('icons.git.branch','icons.git.branch','text'),
-                ('formatting.apps.cli.label_width','formatting.apps.cli.label_width','json'),
-                ('apps.wttr.days','apps.wttr.days','native'),
+                ('formatting.cli.label_width','formatting.apps.cli.label_width','json'),
+                ('wttr.days','apps.wttr.days','native'),
                 ('environment.NEW_LABEL','environment.NEW_LABEL','text')]
         with patch('interaction.terminal',return_value=True),patch.object(menu,'terminal',return_value=True), \
              patch.dict(os.environ,TERM='xterm'),patch.object(menu,'browser_available',return_value=True), \
@@ -283,7 +309,7 @@ class ConfigMenu(unittest.TestCase):
              redirect_stdout(io.StringIO()) as output:
             self.assertEqual(config_cli.main(['set',key,'--profile',self.platform,'--no-refresh']),0)
         self.assertIn('undo: dots files undo',output.getvalue())
-        self.assertEqual(json.loads(destination.read_bytes())['apps']['todo']['colors']['field']['acceptance']['value']['fg'],'palette.fixture_extra')
+        self.assertEqual(json.loads(destination.read_bytes())['todo']['colors']['field']['acceptance']['value']['fg'],'palette.fixture_extra')
         labels=dict(seen[0][1]);self.assertIn('accent · #123456',labels.values())
         self.assertNotIn('invalid',labels.values())
         self.assertIn('palette.rosewater · #f5e0dc',labels.values());self.assertIn('palette.blue · #aaaabb',labels.values())
@@ -336,7 +362,16 @@ class ConfigMenu(unittest.TestCase):
             self.assertEqual(kwargs['query'],'branch')
             self.assertIsNotNone(kwargs['focus_index'])
             path=Path(args[3][2]['DOTS_CONFIG_PREVIEW'])
-            rows = read_request(path)['rows']  # The private reader enforces its 4 MiB limit.
+            snapshot = read_request(path)
+            if 'row_count' in snapshot:
+                # Exercise the same 4 MiB limit and file checks on every real page.
+                rows = []
+                for start in range(0, snapshot['row_count'], menu.PREVIEW_PAGE_ROWS):
+                    page = path.with_name(f'rows-{start // menu.PREVIEW_PAGE_ROWS}.json')
+                    rows.extend(read_request(page)['rows'])
+                self.assertEqual(len(rows), snapshot['row_count'])
+            else:
+                rows = snapshot['rows']
             self.assertEqual(rows[kwargs['focus_index']]['key'],'icons.git.branch')
             if category == 'all':
                 self.assertIn('settings.DOTS_COLOR', {row['key'] for row in rows})
@@ -468,7 +503,7 @@ from menu_tmux import TmuxContext
 from interaction import SelectionEvent
 inventory=Inventory(os.environ['DOTS'],os.environ['PROFILE'])
 context=TmuxContext.capture(client=os.environ['CLIENT'])
-row=pick(inventory,'all',dict(mode='get',query='colors.apps.todo.field.alias.value'),context)
+row=pick(inventory,'all',dict(mode='get',query='colors.todo.field.alias.value'),context)
 assert row.kind=='branch',row
 field=pick(inventory,'all',dict(mode='get',branch=row.key,query='.bold'),context)
 assert field.kind=='boolean',field
@@ -483,10 +518,10 @@ except SelectionEvent as event:print(json.dumps([row.key,field.key,event.action]
                 try:
                     self.receive(self.first[1],b'Alt-F:');time.sleep(.2);os.write(self.first[1],b'\r')
                     self.receive(self.first[1],b'.bold');time.sleep(.2);os.write(self.first[1],b'\r')
-                    self.receive(self.first[1],b'apps.all.icon');time.sleep(.2);os.write(self.first[1],b'\x1bf')
+                    self.receive(self.first[1],b'icon.all');time.sleep(.2);os.write(self.first[1],b'\x1bf')
                     output,error=process.communicate(timeout=15)
                     self.assertEqual(process.returncode,0,output+error)
-                    self.assertEqual(json.loads(output),['colors.apps.todo.field.alias.value','colors.apps.todo.field.alias.value.bold','filter'])
+                    self.assertEqual(json.loads(output),['colors.todo.field.alias.value','colors.todo.field.alias.value.bold','filter'])
                     self.assertNotIn(b'filter/sort',self.drain(self.second[1]))
                 finally:
                     if process.poll() is None:
@@ -522,7 +557,7 @@ print(select('Review change',[('cancel','Cancel'),('save','Save')],TmuxContext.c
         cases=((40,30,'auto','auto'),(80,24,'fit','50%'),(120,30,'90%',14),(40,14,'auto','fit'),(80,20,'auto',6))
         for number,(columns,lines,width,height) in enumerate(cases):
             with self.subTest(columns=columns,lines=lines,height=height):
-                doc=json.loads(defaults.read_text());doc['apps']['menu']['formatting']['popup'].update(width=width,height=height)
+                doc=json.loads(defaults.read_text());doc['menu']['formatting']['popup'].update(width=width,height=height)
                 defaults.write_text(json.dumps(doc))
                 self.fcntl.ioctl(self.first[1],self.termios.TIOCSWINSZ,self.struct.pack('HHHH',lines,columns,0,0))
                 time.sleep(.1);self.drain(self.first[1]);self.drain(self.second[1])
@@ -587,7 +622,7 @@ Path(sys.argv[2]).write_text(str(code))
                 self.drain(self.first[1]);time.sleep(.02)
             self.assertTrue(status.exists());self.assertEqual(status.read_text(),'130' if width==120 else '0')
             if width==80:
-                self.assertEqual(json.loads(destination.read_bytes())['apps']['todo']['colors']['field']['acceptance']['value']['fg'],'palette.fixture_extra')
+                self.assertEqual(json.loads(destination.read_bytes())['todo']['colors']['field']['acceptance']['value']['fg'],'palette.fixture_extra')
             else:self.assertEqual(destination.read_bytes() if destination.exists() else None,before)
 
     def test_standalone_terminal_and_shared_input_handoff(self):
@@ -668,9 +703,11 @@ raise SystemExit(config_cli.main(['browse','--profile',os.environ['PROFILE'],'--
 import config_cli
 raise SystemExit(config_cli.main(['browse','--client',os.environ['CLIENT'],'--query','settings.DOTS_COLOR']))
 """
+        destination=self.root/'default/config.json'
+        before=destination.read_bytes()
         p=self.worker(code)
         self.receive(self.first[1],b'List');time.sleep(.1);os.write(self.first[1],b'Set');time.sleep(.2);os.write(self.first[1],b'\r')
-        self.receive(self.first[1],b'Icons');time.sleep(.1);os.write(self.first[1],b'\r')
+        self.receive(self.first[1],b'Icons');os.write(self.first[1],b'Settings');time.sleep(.2);os.write(self.first[1],b'\r')
         self.receive(self.first[1],b'settings.DOTS_COLOR')
         time.sleep(.15);os.write(self.first[1],b'\r')
         self.receive(self.first[1],b'Edit value')
@@ -682,6 +719,7 @@ raise SystemExit(config_cli.main(['browse','--client',os.environ['CLIENT'],'--qu
         # The query is drawn before the new picker can accept Enter. Wait for
         # the selected setting's preview after returning from Cancel.
         self.receive(self.first[1],b'Built-in')
+        self.assertEqual(destination.read_bytes(),before)
         path=self.root/'profiles'/self.platform/'profile.json'
         self.assertEqual(json.loads(path.read_text())['settings'],{})
         os.write(self.first[1],b'\r');self.receive(self.first[1],b'Edit value')
@@ -689,7 +727,7 @@ raise SystemExit(config_cli.main(['browse','--client',os.environ['CLIENT'],'--qu
         os.write(self.first[1],b'never');time.sleep(.2);os.write(self.first[1],b'\r');self.receive(self.first[1],b'Proposed')
         os.write(self.first[1],b'\x1b[B\r')
         self.receive(self.first[1],b'undo')
-        self.assertEqual(json.loads((self.root/'default/config.json').read_text())['settings']['DOTS_COLOR'],'never')
+        self.assertEqual(json.loads(destination.read_text())['settings']['DOTS_COLOR'],'never')
         os.write(self.first[1],b'\x03')
         out,err=p.communicate(timeout=10);self.assertEqual(p.returncode,130,out+err)
 

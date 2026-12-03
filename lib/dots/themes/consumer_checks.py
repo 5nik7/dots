@@ -229,7 +229,7 @@ class Verifier:
                       'Known theme selection/reference ' + ('matches; runtime overrides are not evaluated.' if matches else 'selects something else.'), paths)
 
     def automation(self, app):
-        from plugins import PATTERN
+        from plugins import PATTERN, PORTABLE
         data = self.optional(config_path('theme-plugins.json'))
         if data is None: return 'disabled'
         doc = json.loads(data)
@@ -240,12 +240,31 @@ class Verifier:
         origin, _, filename = identity.partition('/')
         match = PATTERN.fullmatch(filename)
         if not (origin == 'bundled' and match and match[2] == app): return 'unknown'
-        if os.name == 'nt' and app != 'starship' and filename.endswith('.sh'): return 'unknown'
+        if os.name == 'nt' and app not in PORTABLE and filename.endswith('.sh'): return 'unknown'
         if os.name != 'nt' and filename.endswith('.ps1'): return 'unknown'
         return 'enabled'
 
     def plugin(self, app):
         automation = self.automation(app)
+        if app == 'pywal':
+            from pywal_scheme import cache_directory, scheme_colors
+            from pywal_export import IMPORT_ONLY
+            if self.inspection.identity == 'pywal16-current':
+                return result(basis='configuration', reason=IMPORT_ONLY, automation=automation)
+            path = cache_directory(self.env, self.inspection.home) / 'colors.json'
+            if path.is_symlink():
+                return result(basis='installed-content', reason='The Wal export is a symbolic link.',
+                              paths=[path], automation=automation)
+            cached = self.optional(path)
+            if cached is None:
+                return result('not-configured', 'installed-content', 'No cached Wal colors.json.',
+                              [path], automation)
+            expected = scheme_colors(json.loads(self.text(self.generation / 'pywal.json')))
+            actual = scheme_colors(json.loads(cached))
+            matches = all(actual[key].lower() == value.lower() for key, value in expected.items())
+            return result('matches' if matches else 'different', 'installed-content',
+                          'Cached Wal colors ' + ('match' if matches else 'differ from') + ' the published scheme.',
+                          [path], automation)
         if app == 'starship':
             from starship import update_palette, update_symbols
             path = Path(self.env.get('STARSHIP_CONFIG') or self.inspection.home / '.config/starship.toml')
@@ -298,7 +317,7 @@ class Verifier:
             elif app == 'fzf': value = self.fzf()
             elif app == 'gum': value = self.gum()
             elif app == 'shell' and artifact == 'ls_colors': value = self.environment_value('LS_COLORS', self.text(self.generation / 'ls_colors').rstrip('\r\n'))
-            elif app in ('gtk','qt6ct','starship'): value = self.plugin(app)
+            elif app in ('gtk','qt6ct','starship','pywal'): value = self.plugin(app)
             elif app in ('kitty','tmux','btop','leaf','television') or app == 'yazi' and connection:
                 value = self.config_reference(app, artifact)
             else: value = result()

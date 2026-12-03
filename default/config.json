@@ -1,1021 +1,5 @@
 {
-  "schema": 2,
-  "apps": {
-    "completion": {
-      "settings": {
-        "enabled": true
-      },
-      "colors": {
-        "branch": {
-          "fg": "magenta"
-        },
-        "candidate": {
-          "fg": "colors.ui.foreground.fg"
-        },
-        "command": {
-          "fg": "blue"
-        },
-        "description": {
-          "fg": "colors.ui.muted.fg"
-        },
-        "heading": {
-          "bold": true,
-          "fg": "cyan"
-        },
-        "option": {
-          "fg": "yellow"
-        },
-        "remote": {
-          "fg": "blue"
-        },
-        "separator": {
-          "fg": "colors.ui.muted.fg"
-        },
-        "tag": {
-          "fg": "cyan"
-        },
-        "value": {
-          "fg": "green"
-        }
-      }
-    },
-    "yazi": {
-      "settings": {
-        "tab_bar": {
-          "hide_in_tmux": false,
-          "only_with_multiple_tabs": true,
-          "labels": "auto",
-          "width": 20
-        }
-      },
-      "icon": "󰉋"
-    },
-    "wiki": {
-      "settings": {
-        "list_details": "summary",
-        "search_snippets": true,
-        "search_urls": true,
-        "menu_descriptions": true,
-        "section_breadcrumbs": true,
-        "reader": "auto"
-      },
-      "formatting": {
-        "row_gap": 1
-      }
-    },
-    "fonts": {
-      "settings": {
-        "list_details": "full",
-        "provenance": true,
-        "menu_descriptions": true,
-        "preview": {
-          "enabled": true,
-          "sample": true
-        }
-      },
-      "formatting": {
-        "preview": {
-          "position": "down",
-          "size": 33,
-          "wrap": true
-        }
-      }
-    },
-    "cli": {
-      "settings": {
-        "markdown_viewer": "leaf",
-        "progress": "both",
-        "logo_gradient": "installer",
-        "tagline": "Manage your dotfiles and more..."
-      },
-      "formatting": {
-        "indent": 2,
-        "indent_style": "spaces",
-        "tab_width": 2,
-        "label_gap": 1,
-        "label_width": 10,
-        "alignment": "left"
-      },
-      "colors": {
-        "help": {
-          "argument": {
-            "fg": "green"
-          },
-          "command": {
-            "fg": "blue"
-          },
-          "description": {
-            "fg": "colors.ui.foreground.fg"
-          },
-          "executable": {
-            "fg": "cyan"
-          },
-          "heading": {
-            "fg": "colors.ui.heading.fg"
-          },
-          "option": {
-            "fg": "yellow"
-          },
-          "punctuation": {
-            "fg": "colors.ui.muted.fg"
-          },
-          "subcommand": {
-            "fg": "magenta"
-          },
-          "tagline": {
-            "fg": "accent"
-          }
-        },
-        "progress": {
-          "empty": {
-            "fg": "colors.ui.muted.fg"
-          },
-          "filled": {
-            "fg": "colors.ui.heading.fg"
-          },
-          "percentage": {
-            "fg": "colors.ui.heading.fg"
-          },
-          "surround": {
-            "fg": "colors.ui.muted.fg"
-          }
-        }
-      }
-    },
-    "git": {
-      "settings": {
-        "view": "default"
-      }
-    },
-    "config": {
-      "settings": {
-        "list_view": "tree"
-      }
-    },
-    "files": {
-      "settings": {
-        "list_view": "short",
-        "group_by_status": true
-      }
-    },
-    "bak": {
-      "settings": {
-        "store": "~/.bakstore",
-        "location": "store",
-        "mode": "move"
-      }
-    },
-    "setup": {
-      "settings": {
-        "logo": true,
-        "clear_screen": true,
-        "components": [
-          "core",
-          "files",
-          "themes",
-          "anodize",
-          "blastoff",
-          "pkgs",
-          "git-it"
-        ],
-        "resources": [],
-        "dependencies": false
-      }
-    },
-    "fzf": {
-      "settings": {
-        "default_opts": [
-          "--style=default",
-          "--layout=reverse",
-          "--height=~90%",
-          "--border=none",
-          "--info=hidden",
-          "--prompt= 󰅂 ",
-          "--pointer=▎",
-          "--marker=▎",
-          "--gutter=▎",
-          "--gutter-raw=▎",
-          "--no-separator",
-          "--no-scrollbar",
-          "-x",
-          "--smart-case",
-          "--ansi"
-        ],
-        "bindings": {
-          "ctrl-x": "toggle-preview",
-          "up": "up-match",
-          "down": "down-match",
-          "alt-r": "toggle-raw"
-        },
-        "preview_window": "right:hidden:50%:wrap-word:border-left",
-        "preview": null,
-        "previewers": {
-          "completion": [
-            "description"
-          ],
-          "directory": [
-            "eza",
-            "listing"
-          ],
-          "markdown": [
-            "wiki",
-            "plain"
-          ],
-          "text": [
-            "highlight",
-            "bat",
-            "plain"
-          ],
-          "image": [
-            "kitty",
-            "chafa",
-            "metadata"
-          ],
-          "font": [
-            "font-sample",
-            "font-info",
-            "metadata"
-          ],
-          "binary": [
-            "file",
-            "metadata"
-          ]
-        }
-      },
-      "colors": {
-        "bg": null,
-        "border": null,
-        "disabled": null,
-        "fg": null,
-        "footer": null,
-        "footer-bg": null,
-        "footer-border": null,
-        "footer-label": null,
-        "gutter": null,
-        "header": "muted",
-        "header-bg": null,
-        "header-border": null,
-        "header-label": null,
-        "hl": null,
-        "info": null,
-        "input-bg": null,
-        "input-border": null,
-        "input-fg": null,
-        "input-label": null,
-        "label": null,
-        "list-bg": null,
-        "list-border": null,
-        "list-label": null,
-        "marker": null,
-        "nomatch": null,
-        "nth": null,
-        "pointer": null,
-        "preview-bg": null,
-        "preview-border": null,
-        "preview-fg": null,
-        "preview-label": null,
-        "preview-scrollbar": null,
-        "prompt": "accent",
-        "query": null,
-        "scrollbar": null,
-        "selected-bg": null,
-        "selected-fg": null,
-        "separator": null,
-        "spinner": null,
-        "bg+": null,
-        "fg+": "accent",
-        "hl+": null,
-        "ui": {
-          "cursor": {
-            "fg": "accent"
-          }
-        }
-      },
-      "icon": "󰍉"
-    },
-    "nvim": {
-      "settings": {
-        "options": {
-          "termguicolors": true,
-          "wrap": true,
-          "smartindent": true,
-          "cmdheight": 0,
-          "mousescroll": "ver:1,hor:1",
-          "number": null,
-          "relativenumber": null,
-          "expandtab": null,
-          "shiftwidth": null,
-          "tabstop": null,
-          "softtabstop": null,
-          "scrolloff": null,
-          "sidescrolloff": null,
-          "mouse": null,
-          "signcolumn": null,
-          "list": null,
-          "listchars": null
-        },
-        "globals": {
-          "autoformat": true,
-          "snacks_animate": true
-        },
-        "diagnostics": {
-          "virtual_text": null,
-          "signs": null,
-          "underline": null,
-          "update_in_insert": null,
-          "severity_sort": null
-        },
-        "theme": {
-          "transparent": true,
-          "terminal_colors": false
-        }
-      },
-      "colors": {
-        "highlights": {},
-        "icon_styles": {}
-      },
-      "icons": {},
-      "formatting": {
-        "lualine": {
-          "sections": {
-            "a": [
-              "mode"
-            ],
-            "b": [],
-            "c": [
-              "root",
-              "diagnostics",
-              "filetype",
-              "path",
-              "symbols"
-            ],
-            "x": [
-              "profiler",
-              "debug",
-              "diff"
-            ],
-            "y": [
-              "progress",
-              "location"
-            ],
-            "z": []
-          },
-          "padding_left": null,
-          "padding_right": null,
-          "component_separator_left": "",
-          "component_separator_right": "",
-          "section_separator_left": "",
-          "section_separator_right": ""
-        }
-      },
-      "icon": ""
-    },
-    "tmux": {
-      "settings": {
-        "clock": {
-          "icon_mode": "none",
-          "auto_location": false,
-          "location_refresh_seconds": 21600,
-          "sun_times_max_stale_seconds": 604800
-        },
-        "battery": {
-          "critical": null,
-          "low": null,
-          "charging_style": false
-        },
-        "session": {
-          "name_source": "workspace",
-          "show_number": true,
-          "show_name": true,
-          "repository_icon": true,
-          "repository_color": false,
-          "multiple": false
-        },
-        "indicators": {
-          "copy": {
-            "text": "C"
-          },
-          "prefix": {
-            "text": "PRFX"
-          },
-          "zoom": {
-            "text": "ZOOM"
-          },
-          "working": {
-            "text": null
-          },
-          "waiting": {
-            "text": null
-          },
-          "attention": {
-            "text": null
-          },
-          "open": {
-            "text": null
-          },
-          "question": {
-            "text": null
-          }
-        },
-        "codex_usage": {
-          "enabled": true,
-          "refresh_seconds": 90,
-          "timeout_seconds": 15,
-          "max_stale_seconds": 300,
-          "green_at": 50,
-          "yellow_at": 25,
-          "orange_at": 10
-        }
-      },
-      "formatting": {
-        "position": "top",
-        "rows": 0,
-        "main_row": null,
-        "termux_row": null,
-        "main_left": [
-          "session",
-          "windows"
-        ],
-        "main_right": [
-          "codex_usage",
-          "git",
-          "indicators"
-        ],
-        "termux_left": [
-          "clock",
-          "tabs"
-        ],
-        "termux_right": [
-          "battery"
-        ],
-        "clock": {
-          "format": "%-I:%M",
-          "before": " ",
-          "after": " ",
-          "spacer": " "
-        },
-        "tabs": {
-          "before": " ",
-          "after": " ",
-          "separator": "│",
-          "spacer": " ",
-          "alert": {
-            "before": "[",
-            "after": "]"
-          }
-        },
-        "battery": {
-          "before": " ",
-          "after": "",
-          "spacer": " ",
-          "width": 3
-        },
-        "session": {
-          "before": " ",
-          "after": " ",
-          "spacer": " ",
-          "separator": "│",
-          "number": {
-            "before": "",
-            "after": ""
-          },
-          "icon": {
-            "before": "",
-            "after": ""
-          },
-          "name": {
-            "before": "",
-            "after": ""
-          }
-        },
-        "windows": {
-          "before": " ",
-          "after": " ",
-          "spacer": " ",
-          "separator": "│",
-          "number": {
-            "before": "",
-            "after": ""
-          },
-          "icon": {
-            "before": "",
-            "after": ""
-          },
-          "name": {
-            "before": "",
-            "after": ""
-          },
-          "alert": {
-            "before": "[",
-            "after": "]"
-          }
-        },
-        "git": {
-          "before": " ",
-          "after": " "
-        },
-        "indicators": {
-          "copy": {
-            "before": " ",
-            "after": " ",
-            "spacer": ""
-          },
-          "prefix": {
-            "before": " ",
-            "after": " ",
-            "spacer": ""
-          },
-          "zoom": {
-            "before": " ",
-            "after": " ",
-            "spacer": ""
-          },
-          "working": {
-            "before": "",
-            "after": "",
-            "spacer": ""
-          },
-          "waiting": {
-            "before": "",
-            "after": "",
-            "spacer": ""
-          },
-          "attention": {
-            "before": "",
-            "after": "",
-            "spacer": ""
-          },
-          "open": {
-            "before": "",
-            "after": "",
-            "spacer": ""
-          },
-          "question": {
-            "before": "",
-            "after": "",
-            "spacer": ""
-          }
-        },
-        "codex_usage": {
-          "before": " ",
-          "after": "",
-          "spacer": " ",
-          "git_separator": " ·",
-          "width": 0,
-          "alignment": "right"
-        }
-      },
-      "colors": {
-        "battery": {
-          "icon": {
-            "bg": "dark_background"
-          },
-          "spacer": {
-            "bg": "dark_background"
-          },
-          "surround": {
-            "bg": "dark_background"
-          },
-          "text": {
-            "bg": "dark_background"
-          }
-        },
-        "codex_usage": {
-          "bold": true,
-          "critical": {
-            "fg": "red"
-          },
-          "git_separator": {
-            "fg": "muted"
-          },
-          "good": {
-            "fg": "green"
-          },
-          "low": {
-            "fg": "orange"
-          },
-          "medium": {
-            "fg": "yellow"
-          },
-          "unknown": {
-            "fg": "muted"
-          }
-        },
-        "indicators": {
-          "open": {
-            "bold": false,
-            "dim": false,
-            "fg": "muted"
-          },
-          "question": {
-            "bold": true,
-            "dim": false,
-            "fg": "bright_red"
-          }
-        },
-        "pane": {
-          "active_border": {
-            "fg": "selection"
-          },
-          "inactive_border": {
-            "fg": "muted"
-          }
-        },
-        "session": {
-          "finished": {
-            "fg": "bright_green"
-          },
-          "repository": {
-            "fg": "colors.ui.accent.fg"
-          }
-        },
-        "status": {
-          "waiting": {
-            "fg": "colors.ui.accent.fg"
-          },
-          "working": {
-            "fg": "colors.ui.accent.fg"
-          }
-        },
-        "tabs": {
-          "finished": {
-            "fg": "bright_green"
-          }
-        },
-        "windows": {
-          "active": {
-            "bg": "selection_background",
-            "fg": "bright_green"
-          },
-          "alert": {
-            "bg": "darker_background",
-            "fg": "bright_red"
-          },
-          "finished": {
-            "fg": "bright_green"
-          },
-          "inactive": {
-            "bg": "dark_background",
-            "fg": "light_foreground"
-          }
-        }
-      },
-      "icons": {
-        "clock": {
-          "day": "󰖙",
-          "fixed": "",
-          "night": "󰖔",
-          "unknown": ""
-        },
-        "status": {
-          "open": "",
-          "question": ""
-        }
-      },
-      "icon": ""
-    },
-    "clipboard": {
-      "settings": {
-        "record_copies": false,
-        "max_entries": 500,
-        "max_age_days": 30,
-        "max_entry_bytes": 65536,
-        "deduplicate": true,
-        "exclude_patterns": [],
-        "poll_seconds": 2,
-        "preview": true,
-        "preview_lines": 8,
-        "list_limit": 50
-      },
-      "colors": {
-        "error": {
-          "fg": "colors.status.error.fg"
-        },
-        "heading": {
-          "fg": "colors.ui.heading.fg"
-        },
-        "identity": {
-          "fg": "colors.ui.accent.fg"
-        },
-        "label": {
-          "fg": "colors.ui.label.fg"
-        },
-        "pinned": {
-          "fg": "colors.status.warning.fg"
-        },
-        "source": {
-          "fg": "colors.ui.muted.fg"
-        },
-        "text": {
-          "fg": "colors.ui.foreground.fg"
-        },
-        "timestamp": {
-          "fg": "colors.ui.muted.fg"
-        }
-      }
-    },
-    "cleanup": {
-      "settings": {
-        "checkpoint_min_age_days": 30
-      }
-    },
-    "todo": {
-      "formatting": {
-        "indent": 2,
-        "indent_style": "spaces",
-        "tab_width": 2,
-        "label_gap": 1,
-        "label_width": 10,
-        "row_gap": 1,
-        "alignment": "left",
-        "level_indent": 2,
-        "list_type": "tree"
-      },
-      "colors": {
-        "field": {
-          "acceptance": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "foreground"
-            }
-          },
-          "alias": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "bold": true,
-              "fg": "blue"
-            }
-          },
-          "completed": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "reset"
-            }
-          },
-          "created": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "muted"
-            }
-          },
-          "due": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "foreground"
-            }
-          },
-          "id": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "muted"
-            }
-          },
-          "notes": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "light_foreground"
-            }
-          },
-          "parent": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "foreground"
-            }
-          },
-          "priority": {
-            "label": {
-              "fg": "blue"
-            }
-          },
-          "removed": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "muted"
-            }
-          },
-          "status": {
-            "label": {
-              "fg": "blue"
-            }
-          },
-          "subgoal_id": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "muted"
-            }
-          },
-          "subgoal_title": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "bright_foreground"
-            }
-          },
-          "subgoals": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "foreground"
-            }
-          },
-          "tags": {
-            "label": {
-              "bg": "default",
-              "fg": "blue"
-            },
-            "value": {
-              "dim": true,
-              "fg": "default"
-            }
-          },
-          "title": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "bold": true,
-              "fg": "bright_foreground"
-            }
-          },
-          "updated": {
-            "label": {
-              "fg": "blue"
-            },
-            "value": {
-              "fg": "muted"
-            }
-          }
-        },
-        "priority": {
-          "high": {
-            "bold": true,
-            "fg": "warning",
-            "underline": true
-          },
-          "low": {
-            "bold": true,
-            "fg": "muted"
-          },
-          "normal": {
-            "dim": false,
-            "fg": "orange"
-          }
-        },
-        "status": {
-          "blocked": {
-            "bold": true,
-            "fg": "bright_cyan"
-          },
-          "doing": {
-            "bold": true,
-            "fg": "bright_green"
-          },
-          "done": {
-            "fg": "green"
-          },
-          "open": {
-            "bold": true,
-            "fg": "muted"
-          },
-          "removed": {
-            "fg": "muted"
-          }
-        }
-      }
-    },
-    "menu": {
-      "formatting": {
-        "indent": 0,
-        "indent_style": "spaces",
-        "tab_width": 2,
-        "label_gap": 1,
-        "label_width": 0,
-        "row_gap": 0,
-        "alignment": "left",
-        "padding": 1,
-        "popup": {
-          "position": "center",
-          "width": "fit",
-          "height": "auto",
-          "border": "sharp"
-        }
-      },
-      "colors": {
-        "popup": {
-          "preview": {
-            "border": {
-              "fg": null
-            },
-            "label": {
-              "fg": null
-            },
-            "fg": null,
-            "bg": null
-          },
-          "border": {
-            "fg": "lighter_background"
-          },
-          "label": {
-            "fg": null
-          },
-          "body": {
-            "fg": null,
-            "bg": null
-          }
-        },
-        "entries": {},
-        "description": {
-          "fg": "muted"
-        },
-        "icon": {
-          "dim": true,
-          "fg": "blue"
-        },
-        "label": {
-          "bold": true,
-          "fg": "bright_blue"
-        },
-        "shortcut": {
-          "fg": "cyan"
-        },
-        "state": {
-          "fg": "warning"
-        }
-      }
-    },
-    "gum": {
-      "colors": {
-        "ui": {
-          "border": {
-            "fg": "magenta"
-          },
-          "match": {
-            "fg": "magenta"
-          }
-        }
-      }
-    },
-    "pkgs": {
-      "colors": {
-        "manager": {
-          "bold": true,
-          "fg": "accent"
-        },
-        "package": {
-          "bold": true,
-          "fg": "bright_magenta"
-        },
-        "picker": {
-          "description": {
-            "fg": "light_foreground"
-          }
-        }
-      }
-    },
-    "all": {
-      "icon": "󰌌"
-    },
-    "bash": {
-      "icon": ""
-    },
-    "kitty": {
-      "icon": "󰄛"
-    },
-    "powershell": {
-      "icon": ""
-    },
-    "television": {
-      "icon": "󰔂"
-    },
-    "zsh": {
-      "icon": ""
-    },
-    "codex": {
-      "icon": ""
-    }
-  },
+  "schema": 3,
   "colors": {
     "battery": {
       "charging": {
@@ -1252,5 +236,1031 @@
       "wikipedia": "",
       "youtube": ""
     }
+  },
+  "completion": {
+    "settings": {
+      "enabled": true
+    },
+    "colors": {
+      "branch": {
+        "fg": "magenta"
+      },
+      "candidate": {
+        "fg": "colors.ui.foreground.fg"
+      },
+      "command": {
+        "fg": "blue"
+      },
+      "description": {
+        "fg": "colors.ui.muted.fg"
+      },
+      "heading": {
+        "bold": true,
+        "fg": "cyan"
+      },
+      "option": {
+        "fg": "yellow"
+      },
+      "remote": {
+        "fg": "blue"
+      },
+      "separator": {
+        "fg": "colors.ui.muted.fg"
+      },
+      "tag": {
+        "fg": "cyan"
+      },
+      "value": {
+        "fg": "green"
+      }
+    }
+  },
+  "yazi": {
+    "settings": {
+      "tab_bar": {
+        "hide_in_tmux": false,
+        "only_with_multiple_tabs": true,
+        "labels": "auto",
+        "width": 20
+      }
+    },
+    "icon": "󰉋"
+  },
+  "wiki": {
+    "settings": {
+      "list_details": "summary",
+      "search_snippets": true,
+      "search_urls": true,
+      "menu_descriptions": true,
+      "section_breadcrumbs": true,
+      "reader": "auto"
+    },
+    "formatting": {
+      "row_gap": 1
+    }
+  },
+  "fonts": {
+    "settings": {
+      "list_details": "full",
+      "provenance": true,
+      "menu_descriptions": true,
+      "preview": {
+        "enabled": true,
+        "sample": true
+      }
+    },
+    "formatting": {
+      "preview": {
+        "position": "down",
+        "size": 33,
+        "wrap": true
+      }
+    }
+  },
+  "cli": {
+    "settings": {
+      "markdown_viewer": "leaf",
+      "progress": "both",
+      "logo_gradient": "installer",
+      "tagline": "Manage your dotfiles and more..."
+    },
+    "formatting": {
+      "indent": 2,
+      "indent_style": "spaces",
+      "tab_width": 2,
+      "label_gap": 1,
+      "label_width": 10,
+      "alignment": "left"
+    },
+    "colors": {
+      "help": {
+        "argument": {
+          "fg": "green"
+        },
+        "command": {
+          "fg": "blue"
+        },
+        "description": {
+          "fg": "colors.ui.foreground.fg"
+        },
+        "executable": {
+          "fg": "cyan"
+        },
+        "heading": {
+          "fg": "colors.ui.heading.fg"
+        },
+        "option": {
+          "fg": "yellow"
+        },
+        "punctuation": {
+          "fg": "colors.ui.muted.fg"
+        },
+        "subcommand": {
+          "fg": "magenta"
+        },
+        "tagline": {
+          "fg": "accent"
+        }
+      },
+      "progress": {
+        "empty": {
+          "fg": "colors.ui.muted.fg"
+        },
+        "filled": {
+          "fg": "colors.ui.heading.fg"
+        },
+        "percentage": {
+          "fg": "colors.ui.heading.fg"
+        },
+        "surround": {
+          "fg": "colors.ui.muted.fg"
+        }
+      }
+    }
+  },
+  "git": {
+    "settings": {
+      "view": "default"
+    }
+  },
+  "config": {
+    "settings": {
+      "list_view": "tree"
+    }
+  },
+  "files": {
+    "settings": {
+      "list_view": "short",
+      "group_by_status": true
+    }
+  },
+  "bak": {
+    "settings": {
+      "store": "~/.bakstore",
+      "location": "store",
+      "mode": "move"
+    }
+  },
+  "setup": {
+    "settings": {
+      "logo": true,
+      "clear_screen": true,
+      "components": [
+        "core",
+        "files",
+        "themes",
+        "anodize",
+        "blastoff",
+        "pkgs",
+        "git-it"
+      ],
+      "resources": [],
+      "dependencies": false
+    }
+  },
+  "fzf": {
+    "settings": {
+      "default_opts": [
+        "--style=default",
+        "--layout=reverse",
+        "--height=~90%",
+        "--border=none",
+        "--info=hidden",
+        "--prompt= 󰅂 ",
+        "--pointer=▎",
+        "--marker=▎",
+        "--gutter=▎",
+        "--gutter-raw=▎",
+        "--no-separator",
+        "--no-scrollbar",
+        "-x",
+        "--smart-case",
+        "--ansi"
+      ],
+      "bindings": {
+        "ctrl-x": "toggle-preview",
+        "up": "up-match",
+        "down": "down-match",
+        "alt-r": "toggle-raw"
+      },
+      "preview_window": "right:hidden:50%:wrap-word:border-left",
+      "preview": null,
+      "previewers": {
+        "completion": [
+          "description"
+        ],
+        "directory": [
+          "eza",
+          "listing"
+        ],
+        "markdown": [
+          "wiki",
+          "plain"
+        ],
+        "text": [
+          "highlight",
+          "bat",
+          "plain"
+        ],
+        "image": [
+          "kitty",
+          "chafa",
+          "metadata"
+        ],
+        "font": [
+          "font-sample",
+          "font-info",
+          "metadata"
+        ],
+        "binary": [
+          "file",
+          "metadata"
+        ]
+      }
+    },
+    "colors": {
+      "bg": null,
+      "border": null,
+      "disabled": null,
+      "fg": null,
+      "footer": null,
+      "footer-bg": null,
+      "footer-border": null,
+      "footer-label": null,
+      "gutter": null,
+      "header": "muted",
+      "header-bg": null,
+      "header-border": null,
+      "header-label": null,
+      "hl": null,
+      "info": null,
+      "input-bg": null,
+      "input-border": null,
+      "input-fg": null,
+      "input-label": null,
+      "label": null,
+      "list-bg": null,
+      "list-border": null,
+      "list-label": null,
+      "marker": null,
+      "nomatch": null,
+      "nth": null,
+      "pointer": null,
+      "preview-bg": null,
+      "preview-border": null,
+      "preview-fg": null,
+      "preview-label": null,
+      "preview-scrollbar": null,
+      "prompt": "accent",
+      "query": null,
+      "scrollbar": null,
+      "selected-bg": null,
+      "selected-fg": null,
+      "separator": null,
+      "spinner": null,
+      "bg+": null,
+      "fg+": "accent",
+      "hl+": null,
+      "ui": {
+        "cursor": {
+          "fg": "accent"
+        }
+      }
+    },
+    "icon": "󰍉"
+  },
+  "nvim": {
+    "settings": {
+      "options": {
+        "termguicolors": true,
+        "wrap": true,
+        "smartindent": true,
+        "cmdheight": 0,
+        "mousescroll": "ver:1,hor:1",
+        "number": null,
+        "relativenumber": null,
+        "expandtab": null,
+        "shiftwidth": null,
+        "tabstop": null,
+        "softtabstop": null,
+        "scrolloff": null,
+        "sidescrolloff": null,
+        "mouse": null,
+        "signcolumn": null,
+        "list": null,
+        "listchars": null
+      },
+      "globals": {
+        "autoformat": true,
+        "snacks_animate": true
+      },
+      "diagnostics": {
+        "virtual_text": null,
+        "signs": null,
+        "underline": null,
+        "update_in_insert": null,
+        "severity_sort": null
+      },
+      "theme": {
+        "transparent": true,
+        "terminal_colors": false
+      },
+      "dashboard": {
+        "header": {
+          "mode": "animated",
+          "gradient": "spectrum",
+          "color": "accent"
+        }
+      }
+    },
+    "colors": {},
+    "icons": {},
+    "color_groups": {
+      "borders": {
+        "fg": "lighter_background"
+      },
+      "separators": {
+        "fg": "lighter_background"
+      }
+    },
+    "formatting": {
+      "lualine": {
+        "sections": {
+          "a": [
+            "mode"
+          ],
+          "b": [],
+          "c": [
+            "root",
+            "diagnostics",
+            "filetype",
+            "path",
+            "symbols"
+          ],
+          "x": [
+            "profiler",
+            "debug",
+            "diff"
+          ],
+          "y": [
+            "progress",
+            "location"
+          ],
+          "z": []
+        },
+        "padding_left": null,
+        "padding_right": null,
+        "component_separator_left": "",
+        "component_separator_right": "",
+        "section_separator_left": "",
+        "section_separator_right": ""
+      }
+    },
+    "icon": ""
+  },
+  "tmux": {
+    "settings": {
+      "clock": {
+        "icon_mode": "none",
+        "auto_location": false,
+        "location_refresh_seconds": 21600,
+        "sun_times_max_stale_seconds": 604800
+      },
+      "battery": {
+        "critical": null,
+        "low": null,
+        "charging_style": false
+      },
+      "session": {
+        "name_source": "workspace",
+        "show_number": true,
+        "show_name": true,
+        "repository_icon": true,
+        "repository_color": false,
+        "multiple": false
+      },
+      "indicators": {
+        "copy": {
+          "text": "C"
+        },
+        "prefix": {
+          "text": "PRFX"
+        },
+        "zoom": {
+          "text": "ZOOM"
+        },
+        "working": {
+          "text": null
+        },
+        "waiting": {
+          "text": null
+        },
+        "attention": {
+          "text": null
+        },
+        "open": {
+          "text": null
+        },
+        "question": {
+          "text": null
+        }
+      },
+      "codex_usage": {
+        "enabled": true,
+        "refresh_seconds": 90,
+        "timeout_seconds": 15,
+        "max_stale_seconds": 300,
+        "green_at": 50,
+        "yellow_at": 25,
+        "orange_at": 10
+      }
+    },
+    "formatting": {
+      "position": "top",
+      "rows": 0,
+      "main_row": null,
+      "termux_row": null,
+      "main_left": [
+        "session",
+        "windows"
+      ],
+      "main_right": [
+        "codex_usage",
+        "git",
+        "indicators"
+      ],
+      "termux_left": [
+        "clock",
+        "tabs"
+      ],
+      "termux_right": [
+        "battery"
+      ],
+      "clock": {
+        "format": "%-I:%M",
+        "before": " ",
+        "after": " ",
+        "spacer": " "
+      },
+      "tabs": {
+        "before": " ",
+        "after": " ",
+        "separator": "│",
+        "spacer": " ",
+        "alert": {
+          "before": "[",
+          "after": "]"
+        }
+      },
+      "battery": {
+        "before": " ",
+        "after": "",
+        "spacer": " ",
+        "width": 3
+      },
+      "session": {
+        "before": " ",
+        "after": " ",
+        "spacer": " ",
+        "separator": "│",
+        "number": {
+          "before": "",
+          "after": ""
+        },
+        "icon": {
+          "before": "",
+          "after": ""
+        },
+        "name": {
+          "before": "",
+          "after": ""
+        }
+      },
+      "windows": {
+        "before": " ",
+        "after": " ",
+        "spacer": " ",
+        "separator": "│",
+        "number": {
+          "before": "",
+          "after": ""
+        },
+        "icon": {
+          "before": "",
+          "after": ""
+        },
+        "name": {
+          "before": "",
+          "after": ""
+        },
+        "alert": {
+          "before": "[",
+          "after": "]"
+        }
+      },
+      "git": {
+        "before": " ",
+        "after": " "
+      },
+      "indicators": {
+        "copy": {
+          "before": " ",
+          "after": " ",
+          "spacer": ""
+        },
+        "prefix": {
+          "before": " ",
+          "after": " ",
+          "spacer": ""
+        },
+        "zoom": {
+          "before": " ",
+          "after": " ",
+          "spacer": ""
+        },
+        "working": {
+          "before": "",
+          "after": "",
+          "spacer": ""
+        },
+        "waiting": {
+          "before": "",
+          "after": "",
+          "spacer": ""
+        },
+        "attention": {
+          "before": "",
+          "after": "",
+          "spacer": ""
+        },
+        "open": {
+          "before": "",
+          "after": "",
+          "spacer": ""
+        },
+        "question": {
+          "before": "",
+          "after": "",
+          "spacer": ""
+        }
+      },
+      "codex_usage": {
+        "before": " ",
+        "after": "",
+        "spacer": " ",
+        "git_separator": " ·",
+        "width": 0,
+        "alignment": "right"
+      }
+    },
+    "colors": {
+      "battery": {
+        "icon": {
+          "bg": "dark_background"
+        },
+        "spacer": {
+          "bg": "dark_background"
+        },
+        "surround": {
+          "bg": "dark_background"
+        },
+        "text": {
+          "bg": "dark_background"
+        }
+      },
+      "codex_usage": {
+        "bold": true,
+        "critical": {
+          "fg": "red"
+        },
+        "git_separator": {
+          "fg": "muted"
+        },
+        "good": {
+          "fg": "green"
+        },
+        "low": {
+          "fg": "orange"
+        },
+        "medium": {
+          "fg": "yellow"
+        },
+        "unknown": {
+          "fg": "muted"
+        }
+      },
+      "indicators": {
+        "open": {
+          "bold": false,
+          "dim": false,
+          "fg": "muted"
+        },
+        "question": {
+          "bold": true,
+          "dim": false,
+          "fg": "bright_red"
+        }
+      },
+      "pane": {
+        "active_border": {
+          "fg": "selection"
+        },
+        "inactive_border": {
+          "fg": "muted"
+        }
+      },
+      "session": {
+        "finished": {
+          "fg": "bright_green"
+        },
+        "repository": {
+          "fg": "colors.ui.accent.fg"
+        }
+      },
+      "status": {
+        "waiting": {
+          "fg": "colors.ui.accent.fg"
+        },
+        "working": {
+          "fg": "colors.ui.accent.fg"
+        }
+      },
+      "tabs": {
+        "finished": {
+          "fg": "bright_green"
+        }
+      },
+      "windows": {
+        "active": {
+          "bg": "selection_background",
+          "fg": "bright_green"
+        },
+        "alert": {
+          "bg": "darker_background",
+          "fg": "bright_red"
+        },
+        "finished": {
+          "fg": "bright_green"
+        },
+        "inactive": {
+          "bg": "dark_background",
+          "fg": "light_foreground"
+        }
+      }
+    },
+    "icons": {
+      "clock": {
+        "day": "󰖙",
+        "fixed": "",
+        "night": "󰖔",
+        "unknown": ""
+      },
+      "status": {
+        "open": "",
+        "question": ""
+      }
+    },
+    "icon": ""
+  },
+  "clipboard": {
+    "settings": {
+      "record_copies": false,
+      "max_entries": 500,
+      "max_age_days": 30,
+      "max_entry_bytes": 65536,
+      "deduplicate": true,
+      "exclude_patterns": [],
+      "poll_seconds": 2,
+      "preview": true,
+      "preview_lines": 8,
+      "list_limit": 50
+    },
+    "colors": {
+      "error": {
+        "fg": "colors.status.error.fg"
+      },
+      "heading": {
+        "fg": "colors.ui.heading.fg"
+      },
+      "identity": {
+        "fg": "colors.ui.accent.fg"
+      },
+      "label": {
+        "fg": "colors.ui.label.fg"
+      },
+      "pinned": {
+        "fg": "colors.status.warning.fg"
+      },
+      "source": {
+        "fg": "colors.ui.muted.fg"
+      },
+      "text": {
+        "fg": "colors.ui.foreground.fg"
+      },
+      "timestamp": {
+        "fg": "colors.ui.muted.fg"
+      }
+    }
+  },
+  "cleanup": {
+    "settings": {
+      "checkpoint_min_age_days": 30
+    }
+  },
+  "todo": {
+    "formatting": {
+      "indent": 2,
+      "indent_style": "spaces",
+      "tab_width": 2,
+      "label_gap": 1,
+      "label_width": 10,
+      "row_gap": 1,
+      "alignment": "left",
+      "level_indent": 2,
+      "list_type": "tree"
+    },
+    "colors": {
+      "field": {
+        "acceptance": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "foreground"
+          }
+        },
+        "alias": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "bold": true,
+            "fg": "blue"
+          }
+        },
+        "completed": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "reset"
+          }
+        },
+        "created": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "muted"
+          }
+        },
+        "due": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "foreground"
+          }
+        },
+        "id": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "muted"
+          }
+        },
+        "notes": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "light_foreground"
+          }
+        },
+        "parent": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "foreground"
+          }
+        },
+        "priority": {
+          "label": {
+            "fg": "blue"
+          }
+        },
+        "removed": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "muted"
+          }
+        },
+        "status": {
+          "label": {
+            "fg": "blue"
+          }
+        },
+        "subgoal_id": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "muted"
+          }
+        },
+        "subgoal_title": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "bright_foreground"
+          }
+        },
+        "subgoals": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "foreground"
+          }
+        },
+        "tags": {
+          "label": {
+            "bg": "default",
+            "fg": "blue"
+          },
+          "value": {
+            "dim": true,
+            "fg": "default"
+          }
+        },
+        "title": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "bold": true,
+            "fg": "bright_foreground"
+          }
+        },
+        "updated": {
+          "label": {
+            "fg": "blue"
+          },
+          "value": {
+            "fg": "muted"
+          }
+        }
+      },
+      "priority": {
+        "high": {
+          "bold": true,
+          "fg": "warning",
+          "underline": true
+        },
+        "low": {
+          "bold": true,
+          "fg": "muted"
+        },
+        "normal": {
+          "dim": false,
+          "fg": "orange"
+        }
+      },
+      "status": {
+        "blocked": {
+          "bold": true,
+          "fg": "bright_cyan"
+        },
+        "doing": {
+          "bold": true,
+          "fg": "bright_green"
+        },
+        "done": {
+          "fg": "green"
+        },
+        "open": {
+          "bold": true,
+          "fg": "muted"
+        },
+        "removed": {
+          "fg": "muted"
+        }
+      }
+    }
+  },
+  "menu": {
+    "formatting": {
+      "indent": 0,
+      "indent_style": "spaces",
+      "tab_width": 2,
+      "label_gap": 1,
+      "label_width": 0,
+      "row_gap": 0,
+      "alignment": "left",
+      "padding": 1,
+      "popup": {
+        "position": "center",
+        "width": "fit",
+        "height": "auto",
+        "border": "sharp"
+      }
+    },
+    "colors": {
+      "popup": {
+        "preview": {
+          "border": {
+            "fg": null
+          },
+          "label": {
+            "fg": null
+          },
+          "fg": null,
+          "bg": null
+        },
+        "border": {
+          "fg": "lighter_background"
+        },
+        "label": {
+          "fg": null
+        },
+        "body": {
+          "fg": null,
+          "bg": null
+        }
+      },
+      "entries": {},
+      "description": {
+        "fg": "muted"
+      },
+      "icon": {
+        "dim": true,
+        "fg": "blue"
+      },
+      "label": {
+        "bold": true,
+        "fg": "bright_blue"
+      },
+      "shortcut": {
+        "fg": "cyan"
+      },
+      "state": {
+        "fg": "warning"
+      }
+    }
+  },
+  "gum": {
+    "colors": {
+      "ui": {
+        "border": {
+          "fg": "magenta"
+        },
+        "match": {
+          "fg": "magenta"
+        }
+      }
+    }
+  },
+  "pkgs": {
+    "colors": {
+      "manager": {
+        "bold": true,
+        "fg": "accent"
+      },
+      "package": {
+        "bold": true,
+        "fg": "bright_magenta"
+      },
+      "picker": {
+        "description": {
+          "fg": "light_foreground"
+        }
+      }
+    }
+  },
+  "all": {
+    "icon": "󰌌"
+  },
+  "bash": {
+    "icon": ""
+  },
+  "kitty": {
+    "icon": "󰄛"
+  },
+  "powershell": {
+    "icon": ""
+  },
+  "television": {
+    "icon": "󰔂"
+  },
+  "zsh": {
+    "icon": ""
+  },
+  "codex": {
+    "icon": ""
   }
 }

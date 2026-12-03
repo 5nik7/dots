@@ -10,6 +10,7 @@ import sys
 
 LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB / 'files'))
+from config_namespace import public_key
 from profile_config import checkout, context, directory, legacy_directory, read_env, schema
 from profiles import definition, public_report, SENSITIVE
 from catalog import Catalog, Presentation, read_json, relative
@@ -196,7 +197,7 @@ class StylePlan:
         self.before = style_layers(self.path.parent, group, strict=True)[0][1]
         self.replacements = {}
         if self.unified:
-            raw = json_document(self.path) if self.path.exists() else {'schema': 2}
+            raw = json_document(self.path) if self.path.exists() else {'schema': 3}
             self.typed, self.style_values = unified_values(raw, strict=True)
         self.data = dict(self.before)
         self.items, self.operations = [], []
@@ -258,8 +259,8 @@ class StylePlan:
         if self.unified and self.data != self.before:
             self.operations=[unified_operation(self.path, updated, sparse=not self.defaults)]
         elif self.data != self.before:
-            from preference_files import encode_style, controls, split_style_values
-            stored = split_style_values(self.group, self.data, public=True, strict=True)
+            from preference_files import encode_style, controls, stored_styles
+            stored = stored_styles(self.group, self.data)
             self.operations=[dict(path=str(self.path),text=encode_style(self.path,controls(self.path),encode_styles(stored)))]
 
     def apply(self, action):
@@ -294,19 +295,20 @@ class ControlPlan(PreferencePlan):
         from config_values import dynamic,NULL_TYPES
         dynamic_prefix,dynamic_kind=dynamic(path)
         nullable=(path[:3]==('apps','fzf','colors') and len(path)==4 or
+                  path[:3]==('apps','nvim','color_groups') or
                   path[:4]==('apps','menu','popup','colors') and len(path)==5 or
                   dynamic_kind in ('icons','highlights','entries') and len(path)>len(dynamic_prefix) and not isinstance(lookup(self.controls.defaults,path),dict) or
                   path[:2]==('apps','nvim') and path[2:3] in (('options',),('diagnostics',)) and path[-1] in NULL_TYPES)
         if self.defaults and (unset or value is None) and lookup(self.controls.defaults,path) is not None and not nullable:
             raise ValueError('shared nonnullable defaults must remain defined; reset a profile override instead')
         assign(self.data,path,value,unset)
-        if self.defaults:
+        if self.defaults and path[:3] != ('apps', 'nvim', 'color_groups'):
             # Retain the declaration when a nullable default becomes unset.
             if unset or value is None:assign(self.data,path,None);node=self.data
             if unset or value is None:
                 for part in path[:-1]:node=node.setdefault(part,{})
                 node[path[-1]]=None
-        else:
+        elif not self.defaults:
             from config_values import validate_groups
             validate_groups(self.root,self.data)
         from preference_files import compact
@@ -338,29 +340,17 @@ def style_value(styles,group,key):
     return nested(children)
 
 
-def identity_views(styles, *, legacy=False):
-    """Project declared shared glyphs and explicit overrides into each app."""
-    from config_keys import identity_public, identity_legacy, identity_reference
-    from preference_files import put
-    result = {}
-    for group, declarations in styles.values.items():
-        for role in declarations:
-            key = identity_public(group + '.' + role)
-            if key:
-                value = styles.resolve(group, role)['value']
-                if group == 'colors':
-                    value = identity_reference(value)
-                put(result, key[5:], value)
-                if legacy:
-                    alias = identity_legacy(group + '.' + role)
-                    put(result, alias[5:], value)
-    return result
+def public_items(items):
+    return [dict(item, key=public_key(item['key'])) if 'key' in item else item for item in items]
 
 
-def print_value(result,key,value,as_json=False):
-    from config_keys import canonical, public_value
-    key=canonical(key)
+def print_value(result,key,value,as_json=False,*,spelling=None):
+    from config_keys import public_value
     value = public_value(key, value)
+    key = spelling or public_key(key)
+    if not as_json and sys.stdout.isatty() and (isinstance(value, (list, dict)) or isinstance(value, str) and '#' in value):
+        from config_color_names import active_names, key_value
+        value = key_value(active_names(result['profile']), key, value)
     if as_json:print(json.dumps(dict(result,key=key,value=value),ensure_ascii=True))
     elif isinstance(value,(dict,list)):render(dict(result,key=key,value=value))
     elif value is None and sys.stdout.isatty():
@@ -404,48 +394,131 @@ def render_refresh(ui, result):
     if result['status'] in ('failed','pending'): ui.detail('Retry', 'dots config refresh')
 
 
-def full_config(root, selected, *, defaults, legacy, work=None):
-    """Collect the whole profile for List and the composite apps query."""
+def control_query(controls, key):
+    """Read composite aliases made from individually relocated preference fields."""
+    from config_keys import MOVES, canonical, document, under
+    from config_values import lookup, MISSING, parts
+    public = canonical(key)
+    if not any(under(source, public) and source != public or under(target, public) and target != public
+               for source, target in MOVES):
+        return controls.resolve(key)
+    path = parts(public)
+    value = lookup(document(controls.values), path, MISSING)
+    if value is MISSING:
+        # An app's native aggregate remains readable when all its children have
+        # moved to typed views (for example the direct menu.popup shorthand).
+        return controls.resolve(key)
+    declarations = []
+    for source, layer in controls.layers:
+        declared = lookup(document(layer), path, MISSING)
+        if declared is not MISSING:
+            declarations.append(dict(source=str(source), value=declared))
+    return dict(value=value, source=declarations[-1]['source'] if declarations else None,
+                declarations=declarations)
+
+
+def full_config(root, selected, *, defaults, categories=(), work=None, highlights='all'):
+    """Read the selected global sections and project each preference into one type."""
+    from config_namespace import public_field
     from config_values import Controls
-    styles = Styles(root, selected, defaults=defaults)
-    controls = Controls(root, selected, defaults=defaults)
+    requested = set(categories)
+    if 'icons' in requested:
+        requested.add('icon')
+    application_fields = 'apps' in requested
+    preference_groups = {'settings', 'formatting', 'colors', 'icons', 'icon'}
+    if not requested:
+        requested = preference_groups | {'files', 'profile', 'environment'}
+    groups = requested | preference_groups if application_fields else requested
+    if 'colors' in groups and highlights == 'simple':
+        groups = groups | {'color_groups'}
     if work is not None:
         work.update('Read profile settings and files', 1, 4)
     merged = dict(settings={key:default for key,(_,default,_) in schema().items()},environment={},files={})
     merged['settings']['files.backup']=False
-    flat_files = not defaults and any(isinstance(i.get('files'), list) for i in selected['layers'])
+    flat_files = 'files' in groups and not defaults and any(isinstance(i.get('files'), list) for i in selected['layers'])
     for item in selected['layers'] if not defaults else []:
-        merged['environment'].update(item.get('environment', {}))
-        if not flat_files: merged['files'].update(item.get('files', {}))
+        if 'environment' in groups:
+            merged['environment'].update(item.get('environment', {}))
+        if 'files' in groups and not flat_files:
+            merged['files'].update(item.get('files', {}))
     if flat_files:
         from profile_config import file_rows
         file_items = {identity: row for identity, layer_info, row in file_rows(root, selected)}
         merged['files'] = list(file_items.values())
     if not defaults: merged['profile'] = dict(alias=selected['layers'][-1].get('alias'))
     from profile_config import settings as resolved_settings
-    merged['settings'].update({k:v['value'] for k,v in resolved_settings(root,selected,defaults=defaults).items()})
+    if 'settings' in requested:
+        merged['settings'].update({k:v['value'] for k,v in resolved_settings(root,selected,defaults=defaults).items()})
     merged = public_report(merged)
-    merged.update({key:nested(values) for key,values in styles.values.items()})
-    merged.update(controls.values)
+    projected = {key: value for key, value in merged.items() if key in requested}
+    if not groups.intersection(preference_groups):
+        return projected, None
+    controls = Controls(root, selected, defaults=defaults)
+    typed = controls.catalog_values() if groups.intersection(('icons', 'colors')) else controls.values
+    merged.update(typed)
+    merged['apps'] = dict(typed.get('apps', {}))
+    if 'nvim' in merged['apps']:
+        native = dict(merged['apps']['nvim'])
+        if highlights == 'simple' and 'colors' in groups:
+            from nvim_color_groups import simple_native_groups
+            visible = simple_native_groups(controls.values.get('apps', {}).get('nvim', {}))
+            native['highlights'] = {key: value for key, value in native.get('highlights', {}).items() if key in visible}
+        else:
+            native.pop('color_groups', None)
+        merged['apps']['nvim'] = native
     if work is not None:
         work.update('Read application settings', 2, 4)
     active_profile = not defaults and selected['current'] == context(root)['current']
-    if active_profile and (root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
+    if active_profile and groups.intersection(('settings', 'colors', 'icons')) and (root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
         from config_wttr import Native
         merged.setdefault('apps',{})['wttr']=Native(root,selected).values
-    if active_profile and (root/'plugins/pkgs').is_dir():
+    if active_profile and 'settings' in groups and (root/'plugins/pkgs').is_dir():
         from config_pkgs import Native
         merged.setdefault('apps',{})['pkgs']=Native(root,selected).values
-    if active_profile and (root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
+    if active_profile and 'settings' in groups and (root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
         from config_codex import Native
         merged.setdefault('apps',{})['codex']=Native(root,selected).values
     if work is not None:
         work.update('Resolve configuration keys', 3, 4)
-    from config_keys import document,public_styles
-    merged.update({g:nested(public_styles(g,styles.values[g])) for g in ('icons','colors')})
-    from preference_files import overlay
-    merged['apps'] = overlay(merged['apps'], identity_views(styles, legacy=legacy))
-    return document(merged), controls
+    from config_values import leaves, name, parts
+    from config_keys import public_value
+    # Structural records have their own shape, including literal environment
+    # names and the file mapping array. Project only preference owners.
+    if 'settings' in projected and 'files.backup' in projected['settings']:
+        settings = projected['settings']
+        settings.setdefault('files', {})['backup'] = settings.pop('files.backup')
+
+    def store(owner, value):
+        key = public_key(owner, type_first=True)
+        if not key:
+            return
+        path = parts(key)
+        if path[0] not in groups or application_fields and path[0] not in requested and not public_field(owner):
+            return
+        node = projected
+        for segment in path[:-1]:
+            node = node.setdefault(segment, {})
+        if value == {}:
+            node.setdefault(path[-1], {})
+        else:
+            node[path[-1]] = public_value(owner, value)
+
+    from style_catalog import known_keys, supported
+    styles = Styles(root, selected, defaults=defaults) if groups.intersection(('colors', 'icons', 'icon')) else None
+    for group in ('colors', 'icons'):
+        if group not in groups and not (group == 'icons' and 'icon' in groups):
+            continue
+        for role in sorted(known_keys(group, styles)):
+            if supported(group, role):
+                owner = group + '.' + role
+                store(owner, styles.resolve(group, role)['value'])
+    for group in ('apps', 'formatting'):
+        for path, value in leaves(merged.get(group, {})):
+            if not path or len(path) == 1 and not value:
+                continue
+            owner = name((group, *path))
+            store(owner, value)
+    return projected, controls
 
 
 def run_listing(result, args, root, selected):
@@ -454,13 +527,16 @@ def run_listing(result, args, root, selected):
     from config_namespace import app_config
 
     categories = getattr(args, 'categories', ())
+    result['schema'] = 2
 
     def collect(work=None):
         controls = None
         if args.app is None:
-            result['config'], controls = full_config(root, selected, defaults=args.defaults, legacy=args.json, work=work)
+            result['config'], controls = full_config(root, selected, defaults=args.defaults, categories=categories, work=work,
+                                                     highlights=args.highlights)
         else:
-            result.update(app=args.app, config=app_config(root, selected, args.app, categories, defaults=args.defaults, work=work))
+            result.update(app=args.app, config=app_config(root, selected, args.app, categories, defaults=args.defaults,
+                                                          work=work, highlights=args.highlights))
         if categories:
             result['categories'] = categories
         return controls
@@ -497,11 +573,9 @@ def print_listing(result, args, root, selected, controls=None, *, output=None, w
                 controls = Controls(root, selected, defaults=args.defaults)
             view = lookup(controls.values, ('apps', 'config', 'list_view')) or 'tree'
         from config_view import listing
-        alias = selected['layers'][-1].get('alias') if 'app' in result and ui.human and not args.defaults else None
+        alias = selected['layers'][-1].get('alias') if ui.human and not args.defaults else None
         listing(ui, result, view=view or 'classic', profile_alias=alias, work=work)
     else:
-        if result.get('categories') and 'app' not in result:
-            result = dict(result, config={key: result['config'].get(key, {}) for key in result['categories']})
         if args.json:
             print(json.dumps(result, ensure_ascii=True))
         else:
@@ -563,6 +637,10 @@ def main(argv=None):
     views.add_argument('--view', choices=CONFIG_LIST_VIEWS)
     views.add_argument('--tree', dest='view', action='store_const', const='tree')
     views.add_argument('--classic', dest='view', action='store_const', const='classic')
+    highlights = parser.add_mutually_exclusive_group()
+    highlights.add_argument('--highlights', choices=('simple', 'all'), help='Select the Neovim highlight inventory')
+    highlights.add_argument('--all-highlights', dest='highlights', action='store_const', const='all',
+                            help='Show all native Neovim highlights')
     parser.add_argument('--no-refresh', action='store_true')
     parser.add_argument('--query', help='Initial browser search')
     parser.add_argument('--client', help='Initiating tmux client')
@@ -574,6 +652,9 @@ def main(argv=None):
     parser.add_argument('--keys', action='store_true', help='Migrate legacy configuration key names')
     parser.add_argument('--all-profiles', action='store_true', help='Migrate every declared profile')
     args = parser.parse_intermixed_args(argv)
+    if args.highlights and args.action not in (None, 'list', 'get', 'set', 'browse'):
+        parser.error('--highlights and --all-highlights require config list, get, set or browse')
+    args.highlights = args.highlights or ('all' if args.json else 'simple')
     if args.view is not None and args.action != 'list':
         parser.error('--view, --tree and --classic require config list')
     apps = args.app or []
@@ -623,19 +704,32 @@ def main(argv=None):
     root = checkout()
     selected = context(root, args.profile)
     if not selected['layers'] and not args.defaults: raise ValueError('no profile definition in this checkout')
+    requested_key = args.key
+    if args.action != 'migrate':
+        from preference_files import require_current_layout
+        require_current_layout(root, selected, defaults=args.defaults)
+    if args.action in ('get', 'explain') and args.key in ('icon', 'icons', 'colors', 'settings', 'formatting'):
+        mode = args.highlights if args.action == 'get' else 'all'
+        config, _ = full_config(root, selected, defaults=args.defaults, categories=(args.key,), highlights=mode)
+        if args.key == 'colors' and 'color_groups' in config:
+            config['colors']['nvim'] = {'color_groups': config['color_groups']['nvim'], 'colors': config['colors'].get('nvim', {})}
+        report = dict(schema=1, profile='defaults' if args.defaults else selected['current'])
+        if args.action == 'explain':
+            report['constraints'] = dict(type='object')
+        print_value(report, args.key, config.get(args.key, {}), args.json)
+        return 0
     if args.key and args.action != 'import':
         from config_namespace import resolve_request
         args.key, view = resolve_request(root, selected, args.key, args.action, defaults=args.defaults,
-                                         value=args.value, legacy=args.json)
+                                         value=args.value, highlights=args.highlights if args.action == 'get' else 'all')
         if view is not None:
-            if args.json and args.key.startswith('apps.') and args.key.count('.') == 1 and isinstance(view['value'], dict):
-                from preference_files import overlay
-                additions = identity_views(Styles(root, selected, defaults=args.defaults), legacy=True).get(args.key[5:], {})
-                view['value'] = overlay(view['value'], additions)
             if args.action == 'explain' and not args.json:
-                render(dict(view, key=args.key))
+                from config_color_names import active_names, key_value
+                ui = Presentation()
+                names = active_names(view['profile']) if ui.human else {}
+                render(dict(view, key=requested_key, value=key_value(names, requested_key, view['value'])), ui)
             else:
-                print_value(view, args.key, view['value'], args.json)
+                print_value(view, args.key, view['value'], args.json, spelling=requested_key)
             return 0
         args.key = internal(args.key)
     if args.keys and args.layout: parser.error('--keys and --layout are mutually exclusive')
@@ -664,20 +758,6 @@ def main(argv=None):
     if guided and args.key is not None:
         from config_menu import browse
         return browse(root, selected, args)
-    if args.action == 'path' and re.fullmatch(r'apps\.[a-z][a-z0-9_]*\.identity(?:\..*)?', args.key or ''):
-        from preference_files import preference_path
-        from profile_config import keys
-        directory = root/'default' if not args.profile else Path(selected['layers'][-1]['root'])
-        from config_keys import identity_internal, identity_legacy
-        paths = {preference_path(directory, owner, root)
-                 for key in keys(root, selected['current'], defaults=args.defaults)
-                 if (owner := identity_internal(key)) and identity_legacy(owner).startswith(args.key + '.')}
-        if len(paths) != 1:
-            raise ValueError('choose an individual identity icon or color field for its configuration path')
-        path = str(next(iter(paths)))
-        print(json.dumps(dict(schema=1, profile=selected['current'] if args.profile else 'defaults', path=path))
-              if args.json else path)
-        return 0
     native_app = next((app for app in ('wttr','pkgs','codex') if args.key == 'apps.'+app or (args.key or '').startswith('apps.'+app+'.')), None)
     native_key = native_app is not None
     if native_key:
@@ -692,17 +772,12 @@ def main(argv=None):
         activation = __import__('codex_toast').ACTIVATION if native_app=='codex' else 'next invocation'
         result=dict(schema=1,profile=selected['current'],path=str(native.original))
         if args.action in ('get','explain'):
-            if args.key == 'apps.' + native_app:
-                from preference_files import overlay
-                identity = identity_views(Styles(root, selected), legacy=args.json).get(native_app, {})
-                resolved = dict(value=overlay(native.values, identity), source=str(native.original))
-            else:
-                resolved=native.resolve(args.key)
+            resolved=native.resolve(args.key)
             if args.action == 'explain' and native_app in ('pkgs','codex'):
                 from importlib import import_module
                 constraints=import_module('config_'+native_app).constraints
                 result.update(constraints=constraints(args.key), activation=activation)
-            print_value(dict(result,source=resolved['source']),args.key,resolved['value'],args.json)
+            print_value(dict(result,source=resolved['source']),args.key,resolved['value'],args.json,spelling=requested_key)
             if args.action == 'explain' and native_app in ('pkgs','codex') and not args.json:
                 from config_values import constraint_details
                 ui=Presentation()
@@ -711,7 +786,7 @@ def main(argv=None):
         elif args.action=='path':print(json.dumps(result) if args.json else native.original)
         elif args.action in ('set','unset'):
             plan=NativePlan(root,selected);plan.edit(args.key,args.value,args.action=='unset',args.json_value)
-            result.update(status='preview',items=plan.items)
+            result.update(status='preview',items=public_items(plan.items))
             if not args.dry_run:
                 applied=plan.apply(args.action);result.update(status=applied['status'],transaction=applied.get('id'))
                 result['refresh']=dict(status='complete',reason=activation if native_app=='codex' else native_app+' reads this native file on its next invocation',consumers=[])
@@ -727,13 +802,16 @@ def main(argv=None):
     if args.action == 'explain' and args.key.split('.',1)[0] in ('formatting','apps'):
         from config_values import Controls, constraints, constraint_details,activation
         controls=Controls(root,selected,defaults=args.defaults)
-        resolved=controls.resolve(args.key)
+        resolved=control_query(controls, args.key)
         from config_keys import description, public_value
         resolved['value'] = public_value(args.key, resolved['value'])
         for declaration in resolved['declarations']:
             declaration['value'] = public_value(args.key, declaration['value'])
-        result=dict(schema=1,key=canonical(args.key),description=description(args.key),profile='defaults' if args.defaults else selected['current'],
-                    constraints=constraints(controls.defaults,args.key),**resolved)
+        spec = constraints(controls.defaults, args.key)
+        if not spec and isinstance(resolved['value'], dict):
+            spec = dict(type='object')
+        result=dict(schema=1,key=requested_key,description=description(args.key),profile='defaults' if args.defaults else selected['current'],
+                    constraints=spec,**resolved)
         result['consumer'],result['activation']=activation(args.key)
         from preference_files import preference_path
         directory = Path(selected['layers'][-1]['root']) if args.profile else root/'default'
@@ -762,10 +840,16 @@ def main(argv=None):
             result['picker_ignored']=ignored
         if args.json:print(json.dumps(result,ensure_ascii=True))
         else:
-            ui=Presentation();ui.heading('Effective configuration');render_value(ui,args.key,resolved['value'])
+            ui=Presentation();ui.heading('Effective configuration')
+            key = public_key(args.key)
+            from config_color_names import active_names, key_value
+            names = active_names(result['profile']) if ui.human else {}
+            render_value(ui,key,key_value(names, key, resolved['value']))
             ui.detail('Purpose',result['description'])
             ui.detail('Consumer',result['consumer']);ui.detail('Destination',result['destination'])
             ui.detail('Source',resolved['source'] or 'Not configured')
+            if resolved.get('inherited_from'):
+                ui.detail('Inherited from', resolved['inherited_from'])
             for label, value in constraint_details(result['constraints']): ui.detail(label, value)
             if result.get('activation'):ui.detail('Activation',result['activation'])
             if result.get('available_viewers'):ui.detail('Available viewers',result['available_viewers'])
@@ -777,16 +861,24 @@ def main(argv=None):
         if not args.profile:
             from preference_files import preference_path
             for row in result['consumers']:row['destination']=str(preference_path(root/'default', args.key, root))
+        result['key'] = requested_key
+        for row in result['consumers']:
+            if 'canonical_key' in row:
+                row['canonical_key'] = public_key(row['canonical_key'])
+            for declaration in row['declarations']:
+                declaration['key'] = public_key(declaration['key'])
         if args.json: print(json.dumps(result, ensure_ascii=True))
         else:
-            ui = Presentation(); ui.heading('Effective configuration'); ui.detail('Key', canonical(args.key))
+            ui = Presentation(); ui.heading('Effective configuration'); ui.detail('Key', result['key'])
+            from config_color_names import active_names, key_value
+            names = active_names(result['profile']) if ui.human else {}
             for row in result['consumers']:
                 ui.emit(); ui.detail('Consumer', row['app'] or 'none')
                 ui.detail('Purpose', row['description'])
                 from config_values import constraint_details
                 for label,value in constraint_details(row['constraints']):ui.detail(label,value)
                 ui.detail('Destination',row['destination'])
-                render_value(ui, 'Effective', row['value']); ui.detail('Source', row['source'] or 'Not configured')
+                render_value(ui, 'Effective', key_value(names, requested_key, row['value'])); ui.detail('Source', row['source'] or 'Not configured')
                 if 'resolved_color' in row:ui.detail('Resolved color',row['resolved_color'])
                 if 'fallback' in row:ui.detail('Fallback',row['fallback'])
                 ui.detail('Refresh', row['refresh'])
@@ -802,7 +894,7 @@ def main(argv=None):
     layer = selected['layers'][-1] if selected['layers'] else None
     path = root/'default' if args.defaults else Path(layer['root'])/'profile.json'
     result = dict(schema=1, profile='defaults' if args.defaults else layer['id'], path=str(path))
-    if args.action == 'list':
+    if args.action == 'list' or args.action == 'browse' and args.json:
         from config_namespace import UnknownConfigApp
         try:
             return run_listing(result, args, root, selected)
@@ -813,23 +905,20 @@ def main(argv=None):
     is_control = group in ('formatting','apps')
     is_setting = group=='settings' or (args.key or '').startswith('DOTS_')
     if args.defaults and args.action in ('get','set','unset') and not (is_style or is_control or is_setting):
-        parser.error('--defaults supports colors, icons, formatting, apps and settings')
-    if args.action == 'get' and args.key != 'apps':
+        parser.error('--defaults supports shared settings, application preferences, colors, icons and formatting')
+    if args.action == 'get':
         from config_values import Controls, lookup, parts, MISSING, merge
         from config_keys import document
         from preference_files import preference_path
         directory = root/'default' if args.defaults else Path(layer['root'])
         if is_control:
             controls = Controls(root, selected, defaults=args.defaults)
-            resolved = controls.resolve(args.key)
+            resolved = control_query(controls, args.key)
             value = resolved['value']
-            if isinstance(value, dict):
-                value = lookup(document(controls.values), parts(canonical(args.key)), value)
-                if args.key.startswith('apps.') and args.key.count('.') == 1:
-                    from preference_files import overlay
-                    identity = identity_views(Styles(root, selected, defaults=args.defaults), legacy=args.json).get(args.key[5:], {})
-                    value = overlay(value, identity)
-            result['path'] = resolved['source'] or str(preference_path(directory, args.key, root))
+            if resolved['source'] and not resolved['declarations']:
+                result['source'] = resolved['source']
+            result['path'] = (resolved['declarations'][-1]['source'] if resolved['declarations']
+                              else str(preference_path(directory, args.key, root)))
         elif is_style:
             styles = Styles(root, selected, defaults=args.defaults)
             result['path'] = str(styles.path(group))
@@ -882,7 +971,7 @@ def main(argv=None):
                     value = files[key] if key else files
             else:
                 raise ValueError('unknown configuration key: ' + args.key)
-        print_value(result, args.key, value, args.json)
+        print_value(result, args.key, value, args.json, spelling=requested_key)
         return 0
     if args.action == 'path':
         if group in ('files','profile','environment') and (args.key in ('environment','files') or '.' in args.key):
@@ -921,7 +1010,7 @@ def main(argv=None):
             else: plan.edit(args.key, args.value, args.action == 'unset', args.json_value)
             plan.finish()
         preview = args.dry_run or (args.action == 'migrate' and not args.apply)
-        result.update(status='preview' if preview else 'unchanged', items=plan.items)
+        result.update(status='preview' if preview else 'unchanged', items=public_items(plan.items))
         if preview and (is_style or is_control) and not args.no_refresh:
             from config_refresh import preview_save
             result['refresh'] = preview_save(root, plan)
@@ -944,11 +1033,8 @@ def main(argv=None):
         resolved_settings(root,selected,defaults=args.defaults)
         validate_effective(controls.values,controls.defaults,styles,selected['facts']['platform'])
         result['status'] = 'valid'
-    else:  # Composite get apps, including native stores.
-        config, controls = full_config(root, selected, defaults=args.defaults, legacy=args.json)
-        result['path'] = controls.resolve('apps')['source'] or str(controls.paths[-1])
-        print_value(result, args.key, config['apps'], args.json)
-        return 0
+    else:
+        raise ValueError('unsupported configuration action: ' + args.action)
     print(json.dumps(result, ensure_ascii=True)) if args.json else render(result)
     return int(result.get('refresh',{}).get('status') == 'failed' or any(isinstance(row,dict) and row.get('status')=='failed' for row in result.get('refresh',{}).get('consumers',[])))
 

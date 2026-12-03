@@ -67,7 +67,7 @@ Everyday maintenance and focused feature work are tracked below. A proposed next
 | [Theme shortcuts](theme-command-unification.md) | Generated family commands, collision suffixes and shared completion mappings. |
 | [Generated theme files](theme-files.md) | Active-generation inspection, connection checks and read-only browsing. |
 | [Shared syntax theme](syntax-theme.md) | Catppuccin reference adaptation, dynamic colors and shared consumer verification. |
-| [Theme plugins](theme-plugins.md) | Explicit local hooks and journaled GTK 3/Qt6ct integrations. |
+| [Theme plugins](theme-plugins.md) | Local hooks, journaled GTK 3/Qt6ct integrations, and Pywal template export. |
 | [Omarchy-style themes](omarchy-themes.md) | Implemented flat themes, fixed connectors and explicit wallpaper adapters. |
 | [Git theme colors](git-theme-colors.md) | Shared theme roles for Dots Git metadata and status output. |
 | [Leaf UI and syntax](leaf-theme.md) | Semantic template, journaled connectors and local external syntax support. |

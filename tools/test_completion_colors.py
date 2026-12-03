@@ -48,23 +48,23 @@ class CompletionColors(unittest.TestCase):
 
     def test_config_roundtrip_and_next_prompt_activation_without_publication(self):
         for native in (False, True):
-            self.assertEqual(self.run_config('get', 'apps.completion.enabled', native=native).stdout, 'true\n')
-            self.assertEqual(self.run_config('get', 'colors.apps.completion.heading.fg', native=native).stdout, 'cyan\n')
-            self.assertEqual(self.run_config('get', 'colors.apps.completion.heading.bold', native=native).stdout, 'true\n')
-            result = json.loads(self.run_config('set', 'colors.apps.completion.command.fg', '#123456', '--json', native=native).stdout)
+            self.assertEqual(self.run_config('get', 'completion.enabled', native=native).stdout, 'true\n')
+            self.assertEqual(self.run_config('get', 'colors.completion.heading.fg', native=native).stdout, 'cyan\n')
+            self.assertEqual(self.run_config('get', 'colors.completion.heading.bold', native=native).stdout, 'true\n')
+            result = json.loads(self.run_config('set', 'colors.completion.command.fg', '#123456', '--json', native=native).stdout)
             self.assertNotEqual(result.get('refresh', {}).get('status'), 'failed', result)
-            self.assertEqual(self.run_config('get', 'colors.apps.completion.command.fg', native=native).stdout, '#123456\n')
-            self.run_config('set', 'colors.apps.completion.description.italic', 'true', native=native)
-            detail = json.loads(self.run_config('explain', 'colors.apps.completion.command.fg', '--json', native=native).stdout)
+            self.assertEqual(self.run_config('get', 'colors.completion.command.fg', native=native).stdout, '#123456\n')
+            self.run_config('set', 'colors.completion.description.italic', 'true', native=native)
+            detail = json.loads(self.run_config('explain', 'colors.completion.command.fg', '--json', native=native).stdout)
             self.assertIn('next Zsh prompt', str(detail))
             self.assertFalse((Path(self.env['XDG_STATE_HOME'])/'dots/current/theme').exists())
-            self.run_config('unset', 'colors.apps.completion.command.fg', native=native)
-        self.assertEqual(self.run_config('get', 'colors.apps.completion.command.fg').stdout, 'blue\n')
-        self.run_config('set', 'colors.apps.completion.command.fg', '$(touch bad)', code=1)
-        self.run_config('set','apps.completion.enabled','false')
+            self.run_config('unset', 'colors.completion.command.fg', native=native)
+        self.assertEqual(self.run_config('get', 'colors.completion.command.fg').stdout, 'blue\n')
+        self.run_config('set', 'colors.completion.command.fg', '$(touch bad)', code=1)
+        self.run_config('set','completion.enabled','false')
         target='windows' if self.platform!='windows' else 'linux'
         self.run_config('import',self.platform,'--profile',target,'--apply','--yes','--json')
-        self.assertEqual(self.run_config('get','apps.completion.enabled','--profile',target).stdout,'false\n')
+        self.assertEqual(self.run_config('get','completion.enabled','--profile',target).stdout,'false\n')
 
     def test_native_styles_literals_and_color_policy(self):
         result = self.zsh('print -r -- "$_DOTS_COMPLETION_ENABLED"; print -r -- ${_DOTS_COMPLETION_STYLES[command]}; _dots_completion_list_colors; print -rl -- $reply')
@@ -73,8 +73,8 @@ class CompletionColors(unittest.TestCase):
         for env in ({'DOTS_COLOR':'never'}, {'DOTS_COLOR':'auto','NO_COLOR':'1'}, {'DOTS_COLOR':'auto','TERM':'dumb'}):
             self.assertEqual(self.zsh('_dots_completion_list_colors; print -rn -- ${(j::)reply}', **env).stdout, b'')
         self.assertTrue(self.zsh('_dots_completion_list_colors; print -rn -- ${(j::)reply}', NO_COLOR='1').stdout)
-        self.run_config('set','colors.apps.completion.command.bg','#234567')
-        self.run_config('set','colors.apps.completion.command.bold','true')
+        self.run_config('set','colors.completion.command.bg','#234567')
+        self.run_config('set','colors.completion.command.bold','true')
         styled=self.zsh('print -r -- ${_DOTS_COMPLETION_STYLES[command]}').stdout
         self.assertIn(b'48;2;35;69;103',styled);self.assertTrue(styled.startswith(b'1;'),styled)
 
@@ -116,7 +116,7 @@ print -r -- "HOOKS:${#hooks}"
         code = r'''
 print -r -- "BEFORE:${_DOTS_COMPLETION_STYLES[command]}"
 # Changes are made only inside this fixture's selected profile.
-print -rl -- '[apps.completion.command]' 'fg = "#123456"' > "$DOTS/profiles/PROFILE/colors.new"
+print -rl -- '[completion.colors.command]' 'fg = "#123456"' > "$DOTS/profiles/PROFILE/colors.new"
 command mv "$DOTS/profiles/PROFILE/colors.new" "$DOTS/profiles/PROFILE/colors.toml"
 _dots_completion_refresh
 print -r -- "AFTER:${_DOTS_COMPLETION_STYLES[command]}"
@@ -124,7 +124,7 @@ print -r -- '[invalid' > "$DOTS/profiles/PROFILE/colors.new"
 command mv "$DOTS/profiles/PROFILE/colors.new" "$DOTS/profiles/PROFILE/colors.toml"
 _dots_completion_refresh
 print -r -- "INVALID:${_DOTS_COMPLETION_STYLES[command]}"
-print -rl -- '[apps.completion.command]' 'fg = "green"' > "$DOTS/profiles/PROFILE/colors.new"
+print -rl -- '[completion.colors.command]' 'fg = "green"' > "$DOTS/profiles/PROFILE/colors.new"
 command mv "$DOTS/profiles/PROFILE/colors.new" "$DOTS/profiles/PROFILE/colors.toml"
 _dots_completion_refresh
 print -r -- "RECOVERED:${_DOTS_COMPLETION_STYLES[command]}"
@@ -276,7 +276,7 @@ print -r -- "REMOVED:${_DOTS_COMPLETION_STYLES[command]}"
 
     @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
     def test_hidden_group_headings_keep_types_and_preferences(self):
-        self.run_config('set','colors.apps.completion.command.fg','#123456')
+        self.run_config('set','colors.completion.command.fg','#123456')
         terminal=self.terminal()
         try:
             for mode in ('none','brief','full'):
@@ -303,7 +303,7 @@ print -r -- "REMOVED:${_DOTS_COMPLETION_STYLES[command]}"
         shutil.copy2(ROOT/'plugins/pkgs/completions/pkgs.zsh',completions/'_pkgs')
         self.env.update(PKGS_FUZZY_TAB='0',BLASTOFF_HOME=str(self.home/'blastoff'),
                         DOTS_PROFILE_CHECKOUT=str(self.root),DOTS_PROFILE_BIN_PATHS='')
-        self.run_config('set','colors.apps.completion.command.fg','#123456')
+        self.run_config('set','colors.completion.command.fg','#123456')
         terminal=self.terminal()
         try:
             setup='fpath=('+shlex.quote(str(completions))+' $fpath); autoload -Uz _pkgs; compdef _pkgs pkgs; '
@@ -337,7 +337,7 @@ print -r -- "REMOVED:${_DOTS_COMPLETION_STYLES[command]}"
         (completions/'_git-it').symlink_to(provider)
         (self.root/'bin/git-it').symlink_to(project/'git-it')
         setup = 'fpath=(' + shlex.quote(str(completions)) + ' $fpath); autoload -Uz _git-it; compdef _git-it git-it; alias gi=git-it'
-        self.run_config('set', 'colors.apps.completion.command.fg', '#123456')
+        self.run_config('set', 'colors.completion.command.fg', '#123456')
         terminal = self.terminal()
         try:
             self.command(terminal, setup)
@@ -485,7 +485,7 @@ add-zle-hook-widget line-init fixture_ready
         rows = [dict(name=name, collection='test', glyph=chr(point), codepoint=f'U+{point:X}')
                 for name, point in [('battery', 0xE001), ('clock', 0xE002)]]
         cache.write_text(json.dumps(dict(schema=1, families={}, glyph_version='v', glyphs={'v': rows})))
-        self.run_config('set', 'colors.apps.fonts.glyph.fg', '#bb7733')
+        self.run_config('set', 'colors.fonts.glyph.fg', '#bb7733')
         opts = self.home/'fzf options'
         opts.write_text('--marker=MM\n--color=marker:#6789ab\n')
         terminal = self.terminal(COLORTERM='truecolor', DOTS_COLOR='auto', FZF_DEFAULT_OPTS_FILE=str(opts),
@@ -709,7 +709,7 @@ fi
         for width, prefix, partial, mode, icons, query, selected in cases:
             with self.subTest(width=width, prefix=prefix, mode=mode):
                 if mode == 'completion-disabled':
-                    self.run_config('set', 'apps.completion.enabled', 'false')
+                    self.run_config('set', 'completion.enabled', 'false')
                     mode = 'always'
                 terminal = self.terminal(width, DOTS_ICONS=mode)
                 try:
@@ -929,8 +929,8 @@ fi
             self.drain(terminal,.2)
             # Save from outside the waiting editor, without executing a shell command.
             colors=self.root/'profiles'/self.platform/'colors.toml'
-            colors.write_text('[apps.completion.command]\nfg = "#123456"\n'
-                              '[apps.completion.heading]\nfg = "#abcdef"\nbold = false\nitalic = true\n')
+            colors.write_text('[completion.colors.command]\nfg = "#123456"\n'
+                              '[completion.colors.heading]\nfg = "#abcdef"\nbold = false\nitalic = true\n')
             terminal.send('sample \t');terminal.wait(b'\x1b[?1000h');self.drain(terminal)
             self.assertIn(b'\x1b[0;38;2;18;52;86m',(self.home/'menu-data').read_bytes())
             reload=(self.home/'group-command').read_text().strip()

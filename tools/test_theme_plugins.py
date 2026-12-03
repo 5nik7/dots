@@ -79,7 +79,7 @@ class Plugins(unittest.TestCase):
         self.hook('20-custom.sh', 'touch "$HOME/executed"\n')
         before = self.snapshot()
         rows = json.loads(self.plugins('list', '--json').stdout)['plugins']
-        self.assertEqual({r['name'] for r in rows}, {'gtk', 'qt6ct', 'starship', 'custom'})
+        self.assertEqual({r['name'] for r in rows}, {'gtk', 'qt6ct', 'starship', 'pywal', 'custom'})
         self.assertFalse(any(r['enabled'] for r in rows))
         self.plugins('doctor', '--json')
         self.plugins()
@@ -87,6 +87,7 @@ class Plugins(unittest.TestCase):
         for shell in ('bash', 'zsh', 'fish'):
             out = self.dots('__complete', shell, '4', '--', 'dots', 'theme', 'plugins', 'enable', '').stdout
             self.assertIn('custom', out)
+            self.assertIn('pywal', out)
             for action in ('list', 'enable', 'disable', 'run', 'doctor'):
                 self.assertIn(action, self.dots('help', 'theme', 'plugins', action).stdout)
         self.dots('theme', 'set', 'nord', '--dry-run')

@@ -188,7 +188,7 @@ with patch('clipboard._run'):
         self.assertFalse(self.store.exists())
         defaults = self.repo/'default/config.json'
         doc = json.loads(defaults.read_text())
-        doc['apps']['clipboard']['settings'].update(record_copies=True, max_entries=1, exclude_patterns=['secret*'])
+        doc['clipboard']['settings'].update(record_copies=True, max_entries=1, exclude_patterns=['secret*'])
         defaults.write_text(json.dumps(doc))
         result=subprocess.run(command,env=self.env,capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
@@ -206,7 +206,7 @@ with patch('clipboard._run'):
         for name in ('termux-clipboard-get','wl-paste','xclip','xsel'):
             path=fake/name;path.write_text(script);path.chmod(0o700)
         env=dict(self.env,PATH=str(fake)+os.pathsep+self.env['PATH'],FIXTURE_CLIP=str(payload),WAYLAND_DISPLAY='fixture')
-        defaults=self.repo/'default/config.json';doc=json.loads(defaults.read_text());doc['apps']['clipboard']['settings']['poll_seconds']=1;defaults.write_text(json.dumps(doc))
+        defaults=self.repo/'default/config.json';doc=json.loads(defaults.read_text());doc['clipboard']['settings']['poll_seconds']=1;defaults.write_text(json.dumps(doc))
         original=subprocess.Popen;workers=[]
         def launch(*a,**kw):
             child=original(*a,**kw);workers.append(child);return child

@@ -165,7 +165,7 @@ snapshots, omitting unchanged/skipped packages and newly added dependencies.
 No changes reports Updated none; an inventory failure reports Updated unavailable
 without blocking the transaction or changing its exit status. These reads apply
 only to compact upgrades. The skipped suffix uses the theme's muted foreground.
-Manager labels default to bold theme `accent` and package names to bold theme `bright_magenta` across package views. Customize them through `colors.apps.pkgs.manager` and `colors.apps.pkgs.package`.
+Manager labels default to bold theme `accent` and package names to bold theme `bright_magenta` across package views. Customize them through `colors.pkgs.manager` and `colors.pkgs.package`.
 Compact npm output hides deprecations and the two routine force/allow-scripts
 notices described in [package output](../../docs/packages.md#output). Compact uv-tool upgrades also hide the hardlink-to-copy performance notice. Other warnings/errors
 remain visible; raw and ordinary redirected output retain all notices.
@@ -178,7 +178,7 @@ installed dependencies are not repaired automatically. Automatic Termux pip and 
 use compatible wheels (`--only-binary=:all:` and `--no-build` respectively), while
 explicit native build/binary controls, targets and recipes retain native behavior.
 uv keeps its saved tool settings; unavailable compatible resolutions remain failures.
-Automatic gem upgrades skip the RubyGems self-update when the selected installation disables it, as APT-packaged RubyGems can. Eligible gems still upgrade. Use `--dry-run` to see the reason, or set `apps.pkgs.upgrade.gem_system` to false to turn off the built-in self-update. See [upgrade scope and overrides](../../docs/packages.md#upgrade-and-scope).
+Automatic gem upgrades skip the RubyGems self-update when the selected installation disables it, as APT-packaged RubyGems can. Eligible gems still upgrade. Use `--dry-run` to see the reason, or set `pkgs.upgrade.gem_system` to false to turn off the built-in self-update. See [upgrade scope and overrides](../../docs/packages.md#upgrade-and-scope).
 On Termux, successful self-updates omit
 Bundler's private-file readability notices from the compact summary. Use
 `--raw` to see the native warnings.
@@ -218,7 +218,7 @@ retains all bytes. Slow exports report their current manager on terminal stderr
 while stdout remains JSON. Python roots are filtered before batched APT
 ownership queries. See [package output and export](../../docs/packages.md#output).
 
-`pkgs up` and `dots pkgs up` use the shared `apps.cli.progress` preference, defaulting
+`pkgs up` and `dots pkgs up` use the shared `cli.progress` preference, defaulting
 to `both`. An overall bar tracks equal manager shares and their preparation,
 execution and finalization steps. It shows tenths of a percent and advances as
 APT processes packages, direct pacman transactions move between packages, and
@@ -230,14 +230,14 @@ truncates first. See [progress appearance](../../docs/configuration.md#progress-
 opaque command, and progress does not estimate time remaining. Final results
 determine success. Export counts inspected managers. Raw, JSON, dry-run and
 ordinary redirected output remain free of animation.
-Use `dots config set apps.cli.progress bar` or `none` to select bars alone or
+Use `dots config set cli.progress bar` or `none` to select bars alone or
 disable progress; `spinner` and `both` are also available.
 
 ## Picker and preview
 
 The FZF install picker (`install`, `in`) opens with installed packages hidden, including in bundled fuzzy package completion. Press Alt-I to show them. Use `pkgs in --installed` to open an installed-only picker. Native Windows offers a show/hide action in its Gum or numbered install selector. Exact-name installs bypass the picker.
 
-Search and install with installed packages visible show rows such as `ripgrep · [i] · Fast text search`. The uninstall picker (`uninstall`, `un`, `remove`) lists only installed packages and shows `ripgrep · Fast text search`. Both layouts show `[e]` when cached external evidence is available. Descriptions default to the theme's `light_foreground` through `colors.apps.pkgs.picker.description.fg`. Middle dots use the theme's muted foreground. Missing fields and their separators disappear, so a row can consist of just the package name. Open the preview for version and repository details.
+Search and install with installed packages visible show rows such as `ripgrep · [i] · Fast text search`. The uninstall picker (`uninstall`, `un`, `remove`) lists only installed packages and shows `ripgrep · Fast text search`. Both layouts show `[e]` when cached external evidence is available. Descriptions default to the theme's `light_foreground` through `colors.pkgs.picker.description.fg`. Middle dots use the theme's muted foreground. Missing fields and their separators disappear, so a row can consist of just the package name. Open the preview for version and repository details.
 
 | Key | Action |
 |---|---|

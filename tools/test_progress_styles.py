@@ -31,7 +31,7 @@ class ProgressStyles(unittest.TestCase):
         self.assertEqual(self.run_config('get','icons.progress.bar.left').stdout,'\n')
         self.run_config('unset','icons.progress.bar.filled')
         self.assertEqual(self.run_config('get','icons.progress.bar.filled').stdout,'━\n')
-        result=json.loads(self.run_config('set','colors.apps.cli.progress.empty.fg','#123456','--json',native=True).stdout)
+        result=json.loads(self.run_config('set','cli.colors.progress.empty.fg','#123456','--json',native=True).stdout)
         self.assertEqual(result['refresh']['consumers'],[dict(app='cli',status='next invocation')])
         explained=json.loads(self.run_config('explain','icons.progress.bar.filled','--json').stdout)
         self.assertIn('=',explained['consumers'][0]['constraints']['examples'])
@@ -111,7 +111,7 @@ class ProgressStyles(unittest.TestCase):
             self.assertTrue(cold.stdout.startswith('━\n'),cold.stdout)
             doc=json.loads(original)
             doc['icons']['progress']['bar']['filled']='='
-            doc['apps']['cli']['colors']['progress']['empty']['fg']='#123456'
+            doc['cli']['colors']['progress']['empty']['fg']='#123456'
             config.write_text(json.dumps(doc))
             changed=fixture.run_shell(shell,code);self.assertEqual(changed.returncode,0,changed.stderr)
             self.assertEqual(changed.stdout,'=\n38;2;18;52;86')

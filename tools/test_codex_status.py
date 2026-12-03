@@ -63,6 +63,63 @@ class Adapter(unittest.TestCase):
             with self.subTest(raw=raw[:50]), self.assertRaises(ValueError):
                 adapter.parse_inventory(raw)
 
+    def test_client_roles_parse_only_the_primary_operation(self):
+        for args in (
+                [], [b'--remote', b'unix://example', b'--remote-auth-token-env', b'TOKEN_NAME'],
+                [b'--cd', b'app-server'], [b'--cd=app-server', b'resume', b'--last'],
+                [b'fork'], [b'review'], [b'e', b'remote-control'], [b'--', b'app-server'],
+                [b'ordinary prompt mentioning exec-server'], [b'long prompt ' * 2000],
+                [b'exec', b'x' * 20000]):
+            with self.subTest(args=str(args)[:72]):
+                raw = b'\0'.join([b'/test/vendor/codex', *args]) + b'\0'
+                self.assertTrue(adapter.client_invocation(raw))
+        for args in ([b'app-server', b'--listen', b'unix://example'],
+                     [b'-c', b'key=value', b'app-server'], [b'--no-alt-screen', b'exec-server'],
+                     [b'--enable=some_flag', b'remote-control'], [b'mcp-server'], [b'completion'],
+                     [b'--codex-run-as-fs-helper'], [b'--help'], [b'--config'],
+                     [b'-c', b'x' * 20000, b'app-server']):
+            with self.subTest(args=str(args)[:72]):
+                self.assertFalse(adapter.client_invocation(b'\0'.join([b'codex', *args]) + b'\0'))
+        for raw in (b'', b'codex', b'python\0codex\0', b'codex-usage\0'):
+            self.assertFalse(adapter.client_invocation(raw))
+
+    @unittest.skipUnless(hasattr(os, 'getuid'), 'procfs adapter is Unix-only')
+    def test_host_client_presence_is_independent_of_pane_activity(self):
+        self.process(10)
+        self.process(20, 'codex', tty=0)
+        service = self.proc / '20/cmdline'
+        service.write_bytes(b'codex\0app-server\0')
+        self.process(30, 'codex-usage', tty=0)
+        (self.proc / '30/cmdline').write_bytes(b'codex\0')
+        with patch.object(adapter, 'inventory', return_value=[('@1', 10, 'working')]), \
+                patch.object(adapter, 'attention', return_value='@1:attention|'):
+            self.assertEqual(adapter.status('socket', self.proc), '')
+            self.process(40, 'codex', tty=101, foreground=99, state='T')
+            client = self.proc / '40/cmdline'
+            client.write_bytes(b'/test/codex\0--remote\0PRIVATE\0')
+            self.assertEqual(adapter.status('socket', self.proc), '|codex-client|')
+            self.process(40, 'codex', tty=0, state='S')
+            self.assertEqual(adapter.status('socket', self.proc), '|codex-client|')
+            with patch.object(adapter, 'inventory', return_value=[]):
+                self.assertEqual(adapter.status('socket', self.proc), '|codex-client|')
+            with patch.object(adapter.os, 'getuid', return_value=os.getuid() + 1):
+                self.assertEqual(adapter.status('socket', self.proc), '')
+            self.process(40, 'codex', group=20)
+            self.assertEqual(adapter.status('socket', self.proc), '|@1:working|@1:attention|codex-client|')
+            with patch.object(adapter.time, 'monotonic', return_value=10) as clock:
+                def slow_role_read(raw):
+                    clock.return_value = 12
+                    return True
+                with patch.object(adapter, 'client_invocation', side_effect=slow_role_read):
+                    self.assertEqual(adapter.status('socket', self.proc), '|@1:working|@1:attention|')
+            client.unlink()  # Role data is unreadable; foreground evidence remains usable.
+            self.assertEqual(adapter.status('socket', self.proc), '|@1:working|@1:attention|')
+            client.write_bytes(b'codex\0resume\0')
+            self.process(40, 'codex', state='Z')
+            self.assertEqual(adapter.status('socket', self.proc), '')
+            (self.proc / '40/stat').unlink()
+            self.assertEqual(adapter.status('socket', self.proc), '')
+
     def test_explicit_waiting_overrides_own_working_but_not_other_panes(self):
         records = dict((r['pid'], r) for r in (
             self.process(10), self.process(20, 'codex'),

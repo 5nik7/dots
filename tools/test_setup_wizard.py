@@ -116,12 +116,15 @@ class SetupWizard(unittest.TestCase):
             previous=effective(self.repo)
             save_plan(self.repo,installation,args)
             profile=args.profile_directory/'profile.json'
+            manifest=profile.read_bytes()
             self.assertNotIn('setup',json.loads(profile.read_text()).get('apps',{}))
             installation.apply('install')
             values=Controls(self.repo).values['apps']['setup']
             self.assertEqual(values['components'],['core'])
-            self.assertNotIn('settings',json.loads(profile.read_text()))
-            self.assertEqual(json.loads((profile.parent/'config.json').read_text())['apps']['setup']['components'],['core'])
+            self.assertEqual(profile.read_bytes(),manifest)
+            saved=json.loads((profile.parent/'config.json').read_text())
+            self.assertEqual(saved['schema'],3)
+            self.assertEqual(saved['setup']['settings']['components'],['core'])
             with patch('config_refresh.refresh',side_effect=AssertionError('setup preferences refreshed live consumers')):
                 result=after_save(self.repo,previous)
             self.assertEqual(result['consumers'],[dict(app='setup',status='next invocation')])

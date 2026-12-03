@@ -125,10 +125,10 @@ output retain the shared presentation rules. JSON and completion output contain
 no decoration, prompts or progress. Explicit noninteractive deletion requires
 `dots cleanup run --yes`; checkpoint groups remain interactive.
 
-Set `apps.cleanup.checkpoint_min_age_days` through Config to change the next
+Set `cleanup.checkpoint_min_age_days` through Config to change the next
 invocation's default age. It follows shared defaults, inherited profile and
 selected profile precedence; the command flag overrides the resolved value.
-`dots config browse --query apps.cleanup` and Cleanup → Configuration expose
+`dots config browse --query cleanup` and Cleanup → Configuration expose
 this control. `icons.menu.cleanup` controls the family icon; existing CLI
 formatting and semantic color controls apply without a separate style store.
 

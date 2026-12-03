@@ -41,17 +41,40 @@ def _parsed(raw):
 
     data = json.loads(raw, object_pairs_hook=unique_fields) if raw else {'schema': 1}
     schema = data.get('schema') if isinstance(data, dict) else None
-    groups = GROUPS if schema == 1 else ('settings', 'apps', 'colors', 'icons')
-    if type(schema) is not int or schema not in (1, 2) or set(data)-{'schema', *groups}:
+    if type(schema) is not int or schema not in (1, 2, 3):
         raise ValueError('invalid preference document')
-    if any(not isinstance(data.get(g, {}), dict) for g in groups):
+    if schema in (2, 3) and 'apps' in data:
+        shared = {'schema', 'apps', 'settings', 'colors', 'icons'}
+        short_groups = {k: v for k, v in data.items() if k not in shared}
+        if short_groups or schema == 3:
+            # A partially converted file still requires the explicit migration.
+            # Compare each overlapping field before either spelling is removed.
+            if not isinstance(data['apps'], dict) or 'layout' in short_groups:
+                raise ValueError('invalid mixed preference layout')
+            legacy = {k: v for k, v in data.items() if k in shared}
+            apps = copy.deepcopy(legacy['apps'])
+            for app, groups in grouped_document(short_groups)['apps'].items():
+                merge_spellings(apps, app, groups, (app,))
+            data = {**legacy, 'schema': 2, 'apps': apps}
+            schema = 2
+    if schema == 3:
+        groups = set(data) - {'schema', 'layout'}
+        if 'layout' in data and data['layout'] != 'split':
+            raise ValueError('unknown preference layout')
+        if 'apps' in groups or any(not re.fullmatch(r'[a-z][a-z0-9_-]*', key) for key in groups):
+            raise ValueError('invalid schema 3 preference group')
+    else:
+        groups = GROUPS if schema == 1 else ('settings', 'apps', 'colors', 'icons')
+        if set(data) - {'schema', *groups}:
+            raise ValueError('invalid preference document')
+    if any(not isinstance(data.get(group, {}), dict) for group in groups):
         raise ValueError('preference groups must be objects')
     return data
 
 
 def control_reference(key, value, *, public):
     """Translate references only in typed color slots, including FZF attribute lists."""
-    if not isinstance(value, str) or not ('applications.' in value or '.colors.' in value):
+    if not isinstance(value, str) or not ('applications.' in value or '.colors.' in value or value.startswith('colors.')):
         return value
     from config_keys import identity_reference, internal
     from config_values import constraints, parts
@@ -69,7 +92,7 @@ def typed_references(data, *, public):
     result = data
     for group in ('apps', 'colors', 'formatting'):
         for tail, value in leaves(data.get(group, {})):
-            if isinstance(value, str) and ('applications.' in value or '.colors.' in value):
+            if isinstance(value, str) and ('applications.' in value or '.colors.' in value or value.startswith('colors.')):
                 key = name((group, *tail))
                 translated = control_reference(key, value, public=public)
                 if translated != value:
@@ -86,6 +109,37 @@ class StyleDeclarations(dict):
         self.origins = dict(getattr(values, 'origins', {}))
 
 
+def private_style_name(group, key):
+    """Decode an app-qualified declaration in a split color or icon file."""
+    from config_keys import identity_internal
+    from config_values import parts, name
+    path = parts(key)
+    if len(path) >= 2 and path[0] != 'apps' and path[1] in (group, 'icon'):
+        identity = identity_internal('apps.' + key)
+        if identity:
+            return 'apps.' + key
+        if path[1] == group and len(path) > 2:
+            return name(('apps', path[0], *path[2:]))
+    return key
+
+
+def stored_styles(group, values, *, strict=True):
+    from config_namespace import public_key
+    from config_keys import identity_internal
+    from config_values import name, parts
+    result = {}
+    for key, value in split_style_values(group, values, public=True, strict=strict).items():
+        if identity_internal(key):
+            target = public_key(key)
+        elif key.startswith('apps.'):
+            _, app, *tail = parts(key)
+            target = name((app, group, *tail))
+        else:
+            target = key
+        result[target] = value
+    return result
+
+
 def split_style_values(group, values, *, public=False, strict=False):
     """Translate semantic TOML positions independently of native [controls]."""
     from config_keys import identity_internal, identity_public, identity_reference, style_spelling
@@ -94,19 +148,20 @@ def split_style_values(group, values, *, public=False, strict=False):
     conflicts = []
     # At equal layer and consumer specificity the newest spelling wins on reads.
     def spelling_order(key):
-        old = identity_internal(key)
+        old = identity_internal(private_style_name(group, key))
         return 0 if old is None else 2 if identity_public(old) == key else 1
 
     for key in sorted(values, key=spelling_order):
-        internal = identity_internal(key)
+        physical = private_style_name(group, key)
+        internal = identity_internal(physical)
         if internal and internal.partition('.')[0] != group:
             raise ValueError('identity declaration belongs in another preference file: ' + key)
-        old = internal or group + '.' + key
+        old = internal or group + '.' + physical
         identity = identity_public(old)
         if public:
-            target = identity or style_spelling(group, key)
+            target = identity or style_spelling(group, physical)
         else:
-            target = internal.partition('.')[2] if internal else key
+            target = internal.partition('.')[2] if internal else physical
         value = values[key]
         if group == 'colors' and old.rsplit('.', 1)[-1] in ('fg', 'bg'):
             value = identity_reference(value, public=public)
@@ -119,6 +174,66 @@ def split_style_values(group, values, *, public=False, strict=False):
             result.origins[target] = key if internal else old
     if conflicts:
         raise ValueError('conflicting configuration aliases: ' + ', '.join(conflicts))
+    return result
+
+
+def short_document(document):
+    """Move app containers to the root and use the native Neovim group names."""
+    shared = {key: value for key, value in document.items() if key not in ('apps', 'schema')}
+    result = {'schema': 3, **shared}
+    for app, groups in document.get('apps', {}).items():
+        if app in ('schema', 'layout', 'settings', 'colors', 'icons', 'apps') or app in result:
+            raise ValueError('application collides with a shared preference root: ' + app)
+        if 'identity' in groups:
+            from config_values import leaves, name
+            tail, _ = next(leaves(groups['identity']))
+            source = name(('apps', app, 'identity', *tail))
+            target = name((tail[1], 'icons', app)) if tail[:1] == ('overrides',) and len(tail) > 1 else app + '.icon'
+            raise ValueError(f'unsupported application identity {source} requires reconciliation at {target}')
+        if app == 'nvim' and 'colors' in groups:
+            colors = dict(groups['colors'])
+            native = {'highlights': colors.pop('highlights', {}), 'icon_styles': colors.pop('icon_styles', {})}
+            from nvim_catalog import normalize_native
+            for group, fields in normalize_native(native).get('highlights', {}).items():
+                if group in colors:
+                    raise ValueError('Neovim highlight collides with app color: ' + group)
+                colors[group] = fields
+            groups = {**groups, 'colors': colors}
+        result[app] = groups
+    return result
+
+
+def merge_spellings(target, field, value, path):
+    """Compare a partially migrated app block against its original spelling."""
+    from config_values import name
+    if field not in target:
+        target[field] = value
+    elif isinstance(target[field], dict) and isinstance(value, dict):
+        for child, item in value.items():
+            merge_spellings(target[field], child, item, (*path, child))
+    elif type(target[field]) is not type(value) or target[field] != value:
+        key = name(path)
+        raise ValueError(f'conflicting configuration aliases: apps.{key} and {key}')
+
+
+def grouped_document(document):
+    """Adapt schema 3 to the field owners used by styles and native consumers."""
+    result = {'schema': 2, 'apps': {}}
+    for key, groups in document.items():
+        if key in ('schema', 'layout'):
+            continue
+        if key in ('settings', 'colors', 'icons'):
+            result[key] = groups
+            continue
+        if key == 'apps' or not isinstance(groups, dict) or 'identity' in groups:
+            raise ValueError('invalid short application preferences: ' + key)
+        if key == 'nvim' and 'colors' in groups:
+            colors = dict(groups['colors'])
+            if 'highlights' in colors or 'icon_styles' in colors:
+                raise ValueError('use native highlight names directly under nvim.colors')
+            native = {name: colors.pop(name) for name in list(colors) if isinstance(colors[name], dict)}
+            groups = {**groups, 'colors': {**colors, 'highlights': native, 'icon_styles': {}}}
+        result['apps'][key] = groups
     return result
 
 
@@ -168,7 +283,7 @@ def unified_document(typed, styles):
             if app and typed_style(app, group, relative):
                 raise ValueError('semantic style overlaps a native control: ' + group + '.' + key)
             place(('apps', app, group, *relative) if app else (group, *relative), value)
-    return result
+    return short_document(result)
 
 
 def typed_style(app, group, tail):
@@ -194,6 +309,8 @@ def unified_values(document, *, strict=False):
     from config_values import leaves, name, parts, lookup, MISSING
     typed = {'schema': 1}
     styles = {'colors': {}, 'icons': {}}
+    if isinstance(document, dict) and document.get('schema') == 3:
+        document = grouped_document(document)
     if not isinstance(document, dict) or type(document.get('schema')) is not int or document.get('schema') != 2:
         raise ValueError('expected preference schema 2')
     if set(document) - {'schema', 'settings', 'apps', *styles}:
@@ -209,7 +326,10 @@ def unified_values(document, *, strict=False):
             if path:
                 styles[group][name(path)] = value
     for app, groups in document.get('apps', {}).items():
-        if not isinstance(groups, dict) or set(groups) - {'settings', 'formatting', 'identity', 'icon', *styles}:
+        allowed = {'settings', 'formatting', 'identity', 'icon', *styles}
+        if app == 'nvim':
+            allowed.add('color_groups')
+        if not isinstance(groups, dict) or set(groups) - allowed:
             raise ValueError('unknown application preference group: ' + app)
         for group, values in groups.items():
             if group == 'icon':
@@ -220,6 +340,9 @@ def unified_values(document, *, strict=False):
                 continue
             if not isinstance(values, dict):
                 raise ValueError('application preference groups must be objects: ' + app)
+            if group == 'color_groups':
+                typed.setdefault('apps', {}).setdefault('nvim', {})['color_groups'] = copy.deepcopy(values)
+                continue
             if group == 'identity':
                 for tail, value in leaves(values):
                     key = name(('apps', app, group, *tail))
@@ -232,6 +355,8 @@ def unified_values(document, *, strict=False):
                 if values:
                     if group == 'settings':
                         reserved = {'settings','formatting','colors','icons'} | {k for a,k in NATIVE_GROUPS if a == app}
+                        if app == 'nvim':
+                            reserved.add('color_groups')
                         if reserved & values.keys():
                             raise ValueError('preference belongs to another application group: ' + app)
                         for tail, _ in leaves(values):
@@ -268,6 +393,13 @@ def unified_values(document, *, strict=False):
         if strict:
             split_style_values(group, values, public=True, strict=True)
         styles[group] = split_style_values(group, values)
+    native = typed.get('apps', {}).get('nvim')
+    if native is not None:
+        from nvim_catalog import normalize_native
+        native = normalize_native(native)
+        if not native.get('icon_styles'):
+            native.pop('icon_styles', None)
+        typed['apps']['nvim'] = native
     return typed_references(translate(typed, public=False, strict=True), public=False), styles
 
 
@@ -280,10 +412,14 @@ def _layer(directory, replacements):
     path = directory/'config.json'
     if path in replacements:
         data = replacements[path]
-        return (data, unified_values(data) if data.get('schema') == 2 else None)
+        if data.get('layout') == 'split':
+            return unified_values(data)[0], None
+        return (data, unified_values(data) if data.get('schema') in (2, 3) else None)
     raw = text(path)
     data = _parsed(raw)
-    return data, _decoded(raw) if data['schema'] == 2 else None
+    if data.get('layout') == 'split':
+        return _decoded(raw)[0], None
+    return data, _decoded(raw) if data['schema'] in (2, 3) else None
 
 
 def legacy_inputs(directory):
@@ -298,10 +434,12 @@ def uses_unified(directory, root):
     directory = Path(directory)
     path = directory/'config.json'
     if path.exists() or path.is_symlink():
-        return _parsed(text(path))['schema'] == 2
+        data = _parsed(text(path))
+        return data['schema'] in (2, 3) and data.get('layout') != 'split'
     if directory == Path(root)/'default' or legacy_inputs(directory):
         return False
-    return _parsed(text(Path(root)/'default'/'config.json'))['schema'] == 2
+    data = _parsed(text(Path(root)/'default'/'config.json'))
+    return data['schema'] in (2, 3) and data.get('layout') != 'split'
 
 
 def preference_path(directory, key, root):
@@ -342,9 +480,11 @@ def style_sections(raw):
     return ''.join(ordinary), ''.join(rows)
 
 
-def controls(path):
+def controls(path, *, raw_keys=False):
     from config_values import parts
     result = {}
+    origins = {}
+    seen = set()
     _, raw = style_sections(text(path))
     for line in raw.splitlines():
         line = line.strip()
@@ -355,7 +495,7 @@ def controls(path):
             raise ValueError('invalid typed style declaration: ' + str(path))
         parts(key)
         raw_value = line[end:].lstrip()[1:].strip()
-        if raw_value == '{ inherit = true }': value = None
+        if re.fullmatch(r'\{ inherit = true \}\s*(?:#.*)?', raw_value): value = None
         else:
             try: value, end = json.JSONDecoder().raw_decode(raw_value)
             except ValueError: raise ValueError('expected a literal typed style value: ' + str(path)) from None
@@ -363,11 +503,67 @@ def controls(path):
                 raise ValueError('unexpected typed style value suffix')
             if type(value) not in (str, bool, int, dict) or isinstance(value, dict) and value:
                 raise ValueError('typed style declarations must be scalar or empty maps')
-        if key in result: raise ValueError('duplicate typed style key: ' + key)
-        if appearance_file(key) != Path(path).name:
+        source = key
+        if source in seen:
+            raise ValueError('duplicate typed style key: ' + source)
+        seen.add(source)
+        owner = private_control(source)
+        if appearance_file(owner) != Path(path).name:
             raise ValueError('typed appearance key belongs in another preference file: ' + key)
+        if not raw_keys:
+            key = owner
+            value = stored_control_value(owner, value, public=False)
+            if key in result and (type(result[key]) is not type(value) or result[key] != value):
+                raise ValueError(f'conflicting typed style declarations: {origins[key]} and {source}')
+        origins[key] = source
         result[key] = value
-    return result
+    return result if raw_keys else dict(sorted(result.items(), key=lambda item: len(parts(item[0]))))
+
+
+def private_control(key):
+    from config_namespace import direct_owner
+    from config_values import name, parts
+    if key.startswith(('apps.nvim.highlights', 'apps.nvim.icon_styles')):
+        path = parts(key)
+        if path[:3] in (('apps', 'nvim', 'highlights'), ('apps', 'nvim', 'icon_styles')):
+            if len(path) == 3:
+                return 'apps.nvim.highlights'
+            from nvim_catalog import highlight_group, sign_group
+            group = sign_group(path[3]) if path[2] == 'icon_styles' else highlight_group(path[3])
+            if group is None:
+                raise ValueError('unknown Neovim diagnostic icon style: ' + key)
+            return name(('apps', 'nvim', 'highlights', group, *path[4:]))
+    if key == 'nvim.colors':
+        return 'apps.nvim.highlights'
+    if key in ('nvim.icons', 'fzf.colors'):
+        return 'apps.' + key
+    if key.startswith(('apps.', 'colors.apps.', 'formatting.apps.', 'icons.apps.')):
+        return key
+    return direct_owner(key) or key
+
+
+def stored_control_value(owner, value, *, public):
+    if owner.startswith('apps.nvim.highlights') and owner.endswith('.link') and isinstance(value, str):
+        from nvim_catalog import highlight_group
+        return highlight_group(value)
+    return control_reference(owner, value, public=public)
+
+
+def require_current_layout(root, selected, *, defaults=False):
+    """Give explicit upgrade guidance before operating on retired Config keys."""
+    from config_values import lookup, MISSING
+    directories = [(Path(root)/'default', {})]
+    if not defaults:
+        directories.extend((Path(layer['root']), layer) for layer in selected['layers'])
+    for directory, layer in directories:
+        path = directory/'config.json'
+        data = _parsed(text(path))
+        legacy_shared = any(lookup(data, key, MISSING) is not MISSING for key in (
+            ('icons', 'applications'), ('icons', 'navigation', 'codex'), ('colors', 'icons', 'applications')))
+        if ((data['schema'] == 2 or data['schema'] == 1 and any(data.get(k) for k in ('apps','formatting','colors')))
+                or any(layer.get(group) for group in ('apps', 'colors', 'formatting'))
+                or legacy_shared or data['schema'] != 3 and any((directory/f).is_file() for f in FILES[1:])):
+            raise ValueError(f'preferences in {directory} use older keys; preview dots config migrate --keys --all-profiles')
 
 
 def appearance_file(key):
@@ -379,7 +575,7 @@ def appearance_file(key):
         return identity.partition('.')[0] + '.toml'
     path=parts(public) if public else ()
     if path[:3]==('apps','nvim','icons'):return 'icons.toml'
-    if path[:1]==('colors',) or path[:3] in (('apps','fzf','colors'),('apps','nvim','highlights'),('apps','nvim','icon_styles')):
+    if path[:1]==('colors',) or path[:3] in (('apps','fzf','colors'),('apps','nvim','highlights'),('apps','nvim','icon_styles'),('apps','nvim','color_groups')):
         return 'colors.toml'
     return 'config.json'
 
@@ -411,20 +607,33 @@ def setting_layers(directory, legacy=None):
     yield path, data.get('settings', {})
 
 
-def layers(directory, legacy=None, replacements=None):
+def typed_layer(data):
+    """Give older inline and split declarations the same native owners as unified data."""
     from config_keys import document
+    result = typed_references(document(data, public=False), public=False)
+    native = result.get('apps', {}).get('nvim')
+    if native is not None and any(key in native for key in ('highlights', 'icon_styles', 'color_groups')):
+        from nvim_catalog import normalize_native
+        normalized = normalize_native(native)
+        if not normalized.get('icon_styles'):
+            normalized.pop('icon_styles', None)
+        result['apps']['nvim'] = normalized
+    return result
+
+
+def layers(directory, legacy=None, replacements=None):
     directory = Path(directory); replacements = replacements or {}
     result = []
     if legacy is not None:
         path = directory/'profile.json'
         data = replacements.get(path, legacy)
-        result.append((path, typed_references(document({g: data[g] for g in GROUPS if g in data}, public=False), public=False)))
+        result.append((path, typed_layer({g: data[g] for g in GROUPS if g in data})))
     path = directory/'config.json'
     data, decoded = _layer(directory, replacements)
     if decoded is not None:
         inputs = [(directory/'profile.json', {})] if legacy is not None else []
         return [*inputs, (path, copy.deepcopy(decoded[0]))]
-    data = typed_references(document(data, public=False), public=False)
+    data = typed_layer(data)
     if data.get('colors'): raise ValueError('unrecognized typed colors in configuration')
     result.append((path, data))
     for filename in ('colors.toml','icons.toml'):
@@ -435,7 +644,7 @@ def layers(directory, legacy=None, replacements=None):
         if values is None:
             values = {}
             for key, value in controls(path).items(): put(values, key, value)
-        result.append((path, typed_references(document(values, public=False), public=False)))
+        result.append((path, typed_layer(values)))
     return result
 
 
@@ -460,9 +669,18 @@ def partition(data):
 
 
 def encode_controls(values):
+    from config_namespace import public_key
     if not values: return ''
+    saved = {}
+    for key, value in values.items():
+        owner = private_control(key)
+        field = public_key(owner)
+        item = stored_control_value(owner, value, public=True)
+        if field in saved and (type(item) is not type(saved[field]) or item != saved[field]):
+            raise ValueError('conflicting typed style declarations for ' + field)
+        saved[field] = item
     return '\n[controls]\n' + ''.join(json.dumps(k, ensure_ascii=False) + ' = ' +
-        ('{ inherit = true }' if v is None else json.dumps(v, ensure_ascii=False)) + '\n' for k, v in sorted(values.items()))
+        ('{ inherit = true }' if v is None else json.dumps(v, ensure_ascii=False)) + '\n' for k, v in sorted(saved.items()))
 
 
 def encode_style(path, values, ordinary=None):
@@ -482,7 +700,7 @@ def compact(value):
 def unified_operation(path, data, *, sparse=False):
     # Store's literal text operation selects UTF-8 on every platform.
     # Keep the schema marker when deleting it would reactivate legacy overrides.
-    if sparse and data == {'schema': 2} and not legacy_inputs(Path(path).parent):
+    if sparse and data == {'schema': 3} and not legacy_inputs(Path(path).parent):
         return dict(path=str(path), delete=True)
     return dict(path=str(path), text=json.dumps(data, ensure_ascii=False, indent=2)+'\n')
 
@@ -538,7 +756,7 @@ class PreferencePlan:
             data = unified_document(self.data, self.style_values)
             self.replacements = {path: data}
             self.operations = []
-            previous = json_document(path) if path.exists() else {'schema': 2}
+            previous = json_document(path) if path.exists() else {'schema': 3}
             if data != previous:
                 self.operations.append(unified_operation(path, data, sparse=not self.defaults))
             return
@@ -551,7 +769,8 @@ class PreferencePlan:
             data=pieces[filename]
             path = self.directory/filename
             if filename.endswith('.json'):
-                self.replacements[path] = document(data, public=False)
+                data = {**unified_document(data, {}), 'layout': 'split'}
+                self.replacements[path] = data
                 if data != json_document(path): self.operations.append(dict(path=str(path), data=data))
             else:
                 typed = {}

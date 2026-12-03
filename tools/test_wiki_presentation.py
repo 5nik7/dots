@@ -174,28 +174,29 @@ class WikiConfig(unittest.TestCase):
         from config_menu import Inventory,Draft
         from config_refresh import after_save,effective
         from config_values import candidates
-        from profile_config import keys
-        self.assertIn('colors.apps.wiki.page.bg',keys(self.root));self.assertIn('icons.menu.wiki',keys(self.root))
+        from config_completion import key_candidates
+        self.assertIn('wiki.colors.page.bg', dict(key_candidates(self.root,'wiki.colors.page.')))
+        self.assertIn('icons.menu.wiki', dict(key_candidates(self.root,'icons.menu.')))
         self.assertEqual(candidates(self.root,'apps.wiki.reader'),['auto','plain'])
-        row=Inventory(self.root,self.platform).find('apps.wiki.reader')
+        row=Inventory(self.root,self.platform).find('wiki.reader')
         self.assertEqual(row.constraints['choices'],['auto','plain']);self.assertIn('next invocation',row.description)
         before=effective(self.root);Draft(Inventory(self.root,self.platform),row).prepare('plain').plan.apply('set')
         with patch('config_refresh.refresh',side_effect=AssertionError('display save must not publish')):
             self.assertEqual(after_save(self.root,before)['consumers'],[dict(app='wiki',status='next invocation or popup')])
-        self.assertEqual(self.run_config('get','apps.wiki.reader',native=True,DOTS_COLOR='always').stdout,'plain\n')
-        explanation=json.loads(self.run_config('explain','apps.wiki.reader','--json').stdout)
+        self.assertEqual(self.run_config('get','wiki.reader',native=True,DOTS_COLOR='always').stdout,'plain\n')
+        explanation=json.loads(self.run_config('explain','wiki.reader','--json').stdout)
         self.assertIn('next Wiki',explanation['activation']);self.assertEqual(explanation['source'],str(self.path.parent/'config.json'))
-        for key,bad in [('apps.wiki.reader','shell'),('apps.wiki.list_details','all'),('apps.wiki.search_urls','42'),('formatting.apps.wiki.row_gap','5')]:
+        for key,bad in [('wiki.reader','shell'),('wiki.list_details','all'),('wiki.search_urls','42'),('wiki.formatting.row_gap','5')]:
             self.run_config('set',key,bad,'--no-refresh',code=1)
-        self.run_config('unset','apps.wiki.reader','--no-refresh')
-        self.assertEqual(self.run_config('get','apps.wiki.reader').stdout,'auto\n')
-        self.run_config('set','apps.wiki.search_urls','false','--no-refresh')
+        self.run_config('unset','wiki.reader','--no-refresh')
+        self.assertEqual(self.run_config('get','wiki.reader').stdout,'auto\n')
+        self.run_config('set','wiki.search_urls','false','--no-refresh')
         controls.cache_clear()
         output=io.StringIO();ui=WikiPresentation(output,terminal=True)
         hit=dict(title='Guide',page='Guide',heading='Section',breadcrumb='Guide / Section',text='A snippet',url='https://example.invalid')
         topics(ui,'a',[hit]);self.assertNotIn('https://',output.getvalue());self.assertIn('A snippet',output.getvalue())
         before=effective(self.root)
-        self.run_config('set','formatting.apps.wiki.row_gap','0','--no-refresh')
+        self.run_config('set','wiki.formatting.row_gap','0','--no-refresh')
         controls.cache_clear()
         with patch('config_refresh.refresh',side_effect=AssertionError('spacing must not publish')):
             self.assertEqual(after_save(self.root,before)['consumers'],[dict(app='wiki',status='next invocation')])
@@ -208,19 +209,18 @@ class WikiConfig(unittest.TestCase):
         with patch.dict(os.environ,DOTS_COLOR='always'):
             output=io.StringIO();topics(WikiPresentation(output,terminal=True),'a',[hit])
             self.assertIn('38;2;171;205;239',output.getvalue())
-        self.run_config('set','apps.wiki.search_urls','null','--json-value','--no-refresh')
-        self.assertEqual(self.run_config('get','apps.wiki.search_urls').stdout,'true\n')
+        self.run_config('set','wiki.search_urls','null','--json-value','--no-refresh')
+        self.assertEqual(self.run_config('get','wiki.search_urls').stdout,'true\n')
 
     def test_parent_overrides_completion_and_configuration_menu(self):
         from config_values import Controls
         from profile_config import context
         from menu_cli import FAMILIES
-        parent=self.root/'profiles/linux/profile.json'
-        data=json.loads(parent.read_text());data['apps']={'wiki':{'reader':'plain','search_urls':False}}
-        parent.write_text(json.dumps(data))
-        child=parent.parent/'distros/wiki';child.mkdir(parents=True)
-        path=child/'profile.json'
-        path.write_text(json.dumps(dict(schema=1,id='linux/wiki',extends=['linux'],apps={'wiki':{'search_urls':True}})))
+        parent=self.root/'profiles/linux'
+        (parent/'config.json').write_text(json.dumps(dict(schema=3,wiki={'settings':{'reader':'plain','search_urls':False}})))
+        child=parent/'distros/wiki';child.mkdir(parents=True)
+        (child/'profile.json').write_text(json.dumps(dict(schema=1,id='linux/wiki',extends=['linux'])))
+        (child/'config.json').write_text(json.dumps(dict(schema=3,wiki={'settings':{'search_urls':True}})))
         resolved=Controls(self.root,context(self.root,'linux/wiki'))
         self.assertEqual(resolved.resolve('apps.wiki.reader')['value'],'plain')
         self.assertTrue(resolved.resolve('apps.wiki.search_urls')['value'])
@@ -230,7 +230,7 @@ class WikiConfig(unittest.TestCase):
             if shell=='bash' and os.name=='nt':continue
             prefix=([sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete'] if shell=='native' else
                     [str(self.root/'bin/dots'),'__complete','bash','4','--','dots'])
-            result=subprocess.run(prefix+['config','set','apps.wiki.reader',''],env=self.env,capture_output=True,text=True)
+            result=subprocess.run(prefix+['config','set','wiki.reader',''],env=self.env,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             for choice in ('auto','plain'):self.assertIn('candidate\t'+choice+'\t',result.stdout)
 

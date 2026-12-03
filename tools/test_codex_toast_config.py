@@ -45,11 +45,11 @@ class ToastConfig(unittest.TestCase):
         profile=self.path.read_bytes()
         for native in (False,True):
             for field,value in dict(fg='#123456',bg='#abcdef',position='top',short='true').items():
-                result=json.loads(self.cli('set','apps.codex.toast.'+field,value,'--json',native=native).stdout)
+                result=json.loads(self.cli('set','codex.alerts.regular.toast.'+field,value,'--json',native=native).stdout)
                 self.assertEqual(result['path'],str(self.toast))
                 self.assertIn('five seconds',result['refresh']['reason'])
-            self.assertEqual(self.cli('get','apps.codex.toast.short',native=native).stdout,'true\n')
-            explanation=json.loads(self.cli('explain','apps.codex.toast.position','--json',native=native).stdout)
+            self.assertEqual(self.cli('get','codex.alerts.regular.toast.short',native=native).stdout,'true\n')
+            explanation=json.loads(self.cli('explain','codex.alerts.regular.toast.position','--json',native=native).stdout)
             self.assertEqual(explanation['constraints']['choices'],['top','middle','bottom'])
             self.assertEqual(explanation['source'],str(self.toast))
         self.assertEqual(profile,self.path.read_bytes())
@@ -105,11 +105,12 @@ class ToastConfig(unittest.TestCase):
         self.assertTrue(all(key == 'apps.codex.icon' or key.startswith('apps.codex.colors.') for key in defaults))
         other='windows' if self.platform!='windows' else 'linux'
         with self.assertRaises(ValueError): Native(self.root,context(self.root,other))
-        raw=json.loads(self.cli('list','apps','--json').stdout)
-        self.assertEqual(raw['config']['apps']['codex']['toast'],DEFAULTS)
-        shared = json.loads(self.cli('list','apps','--defaults','--json').stdout)['config']['apps']['codex']
-        self.assertEqual(shared['icon'], shared['identity']['icon'])
-        self.assertNotIn('toast', shared)
+        raw=json.loads(self.cli('list','codex','--json').stdout)
+        self.assertEqual(raw['config']['settings']['alerts']['regular']['toast'],DEFAULTS)
+        shared = json.loads(self.cli('list','codex','--defaults','--json').stdout)['config']
+        self.assertEqual(shared['icon'], raw['config']['icon'])
+        self.assertNotIn('identity', shared)
+        self.assertNotIn('alerts', shared.get('settings', {}))
         palette=self.home/'state/dots/current/theme/palette.json'
         palette.parent.mkdir(parents=True)
         palette.write_text(json.dumps({'colors':{'warning':'#123456','dark_background':'#abcdef','blue':'#345678'},'palette':{'custom':'#567890'}}))
@@ -133,7 +134,8 @@ class ToastConfig(unittest.TestCase):
         self.assertTrue(Native(self.root).values['toast']['short'])
 
     def test_completion_choices_and_native_literal_colors(self):
-        for key,expected in ((KEYS[2],{'top','middle','bottom'}),(KEYS[3],{'true','false'}),(KEYS[0],{'warning','dark_background','colors.ui.label.fg'})):
+        for field,expected in (('position',{'top','middle','bottom'}),('short',{'true','false'}),('fg',{'warning','dark_background','colors.ui.label.fg'})):
+            key='codex.alerts.regular.toast.'+field
             for shell in ('bash','zsh','fish','native'):
                 words=['config','set',key,'']
                 cmd=([sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete',*words] if shell=='native' else
@@ -143,13 +145,13 @@ class ToastConfig(unittest.TestCase):
                 values={line.split('\t')[1] for line in p.stdout.splitlines()}
                 self.assertTrue(expected<=values,(key,values))
                 self.assertNotIn('default',values)
-        self.cli('set',KEYS[2],'middle','--dry-run','--json')
-        self.cli('get','apps.codex.toast.unknown','--json',code=1)
-        self.cli('get',KEYS[0],'--defaults','--json',code=1)
+        self.cli('set','codex.alerts.regular.toast.position','middle','--dry-run','--json')
+        self.cli('get','codex.alerts.regular.toast.unknown','--json',code=1)
+        self.cli('get','codex.alerts.regular.toast.fg','--defaults','--json',code=1)
 
     def test_toast_can_reference_a_shared_application_identity_color(self):
         from codex_toast import color
-        reference = 'apps.codex.colors.fg'
+        reference = 'codex.colors.fg'
         self.cli('set', reference, '#2468ac', '--no-refresh')
         for spelling in ('colors.icons.applications.codex.fg', 'apps.codex.identity.colors.fg', reference):
             plan = NativePlan(self.root, self.selected)
@@ -163,14 +165,14 @@ class ToastConfig(unittest.TestCase):
 
     def test_background_opacity_flags_bounds_reset_and_completion(self):
         from codex_toast import background
-        key='apps.codex.toast.bg_opacity'
+        key='codex.alerts.regular.toast.bg_opacity'
         for value in (-1,101,True,50.5,'50%'):
-            with self.assertRaises(ValueError):NativePlan(self.root,self.selected).edit(key,value)
+            with self.assertRaises(ValueError):NativePlan(self.root,self.selected).edit('apps.codex.toast.bg_opacity',value)
         self.assertEqual(background('#123456',0),'#00123456')
         self.assertEqual(background('#123456',50),'#80123456')
         self.assertEqual(background('#123456',100),'#123456')
         for native in (False,True):
-            self.cli('set','apps.codex.toast.bg','#123456','--json',native=native)
+            self.cli('set','codex.alerts.regular.toast.bg','#123456','--json',native=native)
             self.cli('set',key,'50','--json',native=native)
             self.assertEqual(self.cli('get',key,native=native).stdout,'50\n')
             calls=[]

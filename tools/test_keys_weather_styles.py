@@ -134,10 +134,10 @@ fg="#56789a"
     def test_profile_parent_inheritance_and_reset(self):
         parent=self.root/'profiles/linux';child=parent/'distros/menu';child.mkdir(parents=True)
         (child/'profile.json').write_text(json.dumps(dict(schema=1,id='linux/menu',extends=['linux'])))
-        (parent/'icons.toml').write_text('[weather]\ndaily="P"\n')
-        (parent/'colors.toml').write_text('[apps.menu.label]\nfg="#112233"\nbold=true\n')
-        (child/'icons.toml').write_text('[weather]\ndaily="C"\n')
-        (child/'colors.toml').write_text('[apps.menu.label]\nbold=false\n')
+        (parent/'config.json').write_text(json.dumps(dict(schema=3, icons={'weather': {'daily': 'P'}},
+            menu={'colors': {'label': {'fg': '#112233', 'bold': True}}})))
+        (child/'config.json').write_text(json.dumps(dict(schema=3, icons={'weather': {'daily': 'C'}},
+            menu={'colors': {'label': {'bold': False}}})))
         with patch.dict(os.environ,DOTS_PROFILE='linux/menu'):
             self.reset();menu=Menu('wttr:main','Weather',weather.ENTRIES)
             labels=styled_labels(menu,self.ui(),compact=True)
@@ -145,7 +145,7 @@ fg="#56789a"
             self.run_config('unset','icons.weather.daily','--profile','linux/menu','--no-refresh')
             self.reset();labels=styled_labels(menu,self.ui(),compact=True)
             self.assertIn('P ',ANSI.sub('',labels[1]))
-            self.run_config('unset','colors.apps.menu.label.bold','--profile','linux/menu','--no-refresh')
+            self.run_config('unset','menu.colors.label.bold','--profile','linux/menu','--no-refresh')
             self.reset();labels=styled_labels(menu,self.ui(),compact=True)
             self.assertIn('\x1b[1;38;2;17;34;51mDaily',labels[1])
 
@@ -229,7 +229,7 @@ print(result)
         for theme,fg,bg in (('dark','#abcdef','#101820'),('light','#234567','#f0f4f8')):
             path = root/'default/config.json'
             document = json.loads(path.read_bytes())
-            menu = document['apps']['menu']['colors']
+            menu = document['menu']['colors']
             menu.update(icon={'fg':'#d07842'},label={'fg':fg},description={'fg':'#778899'})
             menu['popup']['body'].update(fg=fg,bg=bg)
             path.write_text(json.dumps(document))

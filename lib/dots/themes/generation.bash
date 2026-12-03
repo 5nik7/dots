@@ -9,7 +9,8 @@ dt_generation_complete() {
     required+=(colors.json colors.lua preferences.json ls_colors file-styles.tsv git-styles.tsv
                yazi/flavor.toml yazi/tmtheme.xml)
     # Use the same effective template roots as rendering.
-    for template in "$DT_USER_TEMPLATES/"*.tpl "$DT_TEMPLATES/"*.tpl; do
+    dt_template_paths
+    for template in "${DT_TEMPLATE_PATHS[@]}"; do
       [[ -f $template && ! -L $template ]] || continue
       file=${template##*/}; required+=("${file%.tpl}")
     done

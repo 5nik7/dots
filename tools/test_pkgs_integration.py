@@ -521,22 +521,22 @@ else:sys.exit(99)
     def test_config_cli_and_popup_share_native_file(self):
         self.config_fixture()
         route=[sys.executable,'-B',str(self.repo/'lib/dots/cli.py'),'config']
-        result=json.loads(self.call([*route,'set','apps.pkgs.output','styled','--json'])[0])
+        result=json.loads(self.call([*route,'set','pkgs.output','styled','--json'])[0])
         self.assertIn('transaction',result)
-        self.assertEqual(self.call([*route,'get','apps.pkgs.output'])[0],b'styled\n')
-        data=json.loads(self.call([*route,'explain','apps.pkgs.output','--json'])[0])
+        self.assertEqual(self.call([*route,'get','pkgs.output'])[0],b'styled\n')
+        data=json.loads(self.call([*route,'explain','pkgs.output','--json'])[0])
         self.assertEqual(data['constraints']['choices'],['auto','styled','raw'])
-        self.call([*route,'set','apps.pkgs.upgrade.gem_system','false','--json'])
-        self.assertEqual(self.call([*route,'get','apps.pkgs.upgrade.gem_system'])[0],b'false\n')
-        controls=json.loads(self.call([*route,'explain','apps.pkgs.upgrade.gem_system','--json'])[0])
+        self.call([*route,'set','pkgs.upgrade.gem_system','false','--json'])
+        self.assertEqual(self.call([*route,'get','pkgs.upgrade.gem_system'])[0],b'false\n')
+        controls=json.loads(self.call([*route,'explain','pkgs.upgrade.gem_system','--json'])[0])
         self.assertEqual(controls['constraints']['choices'],[True,False])
         with patch.dict(os.environ,self.env,clear=True):
             from config_menu import Inventory,Draft
             from profile_config import context
             inventory=Inventory(self.repo,context(self.repo)['current'])
-            row=inventory.find('apps.pkgs.output');self.assertEqual(row.kind,'pkgs')
+            row=inventory.find('pkgs.output');self.assertEqual(row.kind,'pkgs')
             Draft(inventory,row).prepare('raw').save()
-        self.assertEqual(self.call([*route,'get','apps.pkgs.output'])[0],b'raw\n')
+        self.assertEqual(self.call([*route,'get','pkgs.output'])[0],b'raw\n')
 
     def test_menu_requires_successful_review_and_run_choice(self):
         import menu_cli

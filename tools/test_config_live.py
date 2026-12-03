@@ -76,7 +76,7 @@ class ConfigLive(unittest.TestCase):
     def test_layer_first_alias_and_field_origins(self):
         default=self.root/'default/config.json'
         doc=json.loads(default.read_bytes())
-        doc['apps']['cli'].setdefault('icons', {})['applications']={'codex':'default-app'}
+        doc['cli'].setdefault('icons', {})['codex']='default-app'
         default.write_text(json.dumps(doc))
         self.icon.write_text('[navigation]\ncodex="legacy-profile"\n[applications]\ncodex="profile"\n')
         self.color.write_text('[ui.heading]\nfg="#123456"\nbold=false\n')
@@ -211,7 +211,7 @@ class ConfigLive(unittest.TestCase):
         self.assertEqual(prefs['colors']['codex_usage.git_separator']['fg'],'#123456')
         self.assertIn('fg=#123456',(new/'tmux-controls.conf').read_text())
         self.assertIn("set -g @dots-codex-usage ''",(new/'tmux-controls.conf').read_text())
-        row=Inventory(self.root,self.platform).find('apps.tmux.codex_usage.timeout_seconds')
+        row=Inventory(self.root,self.platform).find('tmux.codex_usage.timeout_seconds')
         self.assertEqual(row.constraints['type'],'integer')
         reset=ControlPlan(self.root,context(self.root));reset.edit('apps.tmux.codex_usage.enabled',unset=True);reset.apply('unset')
         self.assertTrue(Controls(self.root).values['apps']['tmux']['codex_usage']['enabled'])
@@ -360,7 +360,7 @@ class ConfigLive(unittest.TestCase):
         run=lambda *args,**kw: fixtures.ProfileConfig.run_config(self,*args,**kw)
         before=digest(self.state)
         for native in (False,True):
-            data=json.loads(run('explain','icons.applications.codex','--app','cli','--json',native=native).stdout)
+            data=json.loads(run('explain','codex.icon','--app','cli','--json',native=native).stdout)
             self.assertEqual(data['consumers'][0]['app'],'cli')
             run('refresh','--dry-run','--json',native=native)
         self.assertEqual(before,digest(self.state))
@@ -370,12 +370,12 @@ class ConfigLive(unittest.TestCase):
             preview=json.loads(run('refresh','--dry-run','--json',native=native).stdout)
             self.assertEqual(preview['status'],'preview')
             self.assertIn('tmux',preview['consumers'])
-            preview=json.loads(run('set','icons.applications.codex','PREVIEW','--dry-run','--json',native=native).stdout)
+            preview=json.loads(run('set','codex.icon','PREVIEW','--dry-run','--json',native=native).stdout)
             self.assertIn('tmux',preview['refresh']['consumers'])
         self.assertEqual(before,digest(self.state))
-        result=json.loads(run('set','icons.applications.codex','TEST','--no-refresh','--json').stdout)
+        result=json.loads(run('set','codex.icon','TEST','--no-refresh','--json').stdout)
         self.assertNotIn('refresh',result)
-        self.assertEqual(run('get','icons.applications.codex',DOTS_COLOR='always').stdout,'TEST\n')
+        self.assertEqual(run('get','codex.icon',DOTS_COLOR='always').stdout,'TEST\n')
 
     def test_open_shell_generation_refresh_and_warm_prompt(self):
         old=self.generation()

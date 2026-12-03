@@ -26,9 +26,9 @@ class Browsing(unittest.TestCase):
         inventory=Inventory(self.root,self.platform)
         all_rows={row.key:row for row in tree_rows(inventory)}
         self.assertIn('icons.git.branch',all_rows)
-        endpoint='colors.apps.todo.field.alias.value'
-        self.assertEqual(all_rows[endpoint].kind,'branch')
-        self.assertNotIn(endpoint+'.fg',all_rows)
+        endpoint='colors.todo.field.alias.value'
+        self.assertEqual(all_rows['todo.colors.field.alias.value'].kind,'branch')
+        self.assertNotIn('todo.colors.field.alias.value.fg',all_rows)
         self.assertNotIn('colors',all_rows)
         self.assertNotIn('icons',all_rows)
         fields=tree_rows(inventory,endpoint)
@@ -39,7 +39,7 @@ class Browsing(unittest.TestCase):
         self.assertTrue(all(row.group=='icons' and row.kind!='branch' for row in icons))
         choices=dict(filter_choices(inventory,'colors',{}))
         self.assertIn('category:icons',choices)
-        self.assertIn('filter:colors.apps',choices)
+        self.assertIn('filter:colors.todo',choices)
         self.assertIn('sort:reverse',choices)
         self.assertIn('sort:local',choices)
         rows=tree_rows(inventory,'colors',True)
@@ -48,7 +48,7 @@ class Browsing(unittest.TestCase):
 
     def test_filter_sort_and_focus_use_stable_keys(self):
         inventory=Inventory(self.root,self.platform)
-        frame=dict(mode='get',filter_prefix='colors.apps.todo',sort='reverse',query='alias',selected='colors.apps.todo.field.alias.value')
+        frame=dict(mode='get',filter_prefix='colors.todo',sort='reverse',query='alias',selected='colors.todo.field.alias.value')
         with patch('config_menu.RichSelector.fzf') as selector:
             selector.side_effect=lambda *args,**kwargs:[kwargs['focus_index']]
             row=pick(inventory,'colors',frame,None)
@@ -58,7 +58,7 @@ class Browsing(unittest.TestCase):
         self.assertFalse(call.kwargs['sort'])
         self.assertEqual(call.kwargs['query'],'alias')
         labels=[re.sub(r'\x1b\[[0-9;]*m','',label) for label in call.args[1]]
-        self.assertTrue(all('colors.apps.todo.' in label for label in labels))
+        self.assertTrue(all('colors.todo.' in label for label in labels))
         keys=[label.strip().split()[0] for label in labels]
         self.assertEqual(keys,sorted(keys,reverse=True))
 
@@ -70,28 +70,28 @@ class Browsing(unittest.TestCase):
             step=len(seen);seen.append((category,dict(frame)))
             if step in (0,1,2):raise SelectionEvent('filter')
             if step==3:
-                frame.update(query='alias',selected='colors.apps.todo.field.alias.value')
+                frame.update(query='alias',selected='colors.todo.field.alias.value')
                 return next(row for row in tree_rows(inv,'colors') if row.key==frame['selected'])
             raise SelectionEvent('back')
         args=argparse.Namespace(action='browse',key=None,query='',profile=None,defaults=False,client=None,no_refresh=True)
         with patch.object(menu,'Inventory',return_value=inventory),patch.object(menu,'terminal',return_value=True), \
              patch.object(menu.TmuxContext,'from_environment',return_value=None),patch.object(menu,'browser_available',return_value=True), \
              patch.object(menu,'pick',side_effect=choose_row), \
-             patch.object(menu,'select',side_effect=['list','category:colors','filter:colors.apps','sort:reverse',None]):
+             patch.object(menu,'select',side_effect=['list','category:colors','filter:colors.todo','sort:reverse',None]):
             self.assertEqual(menu.browse(self.root,inventory.selected,args),0)
         self.assertEqual([category for category,_ in seen],['all','colors','colors','colors','colors','colors'])
-        self.assertEqual(seen[2][1]['filter_prefix'],'colors.apps')
+        self.assertEqual(seen[2][1]['filter_prefix'],'colors.todo')
         self.assertEqual(seen[3][1]['sort'],'reverse')
-        self.assertEqual(seen[4][1]['branch'],'colors.apps.todo.field.alias.value')
+        self.assertEqual(seen[4][1]['branch'],'colors.todo.field.alias.value')
         self.assertEqual(seen[5][1]['query'],'alias')
-        self.assertEqual(seen[5][1]['filter_prefix'],'colors.apps')
+        self.assertEqual(seen[5][1]['filter_prefix'],'colors.todo')
         self.assertEqual(seen[5][1]['sort'],'reverse')
 
     def test_full_key_and_allowed_value_candidates(self):
         keys=dict(key_candidates(self.root))
         self.assertIn('icons.git.branch',keys)
-        self.assertIn('colors.apps.todo.field.alias.value.bold',keys)
-        self.assertNotIn('colors.apps.todo.field.alias.value',keys)
+        self.assertIn('todo.colors.field.alias.value.bold',keys)
+        self.assertNotIn('todo.colors.field.alias.value',keys)
         self.assertNotIn('colors.',keys)
         self.assertEqual([key for key,_ in key_candidates(self.root,'DOTS_INIT_COMPLETION')],['DOTS_INIT_COMPLETION'])
         self.assertIn(('colors.','Branch'),key_candidates(self.root,'..'))
@@ -100,10 +100,10 @@ class Browsing(unittest.TestCase):
         cases={'DOTS_COLOR':['auto','always','never'],
                'settings.DOTS_INIT_THEME':['0','1'],
                'settings.files.backup':['true','false'],
-               'colors.apps.todo.field.alias.value.bold':['true','false'],
-               'apps.wttr.units':['us','metric'],
-               'apps.wttr.widget_color_format':['ansi','plain','tmux'],
-               'apps.wttr.icon_colors["113"].bold':['true','false']}
+               'colors.todo.field.alias.value.bold':['true','false'],
+               'wttr.units':['us','metric'],
+               'wttr.widget_color_format':['ansi','plain','tmux'],
+               'wttr.colors.icon_colors["113"].bold':['true','false']}
         for key,expected in cases.items():
             with self.subTest(key=key):
                 self.assertEqual([value for value,_ in value_candidates(self.root,key)],expected)
@@ -118,10 +118,10 @@ class Browsing(unittest.TestCase):
     def test_human_tree_widths_alias_files_icons_and_nested_children(self):
         result=dict(profile='termux',path=str(self.path),config={
             'profile':{'alias':'DROIDOTS'},'files':{'dots':[{},{}]},
-            'settings':{'DOTS_THEME_DEFAULT':'catppuccin-mocha','files.backup':False},
-            'icons':{'files':{'archive':'X'},'navigation':{'new':'N'}},
-            'colors':{'apps':{'todo':{'field':{'alias':{'value':{'fg':'cyan','bold':False}}}}}},
-            'apps':{'wttr':{'units':'metric','icons':{'location':'L','113':'S'},'icon_colors':{'location':'cyan','113':{'fg':'yellow','bold':True}}}},
+            'settings':{'DOTS_THEME_DEFAULT':'catppuccin-mocha','files':{'backup':False},'wttr':{'units':'metric'}},
+            'icons':{'files':{'archive':'X'},'navigation':{'new':'N'},'wttr':{'location':'L','113':'S'}},
+            'colors':{'todo':{'field':{'alias':{'value':{'fg':'cyan','bold':False}}}},
+                      'wttr':{'icon_colors':{'location':'cyan','113':{'fg':'yellow','bold':True}}}},
             'environment':{'API_KEY':'[redacted]'}})
         original=copy.deepcopy(result)
         for columns in (40,80,120):
@@ -164,34 +164,38 @@ class Browsing(unittest.TestCase):
         import json
         from pathlib import Path
         from style_config import current
+        from terminal_style import display_sgr
         theme=Path(self.env['XDG_STATE_HOME'])/'dots/current/theme';theme.mkdir(parents=True)
         (theme/'palette.json').write_text(json.dumps({'colors':{'warning':'#aabb00','bright_foreground':'#ffffff','selection_background':'#112244'}}))
         (self.path.parent/'colors.toml').write_text('[icons.git.branch]\nfg="#123456"\nbold=true\n[icons.git.repository]\nfg="#654321"\nunderline=true\n')
         (self.path.parent/'icons.toml').write_text('[git]\nbranch="G"\nrepository="G"\n')
         current.cache_clear()
         result=dict(profile=self.platform,path=str(self.path),config={
-            'icons':{'git':{'branch':'G','repository':'G'}},
+            'icons':{'git':{'branch':'G','repository':'G'},
+                     'wttr':{'location':'W','113':'S','116':'C','humidity':'H','sunrise':'R'}},
             'colors':{'priority':{'high':{'fg':'warning','bold':True,'underline':True}},
                       'selection':{'fg':'bright_foreground','bg':'selection_background','bold':True},
-                      'empty':{'fg':None,'bold':False}},
-            'apps':{'wttr':{'icons':{'location':'W','113':'S','116':'C','humidity':'H','sunrise':'R'},'icon_colors':{'location':'cyan','humidity':0,'113':{'fg':208,'bold':True},'unknown':'blue'}}}})
+                      'empty':{'fg':None,'bold':False},
+                      'wttr':{'icon_colors':{'location':'cyan','humidity':0,'113':{'fg':208,'bold':True},'unknown':'blue'}}}})
         for columns in (40,80,120):
             stream=io.StringIO();ui=Presentation(stream,terminal=True);ui.color=True;ui.icons=True;ui.width=columns
             previous={'G':'31'};ui._icon_paints=previous
             listing(ui,result);text=stream.getvalue();plain=re.sub(r'\x1b\[[0-9;]*m','',text)
             self.assertIs(ui._icon_paints,previous)
             self.assertTrue(all(cells(line)<=columns for line in plain.splitlines()),plain)
-            self.assertIn('\x1b[0;1;38;2;18;52;86mG\x1b[0m',text)
-            self.assertIn('\x1b[0;2;4;38;2;101;67;33mG\x1b[0m',text)
+            glyphs = [display_sgr(code) for code in re.findall(r'\x1b\[([0-9;]+)mG\x1b\[0m', text)]
+            self.assertIn({'fg':'#123456','bold':True}, glyphs)
+            self.assertIn({'fg':'#654321','dim':True,'underline':True}, glyphs)
             self.assertIn('\x1b[0;1;4;38;2;170;187;0m',text)
             self.assertIn('\x1b[0;1;38;2;255;255;255;48;2;17;34;68m',text)
             self.assertIn('\x1b[0;1;38;5;208mS\x1b[0m',text)
             self.assertIn('\x1b[0;38;5;0mH\x1b[0m',text)
             joined=''.join(plain.replace('│', '').split())
             self.assertIn('highfg:warning,bold,underline',joined)
-            self.assertIn('fg:null,bold:false',joined)
+            self.assertIn('bold:false',joined)
+            self.assertNotIn('fg:null',joined)
             self.assertIn('colors.icons.git.branch.fg',joined)
-            self.assertIn('apps.wttr.icon_colors.unknown',joined)
+            self.assertIn('wttr.colors.icon_colors.unknown',joined)
             self.assertIn('H0',joined)
             self.assertIn('colors.daylight.sunrise.fg',joined)
             self.assertNotIn('‒ fg',plain)
@@ -208,8 +212,10 @@ class Browsing(unittest.TestCase):
         self.assertIn('38;2;171;205;239',sample.code)
         self.assertIn('colors.icons.git.branch.fg',sample.annotation)
         record=compact_styles({'ui':{'heading':{'fg':'palette.unavailable'}}},styles)['ui']['heading']
-        self.assertEqual(record.text,'fg:palette.unavailable')
-        self.assertEqual(record.code,'0;'+styles.sgr('ui.heading'))
+        shade = styles.style('ui.heading')['fg']
+        self.assertEqual(record.text, 'fg:' + shade)
+        self.assertEqual(record.code, '0;' + styles.sgr_color(shade))
+        self.assertEqual(record.annotation, '(varies by app)')
 
     def test_tmux_icon_samples_name_the_actual_component_controls(self):
         from config_view import icon_sample
@@ -218,15 +224,15 @@ class Browsing(unittest.TestCase):
         styles=Styles(self.root)
         clock=icon_sample(styles,'apps.tmux.clock.day','C')
         self.assertIn('38;2;18;52;86',clock.code)
-        self.assertEqual(clock.annotation,'colors.apps.tmux.clock.icon.fg')
+        self.assertEqual(clock.annotation,'colors.tmux.clock.icon.fg')
         battery=icon_sample(styles,'apps.tmux.battery.low','B')
         self.assertIn('38;2;101;67;33',battery.code)
-        self.assertEqual(battery.annotation,'colors.apps.tmux.battery.low.icon.fg, colors.apps.tmux.battery.icon.bg')
+        self.assertEqual(battery.annotation,'colors.tmux.battery.low.icon.fg, colors.tmux.battery.icon.bg')
         session=icon_sample(styles,'apps.tmux.session.default','S')
         self.assertIn('38;2;171;205;239',session.code)
-        self.assertEqual(session.annotation,'colors.apps.tmux.session.icon.fg (active)')
+        self.assertEqual(session.annotation,'colors.tmux.session.icon.fg (active)')
         window=icon_sample(styles,'apps.tmux.window.default','W')
-        self.assertIn('colors.apps.tmux.windows.active.fg',window.annotation)
+        self.assertIn('colors.tmux.windows.active.fg',window.annotation)
 
     def test_menu_icon_samples_match_menu_style_and_unstyled_icons_have_no_annotation(self):
         from config_view import icon_sample,tree
@@ -239,7 +245,7 @@ class Browsing(unittest.TestCase):
         rendered=entry_spans(menu,menu.entries[0],ui,preferences=styles,formatting={})[0]
         self.assertEqual(sample.code,'0;'+rendered[1])
         self.assertEqual(sample.code, '0;2;38;2;18;52;86')
-        self.assertEqual(sample.annotation,'colors.apps.menu.icon.fg')
+        self.assertEqual(sample.annotation,'colors.menu.icon.fg')
         (self.path.parent/'colors.toml').write_text('[icons.menu.wiki]\nfg="#abcdef"\nunderline=true\n')
         override=Styles(self.root,palette={'colors':{'accent':'#123456'}})
         selected=icon_sample(override,'menu.wiki','W')
@@ -253,7 +259,7 @@ class Browsing(unittest.TestCase):
                 ui.stream=io.StringIO();ui.color=color;ui.width=columns;ui._config_tree_auto_columns=True;ui._icon_paints={}
                 tree(ui,{'menu':{'wiki':sample},'files':{'archive':plain_icon}})
                 text=re.sub(r'\x1b\[[0-9;]*m','',ui.stream.getvalue())
-                self.assertIn('colors.apps.menu.icon.fg',''.join(text.split()))
+                self.assertIn('colors.menu.icon.fg',''.join(text.split()))
                 self.assertNotIn('colors.ui.foreground',text)
                 self.assertNotIn('terminal foreground',text)
                 self.assertEqual(next(line for line in text.splitlines() if 'archive' in line).rstrip(),next(line for line in text.splitlines() if 'archive' in line))
@@ -274,7 +280,7 @@ class Browsing(unittest.TestCase):
             expected=entry_spans(Menu(menu_id,menu_id,(entry,)),entry,ui,preferences=styles,formatting=formatting)[0][1]
             sample=icon_sample(styles,role,'X',menu_formatting=formatting)
             self.assertEqual(sample.code,'0;'+expected,role)
-            self.assertIn('formatting.apps.menu.entries' if identity in formatting['entries'] else 'colors.apps.menu.icon.fg',sample.annotation)
+            self.assertIn('colors.menu.entries' if identity in formatting['entries'] else 'colors.menu.icon.fg',sample.annotation)
         for role,code in (('error','91'),('success','92'),('warning','93'),('info','94')):
             sample=icon_sample(styles,'status.'+role,'X')
             self.assertEqual(sample.code,'0;'+styles.code(code))
@@ -282,7 +288,7 @@ class Browsing(unittest.TestCase):
         (self.path.parent/'colors.toml').write_text('[apps.tmux.ui.muted]\nfg="#112233"\nbold=true\n')
         sample=icon_sample(Styles(self.root),'git.stashed','S')
         self.assertEqual(sample.code,'0;38;2;17;34;51')
-        self.assertEqual(sample.annotation,'colors.apps.tmux.ui.muted.fg (Gitmux)')
+        self.assertEqual(sample.annotation,'colors.tmux.ui.muted.fg (Gitmux)')
 
     def test_published_icon_samples_follow_resource_rules_and_real_owners(self):
         import json
@@ -320,13 +326,15 @@ class Browsing(unittest.TestCase):
         self.assertEqual(modified.code,'0;1;38;2;1;2;3')
         self.assertNotIn('.bg',modified.annotation)
         (self.path.parent/'colors.toml').write_text('[icons.files.python]\nbg="#123456"\n')
-        background=icon_sample(Styles(self.root),'files.python','P',published=published)
+        updated = Styles(self.root)
+        background=icon_sample(updated,'files.python','P',published=PublishedSamples(updated))
         self.assertIn('38;2;4;5;6',background.code)
         self.assertIn('48;2;18;52;86',background.code)
         self.assertIn('extension[".py"].fg',background.annotation)
         self.assertIn('colors.icons.files.python.bg',background.annotation)
         (self.path.parent/'colors.toml').write_text('[icons.files.python]\nfg="#abcdef"\n')
-        override=icon_sample(Styles(self.root),'files.python','P',published=published)
+        updated = Styles(self.root)
+        override=icon_sample(updated,'files.python','P',published=PublishedSamples(updated))
         self.assertIn('38;2;171;205;239',override.code)
         self.assertEqual(override.annotation,'colors.icons.files.python.fg')
         empty=PublishedSamples(styles,self.home/'missing publication')
@@ -341,20 +349,20 @@ class Browsing(unittest.TestCase):
         styles=Styles(self.root)
         sample=icon_sample(styles,'weather.humidity','H',weather={'icon_colors':{'humidity':{'fg':'#123456','bold':True}}})
         self.assertEqual(sample.code,'0;1;38;2;18;52;86')
-        self.assertEqual(sample.annotation,'apps.wttr.icon_colors.humidity (wttr fallback glyph)')
+        self.assertEqual(sample.annotation,'wttr.colors.icon_colors.humidity (wttr fallback glyph)')
         for profile,expected in ((self.platform,True),('defaults',False),('windows' if self.platform!='windows' else 'linux',False)):
             ui=Presentation(io.StringIO(),terminal=True)
             with patch('config_icon_samples.PublishedSamples',return_value=None) as samples:
                 listing(ui,dict(profile=profile,path=str(self.path),config={'icons':{'files':{'python':'P'}}}))
-            self.assertEqual(samples.called,expected)
+            self.assertIs(samples.call_args.kwargs['active'], expected)
 
     def test_all_key_and_value_provider_frontend_parity(self):
         for words in (['config','set','icons.navigation.new'],
                       ['config','set','..'],
                       ['config','set','colors..'],
-                      ['config','set','colors.apps.todo.field.alias.value.bold',''],
+                      ['config','set','colors.todo.field.alias.value.bold',''],
                       ['config','set','DOTS_COLOR',''],
-                      ['config','set','apps.wttr.units','']):
+                      ['config','set','wttr.units','']):
             commands=[[str(self.root/'bin/dots'),'__complete','zsh',str(len(words)),'--','dots',*words],
                       [sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete',*words]]
             results=[subprocess.run(command,env=self.env,capture_output=True,text=True,timeout=20) for command in commands]

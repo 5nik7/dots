@@ -179,7 +179,7 @@ Platform modules now load only for their active profile. See [profiles](../../do
 
 Dots colors command, option, value and Git reference labels independently from
 descriptions and headings, while preserving LS_COLORS for files and literal
-insertion. Configure `apps.completion.enabled` and `colors.apps.completion.*` in
+insertion. Configure `completion.enabled` and `colors.completion.*` in
 the existing Config browser. After loading the updated code once in a new shell
 or with `rl`, preference edits refresh at the next prompt. The Dots adapter
 supports the installed FZF-tab capture interface and native Zsh fallback without

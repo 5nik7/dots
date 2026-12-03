@@ -41,8 +41,8 @@ Directories containing other files, adjacent/import parents and the store root
 remain intact. Changed payloads still require review; cleanup never guesses from
 a directory name. Payload, directory and catalog removal share rollback protection.
 
-Configure `apps.bak.store`, `apps.bak.location` (`store` or `adjacent`), and
-`apps.bak.mode` (`move` or `copy`) through `dots config browse --query apps.bak`.
+Configure `bak.store`, `bak.location` (`store` or `adjacent`), and
+`bak.mode` (`move` or `copy`) through `dots config browse --query bak`.
 They follow normal profile inheritance and affect the next invocation. Explicit
 flags override defaults. There is no persistent backup opt-out.
 

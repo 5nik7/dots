@@ -55,6 +55,7 @@ class Completion(unittest.TestCase):
         for shell in ('bash', 'zsh', 'fish', 'nu', 'xonsh', 'native'):
             with self.subTest(shell=shell):
                 self.assertEqual(records(shell, '--app=fil'), {'--app=files': 'Application'})
+                self.assertEqual(set(records(shell, 'nvim', 'colors', '--highlights', '')), {'simple', 'all'})
         for shell in ('bash', 'native'):
             with self.subTest(shell=shell):
                 self.assertEqual(records(shell, '--profile', self.platform, 'tmu'), {'tmux': 'Application'})
@@ -83,10 +84,10 @@ class Completion(unittest.TestCase):
         profile = json.loads(self.path.read_text())
         profile['environment'] = {'FZF_OPTION': 'fixture'}
         self.path.write_text(json.dumps(profile))
-        queries = ('fzf.colors.', 'apps.fzf.colors.', 'colors.fzf.', 'colors.apps.fzf.',
+        queries = ('fzf.colors.', 'colors.fzf.',
                    'fzf.settings.preview_w', 'icons.git.', 'colors.git.', 'colors.ui.',
-                   'settings.files.', 'fzf.env.', 'apps.wttr.colors.icon_colors[',
-                   'colors.apps.cli.menu.', 'apps.f', 'preview_win')
+                   'settings.files.', 'fzf.env.', 'wttr.colors.icon_colors[',
+                   'colors.menu.', 'icon.f', 'preview_win')
         # Disable recognition of complete app/type prefixes for the reference.
         # Both inventories must produce the same insertion text, labels and order.
         with patch('config_namespace.field_path', return_value=None):
@@ -103,7 +104,7 @@ class Completion(unittest.TestCase):
 
         with patch('config_pkgs.Native', side_effect=AssertionError('opened unrelated pkgs configuration')):
             with patch('config_wttr.Native', side_effect=AssertionError('opened unrelated wttr configuration')):
-                for query in ('fzf.colors.', 'apps.fzf.colors.', 'colors.apps.fzf.', 'colors.fzf.'):
+                for query in ('fzf.colors.', 'colors.fzf.'):
                     with self.subTest(query=query):
                         rows = dict(key_candidates(self.root, query))
                         self.assertIn(query + 'ui.', rows)
@@ -112,14 +113,14 @@ class Completion(unittest.TestCase):
 
         embedded = 'apps.nvim.highlights["fzf.colors.custom"]'
         with patch('profile_config.keys', return_value=[embedded]):
-            self.assertEqual([key for key, _ in key_candidates(self.root, 'fzf.colors.custom')], [embedded])
+            self.assertEqual([key for key, _ in key_candidates(self.root, 'fzf.colors.custom')], ['nvim.colors["fzf.colors.custom"]'])
 
     def test_markdown_viewer_choice_native_tab(self):
         for shell in ('bash','zsh','fish'):
             if not shutil.which(shell):continue
             with self.subTest(shell=shell):
-                self.assertEqual(self.capture(shell,'dots config set apps.cli.markdown_viewer lea\t'),
-                                 'dots config set apps.cli.markdown_viewer leaf ')
+                self.assertEqual(self.capture(shell,'dots config set cli.markdown_viewer lea\t'),
+                                 'dots config set cli.markdown_viewer leaf ')
 
     def capture(self,shell,text):
         import pty
@@ -173,7 +174,7 @@ class Completion(unittest.TestCase):
                                     (['config','list','--view','tr'],'tree'),
                                     (['config','list','tmux','--cl'],'--classic'),
                                     (['config','list','icons','--tr'],'--tree'),
-                                    (['config','set','apps.config.list_view','cla'],'classic'),
+                                    (['config','set','config.list_view','cla'],'classic'),
                                     (['config','set','settings.git.view','sho'],'short')):
                 with self.subTest(shell=shell, words=words):
                     rows=complete(self.root,shell,['dots',*words])
@@ -183,10 +184,10 @@ class Completion(unittest.TestCase):
         for shell in ('bash','zsh','fish'):
             if not shutil.which(shell):continue
             with self.subTest(shell=shell):
-                branch=self.capture(shell,'dots config set formatting.apps.fonts..\t')
-                self.assertEqual(branch,'dots config set formatting.apps.fonts.preview.')
-                leaf=self.capture(shell,'dots config set formatting.apps.menu.popup.bor\t')
-                self.assertEqual(leaf,'dots config set formatting.apps.menu.popup.border ')
+                branch=self.capture(shell,'dots config set formatting.fonts..\t')
+                self.assertEqual(branch,'dots config set formatting.fonts.preview.')
+                leaf=self.capture(shell,'dots config set formatting.menu.popup.bor\t')
+                self.assertEqual(leaf,'dots config set formatting.menu.popup.border ')
 
     def test_cached_glyph_search_inserts_only_the_glyph(self):
         cache=Path(self.env['XDG_CACHE_HOME'])/'dots/fonts/catalog.json';cache.parent.mkdir(parents=True)
@@ -206,8 +207,8 @@ class Completion(unittest.TestCase):
                     ('dots config set DOTS_INIT_COMPLETION\t','dots config set DOTS_INIT_COMPLETION '),
                     ('dots config set profile..\t','dots config set profile.alias '),
                     ('dots config set DOTS_COLOR nev\t','dots config set DOTS_COLOR never '),
-                    ('dots config set colors.apps.todo.field.alias.value.bold tru\t','dots config set colors.apps.todo.field.alias.value.bold true '),
-                    ('dots config set apps.wttr.units met\t','dots config set apps.wttr.units metric ')):
+                    ('dots config set colors.todo.field.alias.value.bold tru\t','dots config set colors.todo.field.alias.value.bold true '),
+                    ('dots config set wttr.units met\t','dots config set wttr.units metric ')):
                 with self.subTest(shell=shell,typed=typed):self.assertEqual(self.capture(shell,typed),expected)
 
     @unittest.skipUnless(shutil.which('fish'),'Fish unavailable')
@@ -235,16 +236,16 @@ class Completion(unittest.TestCase):
                ('dots config set colors..',"'colors.icons.",'dots config set colors.icons.'),
                ('dots config set colors.icons.',"'colors.icons.git.",'dots config set colors.icons.git.'),
                ('dots --color=never config set --profile windows ..',None,'dots --color=never config set --profile windows ..'),
-               ('dots config set ',"'icons.navigation.new !colors",'dots config set icons.navigation.new '),
+               ('dots config set ',"'icons.navigation.new !colors !cli",'dots config set icons.navigation.new '),
                ('dots config set DOTS_COLOR ',"'never",'dots config set DOTS_COLOR never '),
-               ('dots config set colors.apps.todo.field.alias.value.bold ',"'false",'dots config set colors.apps.todo.field.alias.value.bold false '),
-               ('dots config set colors.apps.todo.field.alias.value.fg ',"'colors.daylight.day.fg",'dots config set colors.apps.todo.field.alias.value.fg colors.daylight.day.fg '),
+               ('dots config set colors.todo.field.alias.value.bold ',"'false",'dots config set colors.todo.field.alias.value.bold false '),
+               ('dots config set colors.todo.field.alias.value.fg ',"'colors.daylight.day.fg",'dots config set colors.todo.field.alias.value.fg colors.daylight.day.fg '),
                ('dots config set icons.git.branch ',"'fixture-battery",'dots config set icons.git.branch \ue000 ')]
         for typed,query,expected in cases:
             target=self.home/'fzf-buffer';target.unlink(missing_ok=True)
             terminal=Terminal(shutil.which('zsh'),dict(self.env,TERM='xterm-256color',_PREVIEW_=str(preview)),self.home)
             try:
-                setup='autoload -Uz compinit; compinit -D; source "$DOTS/lib/dots/completion/zsh"; source '+shlex.quote(str(plugin/'fzf-tab.plugin.zsh'))
+                setup='autoload -Uz compinit; compinit -d "$HOME/.zcompdump"; source "$DOTS/lib/dots/completion/zsh"; source '+shlex.quote(str(plugin/'fzf-tab.plugin.zsh'))
                 setup+='; source '+shlex.quote(str(Path(__file__).resolve().parents[1]/'shells/zsh/completions.zsh'))
                 setup+='; record_fzf() { printf "%s\\0" "$@" > "$HOME/fzf-args"; command fzf "$@"; }; zstyle ":fzf-tab:complete:__dots_preview_fallback__:" fzf-command record_fzf'
                 setup+='; PROMPT="READY> "; dots() { print BAD > "$HOME/command-executed"; }; cap() { print -rn -- "$BUFFER" > "$HOME/fzf-buffer"; }; zle -N cap; bindkey "^X" cap; print INIT"I"ALIZED\r'
@@ -273,6 +274,8 @@ class Completion(unittest.TestCase):
                 self.assertEqual(target.read_text(),expected)
                 self.assertFalse((self.home/'command-executed').exists())
                 self.assertFalse((self.home/'generic-preview-called').exists())
+            except AssertionError as error:
+                raise AssertionError(f'fzf-tab input {typed!r}: {error}') from error
             finally:terminal.close()
 
 

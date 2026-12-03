@@ -1,0 +1,4886 @@
+{
+  "highlights": {
+    "@attribute": {
+      "link": "PreProc"
+    },
+    "@boolean": {
+      "link": "Boolean"
+    },
+    "@character": {
+      "link": "Character"
+    },
+    "@comment": {
+      "link": "Comment"
+    },
+    "@comment.error": {
+      "fg": "error"
+    },
+    "@comment.note": {
+      "fg": "info"
+    },
+    "@comment.todo": {
+      "link": "Todo"
+    },
+    "@comment.warning": {
+      "fg": "warning"
+    },
+    "@constant": {
+      "link": "Constant"
+    },
+    "@constant.builtin": {
+      "link": "Special"
+    },
+    "@constant.macro": {
+      "link": "Macro"
+    },
+    "@constructor": {
+      "link": "Type"
+    },
+    "@diff.delta": {
+      "link": "Changed"
+    },
+    "@diff.minus": {
+      "link": "Removed"
+    },
+    "@diff.plus": {
+      "link": "Added"
+    },
+    "@function": {
+      "link": "Function"
+    },
+    "@function.builtin": {
+      "link": "Function"
+    },
+    "@function.call": {
+      "link": "Function"
+    },
+    "@function.macro": {
+      "link": "Macro"
+    },
+    "@function.method": {
+      "link": "Function"
+    },
+    "@function.method.call": {
+      "link": "Function"
+    },
+    "@keyword": {
+      "link": "Keyword"
+    },
+    "@keyword.conditional": {
+      "link": "Conditional"
+    },
+    "@keyword.directive": {
+      "link": "PreProc"
+    },
+    "@keyword.exception": {
+      "link": "Exception"
+    },
+    "@keyword.function": {
+      "link": "Keyword"
+    },
+    "@keyword.import": {
+      "link": "Include"
+    },
+    "@keyword.operator": {
+      "link": "Operator"
+    },
+    "@keyword.repeat": {
+      "link": "Repeat"
+    },
+    "@keyword.return": {
+      "link": "Keyword"
+    },
+    "@label": {
+      "link": "Label"
+    },
+    "@lsp.mod.deprecated": {
+      "strikethrough": true
+    },
+    "@lsp.mod.readonly": {
+      "italic": true
+    },
+    "@lsp.type.class": {
+      "link": "Type"
+    },
+    "@lsp.type.comment": {
+      "link": "Comment"
+    },
+    "@lsp.type.decorator": {
+      "link": "PreProc"
+    },
+    "@lsp.type.enum": {
+      "link": "Type"
+    },
+    "@lsp.type.enumMember": {
+      "link": "Constant"
+    },
+    "@lsp.type.function": {
+      "link": "Function"
+    },
+    "@lsp.type.interface": {
+      "link": "Type"
+    },
+    "@lsp.type.keyword": {
+      "link": "Keyword"
+    },
+    "@lsp.type.macro": {
+      "link": "Macro"
+    },
+    "@lsp.type.method": {
+      "link": "Function"
+    },
+    "@lsp.type.namespace": {
+      "link": "Include"
+    },
+    "@lsp.type.number": {
+      "link": "Number"
+    },
+    "@lsp.type.operator": {
+      "link": "Operator"
+    },
+    "@lsp.type.parameter": {
+      "link": "@variable.parameter"
+    },
+    "@lsp.type.property": {
+      "link": "@variable.member"
+    },
+    "@lsp.type.regexp": {
+      "link": "Special"
+    },
+    "@lsp.type.string": {
+      "link": "String"
+    },
+    "@lsp.type.struct": {
+      "link": "Structure"
+    },
+    "@lsp.type.type": {
+      "link": "Type"
+    },
+    "@lsp.type.typeParameter": {
+      "link": "Type"
+    },
+    "@lsp.type.variable": {
+      "link": "@variable"
+    },
+    "@markup.heading": {
+      "link": "Title"
+    },
+    "@markup.heading.1": {
+      "bold": true,
+      "fg": "blue"
+    },
+    "@markup.heading.2": {
+      "bold": true,
+      "fg": "magenta"
+    },
+    "@markup.heading.3": {
+      "bold": true,
+      "fg": "green"
+    },
+    "@markup.heading.4": {
+      "bold": true,
+      "fg": "yellow"
+    },
+    "@markup.heading.5": {
+      "bold": true,
+      "fg": "cyan"
+    },
+    "@markup.heading.6": {
+      "bold": true,
+      "fg": "orange"
+    },
+    "@markup.italic": {
+      "italic": true
+    },
+    "@markup.link": {
+      "link": "Underlined"
+    },
+    "@markup.link.label": {
+      "link": "String"
+    },
+    "@markup.link.url": {
+      "fg": "cyan",
+      "underline": true
+    },
+    "@markup.list": {
+      "link": "Special"
+    },
+    "@markup.list.checked": {
+      "fg": "green"
+    },
+    "@markup.list.unchecked": {
+      "fg": "muted"
+    },
+    "@markup.raw": {
+      "fg": "green"
+    },
+    "@markup.raw.block": {
+      "fg": "green"
+    },
+    "@markup.strikethrough": {
+      "strikethrough": true
+    },
+    "@markup.strong": {
+      "bold": true
+    },
+    "@module": {
+      "link": "Include"
+    },
+    "@none": {},
+    "@number": {
+      "link": "Number"
+    },
+    "@number.float": {
+      "link": "Float"
+    },
+    "@operator": {
+      "link": "Operator"
+    },
+    "@property": {
+      "link": "@variable.member"
+    },
+    "@punctuation.bracket": {
+      "link": "Delimiter"
+    },
+    "@punctuation.delimiter": {
+      "link": "Delimiter"
+    },
+    "@punctuation.special": {
+      "link": "Special"
+    },
+    "@string": {
+      "link": "String"
+    },
+    "@string.documentation": {
+      "link": "String"
+    },
+    "@string.escape": {
+      "link": "SpecialChar"
+    },
+    "@string.regexp": {
+      "link": "Special"
+    },
+    "@tag": {
+      "link": "Tag"
+    },
+    "@tag.attribute": {
+      "link": "Identifier"
+    },
+    "@tag.delimiter": {
+      "link": "Delimiter"
+    },
+    "@type": {
+      "link": "Type"
+    },
+    "@type.builtin": {
+      "link": "Type"
+    },
+    "@type.definition": {
+      "link": "Typedef"
+    },
+    "@variable": {
+      "fg": "foreground"
+    },
+    "@variable.builtin": {
+      "fg": "red"
+    },
+    "@variable.member": {
+      "fg": "cyan"
+    },
+    "@variable.parameter": {
+      "fg": "orange"
+    },
+    "Added": {
+      "fg": "green"
+    },
+    "BlinkCmpDoc": {
+      "link": "NormalFloat"
+    },
+    "BlinkCmpDocBorder": {
+      "link": "FloatBorder"
+    },
+    "BlinkCmpDocSeparator": {
+      "link": "FloatBorder"
+    },
+    "BlinkCmpGhostText": {
+      "fg": "muted"
+    },
+    "BlinkCmpKind": {
+      "fg": "blue"
+    },
+    "BlinkCmpKindClass": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindColor": {
+      "fg": "magenta"
+    },
+    "BlinkCmpKindConstant": {
+      "fg": "orange"
+    },
+    "BlinkCmpKindConstructor": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindEnum": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindEnumMember": {
+      "fg": "orange"
+    },
+    "BlinkCmpKindEvent": {
+      "fg": "magenta"
+    },
+    "BlinkCmpKindField": {
+      "fg": "cyan"
+    },
+    "BlinkCmpKindFile": {
+      "fg": "blue"
+    },
+    "BlinkCmpKindFolder": {
+      "fg": "blue"
+    },
+    "BlinkCmpKindFunction": {
+      "fg": "blue"
+    },
+    "BlinkCmpKindInterface": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindKeyword": {
+      "fg": "magenta"
+    },
+    "BlinkCmpKindMethod": {
+      "fg": "blue"
+    },
+    "BlinkCmpKindModule": {
+      "fg": "cyan"
+    },
+    "BlinkCmpKindOperator": {
+      "fg": "foreground"
+    },
+    "BlinkCmpKindProperty": {
+      "fg": "cyan"
+    },
+    "BlinkCmpKindReference": {
+      "fg": "cyan"
+    },
+    "BlinkCmpKindSnippet": {
+      "fg": "green"
+    },
+    "BlinkCmpKindStruct": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindText": {
+      "fg": "foreground"
+    },
+    "BlinkCmpKindTypeParameter": {
+      "fg": "yellow"
+    },
+    "BlinkCmpKindUnit": {
+      "fg": "orange"
+    },
+    "BlinkCmpKindValue": {
+      "fg": "orange"
+    },
+    "BlinkCmpKindVariable": {
+      "fg": "foreground"
+    },
+    "BlinkCmpLabel": {
+      "fg": "foreground"
+    },
+    "BlinkCmpLabelDeprecated": {
+      "fg": "muted",
+      "strikethrough": true
+    },
+    "BlinkCmpLabelDescription": {
+      "fg": "muted"
+    },
+    "BlinkCmpLabelDetail": {
+      "fg": "muted"
+    },
+    "BlinkCmpLabelMatch": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "BlinkCmpMenu": {
+      "link": "Pmenu"
+    },
+    "BlinkCmpMenuBorder": {
+      "link": "FloatBorder"
+    },
+    "BlinkCmpMenuSelection": {
+      "link": "PmenuSel"
+    },
+    "BlinkCmpScrollBarGutter": {
+      "link": "PmenuSbar"
+    },
+    "BlinkCmpScrollBarThumb": {
+      "link": "PmenuThumb"
+    },
+    "BlinkCmpSignatureHelp": {
+      "link": "NormalFloat"
+    },
+    "BlinkCmpSignatureHelpActiveParameter": {
+      "link": "LspSignatureActiveParameter"
+    },
+    "BlinkCmpSignatureHelpBorder": {
+      "link": "FloatBorder"
+    },
+    "BlinkCmpSource": {
+      "fg": "muted"
+    },
+    "Bold": {
+      "bold": true
+    },
+    "Boolean": {
+      "link": "Number"
+    },
+    "BufferLineBackground": {},
+    "BufferLineBufferSelected": {},
+    "BufferLineBufferVisible": {},
+    "BufferLineDiagnostic": {},
+    "BufferLineFill": {},
+    "BufferLineModified": {},
+    "Changed": {
+      "fg": "yellow"
+    },
+    "Character": {
+      "link": "String"
+    },
+    "ColorColumn": {
+      "bg": "lighter_background"
+    },
+    "Comment": {
+      "fg": "dark_foreground"
+    },
+    "Conceal": {
+      "fg": "muted"
+    },
+    "Conditional": {
+      "link": "Keyword"
+    },
+    "Constant": {
+      "fg": "orange"
+    },
+    "CurSearch": {
+      "link": "IncSearch"
+    },
+    "Cursor": {
+      "bg": "cursor",
+      "fg": "background"
+    },
+    "CursorColumn": {
+      "link": "CursorLine"
+    },
+    "CursorIM": {
+      "link": "Cursor"
+    },
+    "CursorLine": {
+      "bg": "lighter_background"
+    },
+    "CursorLineNr": {
+      "bg": "lighter_background",
+      "bold": false,
+      "fg": "accent"
+    },
+    "Debug": {
+      "fg": "error"
+    },
+    "Define": {
+      "link": "PreProc"
+    },
+    "Delimiter": {
+      "fg": "foreground"
+    },
+    "DiagnosticDeprecated": {
+      "strikethrough": true
+    },
+    "DiagnosticError": {
+      "fg": "error"
+    },
+    "DiagnosticFloatingError": {
+      "fg": "error"
+    },
+    "DiagnosticFloatingHint": {
+      "fg": "hint"
+    },
+    "DiagnosticFloatingInfo": {
+      "fg": "info"
+    },
+    "DiagnosticFloatingOk": {
+      "fg": "green"
+    },
+    "DiagnosticFloatingWarn": {
+      "fg": "warning"
+    },
+    "DiagnosticHint": {
+      "fg": "hint"
+    },
+    "DiagnosticInfo": {
+      "fg": "info"
+    },
+    "DiagnosticOk": {
+      "fg": "green"
+    },
+    "DiagnosticSignError": {
+      "fg": "error"
+    },
+    "DiagnosticSignHint": {
+      "fg": "hint"
+    },
+    "DiagnosticSignInfo": {
+      "fg": "info"
+    },
+    "DiagnosticSignOk": {
+      "fg": "green"
+    },
+    "DiagnosticSignWarn": {
+      "fg": "warning"
+    },
+    "DiagnosticUnderlineError": {
+      "sp": "error",
+      "undercurl": true
+    },
+    "DiagnosticUnderlineHint": {
+      "sp": "hint",
+      "undercurl": true
+    },
+    "DiagnosticUnderlineInfo": {
+      "sp": "info",
+      "undercurl": true
+    },
+    "DiagnosticUnderlineOk": {
+      "sp": "green",
+      "undercurl": true
+    },
+    "DiagnosticUnderlineWarn": {
+      "sp": "warning",
+      "undercurl": true
+    },
+    "DiagnosticUnnecessary": {
+      "fg": "muted"
+    },
+    "DiagnosticVirtualLinesError": {
+      "fg": "error"
+    },
+    "DiagnosticVirtualLinesHint": {
+      "fg": "hint"
+    },
+    "DiagnosticVirtualLinesInfo": {
+      "fg": "info"
+    },
+    "DiagnosticVirtualLinesOk": {
+      "fg": "green"
+    },
+    "DiagnosticVirtualLinesWarn": {
+      "fg": "warning"
+    },
+    "DiagnosticVirtualTextError": {
+      "fg": "error"
+    },
+    "DiagnosticVirtualTextHint": {
+      "fg": "hint"
+    },
+    "DiagnosticVirtualTextInfo": {
+      "fg": "info"
+    },
+    "DiagnosticVirtualTextOk": {
+      "fg": "green"
+    },
+    "DiagnosticVirtualTextWarn": {
+      "fg": "warning"
+    },
+    "DiagnosticWarn": {
+      "fg": "warning"
+    },
+    "DiffAdd": {
+      "bg": "mix:background:green:15"
+    },
+    "DiffChange": {
+      "bg": "mix:background:blue:15"
+    },
+    "DiffDelete": {
+      "bg": "mix:background:red:15"
+    },
+    "DiffText": {
+      "bg": "mix:background:blue:30"
+    },
+    "Directory": {
+      "fg": "blue"
+    },
+    "EndOfBuffer": {
+      "bg": "$surface",
+      "fg": "background"
+    },
+    "Error": {
+      "fg": "error"
+    },
+    "ErrorMsg": {
+      "bold": true,
+      "fg": "error"
+    },
+    "Exception": {
+      "link": "Keyword"
+    },
+    "FlashBackdrop": {
+      "fg": "muted"
+    },
+    "FlashCurrent": {
+      "link": "IncSearch"
+    },
+    "FlashLabel": {
+      "bg": "magenta",
+      "bold": true,
+      "fg": "background"
+    },
+    "FlashMatch": {
+      "link": "Search"
+    },
+    "Float": {
+      "link": "Number"
+    },
+    "FloatBorder": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "FloatFooter": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "FloatTitle": {
+      "bg": "background",
+      "fg": "accent"
+    },
+    "FoldColumn": {
+      "link": "SignColumn"
+    },
+    "Folded": {
+      "bg": "lighter_background",
+      "fg": "muted"
+    },
+    "Function": {
+      "fg": "blue"
+    },
+    "GitSignsAdd": {
+      "bg": "$surface",
+      "fg": "green"
+    },
+    "GitSignsAddLn": {
+      "bg": "mix:background:green:15"
+    },
+    "GitSignsAddNr": {
+      "fg": "green"
+    },
+    "GitSignsChange": {
+      "bg": "$surface",
+      "fg": "yellow"
+    },
+    "GitSignsChangeLn": {
+      "bg": "#54247e"
+    },
+    "GitSignsChangeNr": {
+      "fg": "yellow"
+    },
+    "GitSignsChangedelete": {
+      "bg": "$surface",
+      "fg": "orange"
+    },
+    "GitSignsChangedeleteLn": {
+      "bg": "#383b75"
+    },
+    "GitSignsChangedeleteNr": {
+      "fg": "orange"
+    },
+    "GitSignsCurrentLineBlame": {
+      "fg": "muted",
+      "italic": true
+    },
+    "GitSignsDelete": {
+      "bg": "$surface",
+      "fg": "red"
+    },
+    "GitSignsDeleteLn": {
+      "bg": "mix:background:red:15"
+    },
+    "GitSignsDeleteNr": {
+      "fg": "red"
+    },
+    "GitSignsTopdelete": {
+      "bg": "$surface",
+      "fg": "red"
+    },
+    "GitSignsTopdeleteLn": {
+      "bg": "mix:background:red:15"
+    },
+    "GitSignsTopdeleteNr": {
+      "fg": "red"
+    },
+    "GitSignsUntracked": {
+      "bg": "$surface",
+      "fg": "cyan"
+    },
+    "GitSignsUntrackedLn": {
+      "bg": "#48405a"
+    },
+    "GitSignsUntrackedNr": {
+      "fg": "cyan"
+    },
+    "IblIndent": {
+      "fg": "lighter_background"
+    },
+    "IblScope": {
+      "fg": "accent"
+    },
+    "Identifier": {
+      "fg": "foreground"
+    },
+    "Ignore": {
+      "fg": "muted"
+    },
+    "IlluminatedWordWrite": {
+      "bg": "lighter_background"
+    },
+    "IncSearch": {
+      "bg": "accent",
+      "fg": "background"
+    },
+    "Include": {
+      "link": "PreProc"
+    },
+    "IndentBlanklineChar": {
+      "fg": "lighter_background"
+    },
+    "IndentBlanklineContextChar": {
+      "fg": "accent"
+    },
+    "Italic": {
+      "italic": true
+    },
+    "Keyword": {
+      "fg": "magenta"
+    },
+    "Label": {
+      "fg": "yellow"
+    },
+    "LazyBorder": {
+      "link": "FloatBorder"
+    },
+    "LazyButton": {
+      "bg": "lighter_background",
+      "fg": "foreground"
+    },
+    "LazyButtonActive": {
+      "bg": "accent",
+      "fg": "background"
+    },
+    "LazyComment": {
+      "fg": "muted"
+    },
+    "LazyH1": {
+      "bg": "accent",
+      "bold": true,
+      "fg": "background"
+    },
+    "LazyH2": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "LazyHighlight": {
+      "fg": "accent"
+    },
+    "LazyHighlightBlock": {
+      "bg": "accent",
+      "fg": "background"
+    },
+    "LazyHighlightBlockBold": {
+      "bg": "accent",
+      "bold": true,
+      "fg": "background"
+    },
+    "LazyMuted": {
+      "fg": "muted"
+    },
+    "LazyNormal": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "LazyProgressDone": {
+      "fg": "green"
+    },
+    "LazyProgressTodo": {
+      "fg": "muted"
+    },
+    "LazyReasonCmd": {
+      "fg": "green"
+    },
+    "LazyReasonEvent": {
+      "fg": "yellow"
+    },
+    "LazyReasonPlugin": {
+      "fg": "blue"
+    },
+    "LazySpecial": {
+      "fg": "magenta"
+    },
+    "LineNr": {
+      "bg": "dark_background",
+      "bold": false,
+      "fg": "muted"
+    },
+    "LineNrAbove": {
+      "link": "LineNr"
+    },
+    "LineNrBelow": {
+      "link": "LineNr"
+    },
+    "LspCodeLens": {
+      "fg": "muted"
+    },
+    "LspInfoBorder": {
+      "link": "FloatBorder"
+    },
+    "LspInlayHint": {
+      "bg": "$surface",
+      "fg": "muted"
+    },
+    "LspReferenceRead": {
+      "bg": "lighter_background"
+    },
+    "LspReferenceText": {
+      "bg": "lighter_background"
+    },
+    "LspReferenceWrite": {
+      "bg": "lighter_background"
+    },
+    "LspSignatureActiveParameter": {
+      "bold": true,
+      "fg": "orange"
+    },
+    "Macro": {
+      "link": "PreProc"
+    },
+    "MasonBorder": {
+      "link": "FloatBorder"
+    },
+    "MasonH1": {
+      "bg": "accent",
+      "bold": true,
+      "fg": "background"
+    },
+    "MasonH2": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "MasonHeader": {
+      "bg": "accent",
+      "bold": true,
+      "fg": "background"
+    },
+    "MasonHighlight": {
+      "fg": "accent"
+    },
+    "MasonHighlightBlock": {
+      "bg": "accent",
+      "fg": "background"
+    },
+    "MasonHighlightBlockBold": {
+      "bg": "accent",
+      "bold": true,
+      "fg": "background"
+    },
+    "MasonHighlightSecondary": {
+      "fg": "green"
+    },
+    "MasonMuted": {
+      "fg": "muted"
+    },
+    "MasonMutedBlock": {
+      "bg": "lighter_background",
+      "fg": "muted"
+    },
+    "MasonNormal": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "MatchParen": {
+      "bold": true,
+      "fg": "accent",
+      "underline": true
+    },
+    "MiniCursorword": {
+      "underline": true
+    },
+    "MiniDiffSignAdd": {
+      "fg": "green"
+    },
+    "MiniDiffSignChange": {
+      "fg": "yellow"
+    },
+    "MiniDiffSignDelete": {
+      "fg": "red"
+    },
+    "MiniIconsAzure": {
+      "link": "Function"
+    },
+    "MiniIconsBlue": {
+      "link": "DiagnosticInfo"
+    },
+    "MiniIconsCyan": {
+      "link": "DiagnosticHint"
+    },
+    "MiniIconsGreen": {
+      "link": "DiagnosticOk"
+    },
+    "MiniIconsGrey": {},
+    "MiniIconsOrange": {
+      "link": "DiagnosticWarn"
+    },
+    "MiniIconsPurple": {
+      "link": "Constant"
+    },
+    "MiniIconsRed": {
+      "link": "DiagnosticError"
+    },
+    "MiniIconsYellow": {
+      "link": "DiagnosticWarn"
+    },
+    "MiniIndentscopeSymbol": {
+      "fg": "accent"
+    },
+    "MiniJump": {
+      "link": "Search"
+    },
+    "MiniStatuslineDevinfo": {
+      "link": "StatusLine"
+    },
+    "MiniStatuslineFileinfo": {
+      "link": "StatusLine"
+    },
+    "MiniStatuslineFilename": {
+      "link": "StatusLine"
+    },
+    "MiniStatuslineInactive": {
+      "link": "StatusLineNC"
+    },
+    "MiniStatuslineModeInsert": {
+      "bg": "green",
+      "fg": "background"
+    },
+    "MiniStatuslineModeNormal": {
+      "bg": "blue",
+      "fg": "background"
+    },
+    "MiniStatuslineModeVisual": {
+      "bg": "magenta",
+      "fg": "background"
+    },
+    "ModeMsg": {
+      "fg": "accent"
+    },
+    "MoreMsg": {
+      "fg": "info"
+    },
+    "MsgArea": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "MsgSeparator": {
+      "link": "WinSeparator"
+    },
+    "NoiceCmdline": {
+      "link": "NormalFloat"
+    },
+    "NoiceCmdlineIcon": {
+      "fg": "accent"
+    },
+    "NoiceCmdlinePopup": {
+      "link": "NormalFloat"
+    },
+    "NoiceCmdlinePopupBorder": {
+      "link": "FloatBorder"
+    },
+    "NoiceConfirm": {
+      "link": "NormalFloat"
+    },
+    "NoiceConfirmBorder": {
+      "link": "FloatBorder"
+    },
+    "NoiceFormatProgressDone": {
+      "bg": "accent"
+    },
+    "NoiceFormatProgressTodo": {
+      "bg": "lighter_background"
+    },
+    "NoiceLspProgressTitle": {
+      "fg": "accent"
+    },
+    "NoiceMini": {
+      "link": "NormalFloat"
+    },
+    "NoicePopup": {
+      "link": "NormalFloat"
+    },
+    "NoicePopupBorder": {
+      "link": "FloatBorder"
+    },
+    "NonText": {
+      "fg": "muted"
+    },
+    "Normal": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "NormalFloat": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NormalNC": {
+      "bg": "NONE",
+      "fg": "mix:foreground:#000000:15"
+    },
+    "NormalSB": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "NotifyBackground": {
+      "bg": "background"
+    },
+    "NotifyDEBUGBody": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NotifyDEBUGBorder": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "NotifyDEBUGIcon": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "NotifyDEBUGTitle": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "NotifyERRORBody": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NotifyERRORBorder": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "NotifyERRORIcon": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "NotifyERRORTitle": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "NotifyINFOBody": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NotifyINFOBorder": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "NotifyINFOIcon": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "NotifyINFOTitle": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "NotifyTRACEBody": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NotifyTRACEBorder": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "NotifyTRACEIcon": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "NotifyTRACETitle": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "NotifyWARNBody": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "NotifyWARNBorder": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "NotifyWARNIcon": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "NotifyWARNTitle": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "Number": {
+      "fg": "orange"
+    },
+    "Operator": {
+      "fg": "foreground"
+    },
+    "Pmenu": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "PmenuMatch": {
+      "bg": "background",
+      "bold": true,
+      "fg": "accent"
+    },
+    "PmenuMatchSel": {
+      "bg": "selection",
+      "bold": true,
+      "fg": "accent"
+    },
+    "PmenuSbar": {
+      "bg": "background"
+    },
+    "PmenuSel": {
+      "bg": "selection",
+      "fg": "selection_foreground"
+    },
+    "PmenuThumb": {
+      "bg": "muted"
+    },
+    "PreCondit": {
+      "link": "PreProc"
+    },
+    "PreProc": {
+      "fg": "cyan"
+    },
+    "Question": {
+      "fg": "info"
+    },
+    "QuickFixLine": {
+      "bg": "selection"
+    },
+    "Removed": {
+      "fg": "red"
+    },
+    "Repeat": {
+      "link": "Keyword"
+    },
+    "Search": {
+      "bg": "warning",
+      "fg": "background"
+    },
+    "SignColumn": {
+      "bg": "$surface",
+      "fg": "muted"
+    },
+    "SnacksBackdrop": {
+      "bg": "dark_background"
+    },
+    "SnacksDashboardDesc": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "SnacksDashboardDir": {
+      "fg": "muted"
+    },
+    "SnacksDashboardFile": {
+      "bold": true,
+      "fg": "foreground"
+    },
+    "SnacksDashboardFooter": {
+      "fg": "muted"
+    },
+    "SnacksDashboardHeader": {
+      "bg": "background",
+      "fg": "accent"
+    },
+    "SnacksDashboardIcon": {
+      "fg": "accent"
+    },
+    "SnacksDashboardKey": {
+      "bg": "background",
+      "bold": true,
+      "fg": "magenta"
+    },
+    "SnacksDashboardNormal": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "SnacksDashboardSpecial": {
+      "fg": "accent"
+    },
+    "SnacksDashboardTitle": {
+      "bold": true,
+      "fg": "info"
+    },
+    "SnacksExplorerNormal": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "SnacksIndent": {
+      "fg": "lighter_background"
+    },
+    "SnacksIndentChunk": {
+      "fg": "muted"
+    },
+    "SnacksIndentScope": {
+      "fg": "muted"
+    },
+    "SnacksInputBorder": {
+      "link": "FloatBorder"
+    },
+    "SnacksInputNormal": {
+      "link": "NormalFloat"
+    },
+    "SnacksInputTitle": {
+      "link": "FloatTitle"
+    },
+    "SnacksNormal": {
+      "bg": "background",
+      "fg": "foreground"
+    },
+    "SnacksNormalNC": {
+      "link": "SnacksNormal"
+    },
+    "SnacksNotifierBorderDebug": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "SnacksNotifierBorderError": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "SnacksNotifierBorderInfo": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "SnacksNotifierBorderTrace": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "SnacksNotifierBorderWarn": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "SnacksNotifierDebug": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "SnacksNotifierError": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "SnacksNotifierIconDebug": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "SnacksNotifierIconError": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "SnacksNotifierIconInfo": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "SnacksNotifierIconTrace": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "SnacksNotifierIconWarn": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "SnacksNotifierInfo": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "SnacksNotifierTitleDebug": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "SnacksNotifierTitleError": {
+      "bg": "background",
+      "fg": "error"
+    },
+    "SnacksNotifierTitleInfo": {
+      "bg": "background",
+      "fg": "info"
+    },
+    "SnacksNotifierTitleTrace": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "SnacksNotifierTitleWarn": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "SnacksNotifierTrace": {
+      "bg": "background",
+      "fg": "magenta"
+    },
+    "SnacksNotifierWarn": {
+      "bg": "background",
+      "fg": "warning"
+    },
+    "SnacksPicker": {
+      "link": "NormalFloat"
+    },
+    "SnacksPickerBorder": {
+      "link": "FloatBorder"
+    },
+    "SnacksPickerCursorLine": {
+      "bg": "lighter_background"
+    },
+    "SnacksPickerDimmed": {
+      "fg": "muted"
+    },
+    "SnacksPickerDir": {
+      "fg": "muted"
+    },
+    "SnacksPickerGitStatusAdded": {
+      "fg": "green"
+    },
+    "SnacksPickerGitStatusDeleted": {
+      "fg": "red"
+    },
+    "SnacksPickerGitStatusModified": {
+      "fg": "yellow"
+    },
+    "SnacksPickerGitStatusUntracked": {
+      "fg": "cyan"
+    },
+    "SnacksPickerInput": {
+      "link": "NormalFloat"
+    },
+    "SnacksPickerInputBorder": {
+      "link": "FloatBorder"
+    },
+    "SnacksPickerList": {
+      "link": "NormalFloat"
+    },
+    "SnacksPickerListBorder": {
+      "link": "FloatBorder"
+    },
+    "SnacksPickerListCursorLine": {
+      "bg": "lighter_background"
+    },
+    "SnacksPickerMatch": {
+      "bg": "dark_background",
+      "bold": true,
+      "fg": "cyan",
+      "underline": true
+    },
+    "SnacksPickerPreview": {
+      "link": "NormalFloat"
+    },
+    "SnacksPickerPreviewBorder": {
+      "link": "FloatBorder"
+    },
+    "SnacksPickerPreviewCursorLine": {
+      "bg": "lighter_background"
+    },
+    "SnacksPickerPrompt": {
+      "fg": "accent"
+    },
+    "SnacksPickerSelected": {
+      "fg": "green"
+    },
+    "SnacksPickerTitle": {
+      "link": "FloatTitle"
+    },
+    "SnacksPickerTotals": {
+      "fg": "muted"
+    },
+    "SnacksWinBar": {
+      "link": "SnacksNormal"
+    },
+    "SnacksWinBarNC": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "Special": {
+      "fg": "cyan"
+    },
+    "SpecialChar": {
+      "fg": "orange"
+    },
+    "SpecialComment": {
+      "link": "Comment"
+    },
+    "SpecialKey": {
+      "link": "NonText"
+    },
+    "SpellBad": {
+      "sp": "error",
+      "undercurl": true
+    },
+    "SpellCap": {
+      "sp": "warning",
+      "undercurl": true
+    },
+    "SpellLocal": {
+      "sp": "info",
+      "undercurl": true
+    },
+    "SpellRare": {
+      "sp": "hint",
+      "undercurl": true
+    },
+    "Statement": {
+      "fg": "magenta"
+    },
+    "StatusLine": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "StatusLineNC": {
+      "bg": "$surface",
+      "fg": "muted"
+    },
+    "StorageClass": {
+      "link": "Type"
+    },
+    "String": {
+      "fg": "green"
+    },
+    "Structure": {
+      "link": "Type"
+    },
+    "Substitute": {
+      "bg": "error",
+      "fg": "background"
+    },
+    "TabLine": {
+      "bg": "$surface",
+      "fg": "muted"
+    },
+    "TabLineFill": {
+      "bg": "$surface"
+    },
+    "TabLineSel": {
+      "bg": "$surface",
+      "bold": true,
+      "fg": "accent"
+    },
+    "Tag": {
+      "fg": "red"
+    },
+    "TelescopeBorder": {
+      "bg": "background",
+      "fg": "muted"
+    },
+    "TelescopeMatching": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "TelescopeMultiSelection": {
+      "fg": "magenta"
+    },
+    "TelescopeNormal": {
+      "link": "NormalFloat"
+    },
+    "TelescopePreviewBorder": {
+      "link": "FloatBorder"
+    },
+    "TelescopePreviewNormal": {
+      "link": "NormalFloat"
+    },
+    "TelescopePreviewTitle": {
+      "link": "FloatTitle"
+    },
+    "TelescopePromptBorder": {
+      "link": "FloatBorder"
+    },
+    "TelescopePromptCounter": {
+      "fg": "muted"
+    },
+    "TelescopePromptNormal": {
+      "link": "NormalFloat"
+    },
+    "TelescopePromptPrefix": {
+      "fg": "accent"
+    },
+    "TelescopePromptTitle": {
+      "link": "FloatTitle"
+    },
+    "TelescopeResultsBorder": {
+      "link": "FloatBorder"
+    },
+    "TelescopeResultsComment": {
+      "fg": "muted"
+    },
+    "TelescopeResultsNormal": {
+      "link": "NormalFloat"
+    },
+    "TelescopeResultsTitle": {
+      "link": "FloatTitle"
+    },
+    "TelescopeSelection": {
+      "bg": "selection"
+    },
+    "TelescopeSelectionCaret": {
+      "bg": "selection",
+      "fg": "accent"
+    },
+    "TelescopeTitle": {
+      "link": "FloatTitle"
+    },
+    "Title": {
+      "bold": true,
+      "fg": "accent"
+    },
+    "Todo": {
+      "bg": "warning",
+      "bold": true,
+      "fg": "background"
+    },
+    "TroubleCode": {
+      "fg": "muted"
+    },
+    "TroubleCount": {
+      "fg": "magenta"
+    },
+    "TroubleDirectory": {
+      "fg": "muted"
+    },
+    "TroubleFile": {
+      "fg": "blue"
+    },
+    "TroubleFoldIcon": {
+      "fg": "accent"
+    },
+    "TroubleIndent": {
+      "fg": "muted"
+    },
+    "TroubleLocation": {
+      "fg": "muted"
+    },
+    "TroubleNormal": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "TroubleNormalNC": {
+      "bg": "$surface",
+      "fg": "foreground"
+    },
+    "TroublePreview": {
+      "link": "Visual"
+    },
+    "TroubleText": {
+      "fg": "foreground"
+    },
+    "Type": {
+      "fg": "yellow"
+    },
+    "Typedef": {
+      "link": "Type"
+    },
+    "Underlined": {
+      "underline": true
+    },
+    "VertSplit": {
+      "link": "WinSeparator"
+    },
+    "Visual": {
+      "bg": "selection",
+      "fg": "selection_foreground"
+    },
+    "VisualNOS": {
+      "link": "Visual"
+    },
+    "WarningMsg": {
+      "fg": "warning"
+    },
+    "WhichKey": {
+      "fg": "accent"
+    },
+    "WhichKeyBorder": {
+      "link": "FloatBorder"
+    },
+    "WhichKeyDesc": {
+      "fg": "foreground"
+    },
+    "WhichKeyFloat": {
+      "link": "NormalFloat"
+    },
+    "WhichKeyGroup": {
+      "fg": "magenta"
+    },
+    "WhichKeyNormal": {
+      "link": "NormalFloat"
+    },
+    "WhichKeySeparator": {
+      "fg": "muted"
+    },
+    "WhichKeyTitle": {
+      "link": "FloatTitle"
+    },
+    "WhichKeyValue": {
+      "fg": "muted"
+    },
+    "Whitespace": {
+      "link": "NonText"
+    },
+    "WildMenu": {
+      "link": "PmenuSel"
+    },
+    "WinBar": {
+      "link": "StatusLine"
+    },
+    "WinBarNC": {
+      "link": "StatusLineNC"
+    },
+    "WinSeparator": {
+      "bg": "$surface",
+      "fg": "muted"
+    },
+    "diffAdded": {
+      "link": "Added"
+    },
+    "diffChanged": {
+      "link": "Changed"
+    },
+    "diffFile": {
+      "fg": "blue"
+    },
+    "diffLine": {
+      "fg": "muted"
+    },
+    "diffNewFile": {
+      "fg": "green"
+    },
+    "diffOldFile": {
+      "fg": "red"
+    },
+    "diffRemoved": {
+      "link": "Removed"
+    },
+    "healthError": {
+      "fg": "error"
+    },
+    "healthSuccess": {
+      "fg": "green"
+    },
+    "healthWarning": {
+      "fg": "warning"
+    },
+    "illuminatedCurWord": {
+      "bg": "lighter_background"
+    },
+    "illuminatedWord": {
+      "bg": "lighter_background"
+    },
+    "illuminatedWordRead": {
+      "bg": "lighter_background"
+    },
+    "illuminatedWordText": {
+      "bg": "lighter_background"
+    },
+    "lCursor": {
+      "link": "Cursor"
+    },
+    "lualine_a_command": {},
+    "lualine_a_insert": {},
+    "lualine_a_normal": {},
+    "lualine_a_replace": {},
+    "lualine_a_terminal": {},
+    "lualine_a_visual": {},
+    "lualinedir": {
+      "fg": "muted"
+    }
+  },
+  "icons": {
+    "bufferline": {
+      "buffer_close_icon": "",
+      "close_icon": "",
+      "indicator": "▎",
+      "left_trunc_marker": "",
+      "modified_icon": "●",
+      "right_trunc_marker": ""
+    },
+    "crates": {
+      "completion": {
+        "blink": {
+          "kind_icon": {
+            "feature": "",
+            "version": ""
+          }
+        },
+        "text": {
+          "prerelease": "",
+          "yanked": ""
+        }
+      },
+      "popup": {
+        "text": {
+          "build_dependencies_title": "",
+          "categories_label": "",
+          "crates_io_label": "",
+          "created_label": "",
+          "dev_dependencies_title": "",
+          "documentation_label": "",
+          "downloads_label": "",
+          "enabled": "",
+          "homepage_label": "",
+          "keywords_label": "",
+          "lib_rs_label": "",
+          "loading": "",
+          "normal_dependencies_title": "",
+          "optional": "",
+          "pill_left": "",
+          "pill_right": "",
+          "prerelease": "",
+          "repository_label": "",
+          "title": "",
+          "transitive": "",
+          "updated_label": "",
+          "yanked": ""
+        }
+      },
+      "text": {
+        "error": "",
+        "loading": "",
+        "nomatch": "",
+        "prerelease": "",
+        "searching": "",
+        "upgrade": "",
+        "version": "",
+        "yanked": ""
+      }
+    },
+    "dap": {
+      "Breakpoint": " ",
+      "BreakpointCondition": " ",
+      "BreakpointRejected": " ",
+      "LogPoint": ".>",
+      "Stopped": "󰁕 "
+    },
+    "dashboard": {
+      "actions": {
+        "c": " ",
+        "f": " ",
+        "g": " ",
+        "l": "󰒲 ",
+        "n": " ",
+        "p": " ",
+        "q": " ",
+        "r": " ",
+        "s": " ",
+        "x": " "
+      }
+    },
+    "diagnostics": {
+      "Error": " ",
+      "Hint": " ",
+      "Info": " ",
+      "Warn": " "
+    },
+    "fillchars": {
+      "diff": "╱",
+      "eob": " ",
+      "fold": " ",
+      "foldclose": "",
+      "foldopen": "",
+      "foldsep": " "
+    },
+    "ft": {
+      "gh": " ",
+      "markdown.gh": " ",
+      "octo": " "
+    },
+    "git": {
+      "added": " ",
+      "modified": " ",
+      "removed": " "
+    },
+    "gitsigns": {
+      "signs": {
+        "add": "▎",
+        "change": "▎",
+        "changedelete": "▎",
+        "delete": "",
+        "topdelete": "",
+        "untracked": "▎"
+      },
+      "signs_staged": {
+        "add": "▎",
+        "change": "▎",
+        "changedelete": "▎",
+        "delete": "",
+        "topdelete": ""
+      }
+    },
+    "grug_far": {
+      "actionEntryBullet": " ",
+      "filesFilterInput": " ",
+      "flagsInput": "󰮚 ",
+      "helpTitle": " 󰘥  ",
+      "historyTitle": "   ",
+      "lineNumbersEllipsis": " ",
+      "newline": " ",
+      "pathsInput": " ",
+      "replaceInput": " ",
+      "resultsActionMessage": "  ",
+      "resultsAddedIndicator": "▒",
+      "resultsChangeIndicator": "┃",
+      "resultsDiffSeparatorIndicator": "┊",
+      "resultsEngineLeft": "⟪",
+      "resultsEngineRight": "⟫",
+      "resultsRemovedIndicator": "▒",
+      "resultsStatusError": " ",
+      "resultsStatusReady": "󱩾 ",
+      "resultsStatusSuccess": "󰗡 ",
+      "searchInput": " "
+    },
+    "kinds": {
+      "Array": " ",
+      "Boolean": "󰨙 ",
+      "Class": " ",
+      "Codeium": "󰘦 ",
+      "Collapsed": " ",
+      "Color": " ",
+      "Constant": "󰏿 ",
+      "Constructor": " ",
+      "Control": " ",
+      "Copilot": " ",
+      "Enum": " ",
+      "EnumMember": " ",
+      "Event": " ",
+      "Field": " ",
+      "File": " ",
+      "Folder": " ",
+      "Function": "󰊕 ",
+      "Interface": " ",
+      "Key": " ",
+      "Keyword": " ",
+      "Method": "󰊕 ",
+      "Module": " ",
+      "Namespace": "󰦮 ",
+      "Null": " ",
+      "Number": "󰎠 ",
+      "Object": " ",
+      "Operator": " ",
+      "Package": " ",
+      "Property": " ",
+      "Reference": " ",
+      "Snippet": "󱄽 ",
+      "String": " ",
+      "Struct": "󰆼 ",
+      "Supermaven": " ",
+      "TabNine": "󰏚 ",
+      "Text": " ",
+      "TypeParameter": " ",
+      "Unit": " ",
+      "Value": " ",
+      "Variable": "󰀫 "
+    },
+    "lazy": {
+      "cmd": " ",
+      "config": "",
+      "debug": "● ",
+      "event": " ",
+      "favorite": " ",
+      "ft": " ",
+      "import": " ",
+      "init": " ",
+      "keys": " ",
+      "lazy": "󰒲 ",
+      "list": {
+        "1": "●",
+        "2": "➜",
+        "3": "★",
+        "4": "‒"
+      },
+      "loaded": "●",
+      "not_loaded": "○",
+      "plugin": " ",
+      "require": "󰢱 ",
+      "runtime": " ",
+      "source": " ",
+      "start": " ",
+      "task": "✔ "
+    },
+    "lualine": {
+      "debug": "  "
+    },
+    "mini": {
+      "default": {
+        "default": "󰟢",
+        "directory": "󰉋",
+        "extension": "󰈔",
+        "file": "󰈔",
+        "filetype": "󰈔",
+        "lsp": "󰞋",
+        "os": "󰟀"
+      },
+      "directory": {
+        ".cache": "󰪺",
+        ".config": "󱁿",
+        ".git": "",
+        ".github": "",
+        ".local": "󰉌",
+        ".vim": "󰉋",
+        "AppData": "󰉌",
+        "Applications": "󱧺",
+        "Desktop": "󰚝",
+        "Documents": "󱧶",
+        "Downloads": "󰉍",
+        "Favorites": "󱃪",
+        "Library": "󰲂",
+        "Music": "󱍙",
+        "Network": "󰡰",
+        "Pictures": "󰉏",
+        "ProgramData": "󰉌",
+        "Projects": "󰣞",
+        "Public": "󱧰",
+        "System": "󱧼",
+        "Templates": "󱋣",
+        "Trash": "󱧴",
+        "Users": "󰉌",
+        "Videos": "󱞊",
+        "Volumes": "󰉓",
+        "autoload": "󱁽",
+        "bin": "󱧺",
+        "boot": "󰴋",
+        "build": "󱧼",
+        "colors": "󱁽",
+        "compiler": "󱁽",
+        "dev": "󱧼",
+        "doc": "󱂷",
+        "docs": "󱂷",
+        "etc": "󱁿",
+        "ftdetect": "󱁽",
+        "ftplugin": "󱁽",
+        "home": "󱂵",
+        "indent": "󱁽",
+        "keymap": "󱁽",
+        "lang": "󱁽",
+        "lib": "󰲂",
+        "lsp": "󱁽",
+        "lua": "󰉋",
+        "media": "󱧺",
+        "mini.nvim": "󰚝",
+        "mnt": "󰉓",
+        "node_modules": "",
+        "nvim": "󰉋",
+        "opt": "󰉗",
+        "pack": "󱁽",
+        "parser": "󱁽",
+        "plugin": "󱁽",
+        "proc": "󰢬",
+        "queries": "󱁽",
+        "root": "󰷌",
+        "rplugin": "󱁽",
+        "sbin": "󱧺",
+        "snippets": "󱁽",
+        "spell": "󱁽",
+        "src": "󰴉",
+        "srv": "󱋣",
+        "syntax": "󱁽",
+        "test": "󱞊",
+        "tests": "󱞊",
+        "tmp": "󰪺",
+        "tutor": "󱁽",
+        "usr": "󰉌",
+        "var": "󱋣"
+      },
+      "extension": {
+        "3gp": "󰈫",
+        "7z": "󰗄",
+        "aac": "󰈣",
+        "aif": "󰈣",
+        "avi": "󰈫",
+        "bmp": "󰈟",
+        "bz": "󰗄",
+        "bz2": "󰗄",
+        "bz3": "󰗄",
+        "cast": "󰈫",
+        "code-snippets": "󰘦",
+        "doc": "󱎒",
+        "docm": "󱎒",
+        "docx": "󱎒",
+        "dot": "󱎒",
+        "dotx": "󱎒",
+        "eps": "",
+        "exe": "󰖳",
+        "exs": "",
+        "flac": "󰈣",
+        "gif": "󰵸",
+        "gz": "󰗄",
+        "h": "󰫵",
+        "ipynb": "󰠮",
+        "jpeg": "󰈥",
+        "jpg": "󰈥",
+        "m4a": "󰈣",
+        "m4v": "󰈫",
+        "mkv": "󰈫",
+        "mov": "󰈫",
+        "mp3": "󰈣",
+        "mp4": "󰈫",
+        "mpeg": "󰈫",
+        "mpg": "󰈫",
+        "ogg": "󰈣",
+        "png": "󰸭",
+        "pps": "󱎐",
+        "ppsm": "󱎐",
+        "ppsx": "󱎐",
+        "ppt": "󱎐",
+        "pptm": "󱎐",
+        "pptx": "󱎐",
+        "purs": "",
+        "rar": "󰗄",
+        "rpm": "󰗄",
+        "sit": "󰗄",
+        "snd": "󰈣",
+        "tar": "󰗄",
+        "tf": "󱁢",
+        "tgz": "󰗄",
+        "tif": "󰈟",
+        "tiff": "󰈟",
+        "txz": "󰗄",
+        "wav": "󰈣",
+        "webm": "󰈫",
+        "webp": "󰈟",
+        "wma": "󰈣",
+        "wmv": "󰈫",
+        "xls": "󱎏",
+        "xlsm": "󱎏",
+        "xlsx": "󱎏",
+        "xlt": "󱎏",
+        "xltm": "󱎏",
+        "xltx": "󱎏",
+        "xz": "󰗄",
+        "z": "󰗄",
+        "zip": "󰗄",
+        "zst": "󰗄"
+      },
+      "file": {
+        ".DS_Store": "󰒓",
+        ".bash_profile": "󰒓",
+        ".bashrc": "󰒓",
+        ".containerignore": "󰒓",
+        ".dockerignore": "󰡨",
+        ".fdignore": "󰒓",
+        ".git": "󰊢",
+        ".gitkeep": "󰊢",
+        ".gitlab-ci.yml": "󰮠",
+        ".gitolite.rc": "",
+        ".ignore": "󰒓",
+        ".indent.pro": "󰉶",
+        ".keep": "󰊢",
+        ".mailmap": "󰊢",
+        ".npmignore": "󰒓",
+        ".nvmrc": "󰒓",
+        ".oelint.cfg": "󰯂",
+        ".prettierignore": "",
+        ".rgignore": "󰒓",
+        ".vscodeignore": "",
+        ".wakatime.cfg": "󰯂",
+        ".xinitrc": "󰒓",
+        ".zshrc": "󰒓",
+        "CHANGELOG": "󰉻",
+        "CHANGELOG.md": "󰉻",
+        "CMakeCache.txt": "󱁤",
+        "CMakeLists.txt": "󱁤",
+        "CODEOWNERS": "󰜻",
+        "CODE_OF_CONDUCT": "󱃱",
+        "CODE_OF_CONDUCT.md": "󱃱",
+        "CONTRIBUTING": "󰺾",
+        "CONTRIBUTING.md": "󰺾",
+        "FUNDING.yml": "󰇁",
+        "GNUmakefile.am": "󱁤",
+        "LICENSE": "",
+        "LICENSE.md": "",
+        "LICENSE.txt": "",
+        "Makefile.am": "󱁤",
+        "NEWS": "󰎕",
+        "NEWS.md": "󰎕",
+        "PKGBUILD": "󱁤",
+        "README": "",
+        "README.md": "",
+        "README.txt": "",
+        "TODO": "󰝖",
+        "TODO.md": "󰝖",
+        "auto.master": "󰒓",
+        "build.xml": "󰫮",
+        "cm3.cfg": "󰫺",
+        "config.ld": "󰢱",
+        "constraints.txt": "󱘎",
+        "devcontainer.json": "",
+        "example.gitolite.rc": "",
+        "gitolite.rc": "",
+        "go.sum": "󰟓",
+        "go.work.sum": "󰟓",
+        "indent.pro": "󰉶",
+        "init.lua": "",
+        "ipf.rules": "󰒓",
+        "lltxxxxx.txt": "󰫴",
+        "lynx.cfg": "󰒓",
+        "main.cf.proto": "󰒓",
+        "makefile.am": "󱁤",
+        "maxima-init.mac": "󰫺",
+        "meson_options.txt": "󰫺",
+        "pudb.cfg": "󰯂",
+        "requirements.txt": "󱘎",
+        "robots.txt": "󰚩",
+        "setup.cfg": "󰯂",
+        "tclsh.rc": "󰛓"
+      },
+      "filetype": {
+        "8th": "󰭁",
+        "a2ps": "󰒓",
+        "a65": "",
+        "aap": "󰫮",
+        "abap": "󰫮",
+        "abaqus": "󰫮",
+        "abc": "󰝚",
+        "abel": "󰫮",
+        "abnf": "󰫮",
+        "acedb": "󰆼",
+        "ada": "󱁷",
+        "aerial": "󱘎",
+        "aflex": "󰫮",
+        "ahdl": "󰫮",
+        "aidl": "󰫮",
+        "alpha": "󰀫",
+        "alsaconf": "󰒓",
+        "amiga": "󰫮",
+        "aml": "󰫮",
+        "ampl": "󰫮",
+        "ant": "󰫮",
+        "antlr": "󰫮",
+        "antlr4": "󰫮",
+        "apache": "󰒓",
+        "apachestyle": "󰒓",
+        "apkbuild": "󱁤",
+        "applescript": "󰀵",
+        "aptconf": "󰒓",
+        "arch": "󰣇",
+        "arduino": "",
+        "art": "󰫮",
+        "asciidoc": "󰪶",
+        "asm": "",
+        "asm68k": "",
+        "asmh8300": "",
+        "asn": "󰫮",
+        "aspperl": "",
+        "aspvbs": "󰫮",
+        "asterisk": "󰒓",
+        "asteriskvm": "󰒓",
+        "astro": "",
+        "asy": "󰫮",
+        "atlas": "󰫮",
+        "authzed": "󰫮",
+        "autodoc": "󰪶",
+        "autohotkey": "󰫮",
+        "autoit": "󰫮",
+        "automake": "󱁤",
+        "autopkgtest": "󰣚",
+        "ave": "󰫮",
+        "avra": "",
+        "awk": "",
+        "ayacc": "󰫮",
+        "b": "󰫯",
+        "baan": "󰫯",
+        "bash": "",
+        "basic": "󰫯",
+        "bass": "󰋄",
+        "bat": "󰭟",
+        "bc": "󰫯",
+        "bdf": "󰛖",
+        "beancount": "󰫯",
+        "bib": "󱉟",
+        "bicep": "",
+        "bicep-params": "",
+        "bindzone": "󰫯",
+        "bitbake": "󰃫",
+        "blade": "󰫐",
+        "blank": "󰫯",
+        "blueprint": "󰠡",
+        "bp": "󰫯",
+        "bpftrace": "󰾡",
+        "brighterscript": "󰫯",
+        "brightscript": "󰫯",
+        "bsdl": "󰫯",
+        "bst": "󰫯",
+        "btm": "󰫯",
+        "bzl": "",
+        "bzr": "󰜘",
+        "c": "󰙱",
+        "c3": "󰙱",
+        "cabal": "󰲒",
+        "cabalconfig": "󰒓",
+        "cabalproject": "󰫰",
+        "cairo": "󰫰",
+        "calendar": "󰃵",
+        "cangjie": "󰫰",
+        "capnp": "󰫰",
+        "catalog": "󰕲",
+        "cdc": "󰻫",
+        "cdl": "󰫰",
+        "cdrdaoconf": "󰒓",
+        "cdrtoc": "󰠶",
+        "cedar": "󰐅",
+        "cf": "󰫰",
+        "cfengine": "󰒓",
+        "cfg": "󰒓",
+        "cgdbrc": "󰒓",
+        "ch": "󰫰",
+        "chaiscript": "󰶞",
+        "change": "󰹳",
+        "changelog": "󰷐",
+        "chaskell": "󰲒",
+        "chatito": "󰫰",
+        "checkhealth": "󰓙",
+        "cheetah": "󰫰",
+        "chicken": "󰫰",
+        "chill": "󰫰",
+        "chordpro": "󰫰",
+        "chuck": "󰫰",
+        "cl": "󰫰",
+        "clean": "󰫰",
+        "clipper": "󰫰",
+        "clojure": "",
+        "cmake": "󱁤",
+        "cmakecache": "󱁤",
+        "cmod": "󰫰",
+        "cmusrc": "󰒓",
+        "cobol": "󱌼",
+        "coco": "󰫰",
+        "codeowners": "󰈮",
+        "conaryrecipe": "󰫰",
+        "conf": "󰒓",
+        "config": "󰒓",
+        "confini": "󰒓",
+        "context": "",
+        "cook": "󰆘",
+        "coq": "󱍓",
+        "corn": "󰞸",
+        "cpon": "󰫰",
+        "cpp": "󰙲",
+        "cqlang": "󰫰",
+        "crm": "󰫰",
+        "crontab": "󰔠",
+        "crystal": "",
+        "cs": "󰌛",
+        "csc": "󰫰",
+        "csdl": "󰫰",
+        "csh": "",
+        "csp": "󰫰",
+        "css": "󰌜",
+        "csv": "",
+        "csv_pipe": "",
+        "csv_semicolon": "",
+        "csv_whitespace": "",
+        "cterm": "󰫰",
+        "ctrlh": "󰫰",
+        "cucumber": "󰫰",
+        "cuda": "",
+        "cue": "󰝚",
+        "cupl": "󰫰",
+        "cuplsim": "󰫰",
+        "cvs": "󰜘",
+        "cvsrc": "󰒓",
+        "cweb": "󰫰",
+        "cynlib": "󰙲",
+        "cynpp": "󰙲",
+        "cypher": "󰫰",
+        "d": "",
+        "dafny": "󰫱",
+        "dapui_breakpoints": "󰃤",
+        "dapui_console": "󰃤",
+        "dapui_hover": "󰃤",
+        "dapui_scopes": "󰃤",
+        "dapui_stacks": "󰃤",
+        "dapui_watches": "󰃤",
+        "dart": "",
+        "dashboard": "󰕮",
+        "datascript": "󰫱",
+        "dax": "󰫱",
+        "dcd": "󰫱",
+        "dcl": "󰫱",
+        "deb822sources": "󰫱",
+        "debchangelog": "󰷐",
+        "debcontrol": "󰣚",
+        "debcopyright": "󰣚",
+        "debsources": "󰫱",
+        "def": "󰫱",
+        "denyhosts": "󰒓",
+        "dep3patch": "󰫱",
+        "desc": "󰫱",
+        "desktop": "󰍹",
+        "dhall": "󰏪",
+        "dictconf": "󰒓",
+        "dictdconf": "󰒓",
+        "diff": "󰦓",
+        "dircolors": "󰫱",
+        "dirpager": "󰙅",
+        "diva": "󰫱",
+        "django": "",
+        "djot": "󰫱",
+        "dns": "󰫱",
+        "dnsmasq": "󰫱",
+        "docbk": "󰫱",
+        "docbksgml": "󰫱",
+        "docbkxml": "󰫱",
+        "dockerfile": "󰡨",
+        "dosbatch": "󰯂",
+        "dosini": "󰯂",
+        "dot": "󱁉",
+        "dotenv": "",
+        "doxygen": "󰋘",
+        "dracula": "󰭟",
+        "dsl": "󰫱",
+        "dtd": "󰫱",
+        "dtml": "󰫱",
+        "dtrace": "󰫱",
+        "dts": "󰫱",
+        "dune": "",
+        "dylan": "󰫱",
+        "dylanintr": "󰫱",
+        "dylanlid": "󰫱",
+        "earthfile": "󰫲",
+        "ecd": "󰫲",
+        "edgy": "󰛺",
+        "edif": "󰫲",
+        "editorconfig": "",
+        "eelixir": "",
+        "eiffel": "󱕫",
+        "elf": "󰫲",
+        "elinks": "󰒓",
+        "elixir": "",
+        "elm": "",
+        "elmfilt": "󰫲",
+        "elsa": "󰘧",
+        "elvish": "",
+        "epuppet": "",
+        "erlang": "",
+        "eruby": "󰴭",
+        "esdl": "󰆼",
+        "esmtprc": "󰒓",
+        "esqlc": "󰆼",
+        "esterel": "󰫲",
+        "eterm": "󰒓",
+        "euphoria3": "󰫲",
+        "euphoria4": "󰫲",
+        "eviews": "󰫲",
+        "execline": "󰫲",
+        "exim": "󰒓",
+        "expect": "󰫲",
+        "exports": "󰈇",
+        "factor": "󰫳",
+        "falcon": "󱗆",
+        "fan": "󰫳",
+        "fasm": "",
+        "faust": "󰫳",
+        "fdcc": "󰫳",
+        "fennel": "",
+        "fetchmail": "󰒓",
+        "fgl": "󰫳",
+        "firrtl": "󰫳",
+        "fish": "",
+        "flexwiki": "󰖬",
+        "flix": "󰫳",
+        "fluent": "󰫳",
+        "foam": "󰫳",
+        "focexec": "󰫳",
+        "form": "󰫳",
+        "forth": "󰬽",
+        "fortran": "󱈚",
+        "foxpro": "󰫳",
+        "fpcmake": "󱁤",
+        "framescript": "󰫳",
+        "freebasic": "󰫳",
+        "fsh": "󰫳",
+        "fsharp": "",
+        "fstab": "󰋊",
+        "func": "󰫳",
+        "fusion": "󰫳",
+        "fvwm": "󰒓",
+        "fvwm2m4": "󰒓",
+        "fzf": "󱡠",
+        "gdb": "󰈺",
+        "gdmo": "󰫴",
+        "gdresource": "",
+        "gdscript": "",
+        "gdshader": "",
+        "gedcom": "󰫴",
+        "gel": "󰫴",
+        "gemtext": "󰪁",
+        "gift": "󰹄",
+        "git": "󰊢",
+        "gitattributes": "󰊢",
+        "gitcommit": "󰊢",
+        "gitconfig": "󰒓",
+        "gitignore": "󰊢",
+        "gitolite": "󰒓",
+        "gitrebase": "󰊢",
+        "gitsendemail": "󰊢",
+        "gkrellmrc": "󰒓",
+        "gleam": "󰦥",
+        "glsl": "󰫴",
+        "gn": "󰫴",
+        "gnash": "󰒓",
+        "gnuplot": "󰺒",
+        "go": "󰟓",
+        "goaccess": "󰫴",
+        "godoc": "󰟓",
+        "gomod": "󰟓",
+        "gosum": "󰟓",
+        "gowork": "󰟓",
+        "gp": "󰫴",
+        "gpg": "󰒓",
+        "gprof": "󰫴",
+        "grads": "󰫴",
+        "graphql": "󰡷",
+        "gretl": "󰫴",
+        "groff": "󰫴",
+        "groovy": "",
+        "group": "󰫴",
+        "grub": "󰒓",
+        "gsp": "󰫴",
+        "gtkrc": "󰒓",
+        "gvpr": "󰫴",
+        "gyp": "󰫴",
+        "hack": "󰫵",
+        "haml": "󰅴",
+        "hamster": "󰫵",
+        "handlebars": "󰌞",
+        "hare": "󰫵",
+        "haredoc": "󰪶",
+        "harpoon": "󱡀",
+        "haskell": "󰲒",
+        "haskellpersistent": "󰲒",
+        "haste": "󰫵",
+        "hastepreproc": "󰫵",
+        "haxe": "󰫵",
+        "hb": "󰫵",
+        "hcl": "󰫵",
+        "heex": "",
+        "helm": "󰠳",
+        "help": "󰋖",
+        "hercules": "󰫵",
+        "hex": "󰋘",
+        "hgcommit": "󰜘",
+        "hjson": "󰘦",
+        "hlsplaylist": "󰲸",
+        "hog": "󰫵",
+        "hollywood": "󰓎",
+        "hoon": "󰫵",
+        "hostconf": "󰒓",
+        "hostsaccess": "󰒓",
+        "html": "󰌝",
+        "htmlangular": "󰚲",
+        "htmlcheetah": "󰌝",
+        "htmldjango": "󰌝",
+        "htmlm4": "󰌝",
+        "htmlos": "󰌝",
+        "httest": "󰫵",
+        "http": "󰌷",
+        "hurl": "󰫵",
+        "hy": "󰫵",
+        "hylo": "󰫵",
+        "hyprlang": "",
+        "i3config": "󰒓",
+        "ia64": "",
+        "ibasic": "󰫶",
+        "icemenu": "󰒓",
+        "icon": "󰫶",
+        "idl": "󰫶",
+        "idlang": "󱗿",
+        "idris2": "󰫶",
+        "indent": "󰉶",
+        "info": "󰫶",
+        "inform": "󰫶",
+        "initex": "",
+        "initng": "󰫶",
+        "inittab": "󰫶",
+        "inko": "󱗆",
+        "ipfilter": "󰒓",
+        "ipkg": "󰫶",
+        "ishd": "󰫶",
+        "iss": "󰏗",
+        "ist": "󰫶",
+        "j": "󰫷",
+        "jal": "󰫷",
+        "jam": "󰫷",
+        "janet": "󰫷",
+        "jargon": "󰫷",
+        "java": "󰬷",
+        "javacc": "󰬷",
+        "javascript": "󰌞",
+        "javascript.glimmer": "󰌞",
+        "javascriptreact": "",
+        "jess": "󰫷",
+        "jgraph": "󰫷",
+        "jinja": "",
+        "jjdescription": "󱨎",
+        "jovial": "󰫷",
+        "jproperties": "󰬷",
+        "jq": "󰘦",
+        "json": "󰘦",
+        "json5": "󰘦",
+        "jsonc": "󰘦",
+        "jsonl": "󰘦",
+        "jsonnet": "󰫷",
+        "jsp": "󰫷",
+        "julia": "",
+        "just": "󰖷",
+        "karel": "󰚩",
+        "kconfig": "󰒓",
+        "kdl": "󰫸",
+        "kerml": "󰫸",
+        "kitty": "󰄛",
+        "kivy": "󰫸",
+        "kix": "󰫸",
+        "koka": "󰫸",
+        "kos": "󰫸",
+        "kotlin": "󱈙",
+        "krl": "󰚩",
+        "kscript": "󰫸",
+        "kwt": "󰫸",
+        "lace": "󰫹",
+        "lalrpop": "󱘗",
+        "larch": "󱎦",
+        "latte": "󰅶",
+        "lazy": "󰒲",
+        "lc": "󰫹",
+        "ld": "󰫹",
+        "ldapconf": "󰒓",
+        "ldif": "󰫹",
+        "lean": "󱎦",
+        "ledger": "󱪹",
+        "leex": "󰫹",
+        "leo": "󰪂",
+        "less": "󰌜",
+        "lex": "󰫹",
+        "lf": "󰫹",
+        "lftp": "󰒓",
+        "lhaskell": "",
+        "libao": "󰒓",
+        "lidris2": "󰫹",
+        "lifelines": "󰫹",
+        "lilo": "󰒓",
+        "lilypond": "󱎦",
+        "limits": "󰒓",
+        "liquid": "",
+        "liquidsoap": "󰐹",
+        "lisp": "",
+        "lite": "󰫹",
+        "litestep": "󰒓",
+        "livebook": "󰂾",
+        "llvm": "",
+        "lnk": "󰫹",
+        "lnkmap": "󰫹",
+        "logcheck": "󰷐",
+        "loginaccess": "󰒓",
+        "logindefs": "󰒓",
+        "logtalk": "󰫹",
+        "lotos": "󰴈",
+        "lout": "󰫹",
+        "lpc": "󰫹",
+        "lprolog": "󰘧",
+        "lscript": "󰫹",
+        "lsl": "󰫹",
+        "lsp_markdown": "󰍔",
+        "lss": "󰫹",
+        "lua": "󰢱",
+        "luau": "󰢱",
+        "lynx": "󰒓",
+        "lyrics": "󰫹",
+        "m17ndb": "󰫺",
+        "m3build": "󰫺",
+        "m3quake": "󰫺",
+        "m4": "󰫺",
+        "mail": "󰇮",
+        "mailaliases": "󰇮",
+        "mailcap": "󰒓",
+        "make": "󱁤",
+        "mallard": "󰫺",
+        "man": "󰗚",
+        "manconf": "󰒓",
+        "manual": "󰗚",
+        "map": "󰒓",
+        "maple": "󰲓",
+        "markdown": "󰍔",
+        "masm": "",
+        "mason": "󱌢",
+        "master": "󰫺",
+        "matlab": "󰿈",
+        "maxima": "󰫺",
+        "mbsyncrc": "󰫺",
+        "mediawiki": "󰖬",
+        "mel": "󰫺",
+        "mermaid": "󰫺",
+        "meson": "󰫺",
+        "messages": "󰍡",
+        "mf": "󰫺",
+        "mgl": "󰫺",
+        "mgp": "󰫺",
+        "mib": "󰫺",
+        "minideps-confirm": "",
+        "minifiles": "",
+        "minifiles-help": "",
+        "mininotify": "",
+        "mininotify-history": "",
+        "minipick": "",
+        "ministarter": "",
+        "mix": "󰫺",
+        "mlir": "󰫺",
+        "mma": "󰘨",
+        "mmix": "󰫺",
+        "mmp": "󰫺",
+        "modconf": "󰒓",
+        "model": "󰫺",
+        "modsim3": "󰫺",
+        "modula2": "󰫺",
+        "modula3": "󰫺",
+        "mojo": "󰈸",
+        "monk": "󰫺",
+        "moo": "󰫺",
+        "moonscript": "󰽥",
+        "move": "󰆾",
+        "mp": "󰫺",
+        "mplayerconf": "󰒓",
+        "mrxvtrc": "󰒓",
+        "msidl": "󰫺",
+        "msmessages": "󰍡",
+        "msmtp": "󰒓",
+        "msql": "󰆼",
+        "mss": "󰫺",
+        "mupad": "󰫺",
+        "murphi": "󰫺",
+        "mush": "󰫺",
+        "mustache": "󱗞",
+        "muttrc": "󰒓",
+        "mysql": "󰆼",
+        "n1ql": "󰫻",
+        "named": "󰒓",
+        "nanorc": "󰒓",
+        "nasm": "",
+        "nastran": "󰫻",
+        "natural": "󰫻",
+        "ncf": "󰫻",
+        "neo-tree": "󰙅",
+        "neo-tree-popup": "󰙅",
+        "neogitcommitselectview": "󰊢",
+        "neogitcommitview": "󰊢",
+        "neogitconsole": "󰊢",
+        "neogitdiffview": "󰊢",
+        "neogitgitcommandhistory": "󰊢",
+        "neogitlogview": "󰊢",
+        "neogitpopup": "󰊢",
+        "neogitrebasetodo": "󰊢",
+        "neogitreflogview": "󰊢",
+        "neogitrefsview": "󰊢",
+        "neogitstatus": "󰊢",
+        "neomuttlog": "󰷐",
+        "neomuttrc": "󰒓",
+        "neotest-output-panel": "󰱑",
+        "neotest-summary": "󰱑",
+        "netlinx": "󰫻",
+        "netrc": "󰒓",
+        "netrw": "󰙅",
+        "nginx": "󰰓",
+        "nickel": "󰫻",
+        "nim": "",
+        "ninja": "󰝴",
+        "nix": "󱄅",
+        "norg": "",
+        "nq": "󱁉",
+        "nqc": "󱊈",
+        "nroff": "󰫻",
+        "nsis": "󰫻",
+        "ntriples": "󱁉",
+        "nu": "",
+        "numbat": "󰫻",
+        "nvimtree": "󰙅",
+        "obj": "󰆧",
+        "objc": "󰀵",
+        "objcpp": "󰀵",
+        "objdump": "󰫼",
+        "obse": "󰫼",
+        "ocaml": "",
+        "occam": "󱦗",
+        "octave": "󱥸",
+        "odin": "󰮔",
+        "oil": "󰙅",
+        "omnimark": "󰫼",
+        "ondir": "󰫼",
+        "opam": "󰫼",
+        "opencl": "",
+        "openroad": "󰫼",
+        "openscad": "",
+        "openvpn": "󰖂",
+        "opl": "󰫼",
+        "ora": "󰒓",
+        "org": "",
+        "overseerform": "󰜎",
+        "overseerlist": "󰜎",
+        "pacmanlog": "󰷐",
+        "pamconf": "󰒓",
+        "pamenv": "󰒓",
+        "pandoc": "󰍔",
+        "papp": "",
+        "pascal": "󱤊",
+        "passwd": "󰟵",
+        "pbtxt": "󰈚",
+        "pcap": "󰐪",
+        "pccts": "󰫽",
+        "pcmk": "󰫽",
+        "pdf": "󰈦",
+        "pem": "󰌇",
+        "perl": "",
+        "pf": "󰒓",
+        "pfmain": "󰒓",
+        "php": "󰌟",
+        "phtml": "󰌟",
+        "pic": "",
+        "pike": "󰈺",
+        "pilrc": "󰒓",
+        "pine": "󰇮",
+        "pinfo": "󰒓",
+        "pkl": "󰫽",
+        "plaintex": "",
+        "pli": "󰫽",
+        "plm": "󰫽",
+        "plp": "",
+        "plsql": "󰆼",
+        "po": "󰗊",
+        "pod": "",
+        "poefilter": "󰫽",
+        "poke": "󰫽",
+        "pony": "󱖿",
+        "postscr": "",
+        "pov": "󰫽",
+        "povini": "󰒓",
+        "ppd": "",
+        "ppwiz": "󰫽",
+        "pq": "󰫽",
+        "prescribe": "󰜆",
+        "prisma": "",
+        "privoxy": "󰫽",
+        "proc": "󰆼",
+        "procmail": "󰇮",
+        "progress": "󰫽",
+        "prolog": "",
+        "promela": "󰫽",
+        "proto": "",
+        "protocols": "󰖟",
+        "prql": "󱘻",
+        "ps1": "󰨊",
+        "ps1xml": "󰨊",
+        "psf": "󰫽",
+        "psl": "󰫽",
+        "ptcap": "󰐪",
+        "ptx": "󰫽",
+        "pug": "",
+        "puppet": "",
+        "purescript": "",
+        "purifylog": "󰷐",
+        "pymanifest": "󰌠",
+        "pyret": "󰫽",
+        "pyrex": "󰫽",
+        "python": "󰌠",
+        "python2": "󰌠",
+        "qb64": "󰫾",
+        "qf": "󰝖",
+        "ql": "󰆼",
+        "qml": "󰫾",
+        "qmldir": "󰒓",
+        "quake": "󰒓",
+        "quarto": "󰐗",
+        "query": "󰐅",
+        "quickbms": "󰫾",
+        "r": "󰟔",
+        "racc": "󰫿",
+        "racket": "󰘧",
+        "radiance": "󰫿",
+        "raku": "󱖉",
+        "raml": "󰫿",
+        "rapid": "󰫿",
+        "rasi": "󰫿",
+        "ratpoison": "󰒓",
+        "rbs": "󰁯",
+        "rc": "󰒓",
+        "rcs": "󰫿",
+        "rcslog": "󰷐",
+        "readline": "󰒓",
+        "rebol": "󰫿",
+        "redif": "󰫿",
+        "registry": "󰪶",
+        "rego": "󰫿",
+        "remind": "󰢌",
+        "requirements": "󱘎",
+        "rescript": "󰫿",
+        "resolv": "󰒓",
+        "reva": "󰫿",
+        "rexx": "󰫿",
+        "rfc_csv": "",
+        "rfc_semicolon": "",
+        "rhelp": "󰟔",
+        "rib": "󰫿",
+        "rmarkdown": "󰍔",
+        "rmd": "󰍔",
+        "rnc": "󰫿",
+        "rng": "󰫿",
+        "rnoweb": "󰟔",
+        "robot": "󰚩",
+        "robots": "󰚩",
+        "roc": "󱗆",
+        "ron": "󱘗",
+        "routeros": "󱂇",
+        "rpcgen": "󰫿",
+        "rpgle": "󰫿",
+        "rpl": "󰫿",
+        "rrst": "󰫿",
+        "rst": "󰊄",
+        "rtf": "󰚞",
+        "ruby": "󰴭",
+        "rust": "󱘗",
+        "sage": "󰘨",
+        "salt": "󰬀",
+        "samba": "󰒓",
+        "sas": "󰱐",
+        "sass": "󰟬",
+        "sather": "󰬀",
+        "sbt": "",
+        "scala": "",
+        "scdoc": "󰪶",
+        "scheme": "󰘧",
+        "scilab": "󰂓",
+        "screen": "󰒓",
+        "scss": "󰟬",
+        "sd": "󰬀",
+        "sdc": "󰬀",
+        "sdl": "󰬀",
+        "sed": "󰟥",
+        "sendpr": "󰆨",
+        "sensors": "󰒓",
+        "services": "󰖟",
+        "setserial": "󰒓",
+        "sexplib": "",
+        "sgml": "󰬀",
+        "sgmldecl": "󰬀",
+        "sgmllnx": "󰬀",
+        "sh": "",
+        "shada": "󰆼",
+        "shaderslang": "󰬀",
+        "sicad": "󰬀",
+        "sieve": "󰈲",
+        "sil": "󰛥",
+        "sile": "󰬀",
+        "simula": "󰬀",
+        "sinda": "󰬀",
+        "sindacmp": "󱒒",
+        "sindaout": "󰬀",
+        "sisu": "󰬀",
+        "skhd": "󰬀",
+        "skill": "󰬀",
+        "sl": "󰟽",
+        "slang": "󰬀",
+        "slice": "󰧻",
+        "slint": "󰬀",
+        "slpconf": "󰒓",
+        "slpreg": "󰬀",
+        "slpspi": "󰬀",
+        "slrnrc": "󰒓",
+        "slrnsc": "󰬀",
+        "sm": "󱃜",
+        "smali": "",
+        "smarty": "",
+        "smcl": "󰄨",
+        "smil": "󰬀",
+        "smith": "󰬀",
+        "smithy": "󰬀",
+        "sml": "󰘧",
+        "snakemake": "󱔎",
+        "snnsnet": "󰖟",
+        "snnspat": "󰬀",
+        "snnsres": "󰬀",
+        "snobol4": "󰬀",
+        "solidity": "",
+        "solution": "󰘐",
+        "soy": "󰬀",
+        "spajson": "󰘦",
+        "sparql": "󰬀",
+        "spec": "",
+        "specman": "󰬀",
+        "spice": "󰬀",
+        "splint": "󰙱",
+        "spup": "󰬀",
+        "spyce": "󰬀",
+        "sql": "󰆼",
+        "sqlanywhere": "󰆼",
+        "sqlforms": "󰆼",
+        "sqlhana": "󰆼",
+        "sqlinformix": "󰆼",
+        "sqlj": "󰆼",
+        "sqloracle": "󰆼",
+        "sqr": "󰬀",
+        "squid": "󰒓",
+        "squirrel": "",
+        "srec": "󰍛",
+        "srt": "󰨖",
+        "ssa": "󰨖",
+        "sshconfig": "󰒓",
+        "sshdconfig": "󰒓",
+        "st": "󰄚",
+        "starlark": "",
+        "stata": "󰝫",
+        "stp": "󰬀",
+        "strace": "󰬀",
+        "structurizr": "󰬀",
+        "stylus": "󰴒",
+        "sudoers": "󰒓",
+        "supercollider": "󰆦",
+        "superhtml": "󰌝",
+        "surface": "󰬀",
+        "svelte": "",
+        "svg": "󰜡",
+        "svn": "󰜘",
+        "sway": "󰬀",
+        "swayconfig": "󰒓",
+        "swift": "󰛥",
+        "swiftgyb": "󰛥",
+        "swig": "󰬀",
+        "sysctl": "󰒓",
+        "sysml": "󰬀",
+        "systemd": "",
+        "systemverilog": "󰍛",
+        "tablegen": "󰬁",
+        "tads": "󱩼",
+        "tags": "󰓻",
+        "tak": "󰔏",
+        "takcmp": "󰔏",
+        "takout": "󰔏",
+        "tal": "󰬁",
+        "tap": "󰬁",
+        "tar": "󰬁",
+        "taskdata": "󱒋",
+        "taskedit": "󰬁",
+        "tasm": "",
+        "tcl": "󰛓",
+        "tcsh": "",
+        "teal": "󰢱",
+        "telescopeprompt": "󰭎",
+        "templ": "󰬁",
+        "template": "󰬁",
+        "tera": "󰬁",
+        "teraterm": "󰅭",
+        "terminfo": "",
+        "terraform": "󱁢",
+        "terraform-vars": "󱁢",
+        "tex": "",
+        "texinfo": "",
+        "texmf": "󰒓",
+        "text": "󰦪",
+        "tf": "󰬁",
+        "thrift": "󰬁",
+        "tiasm": "",
+        "tidy": "󰌝",
+        "tiger": "󰄛",
+        "tilde": "󰜥",
+        "tiltfile": "󰬁",
+        "tla": "󰬁",
+        "tli": "󰬁",
+        "tmux": "󰒓",
+        "toml": "",
+        "tpp": "󰐨",
+        "trace32": "󰬁",
+        "trasys": "󰬁",
+        "treetop": "󰔱",
+        "trig": "󱁉",
+        "trouble": "󰙅",
+        "trustees": "󰬁",
+        "tsalt": "󰬁",
+        "tsscl": "󱣖",
+        "tssgm": "󱣖",
+        "tssop": "󱣖",
+        "tsv": "",
+        "tt2": "",
+        "tt2html": "",
+        "tt2js": "",
+        "turtle": "󰳗",
+        "tutor": "󱆀",
+        "twig": "",
+        "typescript": "󰛦",
+        "typescript.glimmer": "󰛦",
+        "typescriptreact": "",
+        "typespec": "󰬁",
+        "typst": "󰬛",
+        "uc": "󰬂",
+        "uci": "󰒓",
+        "udevconf": "󰒓",
+        "udevperm": "󰬂",
+        "udevrules": "󰬂",
+        "uil": "󰬂",
+        "ungrammar": "󱘎",
+        "unison": "󰡉",
+        "updatedb": "󰒓",
+        "upstart": "󰬂",
+        "upstreamdat": "󰬂",
+        "upstreaminstalllog": "󰷐",
+        "upstreamlog": "󰷐",
+        "upstreamrpt": "󰬂",
+        "urlshortcut": "󰌷",
+        "usd": "󰻇",
+        "usserverlog": "󰷐",
+        "usw2kagtlog": "󰷐",
+        "v": "",
+        "vala": "󰬝",
+        "valgrind": "󰍛",
+        "vb": "󰛤",
+        "vdf": "󰬃",
+        "vdmpp": "󱂌",
+        "vdmrt": "󱂌",
+        "vdmsl": "󱂌",
+        "vento": "󱂌",
+        "vera": "󰬃",
+        "verilog": "󰍛",
+        "verilogams": "󰍛",
+        "vgrindefs": "󰬃",
+        "vhdl": "󰍛",
+        "vhs": "󰨛",
+        "vim": "",
+        "viminfo": "",
+        "virata": "󰒓",
+        "vmasm": "",
+        "voscm": "󰬃",
+        "vrml": "󰬃",
+        "vroom": "",
+        "vsejcl": "󰬃",
+        "vue": "󰡄",
+        "wat": "",
+        "wdiff": "󰦓",
+        "wdl": "󰬄",
+        "web": "󰯊",
+        "webmacro": "󰬄",
+        "wget": "󰒓",
+        "wget2": "󰒓",
+        "wgsl": "󰬄",
+        "winbatch": "󰯂",
+        "wit": "",
+        "wml": "󰖟",
+        "wsh": "󰯂",
+        "wsml": "󰬄",
+        "wvdial": "󰒓",
+        "xbl": "󰬅",
+        "xcompose": "󰌌",
+        "xdefaults": "󰒓",
+        "xf86conf": "󰒓",
+        "xhtml": "󰌝",
+        "xinetd": "󰒓",
+        "xkb": "󰌌",
+        "xmath": "󰬅",
+        "xml": "󰗀",
+        "xmodmap": "󰬅",
+        "xpm": "󰍹",
+        "xpm2": "󰍹",
+        "xquery": "󰗀",
+        "xs": "",
+        "xsd": "󰗀",
+        "xslt": "󰗀",
+        "xxd": "󰬅",
+        "yacc": "󰬆",
+        "yaml": "",
+        "yaml.ansible": "󱂚",
+        "yaml.docker-compose": "󰡨",
+        "yang": "󰬆",
+        "yuck": "󰬆",
+        "z8a": "",
+        "zathurarc": "󰒓",
+        "zig": "",
+        "ziggy": "󰬇",
+        "ziggy_schema": "󰬇",
+        "zimbu": "󰬇",
+        "zimbutempl": "󰬇",
+        "zip": "󰗄",
+        "zir": "",
+        "zserio": "󰬇",
+        "zsh": ""
+      },
+      "lsp": {
+        "array": "",
+        "boolean": "",
+        "class": "",
+        "color": "",
+        "constant": "",
+        "constructor": "",
+        "enum": "",
+        "enummember": "",
+        "event": "",
+        "field": "",
+        "file": "",
+        "folder": "",
+        "function": "",
+        "interface": "",
+        "key": "",
+        "keyword": "",
+        "method": "",
+        "module": "",
+        "namespace": "",
+        "null": "",
+        "number": "",
+        "object": "",
+        "operator": "",
+        "package": "",
+        "property": "",
+        "reference": "",
+        "snippet": "",
+        "string": "",
+        "struct": "",
+        "text": "",
+        "typeparameter": "",
+        "unit": "",
+        "value": "",
+        "variable": ""
+      },
+      "os": {
+        "android": "󰀲",
+        "arch": "󰣇",
+        "centos": "󱄚",
+        "debian": "󰣚",
+        "fedora": "󰣛",
+        "freebsd": "󰣠",
+        "gentoo": "󰣨",
+        "ios": "󰀷",
+        "linux": "󰌽",
+        "macos": "󰀵",
+        "manjaro": "󱘊",
+        "mint": "󰣭",
+        "nixos": "󱄅",
+        "raspberry_pi": "󰐿",
+        "redhat": "󱄛",
+        "ubuntu": "󰕈",
+        "windows": "󰖳"
+      }
+    },
+    "misc": {
+      "dots": "󰇘"
+    },
+    "neotest": {
+      "child_indent": "│",
+      "child_prefix": "├",
+      "collapsed": "─",
+      "dir": "",
+      "expanded": "╮",
+      "failed": "",
+      "file": "",
+      "final_child_indent": " ",
+      "final_child_prefix": "╰",
+      "namespace": "",
+      "non_collapsible": "─",
+      "notify": "",
+      "passed": "",
+      "running": "",
+      "running_animated": {
+        "1": "/",
+        "2": "|",
+        "3": "\\",
+        "4": "-",
+        "5": "/",
+        "6": "|",
+        "7": "\\",
+        "8": "-"
+      },
+      "skipped": "",
+      "test": "",
+      "unknown": "",
+      "watching": ""
+    },
+    "noice": {
+      "cmdline": {
+        "calculator": "",
+        "cmdline": "",
+        "filter": "$",
+        "help": "",
+        "input": "󰥻 ",
+        "lua": "",
+        "search_down": " ",
+        "search_up": " "
+      },
+      "kinds": {
+        "Class": " ",
+        "Color": " ",
+        "Constant": " ",
+        "Constructor": " ",
+        "Enum": "了 ",
+        "EnumMember": " ",
+        "Field": " ",
+        "File": " ",
+        "Folder": " ",
+        "Function": " ",
+        "Interface": " ",
+        "Keyword": " ",
+        "Method": "ƒ ",
+        "Module": " ",
+        "Property": " ",
+        "Snippet": " ",
+        "Struct": " ",
+        "Text": " ",
+        "Unit": " ",
+        "Value": " ",
+        "Variable": " "
+      }
+    },
+    "render_markdown": {
+      "bullet": {
+        "1": "●",
+        "2": "○",
+        "3": "◆",
+        "4": "◇"
+      },
+      "callout": {
+        "abstract": "󰨸",
+        "attention": "󰀪",
+        "bug": "󰨰",
+        "caution": "󰳦",
+        "check": "󰄬",
+        "cite": "󱆨",
+        "danger": "󱐌",
+        "done": "󰄬",
+        "error": "󱐌",
+        "example": "󰉹",
+        "fail": "󰅖",
+        "failure": "󰅖",
+        "faq": "󰘥",
+        "help": "󰘥",
+        "hint": "󰌶",
+        "important": "󰅾",
+        "info": "󰋽",
+        "missing": "󰅖",
+        "note": "󰋽",
+        "question": "󰘥",
+        "quote": "󱆨",
+        "success": "󰄬",
+        "summary": "󰨸",
+        "tip": "󰌶",
+        "tldr": "󰨸",
+        "todo": "󰗡",
+        "warning": "󰀪"
+      },
+      "dash": "─",
+      "indent": "▎",
+      "link": {
+        "custom": {
+          "apple": " ",
+          "discord": "󰙯 ",
+          "github": "󰊤 ",
+          "gitlab": "󰮠 ",
+          "google": "󰊭 ",
+          "hackernews": " ",
+          "linkedin": "󰌻 ",
+          "microsoft": " ",
+          "neovim": " ",
+          "reddit": "󰑍 ",
+          "slack": "󰒱 ",
+          "stackoverflow": "󰓌 ",
+          "steam": " ",
+          "twitter": " ",
+          "web": "󰖟 ",
+          "wikipedia": "󰖬 ",
+          "x": " ",
+          "youtube": "󰗃 ",
+          "youtube_short": "󰗃 "
+        },
+        "email": "󰀓 ",
+        "footnote": "󰯔 ",
+        "hyperlink": "󰌹 ",
+        "image": "󰥶 ",
+        "wiki": "󱗖 "
+      },
+      "quote": "▋",
+      "table_border": {
+        "1": "┌",
+        "10": "│",
+        "11": "─",
+        "2": "┬",
+        "3": "┐",
+        "4": "├",
+        "5": "┼",
+        "6": "┤",
+        "7": "└",
+        "8": "┴",
+        "9": "┘"
+      }
+    },
+    "snacks": {
+      "indent": {
+        "char": "│",
+        "chunk": {
+          "arrow": ">",
+          "corner_bottom": "└",
+          "corner_top": "┌",
+          "horizontal": "─",
+          "vertical": "│"
+        },
+        "scope": "│"
+      },
+      "input": {
+        "icon": " "
+      },
+      "notifier": {
+        "debug": " ",
+        "error": " ",
+        "info": " ",
+        "trace": " ",
+        "warn": " "
+      },
+      "picker": {
+        "diagnostics": {
+          "Error": " ",
+          "Hint": " ",
+          "Info": " ",
+          "Warn": " "
+        },
+        "files": {
+          "dir": "󰉋 ",
+          "dir_open": "󰝰 ",
+          "file": "󰈔 "
+        },
+        "git": {
+          "added": "",
+          "commit": "󰜘 ",
+          "deleted": "",
+          "ignored": " ",
+          "modified": "○",
+          "renamed": "",
+          "staged": "●",
+          "unmerged": " ",
+          "untracked": "?"
+        },
+        "keymaps": {
+          "nowait": "󰓅 "
+        },
+        "kinds": {
+          "Array": " ",
+          "Boolean": "󰨙 ",
+          "Class": " ",
+          "Collapsed": " ",
+          "Color": " ",
+          "Constant": "󰏿 ",
+          "Constructor": " ",
+          "Control": " ",
+          "Copilot": " ",
+          "Enum": " ",
+          "EnumMember": " ",
+          "Event": " ",
+          "Field": " ",
+          "File": " ",
+          "Folder": " ",
+          "Function": "󰊕 ",
+          "Interface": " ",
+          "Key": " ",
+          "Keyword": " ",
+          "Method": "󰊕 ",
+          "Module": " ",
+          "Namespace": "󰦮 ",
+          "Null": " ",
+          "Number": "󰎠 ",
+          "Object": " ",
+          "Operator": " ",
+          "Package": " ",
+          "Property": " ",
+          "Reference": " ",
+          "Snippet": "󱄽 ",
+          "String": " ",
+          "Struct": "󰆼 ",
+          "Text": " ",
+          "TypeParameter": " ",
+          "Unit": " ",
+          "Unknown": " ",
+          "Value": " ",
+          "Variable": "󰀫 "
+        },
+        "lsp": {
+          "attached": "󰖩 ",
+          "disabled": " ",
+          "enabled": " ",
+          "unavailable": ""
+        },
+        "prompt": " ",
+        "toggles": {
+          "follow": "f",
+          "hidden": "h",
+          "ignored": "i",
+          "modified": "m",
+          "regex": "R"
+        },
+        "tree": {
+          "last": "└╴",
+          "middle": "├╴",
+          "vertical": "│ "
+        },
+        "ui": {
+          "follow": "f",
+          "hidden": "h",
+          "ignored": "i",
+          "live": "󰐰 ",
+          "selected": "● ",
+          "unselected": "○ "
+        },
+        "undo": {
+          "saved": " "
+        }
+      },
+      "profiler": {
+        "autocmd": "⚡",
+        "count": " ",
+        "file": " ",
+        "fn": "󰊕 ",
+        "modname": "󰆼 ",
+        "pct": " ",
+        "plugin": " ",
+        "require": "󰋺 ",
+        "status": "󰈸 ",
+        "time": " "
+      },
+      "toggle": {
+        "disabled": " ",
+        "enabled": " "
+      }
+    },
+    "todo": {
+      "FIX": " ",
+      "HACK": " ",
+      "NOTE": " ",
+      "PERF": " ",
+      "TEST": "⏲ ",
+      "TODO": " ",
+      "WARN": " "
+    },
+    "trouble": {
+      "folder_closed": " ",
+      "folder_open": " ",
+      "indent": {
+        "fold_closed": " ",
+        "fold_open": " ",
+        "last": "└╴",
+        "middle": "├╴",
+        "top": "│ ",
+        "ws": "  "
+      },
+      "kinds": {
+        "Array": " ",
+        "Boolean": "󰨙 ",
+        "Class": " ",
+        "Constant": "󰏿 ",
+        "Constructor": " ",
+        "Enum": " ",
+        "EnumMember": " ",
+        "Event": " ",
+        "Field": " ",
+        "File": " ",
+        "Function": "󰊕 ",
+        "Interface": " ",
+        "Key": " ",
+        "Method": "󰊕 ",
+        "Module": " ",
+        "Namespace": "󰦮 ",
+        "Null": " ",
+        "Number": "󰎠 ",
+        "Object": " ",
+        "Operator": " ",
+        "Package": " ",
+        "Property": " ",
+        "String": " ",
+        "Struct": "󰆼 ",
+        "TypeParameter": " ",
+        "Variable": "󰀫 "
+      }
+    },
+    "venv_selector": {
+      "picker": {
+        "anaconda_base": "🐊",
+        "anaconda_envs": "🐊",
+        "cwd": "🏠",
+        "default": null,
+        "file": "📄",
+        "hatch": "🥚",
+        "miniconda_base": "🔬",
+        "miniconda_envs": "🔬",
+        "pipx": "📦",
+        "poetry": "📜",
+        "pyenv": "⚙️",
+        "virtualenvs": "🐍",
+        "workspace": "💼"
+      },
+      "selected": "✔"
+    },
+    "which_key": {
+      "breadcrumb": "»",
+      "ellipsis": "…",
+      "group": "+",
+      "keys": {
+        "BS": "󰁮",
+        "C": "󰘴 ",
+        "CR": "󰌑 ",
+        "D": "󰘳 ",
+        "Down": " ",
+        "Esc": "󱊷 ",
+        "F1": "󱊫",
+        "F10": "󱊴",
+        "F11": "󱊵",
+        "F12": "󱊶",
+        "F2": "󱊬",
+        "F3": "󱊭",
+        "F4": "󱊮",
+        "F5": "󱊯",
+        "F6": "󱊰",
+        "F7": "󱊱",
+        "F8": "󱊲",
+        "F9": "󱊳",
+        "Left": " ",
+        "M": "󰘵 ",
+        "NL": "󰌑 ",
+        "Right": " ",
+        "S": "󰘶 ",
+        "ScrollWheelDown": "󱕐 ",
+        "ScrollWheelUp": "󱕑 ",
+        "Space": "󱁐 ",
+        "Tab": "󰌒 ",
+        "Up": " "
+      },
+      "rules": {
+        "%f[%a]ai": " ",
+        "CopilotChat.nvim": " ",
+        "buffer": "󰈔",
+        "code": " ",
+        "debug": "󰃤 ",
+        "diagnostic": "󱖫 ",
+        "exit": "󰈆 ",
+        "file": "󰈔",
+        "find": " ",
+        "format": " ",
+        "grapple.nvim": "󰛢",
+        "grug-far.nvim": "󰛔 ",
+        "noice.nvim": "󰈸",
+        "notif": "󰵅 ",
+        "nvim-spectre": "󰛔 ",
+        "persistence.nvim": " ",
+        "profiler": "⚡",
+        "quit": "󰈆 ",
+        "refactoring.nvim": " ",
+        "search": " ",
+        "session": " ",
+        "snacks.nvim": "󱥰 ",
+        "tab": "󰓩 ",
+        "telescope.nvim": "",
+        "terminal": " ",
+        "toggle": " ",
+        "ui": "󰙵 ",
+        "window": " ",
+        "yanky.nvim": "󰅇",
+        "zen-mode.nvim": "󱅻 "
+      },
+      "separator": "➜"
+    }
+  },
+  "mini_styles": {
+    "default": {
+      "default": "MiniIconsGrey",
+      "directory": "MiniIconsAzure",
+      "extension": "MiniIconsGrey",
+      "file": "MiniIconsGrey",
+      "filetype": "MiniIconsGrey",
+      "lsp": "MiniIconsRed",
+      "os": "MiniIconsPurple"
+    },
+    "directory": {
+      ".cache": "MiniIconsCyan",
+      ".config": "MiniIconsCyan",
+      ".git": "MiniIconsOrange",
+      ".github": "MiniIconsAzure",
+      ".local": "MiniIconsCyan",
+      ".vim": "MiniIconsGreen",
+      "AppData": "MiniIconsOrange",
+      "Applications": "MiniIconsOrange",
+      "Desktop": "MiniIconsOrange",
+      "Documents": "MiniIconsOrange",
+      "Downloads": "MiniIconsOrange",
+      "Favorites": "MiniIconsOrange",
+      "Library": "MiniIconsOrange",
+      "Music": "MiniIconsOrange",
+      "Network": "MiniIconsOrange",
+      "Pictures": "MiniIconsOrange",
+      "ProgramData": "MiniIconsOrange",
+      "Projects": "MiniIconsOrange",
+      "Public": "MiniIconsOrange",
+      "System": "MiniIconsOrange",
+      "Templates": "MiniIconsOrange",
+      "Trash": "MiniIconsOrange",
+      "Users": "MiniIconsOrange",
+      "Videos": "MiniIconsOrange",
+      "Volumes": "MiniIconsOrange",
+      "autoload": "MiniIconsGreen",
+      "bin": "MiniIconsYellow",
+      "boot": "MiniIconsYellow",
+      "build": "MiniIconsGrey",
+      "colors": "MiniIconsGreen",
+      "compiler": "MiniIconsGreen",
+      "dev": "MiniIconsYellow",
+      "doc": "MiniIconsPurple",
+      "docs": "MiniIconsPurple",
+      "etc": "MiniIconsYellow",
+      "ftdetect": "MiniIconsGreen",
+      "ftplugin": "MiniIconsGreen",
+      "home": "MiniIconsYellow",
+      "indent": "MiniIconsGreen",
+      "keymap": "MiniIconsGreen",
+      "lang": "MiniIconsGreen",
+      "lib": "MiniIconsYellow",
+      "lsp": "MiniIconsGreen",
+      "lua": "MiniIconsBlue",
+      "media": "MiniIconsYellow",
+      "mini.nvim": "MiniIconsRed",
+      "mnt": "MiniIconsYellow",
+      "node_modules": "MiniIconsGreen",
+      "nvim": "MiniIconsGreen",
+      "opt": "MiniIconsYellow",
+      "pack": "MiniIconsGreen",
+      "parser": "MiniIconsGreen",
+      "plugin": "MiniIconsGreen",
+      "proc": "MiniIconsYellow",
+      "queries": "MiniIconsGreen",
+      "root": "MiniIconsYellow",
+      "rplugin": "MiniIconsGreen",
+      "sbin": "MiniIconsYellow",
+      "snippets": "MiniIconsYellow",
+      "spell": "MiniIconsGreen",
+      "src": "MiniIconsPurple",
+      "srv": "MiniIconsYellow",
+      "syntax": "MiniIconsGreen",
+      "test": "MiniIconsBlue",
+      "tests": "MiniIconsBlue",
+      "tmp": "MiniIconsYellow",
+      "tutor": "MiniIconsGreen",
+      "usr": "MiniIconsYellow",
+      "var": "MiniIconsYellow"
+    },
+    "extension": {
+      "3gp": "MiniIconsYellow",
+      "7z": "MiniIconsBlue",
+      "aac": "MiniIconsYellow",
+      "aif": "MiniIconsCyan",
+      "avi": "MiniIconsGrey",
+      "bmp": "MiniIconsGreen",
+      "bz": "MiniIconsOrange",
+      "bz2": "MiniIconsOrange",
+      "bz3": "MiniIconsOrange",
+      "cast": "MiniIconsRed",
+      "code-snippets": "MiniIconsYellow",
+      "doc": "MiniIconsAzure",
+      "docm": "MiniIconsAzure",
+      "docx": "MiniIconsAzure",
+      "dot": "MiniIconsAzure",
+      "dotx": "MiniIconsAzure",
+      "eps": "MiniIconsRed",
+      "exe": "MiniIconsRed",
+      "exs": "MiniIconsPurple",
+      "flac": "MiniIconsOrange",
+      "gif": "MiniIconsAzure",
+      "gz": "MiniIconsGrey",
+      "h": "MiniIconsPurple",
+      "ipynb": "MiniIconsOrange",
+      "jpeg": "MiniIconsOrange",
+      "jpg": "MiniIconsOrange",
+      "m4a": "MiniIconsPurple",
+      "m4v": "MiniIconsOrange",
+      "mkv": "MiniIconsGreen",
+      "mov": "MiniIconsCyan",
+      "mp3": "MiniIconsAzure",
+      "mp4": "MiniIconsAzure",
+      "mpeg": "MiniIconsPurple",
+      "mpg": "MiniIconsPurple",
+      "ogg": "MiniIconsGrey",
+      "png": "MiniIconsPurple",
+      "pps": "MiniIconsRed",
+      "ppsm": "MiniIconsRed",
+      "ppsx": "MiniIconsRed",
+      "ppt": "MiniIconsRed",
+      "pptm": "MiniIconsRed",
+      "pptx": "MiniIconsRed",
+      "purs": "MiniIconsGrey",
+      "rar": "MiniIconsGreen",
+      "rpm": "MiniIconsRed",
+      "sit": "MiniIconsRed",
+      "snd": "MiniIconsRed",
+      "tar": "MiniIconsCyan",
+      "tf": "MiniIconsBlue",
+      "tgz": "MiniIconsGrey",
+      "tif": "MiniIconsYellow",
+      "tiff": "MiniIconsYellow",
+      "txz": "MiniIconsPurple",
+      "wav": "MiniIconsGreen",
+      "webm": "MiniIconsGrey",
+      "webp": "MiniIconsBlue",
+      "wma": "MiniIconsBlue",
+      "wmv": "MiniIconsBlue",
+      "xls": "MiniIconsGreen",
+      "xlsm": "MiniIconsGreen",
+      "xlsx": "MiniIconsGreen",
+      "xlt": "MiniIconsGreen",
+      "xltm": "MiniIconsGreen",
+      "xltx": "MiniIconsGreen",
+      "xz": "MiniIconsGreen",
+      "z": "MiniIconsGrey",
+      "zip": "MiniIconsAzure",
+      "zst": "MiniIconsYellow"
+    },
+    "file": {
+      ".DS_Store": "MiniIconsRed",
+      ".bash_profile": "MiniIconsGreen",
+      ".bashrc": "MiniIconsGreen",
+      ".containerignore": "MiniIconsGrey",
+      ".dockerignore": "MiniIconsOrange",
+      ".fdignore": "MiniIconsYellow",
+      ".git": "MiniIconsOrange",
+      ".gitkeep": "MiniIconsRed",
+      ".gitlab-ci.yml": "MiniIconsOrange",
+      ".gitolite.rc": "MiniIconsAzure",
+      ".ignore": "MiniIconsGrey",
+      ".indent.pro": "MiniIconsGreen",
+      ".keep": "MiniIconsGrey",
+      ".mailmap": "MiniIconsCyan",
+      ".npmignore": "MiniIconsGrey",
+      ".nvmrc": "MiniIconsGreen",
+      ".oelint.cfg": "MiniIconsAzure",
+      ".prettierignore": "MiniIconsOrange",
+      ".rgignore": "MiniIconsYellow",
+      ".vscodeignore": "MiniIconsAzure",
+      ".wakatime.cfg": "MiniIconsAzure",
+      ".xinitrc": "MiniIconsBlue",
+      ".zshrc": "MiniIconsGreen",
+      "CHANGELOG": "MiniIconsBlue",
+      "CHANGELOG.md": "MiniIconsBlue",
+      "CMakeCache.txt": "MiniIconsRed",
+      "CMakeLists.txt": "MiniIconsOrange",
+      "CODEOWNERS": "MiniIconsPurple",
+      "CODE_OF_CONDUCT": "MiniIconsRed",
+      "CODE_OF_CONDUCT.md": "MiniIconsRed",
+      "CONTRIBUTING": "MiniIconsAzure",
+      "CONTRIBUTING.md": "MiniIconsAzure",
+      "FUNDING.yml": "MiniIconsGreen",
+      "GNUmakefile.am": "MiniIconsPurple",
+      "LICENSE": "MiniIconsCyan",
+      "LICENSE.md": "MiniIconsCyan",
+      "LICENSE.txt": "MiniIconsCyan",
+      "Makefile.am": "MiniIconsPurple",
+      "NEWS": "MiniIconsBlue",
+      "NEWS.md": "MiniIconsBlue",
+      "PKGBUILD": "MiniIconsPurple",
+      "README": "MiniIconsYellow",
+      "README.md": "MiniIconsYellow",
+      "README.txt": "MiniIconsYellow",
+      "TODO": "MiniIconsPurple",
+      "TODO.md": "MiniIconsPurple",
+      "auto.master": "MiniIconsGrey",
+      "build.xml": "MiniIconsRed",
+      "cm3.cfg": "MiniIconsGreen",
+      "config.ld": "MiniIconsAzure",
+      "constraints.txt": "MiniIconsPurple",
+      "devcontainer.json": "MiniIconsAzure",
+      "example.gitolite.rc": "MiniIconsAzure",
+      "gitolite.rc": "MiniIconsAzure",
+      "go.sum": "MiniIconsCyan",
+      "go.work.sum": "MiniIconsCyan",
+      "indent.pro": "MiniIconsGreen",
+      "init.lua": "MiniIconsGreen",
+      "ipf.rules": "MiniIconsAzure",
+      "lltxxxxx.txt": "MiniIconsRed",
+      "lynx.cfg": "MiniIconsRed",
+      "main.cf.proto": "MiniIconsOrange",
+      "makefile.am": "MiniIconsPurple",
+      "maxima-init.mac": "MiniIconsGrey",
+      "meson_options.txt": "MiniIconsBlue",
+      "pudb.cfg": "MiniIconsAzure",
+      "requirements.txt": "MiniIconsPurple",
+      "robots.txt": "MiniIconsGrey",
+      "setup.cfg": "MiniIconsAzure",
+      "tclsh.rc": "MiniIconsRed"
+    },
+    "filetype": {
+      "8th": "MiniIconsYellow",
+      "a2ps": "MiniIconsCyan",
+      "a65": "MiniIconsRed",
+      "aap": "MiniIconsOrange",
+      "abap": "MiniIconsGreen",
+      "abaqus": "MiniIconsGreen",
+      "abc": "MiniIconsAzure",
+      "abel": "MiniIconsAzure",
+      "abnf": "MiniIconsYellow",
+      "acedb": "MiniIconsGrey",
+      "ada": "MiniIconsAzure",
+      "aerial": "MiniIconsPurple",
+      "aflex": "MiniIconsCyan",
+      "ahdl": "MiniIconsRed",
+      "aidl": "MiniIconsYellow",
+      "alpha": "MiniIconsOrange",
+      "alsaconf": "MiniIconsPurple",
+      "amiga": "MiniIconsCyan",
+      "aml": "MiniIconsPurple",
+      "ampl": "MiniIconsOrange",
+      "ant": "MiniIconsRed",
+      "antlr": "MiniIconsCyan",
+      "antlr4": "MiniIconsYellow",
+      "apache": "MiniIconsGreen",
+      "apachestyle": "MiniIconsGrey",
+      "apkbuild": "MiniIconsBlue",
+      "applescript": "MiniIconsYellow",
+      "aptconf": "MiniIconsOrange",
+      "arch": "MiniIconsBlue",
+      "arduino": "MiniIconsAzure",
+      "art": "MiniIconsPurple",
+      "asciidoc": "MiniIconsYellow",
+      "asm": "MiniIconsPurple",
+      "asm68k": "MiniIconsRed",
+      "asmh8300": "MiniIconsOrange",
+      "asn": "MiniIconsBlue",
+      "aspperl": "MiniIconsBlue",
+      "aspvbs": "MiniIconsGreen",
+      "asterisk": "MiniIconsBlue",
+      "asteriskvm": "MiniIconsGrey",
+      "astro": "MiniIconsOrange",
+      "asy": "MiniIconsAzure",
+      "atlas": "MiniIconsAzure",
+      "authzed": "MiniIconsYellow",
+      "autodoc": "MiniIconsGreen",
+      "autohotkey": "MiniIconsYellow",
+      "autoit": "MiniIconsCyan",
+      "automake": "MiniIconsPurple",
+      "autopkgtest": "MiniIconsRed",
+      "ave": "MiniIconsGrey",
+      "avra": "MiniIconsPurple",
+      "awk": "MiniIconsGrey",
+      "ayacc": "MiniIconsCyan",
+      "b": "MiniIconsYellow",
+      "baan": "MiniIconsOrange",
+      "bash": "MiniIconsGreen",
+      "basic": "MiniIconsPurple",
+      "bass": "MiniIconsBlue",
+      "bat": "MiniIconsGrey",
+      "bc": "MiniIconsCyan",
+      "bdf": "MiniIconsRed",
+      "beancount": "MiniIconsAzure",
+      "bib": "MiniIconsYellow",
+      "bicep": "MiniIconsCyan",
+      "bicep-params": "MiniIconsPurple",
+      "bindzone": "MiniIconsCyan",
+      "bitbake": "MiniIconsOrange",
+      "blade": "MiniIconsRed",
+      "blank": "MiniIconsPurple",
+      "blueprint": "MiniIconsBlue",
+      "bp": "MiniIconsYellow",
+      "bpftrace": "MiniIconsYellow",
+      "brighterscript": "MiniIconsAzure",
+      "brightscript": "MiniIconsPurple",
+      "bsdl": "MiniIconsPurple",
+      "bst": "MiniIconsCyan",
+      "btm": "MiniIconsGreen",
+      "bzl": "MiniIconsGreen",
+      "bzr": "MiniIconsRed",
+      "c": "MiniIconsBlue",
+      "c3": "MiniIconsPurple",
+      "cabal": "MiniIconsBlue",
+      "cabalconfig": "MiniIconsGrey",
+      "cabalproject": "MiniIconsBlue",
+      "cairo": "MiniIconsOrange",
+      "calendar": "MiniIconsRed",
+      "cangjie": "MiniIconsBlue",
+      "capnp": "MiniIconsBlue",
+      "catalog": "MiniIconsGrey",
+      "cdc": "MiniIconsRed",
+      "cdl": "MiniIconsOrange",
+      "cdrdaoconf": "MiniIconsRed",
+      "cdrtoc": "MiniIconsRed",
+      "cedar": "MiniIconsGreen",
+      "cf": "MiniIconsRed",
+      "cfengine": "MiniIconsCyan",
+      "cfg": "MiniIconsBlue",
+      "cgdbrc": "MiniIconsRed",
+      "ch": "MiniIconsCyan",
+      "chaiscript": "MiniIconsOrange",
+      "change": "MiniIconsYellow",
+      "changelog": "MiniIconsBlue",
+      "chaskell": "MiniIconsGreen",
+      "chatito": "MiniIconsCyan",
+      "checkhealth": "MiniIconsBlue",
+      "cheetah": "MiniIconsGrey",
+      "chicken": "MiniIconsRed",
+      "chill": "MiniIconsBlue",
+      "chordpro": "MiniIconsGreen",
+      "chuck": "MiniIconsBlue",
+      "cl": "MiniIconsCyan",
+      "clean": "MiniIconsBlue",
+      "clipper": "MiniIconsPurple",
+      "clojure": "MiniIconsGreen",
+      "cmake": "MiniIconsOrange",
+      "cmakecache": "MiniIconsRed",
+      "cmod": "MiniIconsCyan",
+      "cmusrc": "MiniIconsRed",
+      "cobol": "MiniIconsBlue",
+      "coco": "MiniIconsRed",
+      "codeowners": "MiniIconsBlue",
+      "conaryrecipe": "MiniIconsGrey",
+      "conf": "MiniIconsGrey",
+      "config": "MiniIconsCyan",
+      "confini": "MiniIconsAzure",
+      "context": "MiniIconsGreen",
+      "cook": "MiniIconsBlue",
+      "coq": "MiniIconsAzure",
+      "corn": "MiniIconsYellow",
+      "cpon": "MiniIconsCyan",
+      "cpp": "MiniIconsAzure",
+      "cqlang": "MiniIconsYellow",
+      "crm": "MiniIconsGreen",
+      "crontab": "MiniIconsAzure",
+      "crystal": "MiniIconsGrey",
+      "cs": "MiniIconsGreen",
+      "csc": "MiniIconsBlue",
+      "csdl": "MiniIconsCyan",
+      "csh": "MiniIconsGrey",
+      "csp": "MiniIconsAzure",
+      "css": "MiniIconsAzure",
+      "csv": "MiniIconsGreen",
+      "csv_pipe": "MiniIconsAzure",
+      "csv_semicolon": "MiniIconsRed",
+      "csv_whitespace": "MiniIconsPurple",
+      "cterm": "MiniIconsCyan",
+      "ctrlh": "MiniIconsOrange",
+      "cucumber": "MiniIconsPurple",
+      "cuda": "MiniIconsGreen",
+      "cue": "MiniIconsYellow",
+      "cupl": "MiniIconsOrange",
+      "cuplsim": "MiniIconsPurple",
+      "cvs": "MiniIconsGreen",
+      "cvsrc": "MiniIconsYellow",
+      "cweb": "MiniIconsCyan",
+      "cynlib": "MiniIconsPurple",
+      "cynpp": "MiniIconsYellow",
+      "cypher": "MiniIconsOrange",
+      "d": "MiniIconsGreen",
+      "dafny": "MiniIconsYellow",
+      "dapui_breakpoints": "MiniIconsRed",
+      "dapui_console": "MiniIconsRed",
+      "dapui_hover": "MiniIconsRed",
+      "dapui_scopes": "MiniIconsRed",
+      "dapui_stacks": "MiniIconsRed",
+      "dapui_watches": "MiniIconsRed",
+      "dart": "MiniIconsBlue",
+      "dashboard": "MiniIconsOrange",
+      "datascript": "MiniIconsGreen",
+      "dax": "MiniIconsBlue",
+      "dcd": "MiniIconsCyan",
+      "dcl": "MiniIconsAzure",
+      "deb822sources": "MiniIconsCyan",
+      "debchangelog": "MiniIconsBlue",
+      "debcontrol": "MiniIconsOrange",
+      "debcopyright": "MiniIconsRed",
+      "debsources": "MiniIconsYellow",
+      "def": "MiniIconsGrey",
+      "denyhosts": "MiniIconsGrey",
+      "dep3patch": "MiniIconsCyan",
+      "desc": "MiniIconsCyan",
+      "desktop": "MiniIconsPurple",
+      "dhall": "MiniIconsOrange",
+      "dictconf": "MiniIconsOrange",
+      "dictdconf": "MiniIconsBlue",
+      "diff": "MiniIconsRed",
+      "dircolors": "MiniIconsRed",
+      "dirpager": "MiniIconsYellow",
+      "diva": "MiniIconsRed",
+      "django": "MiniIconsGreen",
+      "djot": "MiniIconsYellow",
+      "dns": "MiniIconsOrange",
+      "dnsmasq": "MiniIconsGrey",
+      "docbk": "MiniIconsYellow",
+      "docbksgml": "MiniIconsGrey",
+      "docbkxml": "MiniIconsGrey",
+      "dockerfile": "MiniIconsBlue",
+      "dosbatch": "MiniIconsGreen",
+      "dosini": "MiniIconsAzure",
+      "dot": "MiniIconsAzure",
+      "dotenv": "MiniIconsYellow",
+      "doxygen": "MiniIconsBlue",
+      "dracula": "MiniIconsGrey",
+      "dsl": "MiniIconsAzure",
+      "dtd": "MiniIconsCyan",
+      "dtml": "MiniIconsRed",
+      "dtrace": "MiniIconsRed",
+      "dts": "MiniIconsRed",
+      "dune": "MiniIconsGreen",
+      "dylan": "MiniIconsRed",
+      "dylanintr": "MiniIconsGrey",
+      "dylanlid": "MiniIconsOrange",
+      "earthfile": "MiniIconsAzure",
+      "ecd": "MiniIconsPurple",
+      "edgy": "MiniIconsGrey",
+      "edif": "MiniIconsCyan",
+      "editorconfig": "MiniIconsGrey",
+      "eelixir": "MiniIconsYellow",
+      "eiffel": "MiniIconsYellow",
+      "elf": "MiniIconsGreen",
+      "elinks": "MiniIconsOrange",
+      "elixir": "MiniIconsPurple",
+      "elm": "MiniIconsAzure",
+      "elmfilt": "MiniIconsBlue",
+      "elsa": "MiniIconsGreen",
+      "elvish": "MiniIconsGreen",
+      "epuppet": "MiniIconsYellow",
+      "erlang": "MiniIconsRed",
+      "eruby": "MiniIconsOrange",
+      "esdl": "MiniIconsCyan",
+      "esmtprc": "MiniIconsYellow",
+      "esqlc": "MiniIconsGrey",
+      "esterel": "MiniIconsAzure",
+      "eterm": "MiniIconsCyan",
+      "euphoria3": "MiniIconsRed",
+      "euphoria4": "MiniIconsYellow",
+      "eviews": "MiniIconsCyan",
+      "execline": "MiniIconsAzure",
+      "exim": "MiniIconsPurple",
+      "expect": "MiniIconsGrey",
+      "exports": "MiniIconsPurple",
+      "factor": "MiniIconsAzure",
+      "falcon": "MiniIconsOrange",
+      "fan": "MiniIconsAzure",
+      "fasm": "MiniIconsPurple",
+      "faust": "MiniIconsYellow",
+      "fdcc": "MiniIconsBlue",
+      "fennel": "MiniIconsYellow",
+      "fetchmail": "MiniIconsGrey",
+      "fgl": "MiniIconsCyan",
+      "firrtl": "MiniIconsGreen",
+      "fish": "MiniIconsGrey",
+      "flexwiki": "MiniIconsPurple",
+      "flix": "MiniIconsGreen",
+      "fluent": "MiniIconsAzure",
+      "foam": "MiniIconsBlue",
+      "focexec": "MiniIconsPurple",
+      "form": "MiniIconsCyan",
+      "forth": "MiniIconsRed",
+      "fortran": "MiniIconsPurple",
+      "foxpro": "MiniIconsGreen",
+      "fpcmake": "MiniIconsRed",
+      "framescript": "MiniIconsCyan",
+      "freebasic": "MiniIconsOrange",
+      "fsh": "MiniIconsOrange",
+      "fsharp": "MiniIconsBlue",
+      "fstab": "MiniIconsGrey",
+      "func": "MiniIconsCyan",
+      "fusion": "MiniIconsYellow",
+      "fvwm": "MiniIconsAzure",
+      "fvwm2m4": "MiniIconsCyan",
+      "fzf": "MiniIconsAzure",
+      "gdb": "MiniIconsGrey",
+      "gdmo": "MiniIconsBlue",
+      "gdresource": "MiniIconsGreen",
+      "gdscript": "MiniIconsYellow",
+      "gdshader": "MiniIconsPurple",
+      "gedcom": "MiniIconsRed",
+      "gel": "MiniIconsCyan",
+      "gemtext": "MiniIconsAzure",
+      "gift": "MiniIconsRed",
+      "git": "MiniIconsOrange",
+      "gitattributes": "MiniIconsYellow",
+      "gitcommit": "MiniIconsGreen",
+      "gitconfig": "MiniIconsOrange",
+      "gitignore": "MiniIconsPurple",
+      "gitolite": "MiniIconsGreen",
+      "gitrebase": "MiniIconsAzure",
+      "gitsendemail": "MiniIconsBlue",
+      "gkrellmrc": "MiniIconsRed",
+      "gleam": "MiniIconsPurple",
+      "glsl": "MiniIconsCyan",
+      "gn": "MiniIconsGrey",
+      "gnash": "MiniIconsGreen",
+      "gnuplot": "MiniIconsPurple",
+      "go": "MiniIconsAzure",
+      "goaccess": "MiniIconsPurple",
+      "godoc": "MiniIconsOrange",
+      "gomod": "MiniIconsAzure",
+      "gosum": "MiniIconsCyan",
+      "gowork": "MiniIconsPurple",
+      "gp": "MiniIconsCyan",
+      "gpg": "MiniIconsGrey",
+      "gprof": "MiniIconsAzure",
+      "grads": "MiniIconsPurple",
+      "graphql": "MiniIconsRed",
+      "gretl": "MiniIconsCyan",
+      "groff": "MiniIconsYellow",
+      "groovy": "MiniIconsAzure",
+      "group": "MiniIconsCyan",
+      "grub": "MiniIconsBlue",
+      "gsp": "MiniIconsYellow",
+      "gtkrc": "MiniIconsAzure",
+      "gvpr": "MiniIconsBlue",
+      "gyp": "MiniIconsPurple",
+      "hack": "MiniIconsPurple",
+      "haml": "MiniIconsGrey",
+      "hamster": "MiniIconsCyan",
+      "handlebars": "MiniIconsGreen",
+      "hare": "MiniIconsRed",
+      "haredoc": "MiniIconsGrey",
+      "harpoon": "MiniIconsCyan",
+      "haskell": "MiniIconsPurple",
+      "haskellpersistent": "MiniIconsAzure",
+      "haste": "MiniIconsYellow",
+      "hastepreproc": "MiniIconsCyan",
+      "haxe": "MiniIconsGrey",
+      "hb": "MiniIconsGreen",
+      "hcl": "MiniIconsAzure",
+      "heex": "MiniIconsRed",
+      "helm": "MiniIconsBlue",
+      "help": "MiniIconsPurple",
+      "hercules": "MiniIconsRed",
+      "hex": "MiniIconsYellow",
+      "hgcommit": "MiniIconsGrey",
+      "hjson": "MiniIconsGreen",
+      "hlsplaylist": "MiniIconsOrange",
+      "hog": "MiniIconsOrange",
+      "hollywood": "MiniIconsYellow",
+      "hoon": "MiniIconsCyan",
+      "hostconf": "MiniIconsPurple",
+      "hostsaccess": "MiniIconsOrange",
+      "html": "MiniIconsOrange",
+      "htmlangular": "MiniIconsRed",
+      "htmlcheetah": "MiniIconsYellow",
+      "htmldjango": "MiniIconsGreen",
+      "htmlm4": "MiniIconsRed",
+      "htmlos": "MiniIconsAzure",
+      "httest": "MiniIconsGrey",
+      "http": "MiniIconsOrange",
+      "hurl": "MiniIconsGreen",
+      "hy": "MiniIconsGrey",
+      "hylo": "MiniIconsYellow",
+      "hyprlang": "MiniIconsCyan",
+      "i3config": "MiniIconsOrange",
+      "ia64": "MiniIconsPurple",
+      "ibasic": "MiniIconsOrange",
+      "icemenu": "MiniIconsPurple",
+      "icon": "MiniIconsGreen",
+      "idl": "MiniIconsRed",
+      "idlang": "MiniIconsAzure",
+      "idris2": "MiniIconsGrey",
+      "indent": "MiniIconsGreen",
+      "info": "MiniIconsAzure",
+      "inform": "MiniIconsOrange",
+      "initex": "MiniIconsGreen",
+      "initng": "MiniIconsAzure",
+      "inittab": "MiniIconsBlue",
+      "inko": "MiniIconsGreen",
+      "ipfilter": "MiniIconsAzure",
+      "ipkg": "MiniIconsGrey",
+      "ishd": "MiniIconsYellow",
+      "iss": "MiniIconsBlue",
+      "ist": "MiniIconsCyan",
+      "j": "MiniIconsAzure",
+      "jal": "MiniIconsCyan",
+      "jam": "MiniIconsCyan",
+      "janet": "MiniIconsOrange",
+      "jargon": "MiniIconsCyan",
+      "java": "MiniIconsOrange",
+      "javacc": "MiniIconsRed",
+      "javascript": "MiniIconsYellow",
+      "javascript.glimmer": "MiniIconsRed",
+      "javascriptreact": "MiniIconsAzure",
+      "jess": "MiniIconsPurple",
+      "jgraph": "MiniIconsGrey",
+      "jinja": "MiniIconsRed",
+      "jjdescription": "MiniIconsYellow",
+      "jovial": "MiniIconsGrey",
+      "jproperties": "MiniIconsGreen",
+      "jq": "MiniIconsBlue",
+      "json": "MiniIconsYellow",
+      "json5": "MiniIconsOrange",
+      "jsonc": "MiniIconsYellow",
+      "jsonl": "MiniIconsYellow",
+      "jsonnet": "MiniIconsYellow",
+      "jsp": "MiniIconsAzure",
+      "julia": "MiniIconsPurple",
+      "just": "MiniIconsOrange",
+      "karel": "MiniIconsGrey",
+      "kconfig": "MiniIconsPurple",
+      "kdl": "MiniIconsGrey",
+      "kerml": "MiniIconsGreen",
+      "kitty": "MiniIconsGrey",
+      "kivy": "MiniIconsBlue",
+      "kix": "MiniIconsRed",
+      "koka": "MiniIconsGreen",
+      "kos": "MiniIconsPurple",
+      "kotlin": "MiniIconsBlue",
+      "krl": "MiniIconsGrey",
+      "kscript": "MiniIconsGrey",
+      "kwt": "MiniIconsOrange",
+      "lace": "MiniIconsCyan",
+      "lalrpop": "MiniIconsGreen",
+      "larch": "MiniIconsOrange",
+      "latte": "MiniIconsOrange",
+      "lazy": "MiniIconsBlue",
+      "lc": "MiniIconsRed",
+      "ld": "MiniIconsPurple",
+      "ldapconf": "MiniIconsCyan",
+      "ldif": "MiniIconsPurple",
+      "lean": "MiniIconsPurple",
+      "ledger": "MiniIconsBlue",
+      "leex": "MiniIconsYellow",
+      "leo": "MiniIconsYellow",
+      "less": "MiniIconsPurple",
+      "lex": "MiniIconsOrange",
+      "lf": "MiniIconsPurple",
+      "lftp": "MiniIconsYellow",
+      "lhaskell": "MiniIconsPurple",
+      "libao": "MiniIconsGrey",
+      "lidris2": "MiniIconsPurple",
+      "lifelines": "MiniIconsCyan",
+      "lilo": "MiniIconsAzure",
+      "lilypond": "MiniIconsOrange",
+      "limits": "MiniIconsCyan",
+      "liquid": "MiniIconsGreen",
+      "liquidsoap": "MiniIconsPurple",
+      "lisp": "MiniIconsGrey",
+      "lite": "MiniIconsCyan",
+      "litestep": "MiniIconsYellow",
+      "livebook": "MiniIconsGreen",
+      "llvm": "MiniIconsCyan",
+      "lnk": "MiniIconsPurple",
+      "lnkmap": "MiniIconsCyan",
+      "logcheck": "MiniIconsBlue",
+      "loginaccess": "MiniIconsPurple",
+      "logindefs": "MiniIconsGreen",
+      "logtalk": "MiniIconsOrange",
+      "lotos": "MiniIconsGrey",
+      "lout": "MiniIconsCyan",
+      "lpc": "MiniIconsGrey",
+      "lprolog": "MiniIconsOrange",
+      "lscript": "MiniIconsCyan",
+      "lsl": "MiniIconsYellow",
+      "lsp_markdown": "MiniIconsGrey",
+      "lss": "MiniIconsAzure",
+      "lua": "MiniIconsAzure",
+      "luau": "MiniIconsGreen",
+      "lynx": "MiniIconsRed",
+      "lyrics": "MiniIconsOrange",
+      "m17ndb": "MiniIconsAzure",
+      "m3build": "MiniIconsGrey",
+      "m3quake": "MiniIconsGreen",
+      "m4": "MiniIconsYellow",
+      "mail": "MiniIconsRed",
+      "mailaliases": "MiniIconsOrange",
+      "mailcap": "MiniIconsCyan",
+      "make": "MiniIconsGrey",
+      "mallard": "MiniIconsGrey",
+      "man": "MiniIconsYellow",
+      "manconf": "MiniIconsPurple",
+      "manual": "MiniIconsYellow",
+      "map": "MiniIconsGrey",
+      "maple": "MiniIconsRed",
+      "markdown": "MiniIconsGrey",
+      "masm": "MiniIconsPurple",
+      "mason": "MiniIconsGrey",
+      "master": "MiniIconsOrange",
+      "matlab": "MiniIconsOrange",
+      "maxima": "MiniIconsGrey",
+      "mbsyncrc": "MiniIconsPurple",
+      "mediawiki": "MiniIconsBlue",
+      "mel": "MiniIconsAzure",
+      "mermaid": "MiniIconsCyan",
+      "meson": "MiniIconsBlue",
+      "messages": "MiniIconsBlue",
+      "mf": "MiniIconsCyan",
+      "mgl": "MiniIconsCyan",
+      "mgp": "MiniIconsAzure",
+      "mib": "MiniIconsCyan",
+      "minideps-confirm": "MiniIconsOrange",
+      "minifiles": "MiniIconsGreen",
+      "minifiles-help": "MiniIconsGreen",
+      "mininotify": "MiniIconsYellow",
+      "mininotify-history": "MiniIconsYellow",
+      "minipick": "MiniIconsCyan",
+      "ministarter": "MiniIconsAzure",
+      "mix": "MiniIconsRed",
+      "mlir": "MiniIconsGreen",
+      "mma": "MiniIconsAzure",
+      "mmix": "MiniIconsRed",
+      "mmp": "MiniIconsGrey",
+      "modconf": "MiniIconsOrange",
+      "model": "MiniIconsGreen",
+      "modsim3": "MiniIconsCyan",
+      "modula2": "MiniIconsOrange",
+      "modula3": "MiniIconsRed",
+      "mojo": "MiniIconsRed",
+      "monk": "MiniIconsCyan",
+      "moo": "MiniIconsYellow",
+      "moonscript": "MiniIconsGrey",
+      "move": "MiniIconsBlue",
+      "mp": "MiniIconsAzure",
+      "mplayerconf": "MiniIconsAzure",
+      "mrxvtrc": "MiniIconsAzure",
+      "msidl": "MiniIconsPurple",
+      "msmessages": "MiniIconsAzure",
+      "msmtp": "MiniIconsOrange",
+      "msql": "MiniIconsGrey",
+      "mss": "MiniIconsGrey",
+      "mupad": "MiniIconsCyan",
+      "murphi": "MiniIconsAzure",
+      "mush": "MiniIconsPurple",
+      "mustache": "MiniIconsAzure",
+      "muttrc": "MiniIconsAzure",
+      "mysql": "MiniIconsOrange",
+      "n1ql": "MiniIconsYellow",
+      "named": "MiniIconsCyan",
+      "nanorc": "MiniIconsYellow",
+      "nasm": "MiniIconsPurple",
+      "nastran": "MiniIconsRed",
+      "natural": "MiniIconsBlue",
+      "ncf": "MiniIconsYellow",
+      "neo-tree": "MiniIconsYellow",
+      "neo-tree-popup": "MiniIconsYellow",
+      "neogitcommitselectview": "MiniIconsOrange",
+      "neogitcommitview": "MiniIconsOrange",
+      "neogitconsole": "MiniIconsOrange",
+      "neogitdiffview": "MiniIconsOrange",
+      "neogitgitcommandhistory": "MiniIconsOrange",
+      "neogitlogview": "MiniIconsOrange",
+      "neogitpopup": "MiniIconsOrange",
+      "neogitrebasetodo": "MiniIconsOrange",
+      "neogitreflogview": "MiniIconsOrange",
+      "neogitrefsview": "MiniIconsOrange",
+      "neogitstatus": "MiniIconsOrange",
+      "neomuttlog": "MiniIconsBlue",
+      "neomuttrc": "MiniIconsGreen",
+      "neotest-output-panel": "MiniIconsRed",
+      "neotest-summary": "MiniIconsRed",
+      "netlinx": "MiniIconsBlue",
+      "netrc": "MiniIconsRed",
+      "netrw": "MiniIconsBlue",
+      "nginx": "MiniIconsGreen",
+      "nickel": "MiniIconsRed",
+      "nim": "MiniIconsYellow",
+      "ninja": "MiniIconsGrey",
+      "nix": "MiniIconsAzure",
+      "norg": "MiniIconsBlue",
+      "nq": "MiniIconsGrey",
+      "nqc": "MiniIconsYellow",
+      "nroff": "MiniIconsCyan",
+      "nsis": "MiniIconsAzure",
+      "ntriples": "MiniIconsGreen",
+      "nu": "MiniIconsPurple",
+      "numbat": "MiniIconsAzure",
+      "nvimtree": "MiniIconsGreen",
+      "obj": "MiniIconsGrey",
+      "objc": "MiniIconsOrange",
+      "objcpp": "MiniIconsOrange",
+      "objdump": "MiniIconsCyan",
+      "obse": "MiniIconsBlue",
+      "ocaml": "MiniIconsOrange",
+      "occam": "MiniIconsGrey",
+      "octave": "MiniIconsBlue",
+      "odin": "MiniIconsBlue",
+      "oil": "MiniIconsPurple",
+      "omnimark": "MiniIconsPurple",
+      "ondir": "MiniIconsCyan",
+      "opam": "MiniIconsBlue",
+      "opencl": "MiniIconsGreen",
+      "openroad": "MiniIconsOrange",
+      "openscad": "MiniIconsYellow",
+      "openvpn": "MiniIconsPurple",
+      "opl": "MiniIconsPurple",
+      "ora": "MiniIconsYellow",
+      "org": "MiniIconsCyan",
+      "overseerform": "MiniIconsBlue",
+      "overseerlist": "MiniIconsBlue",
+      "pacmanlog": "MiniIconsBlue",
+      "pamconf": "MiniIconsCyan",
+      "pamenv": "MiniIconsYellow",
+      "pandoc": "MiniIconsYellow",
+      "papp": "MiniIconsAzure",
+      "pascal": "MiniIconsRed",
+      "passwd": "MiniIconsGrey",
+      "pbtxt": "MiniIconsRed",
+      "pcap": "MiniIconsRed",
+      "pccts": "MiniIconsRed",
+      "pcmk": "MiniIconsRed",
+      "pdf": "MiniIconsRed",
+      "pem": "MiniIconsYellow",
+      "perl": "MiniIconsAzure",
+      "pf": "MiniIconsBlue",
+      "pfmain": "MiniIconsOrange",
+      "php": "MiniIconsPurple",
+      "phtml": "MiniIconsOrange",
+      "pic": "MiniIconsPurple",
+      "pike": "MiniIconsGrey",
+      "pilrc": "MiniIconsRed",
+      "pine": "MiniIconsRed",
+      "pinfo": "MiniIconsRed",
+      "pkl": "MiniIconsBlue",
+      "plaintex": "MiniIconsGreen",
+      "pli": "MiniIconsRed",
+      "plm": "MiniIconsBlue",
+      "plp": "MiniIconsBlue",
+      "plsql": "MiniIconsOrange",
+      "po": "MiniIconsAzure",
+      "pod": "MiniIconsPurple",
+      "poefilter": "MiniIconsAzure",
+      "poke": "MiniIconsPurple",
+      "pony": "MiniIconsGrey",
+      "postscr": "MiniIconsYellow",
+      "pov": "MiniIconsPurple",
+      "povini": "MiniIconsBlue",
+      "ppd": "MiniIconsPurple",
+      "ppwiz": "MiniIconsGrey",
+      "pq": "MiniIconsAzure",
+      "prescribe": "MiniIconsYellow",
+      "prisma": "MiniIconsBlue",
+      "privoxy": "MiniIconsOrange",
+      "proc": "MiniIconsRed",
+      "procmail": "MiniIconsBlue",
+      "progress": "MiniIconsGreen",
+      "prolog": "MiniIconsYellow",
+      "promela": "MiniIconsRed",
+      "proto": "MiniIconsRed",
+      "protocols": "MiniIconsOrange",
+      "prql": "MiniIconsYellow",
+      "ps1": "MiniIconsBlue",
+      "ps1xml": "MiniIconsAzure",
+      "psf": "MiniIconsPurple",
+      "psl": "MiniIconsAzure",
+      "ptcap": "MiniIconsRed",
+      "ptx": "MiniIconsGreen",
+      "pug": "MiniIconsPurple",
+      "puppet": "MiniIconsOrange",
+      "purescript": "MiniIconsGrey",
+      "purifylog": "MiniIconsBlue",
+      "pymanifest": "MiniIconsAzure",
+      "pyret": "MiniIconsBlue",
+      "pyrex": "MiniIconsYellow",
+      "python": "MiniIconsYellow",
+      "python2": "MiniIconsGrey",
+      "qb64": "MiniIconsCyan",
+      "qf": "MiniIconsAzure",
+      "ql": "MiniIconsGrey",
+      "qml": "MiniIconsAzure",
+      "qmldir": "MiniIconsBlue",
+      "quake": "MiniIconsBlue",
+      "quarto": "MiniIconsAzure",
+      "query": "MiniIconsGreen",
+      "quickbms": "MiniIconsGrey",
+      "r": "MiniIconsBlue",
+      "racc": "MiniIconsYellow",
+      "racket": "MiniIconsRed",
+      "radiance": "MiniIconsGrey",
+      "raku": "MiniIconsYellow",
+      "raml": "MiniIconsCyan",
+      "rapid": "MiniIconsCyan",
+      "rasi": "MiniIconsOrange",
+      "ratpoison": "MiniIconsGreen",
+      "rbs": "MiniIconsBlue",
+      "rc": "MiniIconsCyan",
+      "rcs": "MiniIconsYellow",
+      "rcslog": "MiniIconsBlue",
+      "readline": "MiniIconsGrey",
+      "rebol": "MiniIconsBlue",
+      "redif": "MiniIconsOrange",
+      "registry": "MiniIconsRed",
+      "rego": "MiniIconsPurple",
+      "remind": "MiniIconsPurple",
+      "requirements": "MiniIconsPurple",
+      "rescript": "MiniIconsAzure",
+      "resolv": "MiniIconsGreen",
+      "reva": "MiniIconsGrey",
+      "rexx": "MiniIconsGreen",
+      "rfc_csv": "MiniIconsOrange",
+      "rfc_semicolon": "MiniIconsRed",
+      "rhelp": "MiniIconsAzure",
+      "rib": "MiniIconsGreen",
+      "rmarkdown": "MiniIconsAzure",
+      "rmd": "MiniIconsAzure",
+      "rnc": "MiniIconsGreen",
+      "rng": "MiniIconsCyan",
+      "rnoweb": "MiniIconsGreen",
+      "robot": "MiniIconsYellow",
+      "robots": "MiniIconsGrey",
+      "roc": "MiniIconsPurple",
+      "ron": "MiniIconsCyan",
+      "routeros": "MiniIconsGrey",
+      "rpcgen": "MiniIconsCyan",
+      "rpgle": "MiniIconsGreen",
+      "rpl": "MiniIconsCyan",
+      "rrst": "MiniIconsGreen",
+      "rst": "MiniIconsYellow",
+      "rtf": "MiniIconsAzure",
+      "ruby": "MiniIconsRed",
+      "rust": "MiniIconsOrange",
+      "sage": "MiniIconsPurple",
+      "salt": "MiniIconsCyan",
+      "samba": "MiniIconsGreen",
+      "sas": "MiniIconsAzure",
+      "sass": "MiniIconsRed",
+      "sather": "MiniIconsAzure",
+      "sbt": "MiniIconsOrange",
+      "scala": "MiniIconsRed",
+      "scdoc": "MiniIconsAzure",
+      "scheme": "MiniIconsGrey",
+      "scilab": "MiniIconsYellow",
+      "screen": "MiniIconsYellow",
+      "scss": "MiniIconsRed",
+      "sd": "MiniIconsGrey",
+      "sdc": "MiniIconsGreen",
+      "sdl": "MiniIconsRed",
+      "sed": "MiniIconsRed",
+      "sendpr": "MiniIconsBlue",
+      "sensors": "MiniIconsCyan",
+      "services": "MiniIconsGreen",
+      "setserial": "MiniIconsRed",
+      "sexplib": "MiniIconsYellow",
+      "sgml": "MiniIconsRed",
+      "sgmldecl": "MiniIconsYellow",
+      "sgmllnx": "MiniIconsGrey",
+      "sh": "MiniIconsGrey",
+      "shada": "MiniIconsGrey",
+      "shaderslang": "MiniIconsCyan",
+      "sicad": "MiniIconsPurple",
+      "sieve": "MiniIconsOrange",
+      "sil": "MiniIconsOrange",
+      "sile": "MiniIconsGreen",
+      "simula": "MiniIconsPurple",
+      "sinda": "MiniIconsYellow",
+      "sindacmp": "MiniIconsRed",
+      "sindaout": "MiniIconsBlue",
+      "sisu": "MiniIconsCyan",
+      "skhd": "MiniIconsAzure",
+      "skill": "MiniIconsGrey",
+      "sl": "MiniIconsRed",
+      "slang": "MiniIconsYellow",
+      "slice": "MiniIconsGrey",
+      "slint": "MiniIconsAzure",
+      "slpconf": "MiniIconsGrey",
+      "slpreg": "MiniIconsCyan",
+      "slpspi": "MiniIconsPurple",
+      "slrnrc": "MiniIconsOrange",
+      "slrnsc": "MiniIconsCyan",
+      "sm": "MiniIconsBlue",
+      "smali": "MiniIconsGrey",
+      "smarty": "MiniIconsYellow",
+      "smcl": "MiniIconsRed",
+      "smil": "MiniIconsOrange",
+      "smith": "MiniIconsRed",
+      "smithy": "MiniIconsGrey",
+      "sml": "MiniIconsOrange",
+      "snakemake": "MiniIconsGreen",
+      "snnsnet": "MiniIconsGreen",
+      "snnspat": "MiniIconsGreen",
+      "snnsres": "MiniIconsBlue",
+      "snobol4": "MiniIconsCyan",
+      "solidity": "MiniIconsAzure",
+      "solution": "MiniIconsBlue",
+      "soy": "MiniIconsCyan",
+      "spajson": "MiniIconsPurple",
+      "sparql": "MiniIconsRed",
+      "spec": "MiniIconsBlue",
+      "specman": "MiniIconsCyan",
+      "spice": "MiniIconsOrange",
+      "splint": "MiniIconsGreen",
+      "spup": "MiniIconsOrange",
+      "spyce": "MiniIconsRed",
+      "sql": "MiniIconsGrey",
+      "sqlanywhere": "MiniIconsAzure",
+      "sqlforms": "MiniIconsOrange",
+      "sqlhana": "MiniIconsPurple",
+      "sqlinformix": "MiniIconsBlue",
+      "sqlj": "MiniIconsGrey",
+      "sqloracle": "MiniIconsOrange",
+      "sqr": "MiniIconsGrey",
+      "squid": "MiniIconsYellow",
+      "squirrel": "MiniIconsGrey",
+      "srec": "MiniIconsAzure",
+      "srt": "MiniIconsYellow",
+      "ssa": "MiniIconsOrange",
+      "sshconfig": "MiniIconsGreen",
+      "sshdconfig": "MiniIconsPurple",
+      "st": "MiniIconsOrange",
+      "starlark": "MiniIconsRed",
+      "stata": "MiniIconsRed",
+      "stp": "MiniIconsYellow",
+      "strace": "MiniIconsPurple",
+      "structurizr": "MiniIconsBlue",
+      "stylus": "MiniIconsGrey",
+      "sudoers": "MiniIconsGrey",
+      "supercollider": "MiniIconsGrey",
+      "superhtml": "MiniIconsPurple",
+      "surface": "MiniIconsRed",
+      "svelte": "MiniIconsOrange",
+      "svg": "MiniIconsYellow",
+      "svn": "MiniIconsOrange",
+      "sway": "MiniIconsCyan",
+      "swayconfig": "MiniIconsPurple",
+      "swift": "MiniIconsOrange",
+      "swiftgyb": "MiniIconsYellow",
+      "swig": "MiniIconsGreen",
+      "sysctl": "MiniIconsOrange",
+      "sysml": "MiniIconsCyan",
+      "systemd": "MiniIconsGrey",
+      "systemverilog": "MiniIconsGreen",
+      "tablegen": "MiniIconsGrey",
+      "tads": "MiniIconsAzure",
+      "tags": "MiniIconsGreen",
+      "tak": "MiniIconsRed",
+      "takcmp": "MiniIconsGreen",
+      "takout": "MiniIconsBlue",
+      "tal": "MiniIconsBlue",
+      "tap": "MiniIconsAzure",
+      "tar": "MiniIconsCyan",
+      "taskdata": "MiniIconsPurple",
+      "taskedit": "MiniIconsAzure",
+      "tasm": "MiniIconsPurple",
+      "tcl": "MiniIconsRed",
+      "tcsh": "MiniIconsAzure",
+      "teal": "MiniIconsCyan",
+      "telescopeprompt": "MiniIconsAzure",
+      "templ": "MiniIconsAzure",
+      "template": "MiniIconsGreen",
+      "tera": "MiniIconsAzure",
+      "teraterm": "MiniIconsGreen",
+      "terminfo": "MiniIconsGrey",
+      "terraform": "MiniIconsBlue",
+      "terraform-vars": "MiniIconsAzure",
+      "tex": "MiniIconsGreen",
+      "texinfo": "MiniIconsAzure",
+      "texmf": "MiniIconsPurple",
+      "text": "MiniIconsYellow",
+      "tf": "MiniIconsRed",
+      "thrift": "MiniIconsPurple",
+      "tiasm": "MiniIconsCyan",
+      "tidy": "MiniIconsBlue",
+      "tiger": "MiniIconsOrange",
+      "tilde": "MiniIconsRed",
+      "tiltfile": "MiniIconsYellow",
+      "tla": "MiniIconsAzure",
+      "tli": "MiniIconsCyan",
+      "tmux": "MiniIconsGreen",
+      "toml": "MiniIconsOrange",
+      "tpp": "MiniIconsPurple",
+      "trace32": "MiniIconsCyan",
+      "trasys": "MiniIconsBlue",
+      "treetop": "MiniIconsGreen",
+      "trig": "MiniIconsYellow",
+      "trouble": "MiniIconsRed",
+      "trustees": "MiniIconsPurple",
+      "tsalt": "MiniIconsPurple",
+      "tsscl": "MiniIconsGreen",
+      "tssgm": "MiniIconsYellow",
+      "tssop": "MiniIconsGrey",
+      "tsv": "MiniIconsBlue",
+      "tt2": "MiniIconsAzure",
+      "tt2html": "MiniIconsOrange",
+      "tt2js": "MiniIconsYellow",
+      "turtle": "MiniIconsGreen",
+      "tutor": "MiniIconsPurple",
+      "twig": "MiniIconsGreen",
+      "typescript": "MiniIconsAzure",
+      "typescript.glimmer": "MiniIconsRed",
+      "typescriptreact": "MiniIconsBlue",
+      "typespec": "MiniIconsPurple",
+      "typst": "MiniIconsAzure",
+      "uc": "MiniIconsGrey",
+      "uci": "MiniIconsRed",
+      "udevconf": "MiniIconsOrange",
+      "udevperm": "MiniIconsOrange",
+      "udevrules": "MiniIconsBlue",
+      "uil": "MiniIconsGrey",
+      "ungrammar": "MiniIconsYellow",
+      "unison": "MiniIconsYellow",
+      "updatedb": "MiniIconsGrey",
+      "upstart": "MiniIconsCyan",
+      "upstreamdat": "MiniIconsGreen",
+      "upstreaminstalllog": "MiniIconsBlue",
+      "upstreamlog": "MiniIconsBlue",
+      "upstreamrpt": "MiniIconsYellow",
+      "urlshortcut": "MiniIconsPurple",
+      "usd": "MiniIconsAzure",
+      "usserverlog": "MiniIconsBlue",
+      "usw2kagtlog": "MiniIconsBlue",
+      "v": "MiniIconsBlue",
+      "vala": "MiniIconsPurple",
+      "valgrind": "MiniIconsGrey",
+      "vb": "MiniIconsPurple",
+      "vdf": "MiniIconsCyan",
+      "vdmpp": "MiniIconsYellow",
+      "vdmrt": "MiniIconsGreen",
+      "vdmsl": "MiniIconsAzure",
+      "vento": "MiniIconsPurple",
+      "vera": "MiniIconsCyan",
+      "verilog": "MiniIconsGreen",
+      "verilogams": "MiniIconsGreen",
+      "vgrindefs": "MiniIconsPurple",
+      "vhdl": "MiniIconsGreen",
+      "vhs": "MiniIconsBlue",
+      "vim": "MiniIconsGreen",
+      "viminfo": "MiniIconsBlue",
+      "virata": "MiniIconsCyan",
+      "vmasm": "MiniIconsPurple",
+      "voscm": "MiniIconsCyan",
+      "vrml": "MiniIconsBlue",
+      "vroom": "MiniIconsOrange",
+      "vsejcl": "MiniIconsCyan",
+      "vue": "MiniIconsGreen",
+      "wat": "MiniIconsPurple",
+      "wdiff": "MiniIconsBlue",
+      "wdl": "MiniIconsGrey",
+      "web": "MiniIconsGrey",
+      "webmacro": "MiniIconsCyan",
+      "wget": "MiniIconsYellow",
+      "wget2": "MiniIconsBlue",
+      "wgsl": "MiniIconsBlue",
+      "winbatch": "MiniIconsBlue",
+      "wit": "MiniIconsCyan",
+      "wml": "MiniIconsGreen",
+      "wsh": "MiniIconsPurple",
+      "wsml": "MiniIconsAzure",
+      "wvdial": "MiniIconsAzure",
+      "xbl": "MiniIconsAzure",
+      "xcompose": "MiniIconsOrange",
+      "xdefaults": "MiniIconsBlue",
+      "xf86conf": "MiniIconsAzure",
+      "xhtml": "MiniIconsOrange",
+      "xinetd": "MiniIconsGreen",
+      "xkb": "MiniIconsPurple",
+      "xmath": "MiniIconsYellow",
+      "xml": "MiniIconsOrange",
+      "xmodmap": "MiniIconsCyan",
+      "xpm": "MiniIconsYellow",
+      "xpm2": "MiniIconsGreen",
+      "xquery": "MiniIconsAzure",
+      "xs": "MiniIconsRed",
+      "xsd": "MiniIconsYellow",
+      "xslt": "MiniIconsGreen",
+      "xxd": "MiniIconsBlue",
+      "yacc": "MiniIconsOrange",
+      "yaml": "MiniIconsPurple",
+      "yaml.ansible": "MiniIconsGrey",
+      "yaml.docker-compose": "MiniIconsYellow",
+      "yang": "MiniIconsCyan",
+      "yuck": "MiniIconsYellow",
+      "z8a": "MiniIconsGrey",
+      "zathurarc": "MiniIconsRed",
+      "zig": "MiniIconsOrange",
+      "ziggy": "MiniIconsBlue",
+      "ziggy_schema": "MiniIconsAzure",
+      "zimbu": "MiniIconsGreen",
+      "zimbutempl": "MiniIconsOrange",
+      "zip": "MiniIconsGreen",
+      "zir": "MiniIconsOrange",
+      "zserio": "MiniIconsGrey",
+      "zsh": "MiniIconsGreen"
+    },
+    "lsp": {
+      "array": "MiniIconsOrange",
+      "boolean": "MiniIconsOrange",
+      "class": "MiniIconsPurple",
+      "color": "MiniIconsRed",
+      "constant": "MiniIconsOrange",
+      "constructor": "MiniIconsAzure",
+      "enum": "MiniIconsPurple",
+      "enummember": "MiniIconsYellow",
+      "event": "MiniIconsRed",
+      "field": "MiniIconsYellow",
+      "file": "MiniIconsBlue",
+      "folder": "MiniIconsBlue",
+      "function": "MiniIconsAzure",
+      "interface": "MiniIconsPurple",
+      "key": "MiniIconsYellow",
+      "keyword": "MiniIconsCyan",
+      "method": "MiniIconsAzure",
+      "module": "MiniIconsPurple",
+      "namespace": "MiniIconsRed",
+      "null": "MiniIconsGrey",
+      "number": "MiniIconsOrange",
+      "object": "MiniIconsGrey",
+      "operator": "MiniIconsCyan",
+      "package": "MiniIconsPurple",
+      "property": "MiniIconsYellow",
+      "reference": "MiniIconsCyan",
+      "snippet": "MiniIconsGreen",
+      "string": "MiniIconsGreen",
+      "struct": "MiniIconsPurple",
+      "text": "MiniIconsGreen",
+      "typeparameter": "MiniIconsCyan",
+      "unit": "MiniIconsCyan",
+      "value": "MiniIconsBlue",
+      "variable": "MiniIconsCyan"
+    },
+    "os": {
+      "android": "MiniIconsGreen",
+      "arch": "MiniIconsAzure",
+      "centos": "MiniIconsRed",
+      "debian": "MiniIconsRed",
+      "fedora": "MiniIconsBlue",
+      "freebsd": "MiniIconsRed",
+      "gentoo": "MiniIconsPurple",
+      "ios": "MiniIconsYellow",
+      "linux": "MiniIconsCyan",
+      "macos": "MiniIconsGrey",
+      "manjaro": "MiniIconsGreen",
+      "mint": "MiniIconsGreen",
+      "nixos": "MiniIconsAzure",
+      "raspberry_pi": "MiniIconsRed",
+      "redhat": "MiniIconsRed",
+      "ubuntu": "MiniIconsOrange",
+      "windows": "MiniIconsBlue"
+    }
+  },
+  "mocha": {
+    "Comment": {
+      "fg": "#5b6078"
+    },
+    "CursorLine": {
+      "bg": "#242438"
+    },
+    "CursorLineNr": {
+      "bg": "#242438"
+    },
+    "IlluminatedWordWrite": {
+      "bg": "#242438"
+    },
+    "LineNr": {
+      "fg": "#494d64"
+    },
+    "LspReferenceRead": {
+      "bg": "#242438"
+    },
+    "LspReferenceText": {
+      "bg": "#242438"
+    },
+    "LspReferenceWrite": {
+      "bg": "#242438"
+    },
+    "SnacksPickerCursorLine": {
+      "bg": "#242438"
+    },
+    "SnacksPickerListCursorLine": {
+      "bg": "#242438"
+    },
+    "SnacksPickerPreviewCursorLine": {
+      "bg": "#242438"
+    },
+    "illuminatedCurWord": {
+      "bg": "#242438"
+    },
+    "illuminatedWord": {
+      "bg": "#242438"
+    },
+    "illuminatedWordRead": {
+      "bg": "#242438"
+    },
+    "illuminatedWordText": {
+      "bg": "#242438"
+    }
+  }
+}

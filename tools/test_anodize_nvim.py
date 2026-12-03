@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Dots integration tests; use only copied public plugin/config and fixture state."""
 import os
+import json
 from pathlib import Path
 import sys
 import shutil
 import unittest
+from unittest.mock import patch
 
 import test_themes
 from nvim_theme_fixture import install, run
@@ -49,6 +51,77 @@ _G.require=function(name) if name=="anodize" then error("unavailable") end; retu
 bridge.startup()
 assert(vim.g.colors_name=="habamax")
 _G.require=original
+''')
+
+    def test_config_dashboard_publication(self):
+        for source in test_themes.REPO.glob('bin/dots-config*'):
+            shutil.copy2(source, self.repo / 'bin' / source.name)
+        profile = self.repo / 'profiles/linux'
+        profile.mkdir(parents=True)
+        (profile / 'profile.json').write_text(json.dumps(dict(schema=1, id='linux')))
+        self.env['DOTS_PROFILE'] = 'linux'
+        key = 'nvim.dashboard.header.'
+        self.assertEqual(self.dots('config', 'get', key + 'mode', '--defaults').stdout.strip(), 'animated')
+        listing = self.dots('config', 'list', 'nvim', 'settings', '--defaults', '--json')
+        self.assertEqual(json.loads(listing.stdout)['config']['settings']['dashboard']['header'],
+                         dict(mode='animated', gradient='spectrum', color='accent'))
+        before = (self.repo / 'default/config.json').read_bytes()
+        self.dots('config', 'set', key + 'gradient', '["red","colors.missing.role.fg"]',
+                  '--defaults', '--no-refresh', code=1)
+        self.assertEqual((self.repo / 'default/config.json').read_bytes(), before)
+        # Seed the isolated current-theme generation using the native renderer.
+        # Config refresh then publishes every edit through its normal transaction.
+        source = str(test_themes.REPO / 'lib/dots/themes')
+        sys.path.insert(0, source)
+        self.addCleanup(sys.path.remove, source)
+        from palette_native import Themes
+        generation = self.state / 'generations/g.fixture'
+        generation.mkdir(parents=True)
+        shutil.copytree(test_themes.REPO / 'config/gitmux', self.repo / 'config/gitmux')
+        (self.repo / 'config/tmux').mkdir()
+        shutil.copy2(test_themes.REPO / 'config/tmux/tmux.conf', self.repo / 'config/tmux/tmux.conf')
+        with patch.dict(os.environ, self.env, clear=True):
+            Themes().render('catppuccin-mocha', generation)
+        (generation / 'status').write_text('committed\n')
+        (self.state / 'current').write_text('g.fixture\n')
+        pointer = self.state.parent / 'current/theme'
+        pointer.parent.mkdir()
+        pointer.symlink_to(generation, target_is_directory=True)
+        for mode, gradient, color in (
+                ('animated', 'spectrum', 'accent'), ('static', 'spectrum', 'accent'),
+                ('static', 'cool', 'accent'), ('static', 'warm', 'accent'),
+                ('static', ['#123456', 'accent'], 'accent'), ('solid', 'spectrum', 'yellow')):
+            with self.subTest(mode=mode, gradient=gradient):
+                header = dict(mode=mode, gradient=gradient, color=color)
+                self.dots('config', 'set', key.rstrip('.'), json.dumps(header), '--defaults', '--no-refresh')
+                read = self.dots('config', 'get', 'settings.nvim.dashboard.header.gradient', '--defaults', '--json')
+                self.assertEqual(json.loads(read.stdout)['value'], gradient)
+                self.dots('config', 'refresh')
+                self.env.update(HEADER_MODE=mode, HEADER_GRADIENT=json.dumps(gradient), HEADER_COLOR=color)
+                run(self, r'''
+bridge.startup()
+local opts = require("util.dots_config").dashboard()
+assert(opts.mode == vim.env.HEADER_MODE)
+local colors = opts.mode == "animated" and require("anodize").get_palette().colors or snapshot().colors
+local gradient = vim.json.decode(vim.env.HEADER_GRADIENT)
+local starts = { cool = colors.blue, warm = colors.yellow, spectrum = colors.info }
+local ends = { cool = colors.accent, warm = colors.red, spectrum = colors.accent }
+local buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_win_set_buf(0, buf)
+local item = require("util.dashboard_gradient").section({ buf = buf, opts = { preset = { header = "A界Z" } } })
+local function expect(index, color)
+  assert(hl(item.text[index].hl).fg == tonumber(color:sub(2), 16), vim.inspect({item, index, color}))
+end
+if opts.mode == "solid" then
+  assert(#item.text == 1)
+  expect(1, colors[vim.env.HEADER_COLOR])
+else
+  expect(1, type(gradient) == "table" and gradient[1] or starts[gradient])
+  if opts.mode == "static" then
+    expect(3, type(gradient) == "table" and colors.accent or ends[gradient])
+  end
+end
+vim.api.nvim_buf_delete(buf, { force = true })
 ''')
 
     def test_lualine_and_highlight_preferences(self):

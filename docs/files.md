@@ -54,7 +54,7 @@ errors are 1 and invalid command syntax is 2.
 
 Below 50 columns, each linked file has its own source line. Its destination starts on the next line with two spaces and `󱞩`, or `->` when icons are off. A linked directory that fits stays on one line, with a single directory icon on the source side when icons are enabled. Longer paths retain their basenames as intermediate directories are shortened. The short view uses the theme’s `dark_foreground` color for link arrows at every width.
 
-The narrow layout uses headings such as `[missing]` for exceptional statuses. With status grouping enabled, stashed entries form a compact list of qualified IDs at the end. An explicit `--sort` keeps the selected order. Setting `apps.files.group_by_status` to `false` also preserves the catalog order. If two shortened path pairs look alike, the listing gives them more room and shows their qualified IDs when needed.
+The narrow layout uses headings such as `[missing]` for exceptional statuses. With status grouping enabled, stashed entries form a compact list of qualified IDs at the end. An explicit `--sort` keeps the selected order. Setting `files.group_by_status` to `false` also preserves the catalog order. If two shortened path pairs look alike, the listing gives them more room and shows their qualified IDs when needed.
 
 | View | Option | Contents |
 | --- | --- | --- |
@@ -65,12 +65,12 @@ The narrow layout uses headings such as `[missing]` for exceptional statuses. Wi
 `--view short|default|verbose` selects the same layouts. A view flag also works in a pipe. Use `--json` for the complete catalog with its original paths. To change future terminal and Files menu listings, use the Config browser or set a preference directly.
 
 ```sh
-dots config browse --query apps.files
-dots config set apps.files.list_view verbose
-dots config set apps.files.group_by_status false
+dots config browse --query files
+dots config set files.list_view verbose
+dots config set files.group_by_status false
 ```
 
-Setting `apps.files.list_view` to `short` restores the shipped view. `apps.files.group_by_status` defaults to `true`. The stashed glyph uses `icons.status.stashed`. With icons disabled, its row carries a text label.
+Setting `files.list_view` to `short` restores the shipped view. `files.group_by_status` defaults to `true`. The stashed glyph uses `icons.status.stashed`. With icons disabled, its row carries a text label.
 
 Tracking writes the core registry and selected profile metadata in one guarded, retained transaction. The result includes an undo ID. Legacy schema-1 catalogs retain their compatible single-file writer. Quote destination tokens to leave them literal:
 
@@ -404,7 +404,7 @@ WSL inherits the Linux file mappings. Its base profile overrides two resources, 
 
 In the effective flat array, a child override keeps the parent mapping's position. New qualified IDs follow inherited mappings in the child's declaration order.
 
-On Termux, Config groups `termux:config-json` under `pkgs`, `termux:config` under `codex-termux`, `termux:config-toml` under `mise`, and `termux:method` under `zsh-system-clipboard`. For example, `dots config get 'apps.mise.files["termux:config-toml"]'` reads the mise mapping. The former `apps.config.files` view and its qualified lookups still reach these resources.
+On Termux, Config groups `termux:config-json` under `pkgs`, `termux:config` under `codex-termux`, `termux:config-toml` under `mise`, and `termux:method` under `zsh-system-clipboard`. For example, `dots config get 'apps.mise.files["termux:config-toml"]'` reads the mise mapping. The former `config.files` view and its qualified lookups still reach these resources.
 
 An explicit theme connection may live below a managed application directory. Operations verify the parent link against its active directory mapping and guard the physical destination. A theme link follows the stable active pointer across publications. A link pinned to a specific generation requires review.
 

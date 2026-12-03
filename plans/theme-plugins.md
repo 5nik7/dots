@@ -4,6 +4,18 @@
 
 ## Design
 
+### Pywal template export
+
+Render and validate a generation-local Pywal scheme through both publishers. Register it with theme-file inspection and use the existing post-publication plugin lifecycle for quiet, wallpaper-preserving export. The four bundled profiles select the adapter. The dynamic `pywal16-current` identity only imports the Wal cache. [Consumer contract](../docs/themes.md#pywal-template-export)
+
+Configuration integration uses the existing plugin selection and enable/disable controls. The existing theme-file browser and completion discover the scheme and app. The package remains optional, and the root README's first commands and installation steps still apply. The Theme Templates and Theme Maintenance skills own this integration. [Presentation acceptance](../docs/presentation.md#acceptance-gate)
+
+Native Termux fixtures verified all 34 palettes against both renderers. A real Pywal16 3.8.15 export through Dots reproduced all 19 colors and rendered the 14 repository templates. The plugin cases exercised initial activation, repeat selection, refresh after editing templates, disable, missing Wal, quiet failure and retry, and import-only behavior. The cache inspection identified a changed color and an absent cache. Native PowerShell 5.1/7, Linux and WSL consumer runs remain pending. [Verification commands](../docs/testing.md#shared-themes)
+
+The authorized Termux refresh published `catppuccin-mocha`. All 19 live cache colors matched the committed Dots scheme, and all 14 custom outputs matched a separate render byte-for-byte. The user's `color0-rgb` template rendered the background `#1e1e2e` as `30,30,46`. The live Pywal consumer reported `matches`. The aggregate theme-file check also reported its existing 512-transaction limit for supplementary connection inspection.
+
+### Original plugin manager
+
 The original POSIX implementation and its measurements are recorded below. The native [Windows color plugins](../docs/theme-plugins.md#windows-accent-and-explorer-background) extend the existing per-profile plugin selection with two independently enabled integrations.
 
 - Add `dots theme plugins` help and list/enable/disable/run/doctor routes using static command metadata and read-only name completion. All plugins default disabled; selections live in XDG config, not scripts.

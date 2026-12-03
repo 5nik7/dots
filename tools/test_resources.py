@@ -82,11 +82,40 @@ class ResourcesTests(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         return p.stdout.split('\0')
 
+    def test_sparse_cli_glyph_styles_preserve_file_attributes_and_filename(self):
+        from style_config import current
+        base = '1;2;4;38;5;33;48;5;18'
+        (self.theme/'file-styles.tsv').write_text(f'dots-file-styles\t1\ntype\tfile\t{base}\t-\n')
+        preferences = self.root/'default/config.json'
+        doc = json.loads(preferences.read_text())
+        doc['icons'] = {'files': {'file': 'F', 'python': 'F'}}
+        for extra, expected_fg in (({}, 33), ({'fg': '#abcdef'}, '#abcdef')):
+            with self.subTest(extra=extra):
+                doc['apps']['cli']['colors'] = {'icons': {'files': {
+                    'file': {'bold': False, **extra}, 'python': {'fg': '#ff00ff'}}}}
+                preferences.write_text(json.dumps(doc))
+                current.cache_clear()
+                ui = Presentation(terminal=True)
+                for path, fields in (
+                        ('F', {'bold': False, 'dim': True, 'underline': True, 'fg': expected_fg, 'bg': 18}),
+                        ('F test.py', {'bold': True, 'dim': True, 'underline': True, 'fg': '#ff00ff', 'bg': 18})):
+                    painted = ui.resource(path, kind='file')
+                    segments = re.fullmatch(
+                        r'\x1b\[([0-9;]+)mF\x1b\[0m\x1b\[([0-9;]+)m ' + re.escape(path) + r'\x1b\[0m', painted)
+                    self.assertIsNotNone(segments, repr(painted))
+                    glyph, filename = segments.groups()
+                    self.assertEqual(fc.parse_sgr(glyph), fields)
+                    self.assertEqual(filename, base)
+                ui.stream = io.StringIO()
+                ui.resource_detail('File', 'F test.py', display='scripts/F test.py', kind='file', path_components=True)
+                self.assertIn(f'\x1b[{base}mF test.py\x1b[0m', ui.stream.getvalue())
+                self.assertEqual(ui.resources.describe('example.zzz', 'file'), ('file', 'F', base))
+
     def test_path_spans_keep_windows_separators_and_posix_backslash_names(self):
         with patch.dict(os.environ, self.env, clear=True):
             ui = Presentation(io.StringIO(), terminal=True)
             directory, _ = ui.resources.match_style('', kind='dir')
-            with patch.object(ui.resources, 'describe', return_value=('file', 'icon', '32')):
+            with patch.object(ui.resources, 'describe_with_role', return_value=('file', 'icon', '32', None)):
                 with patch('catalog.os.name', 'nt'):
                     spans = ui.path_spans('unused', 'C:\\bin\\tool.py')
                     self.assertEqual(spans[-2:], [('C:\\bin\\',directory), ('tool.py','32')])

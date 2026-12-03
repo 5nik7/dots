@@ -48,7 +48,7 @@ For Anodize, follow the [authoritative LOGO1/LOGO2 contract](../../../docs/anodi
 
 ## Apply and verify
 
-For comparable key/value rows, reuse `formatting.apps.cli.label_width` (cells, percentage or zero for spacing only), `label_gap` and `alignment`. Shared Python detail/resource methods and Bash row/resource helpers consume these settings. Preserve full long keys with bounded wrapping/stacking, display-cell alignment and command-specific explicit column overrides. Use menu formatting for popup rows. Verify both renderers through `tools/test_config_alignment.py`, including ordinary redirected/data bytes; do not start a subprocess for each row.
+For comparable key/value rows, reuse `formatting.cli.label_width` (cells, percentage or zero for spacing only), `label_gap` and `alignment`. Shared Python detail/resource methods and Bash row/resource helpers consume these settings. Preserve full long keys with bounded wrapping/stacking, display-cell alignment and command-specific explicit column overrides. Use menu formatting for popup rows. Verify both renderers through `tools/test_config_alignment.py`, including ordinary redirected/data bytes; do not start a subprocess for each row.
 
 Review representative populated, empty and error output as applicable. Check
 40/80/120-column layouts, long values, Unicode, plain output and color resets.
@@ -109,6 +109,6 @@ Configuration coverage includes foreground/background, nullable icon styles, lab
 
 Interactive shell completion is a display consumer: keep provider records and
 inserted words literal while styling captured labels, descriptions and headings.
-Use `colors.apps.completion.*`, neutral unknown types and LS_COLORS for files.
+Use `colors.completion.*`, neutral unknown types and LS_COLORS for files.
 Selected-row colors, control escaping and native insertion must pass
 `tools/test_completion_colors.py`; shell integration owns the guarded adapter.

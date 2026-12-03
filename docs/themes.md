@@ -1,6 +1,6 @@
 # Shared themes
 
-**Status: Implemented flat themes, application templates, Git theme sources, explicit wallpapers and opt-in local theme plugins.**
+**Status: Implemented flat themes, application templates, Git theme sources, explicit wallpapers and profile-selected theme plugins.**
 
 `theme` and `dots theme` inspect and change the current theme and manage the
 collection through one engine. Only the singular first-party family remains.
@@ -86,11 +86,11 @@ Generated number/name separators are single spaces. Session sections and both cu
 
 Alerts surround the complete window label with square brackets: `[2]`, `[2 shell]`, or `[shell]` when its number is hidden. These brackets have no outer padding: ` dots │[2]`. Alert styling takes precedence over current-window and Codex styling. Codex attention also keeps internal spaces bold in the alert color; native tmux alerts retain their existing separator styling. An alerted duplicate singleton shows its bracketed name, or its bracketed state marker if Working/waiting. Without an alert, a hidden singleton places its state marker after the session name instead of opening a separate window section. Tmux acknowledges its native bell/activity/silence alerts independently; the optional [Codex attention bridge](#codex-attention-notifications) acknowledges when the originating pane is viewed. Outside Termux the named session uses the same cyan style and windows use the same conditional numbering and separate number/name styles. The active pane border uses `selection`. Missing published colors use terminal-color fallbacks until a theme is applied.
 
-Inactive Codex window numbers use bold theme `magenta`, with bold, dimmed `foreground` names. Ordinary inactive numbers and names use `dark_foreground`, with bold digits and bold, dimmed names. Working uses ``; explicit Waiting uses ``. Confirmed input/selection and permission requests use bold bright-red ``. Place the marker after the visible number/name, separated by one space: `1 `, `1 shell `, `1 ` or `1 shell `. A marker alone gets no extra leading separator; normal outer padding still applies. Both markers use `accent`, including in the current window. Working markers are bold; waiting markers are normal when inactive and bold when current. Without a number, show `shell ` or `shell `; when the singleton name is hidden too, append the marker to the session label instead, with one separating space and the usual outer padding: ` dots  ` or ` dots  `. Session markers use bold accent on the session background and restore the session style afterward. If the session label is also empty, show a padded marker-only session section. A visible window keeps its own marker, without duplication in the session. Idle, Ready and unknown foreground Codex states show one open `` marker in normal-weight theme `muted`, inheriting the containing background. Configure it through `icons.apps.tmux.status.open`, `colors.apps.tmux.indicators.open`, nullable `apps.tmux.indicators.open.text` and `formatting.apps.tmux.indicators.open`. Question/working/waiting replace it in the same position; an empty icon/text leaves no marker gap. Current names use bold `bright_foreground` on `selection_background`; current numbers retain bold `bright_green` on that background. Regular alerts retain bold bright red, and finished alerts use bold bright green, on `darker_background` across the complete label, including names and markers, such as `[1 shell ]` or `[]`. All panes count, including unselected panes; the window priority is question, Working, explicit waiting, then open. Question presence is independent of unread attention; acknowledgement removes brackets but keeps the red question until it resolves or waiting ends.
+Inactive Codex window numbers use bold theme `magenta`, with bold, dimmed `foreground` names. Ordinary inactive numbers and names use `dark_foreground`, with bold digits and bold, dimmed names. Working uses ``; explicit Waiting uses ``. Confirmed input/selection and permission requests use bold bright-red ``. Place the marker after the visible number/name, separated by one space: `1 `, `1 shell `, `1 ` or `1 shell `. A marker alone gets no extra leading separator; normal outer padding still applies. Both markers use `accent`, including in the current window. Working markers are bold; waiting markers are normal when inactive and bold when current. Without a number, show `shell ` or `shell `; when the singleton name is hidden too, append the marker to the session label instead, with one separating space and the usual outer padding: ` dots  ` or ` dots  `. Session markers use bold accent on the session background and restore the session style afterward. If the session label is also empty, show a padded marker-only session section. A visible window keeps its own marker, without duplication in the session. Idle, Ready and unknown foreground Codex states show one open `` marker in normal-weight theme `muted`, inheriting the containing background. Configure it through `icons.tmux.status.open`, `colors.tmux.indicators.open`, nullable `tmux.indicators.open.text` and `formatting.tmux.indicators.open`. Question/working/waiting replace it in the same position; an empty icon/text leaves no marker gap. Current names use bold `bright_foreground` on `selection_background`; current numbers retain bold `bright_green` on that background. Regular alerts retain bold bright red, and finished alerts use bold bright green, on `darker_background` across the complete label, including names and markers, such as `[1 shell ]` or `[]`. All panes count, including unselected panes; the window priority is question, Working, explicit waiting, then open. Question presence is independent of unread attention; acknowledgement removes brackets but keeps the red question until it resolves or waiting ends.
 
 The Python 3 `codex-status.py` helper shares one asynchronous inventory job across window labels in each client status context. It checks local same-user procfs process metadata for a foreground process named `codex` on the pane’s terminal, including launches through shell/Node wrappers. Suspended, background, exited and retained dead panes do not count. A title field exactly matching `Working`, with optional trailing dots or an ellipsis, marks work. An exact `Waiting` field (also with trailing dots or an ellipsis), `[ ! ] Action Required` or `[ . ] Action Required` marks an explicit wait and overrides a lingering Working field within the same pane. Ready, absent or unrecognized titles remain idle and use the open marker while the foreground Codex process exists. Codex must include `activity` and `run-state` in its configured [terminal title](https://learn.chatgpt.com/docs/config-file/config-reference) to expose these signals. This is a local title heuristic, not a Codex API or session-log integration.
 
-The job uses the existing five-second status interval and a one-second inventory/process deadline. Missing tmux/Python/procfs, denied access, invalid data or a deadline failure clears Codex markers and coloring to ordinary inactive styling. It reads no process arguments, credentials or conversation history, sends no network requests and persists no state. With the attention bridge installed it also reads a bounded, expiring worker snapshot; only still-detected Codex windows can acquire attention tokens. Termux/Linux/WSL procfs is supported; other systems fall back to ordinary colors and native Windows has no tmux consumer.
+The job uses the existing five-second status interval and a one-second inventory/process deadline. Missing tmux/Python/procfs, denied access, invalid data or a deadline failure clears Codex markers and coloring to ordinary inactive styling. Window markers use process metadata and pane title flags. The same job checks a bounded prefix of the command line for same-user processes named `codex` to determine whether to show the weekly quota. Only the client-presence flag leaves that check. The job runs locally and persists no state. With the attention bridge installed it also reads a bounded, expiring worker snapshot; only still-detected Codex windows can acquire attention tokens. Termux/Linux/WSL procfs is supported; other systems fall back to ordinary colors and native Windows has no tmux consumer.
 
 ### Codex attention notifications
 
@@ -101,7 +101,7 @@ the existing application notifier. No Windows worker, trusted hook installation
 or pane/focus association is supplied by this source change; the setup helper
 still refuses native activation. See [platform limits](platforms.md#codex-attention-notifications).
 
-Toast appearance and duration are editable through `apps.codex.alerts.{regular,finished}.toast` in the
+Toast appearance and duration are editable through `codex.alerts.{regular,finished}.toast` in the
 Config CLI and popup. See [the toast controls](configuration.md#codex-warning-toast)
 for colors, position, short duration, source ownership and worker activation.
 The sibling [vibration controls](configuration.md#codex-vibration) set duration,
@@ -109,9 +109,9 @@ force and count. Repeats use a finite helper with pauses between pulses, keeping
 toasts and worker polling independent. `dots debug alert --type regular|finished` explicitly tests the
 configured toast and vibration without creating a real Codex event.
 
-The optional bridge adds regular attention for confirmed Codex choice questions and permission approvals, and finished attention for successful completed turns. Choice events require an existing Waiting/Action Required signal; a nonblocking asynchronous question while Codex continues working does not trigger a question marker. There is exactly one window marker: **question > working > waiting > open**. Question uses `` and the same bright red as regular alerts. Its icon, nullable text, foreground/background/attributes and surrounding formatting are configurable under `icons.apps.tmux.status.question`, `apps.tmux.indicators.question`, `colors.apps.tmux.indicators.question` and `formatting.apps.tmux.indicators.question`.
+The optional bridge adds regular attention for confirmed Codex choice questions and permission approvals, and finished attention for successful completed turns. Choice events require an existing Waiting/Action Required signal; a nonblocking asynchronous question while Codex continues working does not trigger a question marker. There is exactly one window marker: **question > working > waiting > open**. Question uses `` and the same bright red as regular alerts. Its icon, nullable text, foreground/background/attributes and surrounding formatting are configurable under `icons.tmux.status.question`, `tmux.indicators.question`, `colors.tmux.indicators.question` and `formatting.tmux.indicators.question`.
 
-Both alert types replace outer spaces with bold brackets on `darker_background`. Regular is `bright_red`; finished is `bright_green`. Finished is a label style, not another activity marker: `[2 editor ]` uses the single open marker, while an idle top Termux tab shows only `[2]`. Use `colors.apps.tmux.windows.finished`, `.tabs.finished`, `.session.finished` and `.indicators.finished` for finished styles; the indicator inherits its containing alert style by default. Supported number/name/icon/surround/spacer spans can be overridden. In a mixed group, regular attention or an outstanding question takes priority over finished attention. Hidden singleton windows become visible while alerted.
+Both alert types replace outer spaces with bold brackets on `darker_background`. Regular is `bright_red`; finished is `bright_green`. Finished is a label style, not another activity marker: `[2 editor ]` uses the single open marker, while an idle top Termux tab shows only `[2]`. Use `colors.tmux.windows.finished`, `.tabs.finished`, `.session.finished` and `.indicators.finished` for finished styles; the indicator inherits its containing alert style by default. Supported number/name/icon/surround/spacer spans can be overridden. In a mixed group, regular attention or an outstanding question takes priority over finished attention. Hidden singleton windows become visible while alerted.
 
 On terminals with reliable focus reporting, viewing the originating pane acknowledges the event; focused events are suppressed at receipt and reconciliation. Control clients do not count. Stock Termux does not implement terminal focus reporting, so its default `termux.focus_policy = "conservative"` treats focus as unknown: alerts may occur in the visible tab, and a default tmux `focused` flag never suppresses or clears them. **Prefix a** acknowledges only the invoking Codex pane; the session picker also offers explicit acknowledgement. Answers/resumed work, new turns, interruption and session closure retire applicable pending attention. Merely opening the picker or switching Android tabs does not acknowledge anything. Switching away after acknowledgement never repeats the event. Fresh idle sessions and unknown titles never imply completion. Set `focus_policy = "terminal"` only for a terminal integration whose focus reporting has been verified.
 
@@ -169,11 +169,7 @@ The Gitmux adapter retains validated status and host metadata independently, wit
 
 ## Local theme plugins
 
-`dots theme plugins list|enable|disable|run|doctor` adds explicitly enabled GTK 3,
-Qt6ct and trusted local hooks. The shared post-commit publisher covers theme set,
-refresh and Anodize apply; unchanged refresh retries integrations. Enable/disable
-only persist selection. Bundled app writes use journaled copies; arbitrary local
-hook effects are outside publication rollback. See [plugin authoring and safety](theme-plugins.md).
+`dots theme plugins` manages the integrations selected by the active profile. A theme change or explicit refresh runs them after publication, including changes made by Anodize. GTK 3 and Qt6ct use journaled copies, and Pywal writes its own template cache. See [plugin selection, effects and retries](theme-plugins.md).
 Downloaded themes remain data-only and never provide executable hooks.
 
 ## Unified commands and family shortcuts
@@ -822,6 +818,21 @@ keys, missing roles, control characters, arrays, numbers, multiline strings,
 escapes and other unsupported TOML constructs fail with file/line diagnostics
 where applicable. Palette input is never sourced or evaluated.
 
+## Pywal template export
+
+Run `dots theme refresh` to render your existing Wal templates from the current Dots theme. After that, selecting a different theme updates them automatically. The bundled Termux, Linux, WSL, and Windows profiles enable the `pywal` plugin. It runs when `wal` is on PATH.
+
+Each theme publishes a `pywal.json` colorscheme containing its resolved background, foreground, cursor, and sixteen ANSI colors. To locate or inspect it, run:
+
+```sh
+dots theme files path pywal.json
+dots theme files show pywal.json --raw
+```
+
+The default scheme comes from `default/themed/pywal.json.tpl` and follows the usual Dots template override rules. A custom `DOTS_THEME_TEMPLATES` directory can supply its own `pywal.json.tpl` or use the shipped Pywal template. Wal reads its own templates from `$XDG_CONFIG_HOME/wal/templates` (normally `~/.config/wal/templates`) and writes them under their existing names in `$PYWAL_CACHE_DIR` (normally `~/.cache/wal`). After editing a Wal template, run `dots theme plugins run pywal` to render it again using the published scheme. The export runs quietly and preserves the wallpaper and live terminal colors. [Pywal template syntax](https://github.com/eylles/pywal16/wiki/User-Template-Files)
+
+The default scheme carries colors only. Pywal16 uses its `None` placeholder for `{wallpaper}` in templates while leaving the displayed wallpaper in place. Wal also replaces its cached palette. Selecting `pywal16-current` will therefore import the most recent export, whether it came from Dots or a separate Wal run. That selection is import-only, so its source files and wallpaper metadata survive a Dots refresh. To stop future exports for a profile, run `dots theme plugins disable pywal`. [Plugin controls and recovery](theme-plugins.md#pywal-template-export)
+
 ## Pywal16 import
 
 Generate a palette using your existing pywal16/wal installation, then publish it:
@@ -832,14 +843,14 @@ dots theme set pywal16-current
 ```
 
 `themes/pywal16/theme.toml` declares `source = "pywal16"`; the comment-only
-`flavors/current.toml` is a discovery marker. Input is `DOTS_PYWAL_FILE` when set,
+`flavors/current.toml` is a discovery marker. Bash reads `DOTS_PYWAL_FILE` when set,
 otherwise `$PYWAL_CACHE_DIR/colors.sh`, otherwise
 `${XDG_CACHE_HOME:-$HOME/.cache}/wal/colors.sh`. The reader accepts literal,
 single- or double-quoted `#RRGGBB` assignments for `background`, `foreground`,
 `cursor` and `color0` through `color15`. All 19 are required and unique. It rejects
 NUL, exports over 64 KiB, malformed recognized assignments, and missing colors;
 other export lines are ignored. It never sources shell/Vimscript, executes `wal`,
-changes wallpapers, or watches the cache.
+changes wallpapers, or watches the cache. The native controller imports `colors.json` from `PYWAL_CACHE_DIR`, with the same XDG cache fallback. Both importers resolve a relative `PYWAL_CACHE_DIR` under the user's home, where the plugin runs Wal. An explicit relative `DOTS_PYWAL_FILE` on Bash is relative to the caller's working directory.
 
 Missing/invalid input refuses publication before state creation. Source changes
 during generation refuse the switch. Published snapshots keep working after the

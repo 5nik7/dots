@@ -16,6 +16,7 @@ from environment import settings
 from file_platform import config_root, state_root
 from transactions import parents_safe
 import bat_cache
+from pywal_scheme import cache_directory, read_scheme
 
 ID = re.compile(r'[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*\Z')
 KEY = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*\Z')
@@ -181,7 +182,7 @@ class Themes:
         if family != 'pywal16' and not palette and (self.root / family / 'flavors' / (flavor + '.toml')).is_file():
             palette = literal(self.root / family / 'flavors' / (flavor + '.toml'), 'palette')
         if family == 'pywal16':
-            cache = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'wal/colors.json'
+            cache = cache_directory(os.environ, Path.home()) / 'colors.json'
             doc = json.loads(regular(cache))
             colors = {**doc['colors'], **doc['special']}
             if not all(HEX.fullmatch(v) for v in colors.values()): raise ValueError('invalid pywal palette')
@@ -217,7 +218,7 @@ class Themes:
         digest.update(str(shutil.which('bat')).encode())
         family = self.load(identity)['theme']
         if family == 'pywal16':
-            digest.update(regular(Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'wal/colors.json'))
+            digest.update(regular(cache_directory(os.environ, Path.home()) / 'colors.json'))
         for base in (LIB, LIB.parent / 'shell', self.checkout / 'default', self.directory(identity), self.root / family, config_path('themed'), self.templates):
             if not base.exists(): continue
             for path in sorted(base.rglob('*')):
@@ -227,6 +228,8 @@ class Themes:
                         for chunk in iter(lambda: stream.read(65536), b''): digest.update(chunk)
         from style_config import Styles
         preference_inputs = [*sorted(Styles(self.checkout).preference_inputs()), LIB.parent/'style_config.py', LIB.parent/'theme_styles.py', LIB.parent/'style_catalog.py', LIB.parent/'config_values.py', LIB.parent/'tmux_config.py', self.checkout/'config/tmux/tmux.conf', LIB.parent/'resources.tsv', self.checkout/'config/gitmux/gitmux.conf']
+        from theme_styles import NVIM_INPUTS
+        preference_inputs.extend(NVIM_INPUTS)
         preference_inputs.extend(LIB.parent/name for name in ('tmux_controls.py','config_keys.py','config_namespace.py','preference_files.py'))
         for path in [*styles().input_paths(identity, self.directory(identity)), *preference_inputs]:
             digest.update(str(path).encode())
@@ -270,7 +273,13 @@ class Themes:
         paths = {}
         for base in (config_path('themed'), self.templates):
             for path in sorted(base.glob('*.tpl')):
+                if path.name == 'pywal.json.tpl' and (path.is_symlink() or not path.is_file()):
+                    continue
                 paths.setdefault(path.stem, path)
+        if 'pywal.json' not in paths:
+            bundled = self.checkout / 'default/themed/pywal.json.tpl'
+            if bundled.is_file() and not bundled.is_symlink():
+                paths['pywal.json'] = bundled
         # Older custom template directories may ship just the Terminal palette.
         companion = 'windows-terminal-theme.json'
         if 'windows-terminal.json' in paths and companion not in paths:
@@ -300,7 +309,7 @@ class Themes:
         tokens.update(self.identity_tokens(identity))
         rendered = set()
         trusted = directory.is_relative_to(self.root)
-        overrides = 'kitty.conf tmux.conf btop.theme termux.properties bat.tmTheme yazi.toml fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml'.split()
+        overrides = 'kitty.conf tmux.conf btop.theme termux.properties bat.tmTheme yazi.toml fzf.sh gum_env.sh pi.json claude-code.json dots.clinktheme vivid.yml fsh.ini eza.yml television.toml leaf.toml pywal.json'.split()
         for name in overrides if trusted else ():
             if (directory / name).is_file() and not (directory / name).is_symlink():
                 (out / name).write_bytes(regular(directory / name)); rendered.add(name)
@@ -310,6 +319,8 @@ class Themes:
             if not re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9._-]*', name) or name in reserved or name.startswith('init.'): raise ValueError('reserved template output')
             text = substitute_template(path, tokens)
             (out / name).write_text(text, encoding='utf-8', newline='\n')
+        if os.path.lexists(out / 'pywal.json'):
+            read_scheme(out / 'pywal.json')
         color.write_snapshot(color.generate(doc, out / 'vivid.yml'), out, palette=palette)
         if build_cache and (out / 'bat.tmTheme').is_file() and bat_cache.build(out, bat_inputs):
             (out / 'delta-cache').mkdir()

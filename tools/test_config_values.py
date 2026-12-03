@@ -9,6 +9,7 @@ from unittest.mock import patch
 import test_profile_config as fixtures
 from config_values import Controls, parts, name, current
 from config_cli import ControlPlan
+from config_namespace import direct_owner
 from profile_config import context, keys
 from transactions import Store
 
@@ -19,12 +20,35 @@ class Values(fixtures.ProfileConfig):
         self.environ=patch.dict(os.environ,self.env,clear=True);self.environ.start();self.addCleanup(self.environ.stop)
         current.cache_clear();self.addCleanup(current.cache_clear)
 
+    def test_nvim_color_groups_layering_projection_and_reset(self):
+        from config_refresh import effective
+        self.run_config('set', 'color_groups.nvim.borders.fg', '#123456', '--defaults', '--no-refresh')
+        self.run_config('set', 'nvim.colors.FloatBorder.bg', '#654321', '--no-refresh')
+        self.run_config('set', 'nvim.colors.SnacksPickerBorder.italic', 'true', '--no-refresh')
+        key = 'nvim.colors.SnacksPickerBorder.fg'
+        data = json.loads(self.run_config('explain', key, '--json').stdout)
+        self.assertEqual(data['inherited_from'], 'nvim.color_groups.borders.fg')
+        self.assertEqual(data['source'], str(self.root / 'default/config.json'))
+        self.assertEqual(self.run_config('get', key, native=True).stdout, '#123456\n')
+        self.assertEqual(self.run_config('get', 'nvim.colors.SnacksPickerBorder.bg').stdout, '#654321\n')
+        self.run_config('set', key, '#abcdef', '--no-refresh')
+        native = effective(self.root)['apps']['nvim']['options']
+        self.assertEqual(native['highlights']['SnacksPickerBorder'], {'fg': '#abcdef', 'italic': True})
+        self.assertEqual(native['highlights']['BlinkCmpDocBorder'], {'fg': '#123456'})
+        self.assertNotIn('color_groups', native)
+        self.run_config('unset', key, '--no-refresh')
+        self.assertEqual(self.run_config('get', key).stdout, '#123456\n')
+        self.run_config('unset', 'nvim.color_groups.borders.fg', '--defaults', '--no-refresh')
+        native = effective(self.root)['apps']['nvim']['options']
+        self.assertNotIn('BlinkCmpDocBorder', native['highlights'])
+        self.assertEqual(native['highlights']['SnacksPickerBorder'], {'italic': True})
+
     def test_git_view_and_progress_choices_reset_and_activation(self):
         from config_menu import Inventory,Draft
         from config_refresh import effective,after_save
         for key,default,choices,consumer in (
-                ('apps.cli.progress','both',['none','spinner','bar','both'],'cli'),
-                ('apps.git.view','default',['default','short','verbose'],'git')):
+                ('cli.progress','both',['none','spinner','bar','both'],'cli'),
+                ('git.view','default',['default','short','verbose'],'git')):
             self.assertEqual(self.run_config('get',key).stdout,default+'\n')
             self.run_config('set',key,'invalid','--no-refresh',code=1)
             row=Inventory(self.root,self.platform).find(key)
@@ -53,13 +77,13 @@ class Values(fixtures.ProfileConfig):
         import io
         from contextlib import redirect_stdout
         import cleanup_cli
-        key='apps.cleanup.checkpoint_min_age_days'
+        key='cleanup.checkpoint_min_age_days'
         self.run_config('set',key,'45','--defaults','--no-refresh')
         self.assertEqual(self.run_config('get',key).stdout,'45\n')
         self.run_config('set',key,'60','--no-refresh')
         for bad in ('-1','36501','true','abc'):
             self.run_config('set',key,bad,'--no-refresh',code=1)
-        self.assertEqual(Controls(self.root).resolve(key)['value'],60)
+        self.assertEqual(Controls(self.root).resolve(direct_owner(key))['value'],60)
         explanation=json.loads(self.run_config('explain',key,'--json').stdout)
         self.assertEqual(explanation['activation'],'next invocation')
         for flag,expected in [([],60),(['--older-than','7'],7)]:
@@ -73,10 +97,10 @@ class Values(fixtures.ProfileConfig):
 
     def test_backup_controls_preserve_explicit_choices_and_validate(self):
         self.assertEqual(Controls(self.root).resolve('apps.bak.mode')['value'],'move')
-        for key,value in [('apps.bak.mode','copy'),('apps.bak.location','adjacent'),('apps.bak.store','~/my backups')]:
+        for key,value in [('bak.mode','copy'),('bak.location','adjacent'),('bak.store','~/my backups')]:
             self.run_config('set',key,value,'--no-refresh')
-            self.assertEqual(Controls(self.root).resolve(key)['value'],value)
-        for key,value in [('apps.bak.mode','delete'),('apps.bak.location','anywhere'),('apps.bak.store','relative')]:
+            self.assertEqual(Controls(self.root).resolve(direct_owner(key))['value'],value)
+        for key,value in [('bak.mode','delete'),('bak.location','anywhere'),('bak.store','relative')]:
             before=self.path.read_bytes()
             self.run_config('set',key,value,'--no-refresh',code=1)
             self.assertEqual(self.path.read_bytes(),before)
@@ -85,15 +109,15 @@ class Values(fixtures.ProfileConfig):
         from config_menu import Inventory
         from config_values import candidates
 
-        key = 'apps.config.list_view'
+        key = 'config.list_view'
         row = Inventory(self.root, self.platform).find(key)
         self.assertEqual(row.value, 'tree')
         self.assertIn('dots config list', row.description)
         self.assertEqual(row.constraints['choices'], ['tree', 'classic'])
-        self.assertIn(key, keys(self.root))
-        self.assertEqual(candidates(self.root, key), ['tree', 'classic'])
+        self.assertIn(direct_owner(key), keys(self.root))
+        self.assertEqual(candidates(self.root, direct_owner(key)), ['tree', 'classic'])
         self.assertEqual(candidates(self.root, 'apps.files.list_view'), ['short', 'default', 'verbose'])
-        for owner, invalid in ((key, 'short'), ('apps.files.list_view', 'classic')):
+        for owner, invalid in ((key, 'short'), ('files.list_view', 'classic')):
             self.run_config('set', owner, invalid, '--no-refresh', code=1)
 
         leaf = self.root/'profiles/linux/distros/fixture'
@@ -116,17 +140,17 @@ class Values(fixtures.ProfileConfig):
         from config_menu import Draft, Inventory
         from config_transfer import portable
         from config_values import candidates
-        view, grouping = 'apps.files.list_view', 'apps.files.group_by_status'
-        self.assertEqual(self.run_config('get','apps.files','--json').stdout.count('\x1b'), 0)
+        view, grouping = 'files.list_view', 'files.group_by_status'
+        self.assertEqual(self.run_config('get','files.settings','--json').stdout.count('\x1b'), 0)
         inventory = Inventory(self.root, self.platform)
         expected = [(view, 'short', ['short','default','verbose']), (grouping, True, [True,False])]
         for key, default, allowed in expected:
-            self.assertIn(key, keys(self.root))
-            self.assertTrue(portable(key))
+            self.assertIn(direct_owner(key), keys(self.root))
+            self.assertTrue(portable(direct_owner(key)))
             row = inventory.find(key)
             self.assertEqual(row.value, default)
             self.assertEqual(row.constraints['choices'], allowed)
-            self.assertEqual(candidates(self.root,key), [v if isinstance(v,str) else json.dumps(v) for v in allowed])
+            self.assertEqual(candidates(self.root,direct_owner(key)), [v if isinstance(v,str) else json.dumps(v) for v in allowed])
             explanation = json.loads(self.run_config('explain',key,'--json').stdout)
             self.assertEqual((explanation['value'], explanation['consumer'], explanation['activation']),
                              (default, 'files', 'next invocation'))
@@ -144,7 +168,7 @@ class Values(fixtures.ProfileConfig):
         self.assertEqual(self.run_config('get',grouping).stdout, 'false\n')
         self.run_config('unset',view)
         self.run_config('unset',grouping)
-        self.assertEqual(json.loads(self.run_config('get','apps.files','--json').stdout)['value'],
+        self.assertEqual(json.loads(self.run_config('get','files.settings','--json').stdout)['value'],
                          dict(list_view='short',group_by_status=True))
         self.assertFalse((self.home/'state/dots/current/theme').is_symlink())
         self.assertFalse((self.home/'state/dots/themes/generations').exists())
@@ -157,7 +181,7 @@ class Values(fixtures.ProfileConfig):
         from config_refresh import affected, effective
         from config_values import candidates, validate_value
 
-        branch = 'apps.yazi.tab_bar'
+        branch = 'yazi.tab_bar'
         expected = dict(hide_in_tmux=False, only_with_multiple_tabs=True, labels='auto', width=20)
         self.assertEqual(json.loads(self.run_config('get', branch, '--json').stdout)['value'], expected)
         output = io.StringIO()
@@ -171,7 +195,7 @@ class Values(fixtures.ProfileConfig):
         for field, default in expected.items():
             self.assertEqual(inventory.find(branch + '.' + field).value, default)
         labels = branch + '.labels'
-        self.assertEqual(candidates(self.root, labels), ['auto', 'name', 'number'])
+        self.assertEqual(candidates(self.root, direct_owner(labels)), ['auto', 'name', 'number'])
         explained = json.loads(self.run_config('explain', labels, '--json').stdout)
         self.assertEqual((explained['consumer'], explained['activation']), ('yazi', 'next Yazi launch'))
         self.assertEqual(explained['constraints']['choices'], ['auto', 'name', 'number'])
@@ -179,9 +203,9 @@ class Values(fixtures.ProfileConfig):
         for field, invalid in [('labels', 'full'), ('width', -1), ('width', 4097),
                                ('width', True), ('hide_in_tmux', 0), ('only_with_multiple_tabs', 'true')]:
             with self.subTest(field=field, value=invalid), self.assertRaises(ValueError):
-                validate_value(defaults, parts(branch + '.' + field), invalid)
+                validate_value(defaults, parts('apps.' + branch + '.' + field), invalid)
         for width in (0, 4096):
-            validate_value(defaults, parts(branch + '.width'), width)
+            validate_value(defaults, parts('apps.' + branch + '.width'), width)
 
         before = effective(self.root)
         draft = Draft(inventory, inventory.find(labels)).prepare('number')
@@ -205,13 +229,13 @@ class Values(fixtures.ProfileConfig):
         self.assertFalse((self.home/'state/dots/themes/generations').exists())
 
     def test_yazi_tab_bar_parent_and_selected_profile(self):
-        branch = 'apps.yazi.tab_bar'
+        branch = 'yazi.tab_bar'
         parent = self.root/'profiles/linux'
         leaf = parent/'distros/fixture'
         leaf.mkdir(parents=True)
         (leaf/'profile.json').write_text(json.dumps(dict(schema=1, id='linux/fixture', extends=['linux'])))
-        (parent/'config.json').write_text(json.dumps(dict(schema=1, apps=dict(yazi=dict(tab_bar=dict(labels='name'))))))
-        (leaf/'config.json').write_text(json.dumps(dict(schema=1, apps=dict(yazi=dict(tab_bar=dict(width=0, hide_in_tmux=False))))))
+        (parent/'config.json').write_text(json.dumps(dict(schema=3, yazi=dict(settings=dict(tab_bar=dict(labels='name'))))))
+        (leaf/'config.json').write_text(json.dumps(dict(schema=3, yazi=dict(settings=dict(tab_bar=dict(width=0, hide_in_tmux=False))))))
         resolved = json.loads(self.run_config('get', branch, '--profile', 'linux/fixture', '--json').stdout)
         self.assertEqual(resolved, dict(schema=1, profile='linux/fixture', key=branch, path=str(leaf/'config.json'),
                          value=dict(labels='name', width=0, hide_in_tmux=False, only_with_multiple_tabs=True)))
@@ -232,46 +256,46 @@ class Values(fixtures.ProfileConfig):
         leaf = base/'distros/fixture'
         leaf.mkdir(parents=True)
         (leaf/'profile.json').write_text(json.dumps(dict(schema=1, id='linux/fixture', files=[])))
-        self.run_config('set','apps.files.list_view','default','--profile','linux','--no-refresh')
-        self.run_config('set','apps.files.group_by_status','false','--profile','linux','--no-refresh')
+        self.run_config('set','files.list_view','default','--profile','linux','--no-refresh')
+        self.run_config('set','files.group_by_status','false','--profile','linux','--no-refresh')
         selected = context(self.root, 'linux/fixture')
         controls = Controls(self.root, selected)
         self.assertEqual(controls.values['apps']['files'], dict(list_view='default',group_by_status=False))
         self.assertEqual(controls.resolve('apps.files.list_view')['source'], str(base/'config.json'))
-        self.run_config('set','apps.files.list_view','verbose','--profile','linux/fixture','--no-refresh')
+        self.run_config('set','files.list_view','verbose','--profile','linux/fixture','--no-refresh')
         self.assertEqual(Controls(self.root,selected).values['apps']['files'], dict(list_view='verbose',group_by_status=False))
-        self.run_config('unset','apps.files.list_view','--profile','linux/fixture','--no-refresh')
+        self.run_config('unset','files.list_view','--profile','linux/fixture','--no-refresh')
         self.assertEqual(Controls(self.root,selected).resolve('apps.files.list_view'),
                          controls.resolve('apps.files.list_view'))
 
     def test_literals_types_null_and_data(self):
-        key='apps.nvim.highlights["@variable.member"].fg'
+        key='nvim.colors["@variable.member"].fg'
         self.assertEqual(name(parts(key)),key)
         self.assertIn('formatting.apps.todo.list_type',keys(self.root))
         self.assertIn('colors.apps.todo.field.status.value.fg',keys(self.root))
         self.assertEqual(self.run_config('get','colors.todo.field.status.value.fg').stdout,'null\n')
-        self.assertEqual(self.run_config('get',key).stdout,'null\n')
-        self.assertIsNone(json.loads(self.run_config('get',key,'--json').stdout)['value'])
-        self.run_config('get','apps.nvim.typo',code=1)
+        self.assertEqual(self.run_config('get',key).stdout,'cyan\n')
+        self.assertEqual(json.loads(self.run_config('get',key,'--json').stdout)['value'], 'cyan')
+        self.run_config('get','nvim.settings.typo',code=1)
         self.run_config('set',key,'#123456','--no-refresh')
         self.assertEqual(self.run_config('get',key,native=True).stdout,'#123456\n')
-        self.run_config('set','apps.nvim.options.wrap','false','--no-refresh')
-        self.assertEqual(self.run_config('get','apps.nvim.options.wrap').stdout,'false\n')
-        self.run_config('set','formatting.apps.todo.indent','0','--no-refresh')
-        self.assertEqual(self.run_config('get','formatting.apps.todo.indent').stdout,'0\n')
-        self.run_config('set','formatting.apps.todo.list_type','invalid','--no-refresh',code=1)
-        self.run_config('set','apps.nvim.options.wrap','null','--json-value','--no-refresh')
-        self.assertEqual(self.run_config('get','apps.nvim.options.wrap').stdout,'true\n')
-        self.assertEqual(self.run_config('get','colors.apps.tmux.status.warning.fg').stdout,'warning\n')
-        self.assertEqual(self.run_config('get','colors.apps.cli.ui.heading.bg').stdout,'null\n')
+        self.run_config('set','nvim.settings.options.wrap','false','--no-refresh')
+        self.assertEqual(self.run_config('get','nvim.settings.options.wrap').stdout,'false\n')
+        self.run_config('set','formatting.todo.indent','0','--no-refresh')
+        self.assertEqual(self.run_config('get','formatting.todo.indent').stdout,'0\n')
+        self.run_config('set','formatting.todo.list_type','invalid','--no-refresh',code=1)
+        self.run_config('set','nvim.settings.options.wrap','null','--json-value','--no-refresh')
+        self.assertEqual(self.run_config('get','nvim.settings.options.wrap').stdout,'true\n')
+        self.assertEqual(self.run_config('get','colors.tmux.status.warning.fg').stdout,'warning\n')
+        self.assertEqual(self.run_config('get','colors.cli.ui.heading.bg').stdout,'null\n')
         self.run_config('get','colors.not_a_role.fg',code=1)
-        for malformed in ('apps.nvim.highlights["x"]junk','apps.nvim.highlights[1]','apps..nvim'):
+        for malformed in ('nvim.colors["x"]junk','nvim.colors[1]','apps..nvim'):
             self.run_config('get',malformed,code=1)
 
     def test_guards_undo_and_popup(self):
         from config_menu import Inventory,Draft
         original=self.path.read_bytes()
-        row=Inventory(self.root,self.platform).find('formatting.apps.todo.list_type')
+        row=Inventory(self.root,self.platform).find('todo.formatting.list_type')
         draft=Draft(Inventory(self.root,self.platform),row).prepare('regular')
         self.assertEqual(draft.proposed,'regular')
         result=draft.plan.apply('set')
@@ -286,7 +310,7 @@ class Values(fixtures.ProfileConfig):
     def test_usage_logo_choices_reset_popup_and_next_invocation(self):
         from config_menu import Inventory,Draft
         from config_refresh import effective,after_save
-        key='apps.cli.logo_gradient'
+        key='cli.logo_gradient'
         # Isolate reset semantics from the user's shared default preference.
         self.run_config('set',key,'classic','--defaults','--no-refresh')
         self.assertEqual(self.run_config('get',key).stdout,'classic\n')
@@ -309,11 +333,11 @@ class Values(fixtures.ProfileConfig):
         from config_refresh import effective,after_save
         from help_presentation import HelpStyles
         from config_values import validate_value
-        key='apps.cli.tagline'
+        key='cli.tagline'
         self.assertEqual(self.run_config('get',key).stdout,'Manage your dotfiles and more...\n')
         defaults=Controls(self.root).defaults
         for invalid in ('line\nline','tab\there','\x1b[31m','\x85','\u2028',42):
-            with self.assertRaises(ValueError):validate_value(defaults,parts(key),invalid)
+            with self.assertRaises(ValueError):validate_value(defaults,parts(direct_owner(key)),invalid)
         literal='  ü dots $(touch MUST_NOT_EXIST); "quoted" \\ text  '
         row=Inventory(self.root,self.platform).find(key)
         self.assertIn('empty hides',row.constraints['syntax'])
@@ -350,11 +374,11 @@ class Values(fixtures.ProfileConfig):
             for field in ('fg','bg',*ATTRIBUTES):
                 self.assertIn('colors.apps.cli.help.'+role+'.'+field,catalog)
         self.assertNotIn('colors.help.argument.fg',catalog)
-        self.assertEqual([key for key,_ in key_candidates(self.root,'apps.cli.tagline')],['apps.cli.tagline'])
-        self.assertIn(('colors.apps.cli.help.argument.fg','cli · help.argument · foreground color'),key_candidates(self.root,'colors.apps.cli.help.argument.fg'))
-        self.assertEqual({value for value,_ in value_candidates(self.root,'colors.apps.cli.help.heading.bold')},{'true','false'})
-        self.assertIn('cyan',{value for value,_ in value_candidates(self.root,'colors.apps.cli.help.executable.fg')})
-        key='colors.apps.cli.help.argument.fg'
+        self.assertEqual([key for key,_ in key_candidates(self.root,'cli.tagline')],['cli.tagline'])
+        self.assertIn(('cli.colors.help.argument.fg','cli · help.argument · foreground color'),key_candidates(self.root,'cli.colors.help.argument.fg'))
+        self.assertEqual({value for value,_ in value_candidates(self.root,'cli.colors.help.heading.bold')},{'true','false'})
+        self.assertIn('cyan',{value for value,_ in value_candidates(self.root,'cli.colors.help.executable.fg')})
+        key='cli.colors.help.argument.fg'
         row=Inventory(self.root,self.platform).find(key)
         before=effective(self.root)
         Draft(Inventory(self.root,self.platform),row).prepare('#123456').plan.apply('set')
@@ -367,7 +391,7 @@ class Values(fixtures.ProfileConfig):
         result=subprocess.run([shutil.which('bash'),'-c',script],env=self.env,capture_output=True,text=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(result.stdout,HelpStyles(self.root).code('argument'))
-        self.run_config('set','colors.apps.cli.help.heading.bold','false','--no-refresh')
+        self.run_config('set','cli.colors.help.heading.bold','false','--no-refresh')
         self.assertFalse(Styles(self.root).style('help.heading',app='cli')['bold'])
         self.run_config('unset',key,'--no-refresh')
         self.assertEqual(self.run_config('get',key).stdout,'green\n')
@@ -379,7 +403,7 @@ class Values(fixtures.ProfileConfig):
         self.assertEqual(explanation['resolved_color'],'foreground')
         self.assertIn('Theme accent unavailable',explanation['fallback'])
         sample=compact_styles({'apps':{'cli':{'help':{'tagline':{'fg':'accent'}}}}},styles)['apps']['cli']['help']['tagline']
-        self.assertEqual(sample.text,'fg:accent')
+        self.assertEqual(sample.text,'fg:foreground')
         self.assertEqual(sample.code,HelpStyles(styles=styles).code('tagline'))
 
 if __name__=='__main__':unittest.main()

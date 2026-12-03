@@ -105,8 +105,8 @@ Typing `dots git<Tab>` normally inserts a space because `git` is already a
 complete unique match; a second Tab opens its subcommands. The input style comes
 from the FSH theme, while the preferences below control completion lists.
 
-`apps.completion.enabled` defaults to `true`. The existing Config browser exposes
-`colors.apps.completion.{candidate,command,option,value,branch,tag,remote,description,heading,separator}`
+`completion.enabled` defaults to `true`. The existing Config browser exposes
+`colors.completion.{candidate,command,option,value,branch,tag,remote,description,heading,separator}`
 with foreground, background and text attributes. Command/option/value defaults
 are blue/yellow/green. `heading` controls the active group (cyan and bold by
 default); inactive headings reuse their candidate type style. Branch/tag/remote
@@ -116,11 +116,11 @@ muted styles. Shared/profile precedence and `unset` work like other appearance
 preferences.
 
 ```sh
-dots config browse --query apps.completion
-dots config set colors.apps.completion.command.fg cyan
-dots config set colors.apps.completion.description.italic true
-dots config set apps.completion.enabled false
-dots config unset colors.apps.completion.command.fg
+dots config browse --query completion
+dots config set colors.completion.command.fg cyan
+dots config set colors.completion.description.italic true
+dots config set completion.enabled false
+dots config unset colors.completion.command.fg
 ```
 
 After initially loading the adapter in a new shell (or explicitly using `rl`),
@@ -134,7 +134,7 @@ until another input change. Missing palette snapshots use terminal color names.
 
 Automatic color honors `NO_COLOR`, `TERM=dumb` and the terminal destination.
 `DOTS_COLOR=always` forces color and `DOTS_COLOR=never` disables it.
-`apps.completion.enabled=false` restores native decoration, including file colors;
+`completion.enabled=false` restores native decoration, including file colors;
 name-only searching continues. Display controls are escaped; accepting a result
 still uses the original literal word and native quoting.
 

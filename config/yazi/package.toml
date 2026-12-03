@@ -1,7 +1,7 @@
 [[plugin.deps]]
 use = "5nik7/dots"
-rev = "53ef074"
-hash = "a736eb016fcfbfc7c45eac4228278040"
+rev = "fbf9438"
+hash = "6ebc89f2988c2dc94434055b931fff5e"
 
 [flavor]
 deps = []

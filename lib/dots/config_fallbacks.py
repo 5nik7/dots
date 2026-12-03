@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from resources import read_data
+from config_color_names import color_value, palette_names
 
 
 def fzf_values(text):
@@ -22,7 +23,7 @@ def fzf_values(text):
     return result
 
 
-def fzf_sample(styles,key,value,source=''):
+def fzf_sample(styles,key,value,source='', *, names=None):
     from config_view import Glyph,style_label
     from style_config import ATTRS
     from fzf_config import validate_color
@@ -41,7 +42,7 @@ def fzf_sample(styles,key,value,source=''):
             code.append(('48' if name=='bg' else '38')+';5;'+shade if shade.isdigit() else styles.sgr_color(shade,name=='bg'))
         elif name in ATTRS and shade:code.append(str(ATTRS[name]))
     visible={k:v for k,v in fields.items() if v is not False or 'regular' not in flags}
-    text=','.join(([style_label(visible)] if visible else [])+flags)
+    text=','.join(([style_label(visible, names)] if visible else [])+flags)
     return Glyph(text or value,'0;'+(';'.join(code) or '39'),source)
 
 
@@ -50,6 +51,7 @@ class Fallbacks:
         from profile_config import context
         self.styles=styles;self.config=config
         self.active=not styles.defaults and styles.selected['layers']==context(styles.root)['layers']
+        self.names = palette_names(styles) if self.active else {}
         self._fzf=None
         self._native={}
 
@@ -71,35 +73,46 @@ class Fallbacks:
         return '0;'+(colors.sgr(value) or '39')
 
     def nvim_icon_code(self, path):
-        if len(path)!=2 or path[0]!='diagnostics' or path[1] not in ('Error','Warn','Info','Hint'):
+        from nvim_catalog import mini_highlight, sign_group
+        group = sign_group('.'.join(path)) if len(path) == 2 else None
+        if not group and len(path) == 3 and path[0] == 'mini':
+            group = mini_highlight(path[1], path[2])
+        if not group:
             return '0;39'
-        prefs=self.config.get('apps',{}).get('nvim',{})
-        highlights=prefs.get('highlights',{})
-        fields=prefs.get('icon_styles',{}).get('.'.join(path),highlights.get('DiagnosticSign'+path[1],{}))
-        seen=set()
-        while fields.get('link') in highlights and fields['link'] not in seen:
-            seen.add(fields['link'])
-            fields=highlights[fields['link']]
-        return '0;'+self.styles.sgr_fields({k:v for k,v in fields.items() if v is not None}) if fields else '0;39'
+        prefs = self.config.get('apps', {}).get('nvim', {})
+        highlights = prefs.get('highlights', {})
+        fields = {}
+        seen = set()
+        while group in highlights and group not in seen:
+            seen.add(group)
+            style = highlights[group]
+            for key, value in style.items():
+                if key != 'link' and value is not None:
+                    fields.setdefault(key, value)
+            group = style.get('link')
+        return '0;' + self.styles.sgr_fields(fields) if fields else '0;39'
 
     def leaf(self,path,value):
         from config_keys import identity_internal
         from config_view import AnnotatedValue,Glyph,icon_sample,scalar
         key='.'.join(path)
+        shown = color_value(self.names, path, value)
         identity_key = identity_internal(key)
         if identity_key:
             if identity_key.startswith('icons.') and isinstance(value, str):
                 return icon_sample(self.styles, identity_key[6:], value)
-            return value
+            return shown
         if path[:3]==('apps','nvim','icons') and isinstance(value,str):
             return Glyph(value,self.nvim_icon_code(path[3:]),'')
+        if path[:3] == ('apps', 'nvim', 'highlights') and len(path) == 5 and value is None:
+            return AnnotatedValue(None, 'Neovim colorscheme at runtime', 'inherited')
         if path[:2]==('apps','nvim') and len(path)==5 and path[2] in ('highlights','icon_styles') and path[-1] in ('fg','bg','sp') and isinstance(value,str):
-            return Glyph(value,'0;'+self.styles.sgr_color(value,path[-1]=='bg'),'')
+            return Glyph(shown,'0;'+self.styles.sgr_color(value,path[-1]=='bg'),'')
         if path[:3]==('apps','fzf','colors'):
-            if value is not None:return fzf_sample(self.styles,path[-1],value)
+            if value is not None:return fzf_sample(self.styles,path[-1],value,names=self.names)
             colors,source=self.fzf()
-            if path[-1] in colors:return fzf_sample(self.styles,path[-1],colors[path[-1]],source)
-            return AnnotatedValue(None,'FZF default / caller color' if self.active else 'No active-profile fallback in this scope','inherited')
+            if path[-1] in colors:return fzf_sample(self.styles,path[-1],colors[path[-1]],source,names=self.names)
+            return AnnotatedValue(None, '', 'FZF default or caller color')
         if self.active and path[:2]==('apps','codex'):
             from codex_toast import color
             from codex_notifications import GROUPS, split
@@ -112,8 +125,8 @@ class Fallbacks:
             if field in ('fg','bg'):
                 palette=dict(colors=self.styles.palette,palette=self.styles.native_palette)
                 shade=color(value,palette,self.styles.root,'#000000' if field=='bg' else '#ffff00')
-                return Glyph(scalar(value),'0;'+self.styles.sgr_color(shade,field=='bg'),annotation)
-            return AnnotatedValue(value,annotation)
+                return Glyph(scalar(shown),'0;'+self.styles.sgr_color(shade,field=='bg'),annotation)
+            return AnnotatedValue(shown,annotation)
         if self.active and path[:2] in (('apps','wttr'),('apps','pkgs')):
             app=path[1]
             if app not in self._native:
@@ -125,16 +138,16 @@ class Fallbacks:
             if self._native[app]:
                 if path==('apps','wttr','temperature_scale','colors') and isinstance(value,list):
                     codes=tuple(self.weather_code(item) for item in value)
-                    return AnnotatedValue(value,self._native[app],item_codes=codes)
+                    return AnnotatedValue(shown,self._native[app],item_codes=codes)
                 if app=='wttr' and path[2:3] in (('icon_colors',),('night_icon_colors',)) and value is not None:
                     if len(path)==4 or len(path)==5 and path[-1] in ('fg','bg'):
                         shade=value if len(path)==4 else {path[-1]:value}
-                        return Glyph(scalar(value),self.weather_code(shade),self._native[app])
-                return AnnotatedValue(value,self._native[app])
-        if value is not None:return value
+                        return Glyph(scalar(shown),self.weather_code(shade),self._native[app])
+                return AnnotatedValue(shown,self._native[app])
+        if value is not None:return shown
         if key=='icons.apps.tmux.codex_usage':
             sample=icon_sample(self.styles,'apps.tmux.codex_usage',self.styles.icon('applications.codex',app='tmux'))
-            return Glyph(sample.text,sample.code,'apps.codex.icon (inherited quota icon)')
+            return Glyph(sample.text,sample.code,'codex.icon (inherited quota icon)')
         if path[:3]==('formatting','apps','tmux') and path[-1] in ('main_row','termux_row'):
             from tmux_config import row_positions
             cfg=self.config.get('formatting',{}).get('apps',{}).get('tmux',{})
@@ -143,7 +156,8 @@ class Fallbacks:
         if key in ('apps.tmux.indicators.open.text','apps.tmux.indicators.working.text','apps.tmux.indicators.waiting.text','apps.tmux.indicators.question.text'):
             state=path[-2];resolved=self.styles.resolve('icons','status.'+state,'tmux')
             sample=icon_sample(self.styles,'apps.tmux.status.'+state,self.styles.icon('status.'+state,app='tmux'))
-            source=resolved['declarations'][-1]['key'] if resolved['declarations'] else 'lib/dots/tmux_controls.py'
+            from config_namespace import public_key
+            source=public_key(resolved['declarations'][-1]['key'], type_first=True) if resolved['declarations'] else 'lib/dots/tmux_controls.py'
             return Glyph(sample.text,sample.code,source+' (fallback text)')
         if key=='apps.tmux.indicators.attention.text':
             return AnnotatedValue(None,'lib/dots/tmux_controls.py (inherits activity text)','activity icon')

@@ -35,8 +35,9 @@ class Alignment(unittest.TestCase):
         self.addCleanup(controls.cache_clear);self.addCleanup(styles.cache_clear)
 
     def configure(self,**formats):
-        doc=json.loads(self.path.read_text());doc['formatting']={'apps':formats}
-        self.path.write_text(json.dumps(doc));controls.cache_clear();styles.cache_clear()
+        path=self.path.with_name('config.json')
+        doc={'schema':3, **{app:{'formatting':values} for app,values in formats.items()}}
+        path.write_text(json.dumps(doc));controls.cache_clear();styles.cache_clear()
 
     def cli(self,*args,**kwargs):return fixtures.ProfileConfig.run_config(self,*args,**kwargs)
 
@@ -49,9 +50,9 @@ class Alignment(unittest.TestCase):
                 p=subprocess.run(cmd,env=self.env,text=True,capture_output=True,timeout=20)
                 self.assertEqual(p.returncode,0,p.stderr);self.assertEqual(p.stderr,'')
                 keys=[row.split('\t')[1] for row in p.stdout.splitlines()]
-                self.assertIn('apps.tmux.session.multiple',keys)
-                self.assertIn('colors.apps.todo.field.alias.value.fg',keys)
-                self.assertIn('formatting.apps.menu.popup.border',keys)
+                self.assertIn('tmux.session.multiple',keys)
+                self.assertIn('todo.colors.field.alias.value.fg',keys)
+                self.assertIn('menu.formatting.popup.border',keys)
                 self.assertNotIn('colors.',keys)
                 self.assertNotIn('\x1b',p.stdout);outputs.append(keys)
             self.assertTrue(all(keys==outputs[0] for keys in outputs))
@@ -60,8 +61,8 @@ class Alignment(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stderr)
         path=self.home/'config/wttr';path.mkdir(parents=True)
         (path/'config.toml').write_text('this is not TOML')
-        p=subprocess.run([str(self.root/'bin/dots'),'__complete','zsh','3','--','dots','config','get','formatting.apps.menu.popup.'],env=self.env,capture_output=True,text=True)
-        self.assertEqual(p.returncode,0,p.stderr);self.assertIn('formatting.apps.menu.popup.border',p.stdout)
+        p=subprocess.run([str(self.root/'bin/dots'),'__complete','zsh','3','--','dots','config','get','formatting.menu.popup.'],env=self.env,capture_output=True,text=True)
+        self.assertEqual(p.returncode,0,p.stderr);self.assertIn('formatting.menu.popup.border',p.stdout)
 
     @unittest.skipUnless(shutil.which('zsh') and os.name!='nt','native Zsh terminal unavailable')
     def test_real_zsh_tab_inserts_config_key(self):
@@ -79,18 +80,18 @@ class Alignment(unittest.TestCase):
             receive(b'START>')
             os.write(fd,b'autoload -Uz compinit; compinit -D; source "$DOTS/lib/dots/completion/zsh"; PROMPT="READY> "\n')
             receive(b'READY>')
-            os.write(fd,b'dots config get formatting.apps.menu.popup.bor\t')
+            os.write(fd,b'dots config get formatting.menu.popup.bor\t')
             time.sleep(2)
             # Print the completed edit buffer instead of executing a command.
             os.write(fd,b'\x01print -r -- \x05\n')
-            receive(b'dots config get formatting.apps.menu.popup.border')
+            receive(b'dots config get formatting.menu.popup.border')
         finally:
             try:os.kill(pid,signal.SIGTERM)
             except ProcessLookupError:pass
             os.close(fd);os.waitpid(pid,0)
 
     def test_cli_and_bash_columns_percent_fixed_spacing_and_plain_data(self):
-        raw=self.cli('get','apps.menu.popup','--json').stdout
+        raw=self.cli('get','menu.formatting.popup','--json').stdout
         for setting in ('40%',16,0):
             self.configure(cli={'label_width':setting,'label_gap':3,'alignment':'right','indent':4})
             for columns in (40,80,120):
@@ -110,15 +111,15 @@ class Alignment(unittest.TestCase):
                     label='Key' if 'Key' in line else '界'
                     self.assertEqual(cells(line[:line.index('VALUE')]),4+max(cells(label),expected)+3,p.stdout)
                     self.assertLessEqual(cells(line),columns)
-        self.assertEqual(self.cli('get','apps.menu.popup','--json').stdout,raw)
-        self.assertEqual(self.cli('get','apps.menu.popup.border').stdout,json.loads(raw)['value']['border']+'\n')
+        self.assertEqual(self.cli('get','menu.formatting.popup','--json').stdout,raw)
+        self.assertEqual(self.cli('get','menu.formatting.popup.border').stdout,json.loads(raw)['value']['border']+'\n')
         plain=io.StringIO()
         with patch.dict(os.environ,DOTS_COLOR='never',DOTS_ICONS='never'):
             Presentation(plain).detail('Key','VALUE')
         self.assertEqual(plain.getvalue(),'    Key        VALUE\n')
 
     def test_guarded_alignment_edits_and_long_labels(self):
-        for key in ('formatting.apps.cli.label_width','formatting.apps.menu.label_width'):
+        for key in ('formatting.cli.label_width','formatting.menu.label_width'):
             result=json.loads(self.cli('set',key,'40%','--json').stdout)
             self.assertEqual(result['refresh']['status'],'complete')
             self.assertIn(result['refresh']['consumers'][0]['status'],('next invocation','next popup'))
@@ -126,7 +127,7 @@ class Alignment(unittest.TestCase):
             self.cli('set',key,'$(touch BAD)',code=1)
             self.cli('set',key,'101%',code=1)
             self.cli('unset',key)
-        self.configure(cli={'label_width':12,'label_gap':2})
+        self.configure(cli={'label_width':12,'label_gap':2,'indent':4})
         stream=io.StringIO();ui=Presentation(stream,terminal=True);ui.color=False;ui.width=40
         label='long.界.key.'*5
         ui.detail(label,'VALUE')
@@ -139,22 +140,22 @@ class Alignment(unittest.TestCase):
     def test_config_popup_rows_use_menu_columns_and_keep_full_keys(self):
         from config_menu import Inventory,pick
         from menu_tmux import TmuxContext
-        self.configure(menu={'label_width':'50%','label_gap':3})
+        self.configure(menu={'label_width':'50%','label_gap':3,'popup':{'width':'auto','border':'rounded'}})
         inventory=Inventory(self.root,self.platform)
-        inventory.rows=[inventory.find('apps.menu.popup.width'),inventory.find('apps.menu.popup.border')]
+        inventory.rows=[inventory.find('menu.formatting.popup.width'),inventory.find('menu.formatting.popup.border')]
         ctx=TmuxContext('/tmux','/private','/client',1,'%1','$1',str(self.home))
         from contextlib import nullcontext
         for columns in (40,80,120):
             with patch.object(TmuxContext,'verify',return_value=(columns,30)), \
                  patch.object(TmuxContext,'selector_environment',return_value=nullcontext({})), \
                  patch('config_menu.RichSelector.fzf',return_value=[0]) as select:
-                self.assertEqual(pick(inventory,'formatting',{'search_all':True},ctx).key,'formatting.apps.menu.popup.border')
+                self.assertEqual(pick(inventory,'formatting',{'search_all':True},ctx).key,'formatting.menu.popup.border')
             labels=select.call_args.args[1]
             text_width=columns-8
             start=1+column_width('50%',text_width,indent=1,gap=3)+3
             for label,value in zip(labels,('rounded','auto')):
                 plain=ANSI.sub('',label)
-                self.assertIn('apps.menu.popup.',plain)
+                self.assertIn('menu.popup.',plain)
                 line=next(line for line in plain.splitlines() if value in line)
                 self.assertEqual(cells(line[:line.index(value)]),start)
 
@@ -187,8 +188,9 @@ class Alignment(unittest.TestCase):
         from menu_tmux import TmuxContext
         from menus import Menu,Entry,choose
         self.configure(menu={'label_width':'40%','label_gap':2})
-        doc=json.loads(self.path.read_text());doc['apps']={'menu':{'popup':{'width':'fit','height':'fit'}}}
-        self.path.write_text(json.dumps(doc));controls.cache_clear()
+        path=self.path.with_name('config.json');doc=json.loads(path.read_text())
+        doc['menu']['formatting']['popup']={'width':'fit','height':'fit'}
+        path.write_text(json.dumps(doc));controls.cache_clear()
         menu=Menu('fixture','Fixture',(Entry('one','Key','VALUE'),))
         ctx=TmuxContext('/tmux','/private','/client',1,'%1','$1',str(self.home))
         for columns in (40,80,120):
@@ -210,7 +212,7 @@ class Alignment(unittest.TestCase):
     def test_compiled_shell_rows_are_literal_and_invalidate_with_defaults(self):
         from startup import prepare
         defaults=self.root/'default/config.json'
-        doc=json.loads(defaults.read_text());doc['apps']['cli']['formatting']['label_width']='40%'
+        doc=json.loads(defaults.read_text());doc['cli']['formatting']['label_width']='40%'
         defaults.write_text(json.dumps(doc))
         for shell in ('bash','zsh'):
             executable=shutil.which(shell)
@@ -226,11 +228,11 @@ class Alignment(unittest.TestCase):
             result=subprocess.run([executable,'-fc',script,'fixture',str(generation/'bundle')],env=native_env,capture_output=True,text=True,timeout=15)
             self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(result.stdout,'40%\n')
             self.assertIn(str(defaults),(generation/'guard').read_text())
-            doc['apps']['cli']['formatting']['label_width']='50%';defaults.write_text(json.dumps(doc))
+            doc['cli']['formatting']['label_width']='50%';defaults.write_text(json.dumps(doc))
             with patch.dict(os.environ,DOTS_BUILD_SHELL_VERSION=version):
                 updated=prepare(self.root,shell,destination,early=True)
             self.assertNotEqual(updated,generation)
-            doc['apps']['cli']['formatting']['label_width']='40%';defaults.write_text(json.dumps(doc))
+            doc['cli']['formatting']['label_width']='40%';defaults.write_text(json.dumps(doc))
 
 
 class NativeAlignment(NativeMenuFixture):
@@ -238,7 +240,7 @@ class NativeAlignment(NativeMenuFixture):
         root=Path(self.env['DOTS']);root.mkdir()
         shutil.copytree(fixtures.ROOT/'default',root/'default')
         doc=json.loads((root/'default/config.json').read_text())
-        doc['apps']['menu']['formatting'].update(label_width='40%',label_gap=2)
+        doc['menu']['formatting'].update(label_width='40%',label_gap=2)
         (root/'default/config.json').write_text(json.dumps(doc))
         for name in ('termux','linux','wsl','windows'):
             path=root/'profiles'/name;path.mkdir(parents=True);(path/'profile.json').write_text(json.dumps(dict(schema=1,id=name)))
@@ -261,7 +263,7 @@ print(item.key)
             worker=self.worker(code)
             self.receive(self.first[1],b'ONE');self.assertNotIn(b'ONE',self.drain(self.second[1]))
             os.write(self.first[1],b'\r');out,err=worker.communicate(timeout=10)
-            self.assertEqual(worker.returncode,0,err);self.assertEqual(out.strip(),'apps.fixture.settings.really_long_configuration_key')
+            self.assertEqual(worker.returncode,0,err);self.assertEqual(out.strip(),'fixture.really_long_configuration_key')
 
 
 if __name__=='__main__':unittest.main()

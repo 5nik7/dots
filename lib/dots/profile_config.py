@@ -62,7 +62,12 @@ def config_path(name, root=None, *, write=False):
     for layer in reversed(selected['layers']):
         path = Path(layer['root']) / relative
         if path.exists() or path.is_symlink(): return path
-    return legacy_directory() / relative
+    legacy = legacy_directory() / relative
+    if relative == Path('theme-plugins.json') and not (legacy.exists() or legacy.is_symlink()):
+        for layer in reversed(selected['layers']):
+            fallback = Path(layer['root']) / 'theme-plugins.default.json'
+            if fallback.exists() or fallback.is_symlink(): return fallback
+    return legacy
 
 
 def settings(root=None, selected=None, *, defaults=False, replacements=None):
@@ -152,13 +157,13 @@ def keys(root=None, identity=None, *, defaults=False, app=None, native=True):
     styles=Styles(root,selected,defaults=defaults)
     for group in styles.values:
         result.add(group)
-        for key in known_keys(group,styles):
+        for key in known_keys(group,styles,app=app):
             if not supported(group, key): continue
             physical = group + '.' + key
             path = (identity_public(physical) or physical).split('.')
             result.update('.'.join(path[:i]) for i in range(1,len(path)+1))
     from config_values import Controls
-    result.update(Controls(root,selected,defaults=defaults).keys())
+    result.update(Controls(root,selected,defaults=defaults).keys(nvim=app in (None, 'nvim')))
     if native and app in (None, 'wttr') and not defaults and sys.version_info>=(3,11) and (checkout(root)/'config/wttr/config.toml').is_file() and selected['current']==context(root)['current']:
         from config_wttr import Native
         try: result.update(Native(checkout(root),selected).keys())
@@ -212,7 +217,8 @@ def main(args):
     elif args == ['__style-inputs']:
         from style_config import Styles
         from config_values import Controls
-        for path in [*Styles().paths, *Controls().paths, LIB/'preference_files.py', LIB/'style_config.py', LIB/'theme_styles.py', LIB/'style_catalog.py', LIB/'config_values.py',LIB/'config_keys.py',LIB/'keys'/'model.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',checkout()/'config/tmux/tmux.conf', checkout()/'default/config.json', LIB/'resources.tsv', checkout()/'config/gitmux/gitmux.conf']:
+        from theme_styles import NVIM_INPUTS
+        for path in [*Styles().paths, *Controls().paths, *NVIM_INPUTS, LIB/'preference_files.py', LIB/'style_config.py', LIB/'theme_styles.py', LIB/'style_catalog.py', LIB/'config_values.py',LIB/'config_keys.py',LIB/'keys'/'model.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',checkout()/'config/tmux/tmux.conf', checkout()/'default/config.json', LIB/'resources.tsv', checkout()/'config/gitmux/gitmux.conf']:
             if path.is_file(): print(path)
     elif len(args) >= 2 and args[0] == '__paths':
         for name in args[1:]: print(config_path(name))

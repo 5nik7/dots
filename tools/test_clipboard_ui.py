@@ -34,14 +34,14 @@ class Configuration(unittest.TestCase):
         from config_refresh import effective, after_save
         from config_menu import Inventory, Draft
         self.assertFalse(preferences()['record_copies'])
-        self.run_config('set','apps.clipboard.max_entries','12','--defaults','--no-refresh')
-        self.run_config('set','apps.clipboard.max_entries','3','--no-refresh')
+        self.run_config('set','clipboard.max_entries','12','--defaults','--no-refresh')
+        self.run_config('set','clipboard.max_entries','3','--no-refresh')
         self.assertEqual(preferences()['max_entries'],3)
-        self.run_config('unset','apps.clipboard.max_entries','--no-refresh')
+        self.run_config('unset','clipboard.max_entries','--no-refresh')
         self.assertEqual(preferences()['max_entries'],12)
         for key,value in [('max_entries','0'),('max_entry_bytes','0'),('poll_seconds','11'),('record_copies','yes')]:
-            self.run_config('set','apps.clipboard.'+key,value,'--no-refresh',code=1)
-        row=Inventory(self.root,self.platform).find('apps.clipboard.record_copies')
+            self.run_config('set','clipboard.'+key,value,'--no-refresh',code=1)
+        row=Inventory(self.root,self.platform).find('clipboard.record_copies')
         before=effective(self.root)
         draft=Draft(Inventory(self.root,self.platform),row).prepare('true');draft.plan.apply('set')
         with patch('config_refresh.refresh',side_effect=AssertionError('must not publish')):
@@ -54,8 +54,8 @@ class Configuration(unittest.TestCase):
         from style_config import current
         from config_refresh import effective, after_save
         before=effective(self.root)
-        self.run_config('set','colors.apps.clipboard.heading.fg','#123456','--no-refresh')
-        self.run_config('set','colors.apps.clipboard.heading.bg','#654321','--no-refresh')
+        self.run_config('set','colors.clipboard.heading.fg','#123456','--no-refresh')
+        self.run_config('set','colors.clipboard.heading.bg','#654321','--no-refresh')
         self.run_config('set','icons.menu.clipboard','CLIP','--no-refresh')
         with patch('config_refresh.refresh',side_effect=AssertionError('must not publish')):
             self.assertEqual(after_save(self.root,before)['consumers'],[dict(app='clipboard',status='next invocation or popup')])
@@ -67,8 +67,8 @@ class Configuration(unittest.TestCase):
             for width in (40,80,120):
                 ui.width=width;ui.detail('Text','x\x1b[31m\n雪 '+('long '*30))
             self.assertNotIn('\x1b[31m',stream.getvalue())
-        self.run_config('set','colors.apps.clipboard.heading.bg','null','--json-value','--no-refresh')
-        self.assertEqual(self.run_config('get','colors.apps.clipboard.heading.bg').stdout,'null\n')
+        self.run_config('set','colors.clipboard.heading.bg','null','--json-value','--no-refresh')
+        self.assertEqual(self.run_config('get','colors.clipboard.heading.bg').stdout,'null\n')
 
 
 class Popup(NativeMenuFixture):

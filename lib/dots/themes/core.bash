@@ -191,7 +191,7 @@ dt_value() {
 }
 dt_fingerprint() {
   local sum input
-  local -a inputs=("$DT_LIB/"*.bash "$DT_LIB/"*.zsh "$DT_LIB/connectors.tsv" "$DT_LIB/../shell/palette.bash" "$DT_LIB/file-colors.py" "$DT_LIB/bat_cache.py" "$DT_LIB/../resources.py" "$DT_LIB/../files/app_paths.py" "${DT_LIB%/lib/dots/themes}/default/file-colors.toml")
+  local -a inputs=("$DT_LIB/"*.bash "$DT_LIB/"*.zsh "$DT_LIB/connectors.tsv" "$DT_LIB/../shell/palette.bash" "$DT_LIB/file-colors.py" "$DT_LIB/bat_cache.py" "$DT_LIB/pywal_scheme.py" "$DT_LIB/../resources.py" "$DT_LIB/../files/app_paths.py" "${DT_LIB%/lib/dots/themes}/default/file-colors.toml")
   if [[ -f $DT_ROOT/$DT_THEME/theme.toml && -d $DT_ROOT/$DT_THEME/flavors ]]; then
     inputs+=("$DT_ROOT/$DT_THEME/theme.toml" "$DT_ROOT/$DT_THEME/flavors/"*.toml)
   fi
@@ -205,11 +205,15 @@ dt_fingerprint() {
     [[ ! -f $input ]] || inputs+=("$input")
   done
   if [[ -n ${DT_THEME_DIR:-} ]]; then
+    if [[ $DT_THEME_DIR == "$DT_ROOT/"* && -f $DT_THEME_DIR/pywal.json && ! -L $DT_THEME_DIR/pywal.json ]]; then
+      inputs+=("$DT_THEME_DIR/pywal.json")
+    fi
     for input in "$DT_THEME_DIR/"*.toml "$DT_THEME_DIR/"*.conf "$DT_THEME_DIR/"*.theme "$DT_THEME_DIR/"*.properties "$DT_THEME_DIR/"*.tmTheme "$DT_THEME_DIR/fzf.sh" "$DT_THEME_DIR/gum_env.sh" "$DT_THEME_DIR/pi.json" "$DT_THEME_DIR/claude-code.json" "$DT_THEME_DIR/dots.clinktheme" "$DT_THEME_DIR/vivid.yml" "$DT_THEME_DIR/fsh.ini" "$DT_THEME_DIR/eza.yml"; do
       [[ ! -f $input ]] || inputs+=("$input")
     done
   fi
-  for input in "$DT_TEMPLATES/"*.tpl "$DT_USER_TEMPLATES/"*.tpl; do [[ ! -f $input ]] || inputs+=("$input"); done
+  dt_template_paths
+  for input in "${DT_TEMPLATE_PATHS[@]}"; do [[ ! -f $input ]] || inputs+=("$input"); done
   if [[ $DT_THEME == pywal16 ]]; then
     [[ ${DT_META[source]:-} == pywal16 && -n ${DT_PYWAL_INPUT:-} ]] || dt_load "$DT_THEME" "$DT_FLAVOR" || return
     [[ -f $DT_PYWAL_FILE && $(<"$DT_PYWAL_FILE") == "$DT_PYWAL_INPUT" ]] || { dt_error 'pywal16 input changed; retry the command'; return 1; }

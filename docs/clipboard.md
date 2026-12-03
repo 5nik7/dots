@@ -13,7 +13,7 @@ dots clipboard search "text" --json
 dots clipboard status
 ```
 
-Recording of successful `cpy` and Dots copies is **off by default**. Enable it with `dots config set apps.clipboard.record_copies true` for the shared configuration or add `--profile termux` for that profile alone. This records copies made through the shared adapter. Reading with `pst` leaves history untouched. To observe changes from other applications, explicitly run `dots clipboard watch start`. The watcher does not start through help, completion, shell initialization or installation.
+Recording of successful `cpy` and Dots copies is **off by default**. Enable it with `dots config set clipboard.record_copies true` for the shared configuration or add `--profile termux` for that profile alone. This records copies made through the shared adapter. Reading with `pst` leaves history untouched. To observe changes from other applications, explicitly run `dots clipboard watch start`. The watcher does not start through help, completion, shell initialization or installation.
 
 ```bash
 dots clipboard watch status
@@ -102,7 +102,7 @@ Direct `insert` and browser Alt-I can target an idle Bash/Zsh/Fish prompt on an 
 
 `dots config browse --query clipboard` exposes settings with existing profile > parent > shared-default precedence. Null/unset inherits the lower layer. Settings apply on the next command or watcher poll; they do not activate a stopped watcher.
 
-| `apps.clipboard` key | Default | Meaning |
+| `clipboard` key | Default | Meaning |
 | --- | --- | --- |
 | `record_copies` | `false` | Record successful shared-adapter copies |
 | `max_entries` | `500` | Hard count bound, including pins (1–10000) |
@@ -115,7 +115,7 @@ Direct `insert` and browser Alt-I can target an idle Bash/Zsh/Fish prompt on an 
 | `preview_lines` | `8` | Maximum preview content lines (1–40), with bounded line widths/request size |
 | `list_limit` | `50` | Default list/search result count (1–10000) |
 
-Report styles use `colors.apps.clipboard.{heading,label,identity,text,source,timestamp,pinned,error}` with foreground, background and nullable attributes. `icons.menu.clipboard` and its supported CLI icon styles control the glyph. Existing `formatting.apps.cli` controls detail layout; `formatting.apps.menu`, menu colors and popup controls govern selector rows/placement. These saves take effect on the next view without theme publication.
+Report styles use `colors.clipboard.{heading,label,identity,text,source,timestamp,pinned,error}` with foreground, background and nullable attributes. `icons.menu.clipboard` and its supported CLI icon styles control the glyph. Existing `formatting.cli` controls detail layout; `formatting.menu`, menu colors and popup controls govern selector rows/placement. These saves take effect on the next view without theme publication.
 
 The SQLite store is `<Dots state root>/clipboard/history.sqlite3`, outside the repository. POSIX uses `$XDG_STATE_HOME/dots` or `~/.local/state/dots`; native Windows uses the existing Dots local-app-data state root. WSL and Windows stores remain separate. Reads, help and completion do not create the store. POSIX directory/file permissions are 0700/0600; Windows uses the current user's application-data permissions. Storage is local plaintext, not encrypted or synchronized.
 

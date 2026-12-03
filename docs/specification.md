@@ -12,12 +12,12 @@ The checkout's `bookmarks.json` holds global bookmarks. The active profile direc
 
 ## Human Git and progress preferences
 
-Typed `apps.git.view` (`default|short|verbose`, default `default`) and `apps.cli.progress` (`none|spinner|bar|both`, default `both`) live in the existing Config store and inherit the immediate profile/parent/shared-default chain. Null/unset removes a profile override. They are next-invocation preferences, separate from Git operation events and theme publication. Compiled shell settings carry validated literal projections and invalidate when their source preferences or reader change. No new Git JSON schema, event suppression, persistent progress state or separate preference store is introduced. Two-row progress hierarchy, reserved work shares and current-step measurements are transient presentation state governed by the [progress contract](presentation.md#operation-progress). [Git output selection](git.md#output-views) defines terminal/redirected behavior.
+Typed `git.view` (`default|short|verbose`, default `default`) and `cli.progress` (`none|spinner|bar|both`, default `both`) live in the existing Config store and inherit the immediate profile/parent/shared-default chain. Null/unset removes a profile override. They are next-invocation preferences, separate from Git operation events and theme publication. Compiled shell settings carry validated literal projections and invalidate when their source preferences or reader change. No new Git JSON schema, event suppression, persistent progress state or separate preference store is introduced. Two-row progress hierarchy, reserved work shares and current-step measurements are transient presentation state governed by the [progress contract](presentation.md#operation-progress). [Git output selection](git.md#output-views) defines terminal/redirected behavior.
 
 
-Progress glyphs use `icons.progress.bar.{filled,empty,left,right}` and optional CLI overrides, with one printable display cell per value (empty allowed only for surrounds). `colors.apps.cli.progress.{filled,empty,surround,percentage}` and `colors.apps.pkgs.manager` use existing fg/bg/attribute fields and precedence. They are invocation preferences, including batched appearance saves, and do not publish a theme. See [Config defaults and fallback](configuration.md#progress-appearance). The debug gallery emits `version: 1` fixture documents with `mock: true`, selected `kind` and `demos` records; it has no persistence or operational side effects.
+Progress glyphs use `icons.progress.bar.{filled,empty,left,right}` and optional CLI overrides, with one printable display cell per value (empty allowed only for surrounds). `colors.cli.progress.{filled,empty,surround,percentage}` and `colors.pkgs.manager` use existing fg/bg/attribute fields and precedence. They are invocation preferences, including batched appearance saves, and do not publish a theme. See [Config defaults and fallback](configuration.md#progress-appearance). The debug gallery emits `version: 1` fixture documents with `mock: true`, selected `kind` and `demos` records; it has no persistence or operational side effects.
 
-Default and verbose Git file-report heading glyphs use CLI-only `icons.git.status.*` fields and optional `icons.apps.cli.git.status.*` overrides, with the existing printable-string, empty-to-hide and inheritance/reset rules. They are read on the next invocation, including compiled shell helpers, without publishing a theme. Existing shared `icons.git.*` prompt/app symbols and semantic Git status colors remain independent. The [status icon catalog](configuration.md#git-status-icons) defines the consumed fields. Grouping, counts, icons and 2/4/6-space hierarchy are human projections of unchanged Git records; JSON gains no count fields.
+Default and verbose Git file-report heading glyphs use CLI-only `icons.git.status.*` fields and optional `icons.cli.git.status.*` overrides, with the existing printable-string, empty-to-hide and inheritance/reset rules. They are read on the next invocation, including compiled shell helpers, without publishing a theme. Existing shared `icons.git.*` prompt/app symbols and semantic Git status colors remain independent. The [status icon catalog](configuration.md#git-status-icons) defines the consumed fields. Grouping, counts, icons and 2/4/6-space hierarchy are human projections of unchanged Git records; JSON gains no count fields.
 
 ## Cleanup receipts
 
@@ -49,17 +49,17 @@ directory; no second store or configuration precedence is introduced. See
 
 ## Clipboard history data
 
-[Clipboard history](clipboard.md#configuration-and-storage) uses SQLite `user_version=1` in the platform state root, with atomic transactions, secure-delete and DELETE journals. Entries contain a full 32-hex UUID, UTF-8 text without NUL, SHA-256 deduplication digest, source, UTC created/updated timestamps and pin state; reports add UTF-8 byte size. Control records hold capture pause, last-observed digest and the owned watcher token/heartbeat/status. JSON reports use `schema: 1`; content-bearing list/show items and metadata-only mutation items are distinct. Export/import uses `schema: 1, entries: [{text, pinned}]` and assigns local identity/time/source on import. Complete batches validate before writes. Typed `apps.clipboard` controls inherit the existing profile hierarchy; report styles use `colors.apps.clipboard` and `icons.menu.clipboard`. Exact text/data output bypasses formatting. The [command guide](clipboard.md#commands-and-data) owns filtering and retention semantics.
+[Clipboard history](clipboard.md#configuration-and-storage) uses SQLite `user_version=1` in the platform state root, with atomic transactions, secure-delete and DELETE journals. Entries contain a full 32-hex UUID, UTF-8 text without NUL, SHA-256 deduplication digest, source, UTC created/updated timestamps and pin state; reports add UTF-8 byte size. Control records hold capture pause, last-observed digest and the owned watcher token/heartbeat/status. JSON reports use `schema: 1`; content-bearing list/show items and metadata-only mutation items are distinct. Export/import uses `schema: 1, entries: [{text, pinned}]` and assigns local identity/time/source on import. Complete batches validate before writes. Typed `clipboard` controls inherit the existing profile hierarchy; report styles use `colors.clipboard` and `icons.menu.clipboard`. Exact text/data output bypasses formatting. The [command guide](clipboard.md#commands-and-data) owns filtering and retention semantics.
 
 This reference describes the data consumed and produced by the live theme, file catalog, shell and checkout installation controllers. Command-specific behavior is documented in [commands](commands.md), [files](files.md) and [installation](installation.md).
 
 ## Font library and catalogs
 
-Font display preferences belong to the existing typed `apps.fonts` configuration
+Font display preferences belong to the existing typed `fonts` configuration
 in `default/config.json` and profile `config.json`, separate from retained `fonts.json`
 application choices. The [output preference table](fonts.md#output-preferences)
 defines defaults and consumers. Null/unset inherits the parent/default value.
-Report styles `colors.apps.fonts.*` and `icons.menu.fonts` use the shared visual catalog;
+Report styles `colors.fonts.*` and `icons.menu.fonts` use the shared visual catalog;
 they apply on the next Fonts invocation or popup without theme publication.
 Display preferences do not alter the following library schemas or data output.
 
@@ -122,7 +122,7 @@ registration. Windows installed-family rows identify `user` or `system` scope.
 
 ## Shared menu records
 
-Keys/Weather styling reuses the existing `colors.apps.menu.entries["MENU:ENTRY"]` map without changing menu JSON. Keys categories use `keys:categories:APP`; modes distinguish the aggregate `keys:modes:all` from `keys:modes:mode:NAME`. Nonprintable mode names use the disjoint `keys:modes:mode-json:JSON_STRING` identity (ASCII JSON string escaping), retaining their original values for selection and binding data. Weather uses `wttr:main:ACTION`, `wttr:Location:CHOICE` and `wttr:Units:CHOICE`. Shared menu styles are overlaid by icon-role styles for icon spans, then nonnull per-entry fields; explicit false attributes are retained. These inert styling identities do not replace numeric FZF selection tokens or action arguments. See [configuration](configuration.md#keys-and-weather-menu-appearance) for glyphs and supported controls.
+Keys/Weather styling reuses the existing `colors.menu.entries["MENU:ENTRY"]` map without changing menu JSON. Keys categories use `keys:categories:APP`; modes distinguish the aggregate `keys:modes:all` from `keys:modes:mode:NAME`. Nonprintable mode names use the disjoint `keys:modes:mode-json:JSON_STRING` identity (ASCII JSON string escaping), retaining their original values for selection and binding data. Weather uses `wttr:main:ACTION`, `wttr:Location:CHOICE` and `wttr:Units:CHOICE`. Shared menu styles are overlaid by icon-role styles for icon spans, then nonnull per-entry fields; explicit false attributes are retained. These inert styling identities do not replace numeric FZF selection tokens or action arguments. See [configuration](configuration.md#keys-and-weather-menu-appearance) for glyphs and supported controls.
 
 `dots menu --json` uses `menu: "dots"` and `title: "Dots menu"`, with exactly the base item fields below. Ordered IDs come from the fixed registry in `lib/dots/menu_cli.py`, including the Fonts submenu; the schema-1 envelope and base item fields remain unchanged. Action meanings are documented in [launcher commands](commands.md#dots-workflow-menu). Availability reflects static command presence, required tmux/Git executables and platform/Python limits; it does not assert that a child inventory contains results. Data views never probe FZF or run those tools. They exclude icons, action arrays, environment and private transport even when decoration is forced.
 
@@ -245,7 +245,7 @@ A `files rm` or `files remove` preview reports `status: "remove-mapping"` and a 
 
 The `files relink`, `files prune` and `files sync` JSON reports identify the action, active profile, platform, status, counts and items. Preview is the default. An applied batch includes its transaction ID for `files undo`. [Profile maintenance](files.md#relink-and-prune-the-active-profile)
 
-`files list` and its `files ls` alias share the schema-1 catalog and the redirected four-column TSV format. Both default to ID order for these interfaces. The selected profile’s `apps.files.list_view` and `apps.files.group_by_status` settings apply to the human report. An explicit view or sort overrides its corresponding preference. [List views](files.md#list-views)
+`files list` and its `files ls` alias share the schema-1 catalog and the redirected four-column TSV format. Both default to ID order for these interfaces. The selected profile’s `files.list_view` and `files.group_by_status` settings apply to the human report. An explicit view or sort overrides its corresponding preference. [List views](files.md#list-views)
 
 `files repair` uses the resolved registry/profile catalog plus existing schema-1 transaction journals and installation receipts without migrating historical data. It preserves first-install `before`/`backup`/`index` values and updates `after` for repaired destinations in the same transaction, including explicitly approved same-resource drift. Newly repaired destinations receive a pre-repair baseline; correct pre-existing links remain unowned. Receipt evidence takes precedence over transaction evidence, which uses only the latest completed operation at the destination. `replacement_unavailable` alone is informational; only actual conflicting catalog claims block repair. Interactive issue/action identities and queued decisions stay internal and introduce no new catalog, receipt or JSON fields. The schema-1 command result is specified in [repair results](files.md#repair-managed-destinations).
 
@@ -321,6 +321,8 @@ The implemented eza theme connector resolves `DOTS_APP_EZA_CONFIG` before `EZA_C
 
 The [Leaf contract](themes.md#leaf) defines its two generated connectors, semantic base/badge tokens, override precedence and shared validated destination resolution. Windows `${APP_CONFIG:leaf}` is unmapped without APPDATA unless explicitly overridden.
 
+The generated `pywal.json` contains `special.background`, `special.foreground`, `special.cursor`, and `colors.color0` through `colors.color15` as six-digit hex colors. Pywal consumes the committed scheme through the profile's plugin selection. [Template and import contract](themes.md#pywal-template-export)
+
 ## Generated theme file inspection
 
 `dots theme files list|info|check --json` emits schema 1 with `platform`, `generation`, `artifacts`, `findings` and `healthy`. The generation contains `status` (`available`, `absent`, `unavailable`), generation `id`, published `theme`, stable `path` and nullable `resolved_path`. Session selection overrides do not replace the published identity. No new persistent state or source manifest is written.
@@ -348,7 +350,7 @@ marks resources that no longer need optional-source acquisition.
 
 Profile `settings` maps registered shell names to validated strings and `files.backup` to a boolean. Profile `files` accepts an ordered array with local IDs, rooted source paths and one target per row. The catalog qualifies IDs using source ownership. `${PROFILE}` resolves at the declaring layer, `${DOTS}` at the checkout, and `${THEME}` at the native state directory’s stable `current/theme` pointer. A child overrides individual qualified IDs in their inherited positions and appends new IDs in declaration order. Platform restrictions and historical IDs live in the core registry. Hand-written flat rows can introduce new IDs. The shipped `theme:yazi` mapping declares `${THEME}/yazi` with strategy `directory-link`. The two generated files remain individually inspectable with `dots theme files`. Legacy grouped manifests retain whole-owner array inheritance. See [file mappings](files.md#ownership-and-formats).
 
-Preference schema 2 uses one `config.json` per layer. The shared groups are `settings`, `colors` and `icons`. Application objects in `apps` group their fields under `settings`, `formatting`, `colors` and `icons`. For a supported application, `apps.ID.icon` holds its shared glyph and `apps.ID.colors.FIELD` sets the glyph style. FZF uses `apps.fzf.colors.icon.FIELD` for every glyph style field because its native slots already own the direct color names. Renderer objects own the supported per-application overrides in their `icons` and `colors.icons` groups. See [application identities](configuration.md#application-identities) for the keys and compatibility projections. A missing profile override inherits from the parent, then from shared defaults. An empty unified document remains authoritative over older declarations in the same layer. The structural profile manifest owns environment declarations and file mappings. Native application adapters retain their own files. Schema 1 and mixed-layout resolution, preview, migration and undo are described in [preference files and appearance import](configuration.md#preference-files-and-appearance-import).
+Preference schema 3 uses one `config.json` per layer. The shared groups are `settings`, `colors` and `icons`. Top-level application objects group their fields under `settings`, `formatting`, `colors` and `icons`. For a supported application, `ID.icon` holds its shared glyph and `ID.colors.FIELD` sets the glyph style. FZF uses `fzf.colors.icon.FIELD` for every glyph style field because its native slots already own the direct color names. Renderer objects own the supported per-application overrides in their `icons` and `colors.icons` groups. See [application identities](configuration.md#application-identities) for the public key forms. A missing profile override inherits from the parent, then from shared defaults. An empty unified document remains authoritative over older declarations in the same layer. The structural profile manifest owns environment declarations and file mappings. Native application adapters retain their own files. Schema 1 and mixed-layout resolution, preview, migration and undo are described in [preference files and appearance import](configuration.md#preference-files-and-appearance-import).
 
 Environment JSON remains version 1 with `values.NAME.value` and `source`, adding
 `group`, inherited-match status, sensitivity, defaults and PATH contribution
@@ -442,7 +444,7 @@ The new private `pending`/`ack-event` interface is Windows-only. POSIX refuses
 before opening SQLite, preserving noncreation even for WAL databases; existing
 tmux/pane acknowledgement and event recording remain unchanged.
 
-`apps.codex.alerts.{regular,finished}.toast.{fg,bg,position,short,bg_opacity}` projects five fields per type from the
+`codex.alerts.{regular,finished}.toast.{fg,bg,position,short,bg_opacity}` projects five fields per type from the
 checkout's native `config/tmux/codex-alerts.toml` `[termux]` table. There is no
 profile overlay for these fields. Missing fields resolve to the existing defaults
 in `codex_toast.py`; unset removes the native declaration. JSON/Get report literal
@@ -452,7 +454,7 @@ Background opacity is an integer percentage 0–100 (default 100); delivery roun
 `255 * opacity / 100` to the nearest byte and prefixes that alpha to resolved RGB
 when below 100. The default retains the six-digit opaque argument.
 
-`apps.codex.alerts.{regular,finished}.vibrate.{duration,force,count}` adds three fields per type from the same native
+`codex.alerts.{regular,finished}.vibrate.{duration,force,count}` adds three fields per type from the same native
 table. `codex_vibration.py` defines defaults 300 ms, true and one pulse, with
 duration 1–10000 and count 0–10. Unset removes a declaration and uses that default.
 No attention-state schema changes are needed: the existing at-most-once event
@@ -469,7 +471,7 @@ The optional [attention bridge](themes.md#codex-attention-notifications) reads r
 
 Explicit setup merges hooks into `${CODEX_HOME:-$HOME/.codex}/hooks.json`, edits only `notify`, `features.hooks`, `tui.notification_condition` and `tui.terminal_title` in personal TOML, and installs an owned `dots-notifications.json` record holding source paths and the previous notify argv. The final title field must be `thread-id`: either a full lowercase UUID or Codex's 32-character form containing its first 29 characters followed by `...`. The latter resolves only against a unique full ID from the queue's event and lifecycle records, including acknowledged/stopped records; the incoming event ID participates during focus-at-receipt checks. The read-only identity query is capped at 4096 distinct IDs; an unavailable, unsafe, malformed or over-limit store leaves shortened fields unmatched. Missing/ambiguous IDs do not match a pane. Published snapshots and acknowledgement retain full UUIDs; raw titles and abbreviated IDs never enter the overview. These personal files belong to a retained Store transaction, not repository tracking or automatic checkout installation.
 
-Canonical Config notification keys are `apps.codex.alerts.{regular,finished}.{toast,vibrate}.FIELD`. Regular uses existing flat `[termux]` fields; finished uses `[termux.finished]` with independent schema defaults (finished toast fg is `bright_green`). Legacy `apps.codex.toast.*` and `.vibrate.*` keys resolve to regular fields. Human discovery shows canonical keys; existing JSON `toast` and `vibrate` values remain, with additive `alerts.regular`/`alerts.finished` objects. Native guarded edits/reset/undo preserve comments and unrelated fields, with no profile inheritance or worker restart.
+Canonical Config notification keys are `codex.alerts.{regular,finished}.{toast,vibrate}.FIELD`. Regular uses existing flat `[termux]` fields; finished uses `[termux.finished]` with independent schema defaults (finished toast fg is `bright_green`). Config groups both sets of options under `alerts.regular` and `alerts.finished`. Native guarded edits/reset/undo preserve comments and unrelated fields, with no profile inheritance or worker restart.
 
 
 Runtime state is private `${XDG_STATE_HOME:-$HOME/.local/state}/dots/codex-alerts/`: an SQLite queue, per-socket advisory locks, and atomic JSON attention snapshots. Events carry thread/turn/request identity, kind, timestamp, lifecycle phase and a bounded excerpt; acknowledgements retain IDs and erase excerpts. Socket keys include path, device and inode. Per-socket window snapshots retain their time/window-ID contract and are filtered against current foreground Codex presence before emitting private `@N:attention` tokens. An additional private schema-1 `overview.json` carries a bounded list of registered servers, original per-server observation timestamps, socket identities, pane/window IDs, thread identities, activity/attention, session IDs/creation times, attached-client TTYs and tab PID/start-time identities. Both snapshot types expire after 15 seconds; another worker cannot refresh a stale server observation. The overview reader limits input to 1 MiB, 16 servers, 2048 panes per server, 64 clients and 256 tabs; it rejects unsafe permissions, stale/replaced sockets and invalid records. No excerpts or raw titles enter the overview. An additive SQLite topology table preserves the existing event and deduplication tables. Rendering never writes this state. Cross-worker queue claims serialize; delivery is an at-most-once attempt and does not guarantee crash recovery of a claimed notification. Per-socket snapshots add `questions` (window IDs) and `alert_types` (regular/finished by window). Overview panes add `question` and nullable `alert_type`, retaining raw idle/waiting/working state and attention booleans. Missing type fields mean regular attention. Status emits additional private question/finished tokens only for current foreground windows. Confirmed questions use the existing event kind/resolved/seen fields independently of acknowledgement; seen=2 records confirmed waiting, and leaving waiting resolves that request. Completion resolves outstanding questions in that turn. No SQLite schema migration is required.
@@ -502,7 +504,7 @@ Generated profile variables and native maps come from `profile_environment.py`. 
 Visual precedence is layer-first: defaults, inherited parents, selected profile;
 within a layer, general fields precede surface fields and canonical feature fields. Canonical Todo/Fonts/Wiki/Menu fields apply to both reports and selectors. Color attributes
 merge separately, including explicit false. Empty icon strings override inherited
-glyphs. `apps.codex.icon` owns the glyph previously addressed as `icons.applications.codex` or `icons.navigation.codex`. Its tmux and CLI overrides inherit within their respective scopes. The supported
+glyphs. `codex.icon` owns the glyph previously addressed as `icons.applications.codex` or `icons.navigation.codex`. Its tmux and CLI overrides inherit within their respective scopes. The supported
 binding catalog governs new edits/completion; existing unsupported declarations
 remain readable and removable. Explicit process settings retain their existing
 precedence; this rule concerns icons/colors.
@@ -524,9 +526,9 @@ fingerprint or imply a complete source/theme rebuild. See [visual behavior](prof
 
 ### Typed application preferences
 
-Schema-2 shared and profile `config.json` objects can contain `settings`, `colors`, `icons` and `apps`. Inside each app the supported groups are `settings`, `formatting`, `colors` and `icons`. Shared style values and more specific app fields resolve independently in each layer. Profile declarations win over parent declarations and shared defaults. Native application files and structural manifest fields retain their owners. Namespace aliases refer to the same field and edit destination.
+Schema-3 shared and profile `config.json` objects contain shared `settings`, `colors`, `icons`, and top-level application names. Inside each app the supported groups are `settings`, `formatting`, `colors` and `icons`. Shared style values and more specific app fields resolve independently in each layer. Profile declarations win over parent declarations and shared defaults. Native application files and structural manifest fields retain their owners. Namespace aliases refer to the same field and edit destination.
 
-Schema-1 JSON, legacy inline settings and split TOML remain readable at their original scope. Split typed controls use the literal `[controls]` table, with `{}` for extensible maps and `{ inherit = true }` for nullable declarations. Schema 2 expresses these as JSON. A profile reset removes its local override. False, zero, empty strings and empty lists retain their types. Literal map
+The key migration reads older JSON, inline settings and split TOML at their original scope. Split typed controls use the literal `[controls]` table, with `{}` for extensible maps and `{ inherit = true }` for nullable declarations. Unified schema 3 expresses these as JSON. Split schema 3 uses the JSON marker `"layout": "split"`. A profile reset removes its local override. False, zero, empty strings and empty lists retain their types. Literal map
 keys use dot identifiers or JSON string bracket segments. No key or value is
 shell-evaluated by the configuration controller. Validation, completion and
 popup drafts share `config_values.py`; supported visual bindings remain in
@@ -534,7 +536,7 @@ popup drafts share `config_values.py`; supported visual bindings remain in
 remain errors, and application color reads apply the established layer-first
 fallback. The JSON get envelope retains its `value` member, including null.
 
-`formatting.apps.cli.label_width` and `formatting.apps.menu.label_width` are unions of integer `0..4096` and integer percentage strings `1%..100%`. Zero means spacing only; `label_gap` retains its nonnegative integer type and `alignment` its `left|right|center` enum. Human consumers resolve percentages against terminal or popup content cells and clamp columns/gaps to retain value space. These two formatting groups are read at invocation and do not require publication. Data output bypasses their human layout. See [shared row alignment](profiles.md#shared-row-alignment).
+`formatting.cli.label_width` and `formatting.menu.label_width` are unions of integer `0..4096` and integer percentage strings `1%..100%`. Zero means spacing only; `label_gap` retains its nonnegative integer type and `alignment` its `left|right|center` enum. Human consumers resolve percentages against terminal or popup content cells and clamp columns/gaps to retain value space. These two formatting groups are read at invocation and do not require publication. Data output bypasses their human layout. See [shared row alignment](profiles.md#shared-row-alignment).
 
 The published schema-1 preferences snapshot includes typed `config` data and
 per-consumer `options`/`formatting` projections. Native shell adapters consume
@@ -544,12 +546,12 @@ components. Native wttr is an explicit ownership exception: `config_wttr.py`
 edits the selected native TOML with native validation and no profile overlay.
 See [controls and native weather](profiles.md#application-and-formatting-controls).
 
-`formatting.apps.menu.popup` and `colors.apps.menu.popup` declares dedicated Dots popup position, border style and nullable native color slots in the separated typed defaults/profile preference files. The shared selector applies these after generic FZF presentation preferences; shell border defaults cannot suppress a Dots frame. Position changes retain controller-owned dimensions. FZF selectors and native tmux terminal hosts read effective settings at invocation, without publication, global tmux option changes or a second configuration store. See [popup controls](profiles.md#dots-popup-appearance) for accepted fields and defaults.
+`formatting.menu.popup` and `colors.menu.popup` declares dedicated Dots popup position, border style and nullable native color slots in the separated typed defaults/profile preference files. The shared selector applies these after generic FZF presentation preferences; shell border defaults cannot suppress a Dots frame. Position changes retain controller-owned dimensions. FZF selectors and native tmux terminal hosts read effective settings at invocation, without publication, global tmux option changes or a second configuration store. See [popup controls](profiles.md#dots-popup-appearance) for accepted fields and defaults.
 
 Popup `width`/`height` are string-or-integer controls: `auto`, `fit`, `fill`, integer percentages 1%–100%, or integer cells 1–10000. Both default to `auto`. Resolution uses the addressed client's viewport; explicit overrides are bounded, while inline width remains owned by its terminal. Typed explain data includes `constraints` (`type`, optional finite `choices`, `syntax`, `examples`) from the validation declarations. Choices are exhaustive only for finite enums; examples do not restrict custom syntax. Profile null/reset semantics and exact scalar get output are unchanged.
 
 The four [Yazi tab bar controls](configuration.md#yazi-tab-bar) use
-`apps.yazi.tab_bar` in shared and profile `config.json`. The Yazi setup reads
+`yazi.tab_bar` in shared and profile `config.json`. The Yazi setup reads
 the resolved object from the schema-1 `config get --json` response. Visibility
 values are booleans, labels are a finite string choice, and width is an integer
 from 0 through 4096. These settings apply at launch independently of the
@@ -563,7 +565,7 @@ Registration retains the current core registry and profile mapping schemas. Reso
 
 [Package workflows](packages.md) defines the authoritative native JSON controls
 (`upgrade.managers`, `upgrade.gem_system`, `output`, `policies`), literal recipe expansion and schema-1
-manifest fields/scopes. `apps.pkgs` edits that native file with Store guards, not
+manifest fields/scopes. `pkgs` edits that native file with Store guards, not
 profile inheritance. Observed versions are evidence; only exact supported pins
 constrain restoration. Manifests contain no executable commands. Structured
 restore results report each group's status; stdout remains data-only with JSON.
@@ -574,7 +576,7 @@ active leaf profile root's `packages.json`; it does not inherit a parent's file.
 uses existing schema-1 Git events to report manifest selection and update;
 ordinary export/restore and Git data schemas are unchanged.
 
-Package color controls `colors.apps.pkgs.*` use the existing visual catalog, fieldwise profile inheritance and nullable reset behavior. Manager names default to bold theme `accent` and package names to bold theme `bright_magenta`. FZF package descriptions use `colors.apps.pkgs.picker.description`, defaulting to theme `light_foreground`. Separators use `colors.apps.pkgs.muted` with the theme's muted foreground as their fallback. Saves take effect on the next invocation. See [package output colors](packages.md#output-colors).
+Package color controls `colors.pkgs.*` use the existing visual catalog, fieldwise profile inheritance and nullable reset behavior. Manager names default to bold theme `accent` and package names to bold theme `bright_magenta`. FZF package descriptions use `colors.pkgs.picker.description`, defaulting to theme `light_foreground`. Separators use `colors.pkgs.muted` with the theme's muted foreground as their fallback. Saves take effect on the next invocation. See [package output colors](packages.md#output-colors).
 `upgrade.gem_system` is a native boolean defaulting to true; it does not inherit
 through profile JSON. Script-completion receipts use schema-1 JSON with only a
 SHA-256 fingerprint under the package state directory, keyed by hashed exact
@@ -594,9 +596,9 @@ the manifest schema or its retained disabled records. See [cleanup](packages.md#
 
 ## Selective setup additions
 
-Root usage branding adds `apps.cli.logo_gradient`, a string enum `classic` or `installer` with default `classic`. It uses normal profile inheritance, supports null/unset reset, and requires no publication. `installer` reads the published palette's hint/info/accent stops; missing stops leave the artwork plain. Disabled color and machine outputs retain their normal contracts.
+Root usage branding adds `cli.logo_gradient`, a string enum `classic` or `installer` with default `classic`. It uses normal profile inheritance, supports null/unset reset, and requires no publication. `installer` reads the published palette's hint/info/accent stops; missing stops leave the artwork plain. Disabled color and machine outputs retain their normal contracts.
 
-Help text adds `apps.cli.tagline`, a printable single-line string defaulting to `Manage your dotfiles and more...`; empty explicitly hides the root tagline, while null/unset inherits. Its existing literal-string size bound applies. `colors.apps.cli.help.{executable,command,subcommand,option,argument,heading,description,punctuation,tagline}` supports `fg`, `bg` and the standard boolean style attributes. Shared defaults, parent profiles and selected-profile fields resolve through the existing Config model. The [presentation contract](presentation.md#help-syntax-and-tagline) owns default colors and token meanings. The default tagline's absent-theme accent falls back to ordinary foreground rather than the global accent resolver's ANSI-blue fallback. Explicit color overrides retain normal resolution. Help-only changes report next-invocation activation and do not publish themes or reload consumers. Literal shell projections and compiled startup bundles include the resolved help fields and invalidate on relevant preference/helper changes; no second preference store is introduced.
+Help text adds `cli.tagline`, a printable single-line string defaulting to `Manage your dotfiles and more...`; empty explicitly hides the root tagline, while null/unset inherits. Its existing literal-string size bound applies. `colors.cli.help.{executable,command,subcommand,option,argument,heading,description,punctuation,tagline}` supports `fg`, `bg` and the standard boolean style attributes. Shared defaults, parent profiles and selected-profile fields resolve through the existing Config model. The [presentation contract](presentation.md#help-syntax-and-tagline) owns default colors and token meanings. The default tagline's absent-theme accent falls back to ordinary foreground rather than the global accent resolver's ANSI-blue fallback. Explicit color overrides retain normal resolution. Help-only changes report next-invocation activation and do not publish themes or reload consumers. Literal shell projections and compiled startup bundles include the resolved help fields and invalidate on relevant preference/helper changes; no second preference store is introduced.
 
 Setup schema-1 results retain existing fields and add `components`, `preparation`, `stages` and an optional `preparation_record` path. Preparation rows describe declared inputs before execution; outcome rows identify completed/failed stages. Desired package manifests remain schema 1. WinGet adds manager `winget`, scopes `user`/`machine`, default platform `windows`, case-insensitive exact IDs and version pins; unknown correlated scope is disabled with a reason.
 
@@ -604,13 +606,13 @@ Installer entries retain their first `before`/`backup`/`index` and current `afte
 
 A directory-link receipt can carry `mapped_children`. Each key is the filename of a direct child in the original directory backup. Its value is the original installation entry for a theme connector that setup created at an absent destination (`before` is null). The connector installed later at the physical checkout path retains its own receipt and baseline. See [restore and recovery](installation.md#restore-and-recovery).
 
-`apps.setup` inherits through normal Config layers: booleans `logo`, `clear_screen`, `dependencies`; unique supported string-array `components`; qualified-ID array `resources` (empty means all applicable). Defaults select core/files/themes/anodize/blastoff/pkgs and no dependency installation. Saving is always an explicit per-run choice. These behavioral controls require no publication or app refresh.
+`setup` inherits through normal Config layers: booleans `logo`, `clear_screen`, `dependencies`; unique supported string-array `components`; qualified-ID array `resources` (empty means all applicable). Defaults select core/files/themes/anodize/blastoff/pkgs and no dependency installation. Saving is always an explicit per-run choice. These behavioral controls require no publication or app refresh.
 
 ## Wiki topic and command documentation contracts
 
-The shared typed `apps.cli.markdown_viewer` string accepts `auto|leaf|mdcat|glow|rich-cli|mdterm|bat|cat|builtin`. Shared default is `auto`; the Termux profile selects `leaf`. It uses ordinary profile inheritance/reset and next-document activation without publication; [Markdown viewing](configuration.md#markdown-viewer) owns priority, executable mappings and fallback behavior.
+The shared typed `cli.markdown_viewer` string accepts `auto|leaf|mdcat|glow|rich-cli|mdterm|bat|cat|builtin`. Shared default is `auto`; the Termux profile selects `leaf`. It uses ordinary profile inheritance/reset and next-document activation without publication; [Markdown viewing](configuration.md#markdown-viewer) owns priority, executable mappings and fallback behavior.
 
-Wiki display controls use the existing typed profile schema: `apps.wiki.list_details` is `summary|full`, `reader` is `auto|plain` (shared renderer or legacy plain override), and `search_snippets`, `search_urls`, `menu_descriptions`, `section_breadcrumbs` are booleans. `formatting.apps.wiki.row_gap` is an integer `0..4`. Defaults, consumer scopes and resets are documented in [Wiki preferences](wiki.md#output-preferences). Nullable `colors.apps.wiki.*` fields are supported CLI bindings; the ordinary layer-first visual resolution and Config save workflow apply. These preferences never filter JSON results or change raw/redirected document bytes, exact scalar outputs, ranking, or ordinary redirected report layouts.
+Wiki display controls use the existing typed profile schema: `wiki.list_details` is `summary|full`, `reader` is `auto|plain` (shared renderer or legacy plain override), and `search_snippets`, `search_urls`, `menu_descriptions`, `section_breadcrumbs` are booleans. `formatting.wiki.row_gap` is an integer `0..4`. Defaults, consumer scopes and resets are documented in [Wiki preferences](wiki.md#output-preferences). Nullable `colors.wiki.*` fields are supported CLI bindings; the ordinary layer-first visual resolution and Config save workflow apply. These preferences never filter JSON results or change raw/redirected document bytes, exact scalar outputs, ranking, or ordinary redirected report layouts.
 
 `wiki search QUERY --topics` returns `{schema: 1, mode: "topics", query: STRING, items: ARRAY}`. Each item contains string fields `page`, `title`, `section`, `heading`, `breadcrumb`, `anchor`, `url`, `text`, plus a one-based integer `line`. Empty `heading`/`anchor` identifies a page introduction; section anchors follow the wiki generator's duplicate-aware heading rules. `line` addresses current canonical Markdown (or generated command-reference Markdown), not the exported file. Snippets use at most 240 source characters plus an ellipsis. Ranking is deterministic; scores are not an API. No matches return status 1 with `items: []`. Existing literal-search JSON is unchanged.
 
@@ -625,19 +627,19 @@ its JSON envelope adds `categories` in deduplicated requested order and filters
 the `config` object to those categories. No operands or `all` retains the full
 existing envelope. Human fallback samples and their source annotations do not
 alter serialized values: a null Config override remains null in JSON and Get.
-The report never adds native application options to the Config key namespace.
+Shipped Neovim icons and highlight groups appear before an override exists. Known catalog defaults are included in Get and List. Runtime-only values are null.
 
-An app-scoped `config list` JSON report adds `app` and places the selected application's canonical fields directly in `config`. An explicit category selection adds `categories` using the normalized names. Omitting categories or selecting `all` returns the complete app report. The `icons` type can include both the app’s own `icon` and its consumer-specific `icons` map. For example, the glyph for the Keys menu's All row is `config.icon` when the selected app is `all`. See [app-scoped List](configuration.md#list-one-applications-configuration).
+`nvim.color_groups.FAMILY.FIELD` and `color_groups.nvim.FAMILY.FIELD` address one sparse preference. Shared, parent and profile layers contribute field by field. Explicit native fields take precedence over family values. The family catalog identifies stable native members and preserves personal styles. Simple app-scoped List and aggregate Neovim color Get return sibling `color_groups` and `colors` objects. Whole-checkout simple List puts family controls under `config.color_groups.nvim`. Full-mode JSON retains the native map and is the default JSON selection. Theme names in human color labels have no effect on serialized values or stored preferences.
 
-`apps.config.list_view` accepts `tree` (shipped default) or `classic`. A per-invocation layout option overrides the effective preference for the terminal report. Both views serialize a given JSON selection identically. See [List layout and redirection](configuration.md#choose-the-list-layout).
+The schema-2 whole-checkout List report groups keys by type, including `config.colors.bash.bg`, `config.icon.nvim` and `config.icons.nvim`. An app-scoped `config list` JSON report adds `app` and places the selected application's canonical fields directly in `config`. An explicit category selection adds `categories` using the normalized names. Omitting categories or selecting `all` returns the complete app report. The `icons` type can include both the app’s own `icon` and its consumer-specific `icons` map. For example, the glyph for the Keys menu's All row is `config.icon` when the selected app is `all`. See [app-scoped List](configuration.md#list-one-applications-configuration).
+
+`config.list_view` accepts `tree` (shipped default) or `classic`. A per-invocation layout option overrides the effective preference for the terminal report. Both views serialize a given JSON selection identically. See [List layout and redirection](configuration.md#choose-the-list-layout).
 
 `config_keys.py` owns bounded translations between public paths and existing
-consumer vocabularies. Discovery and new writes use canonical paths; readers
-accept legacy paths. Native adapters, environment/file identities and literal
-bracket segments are excluded from renaming. A canonical declaration wins over
-its same-layer legacy alias; layer precedence remains stronger than specificity.
-`colors.apps.{todo,fonts,wiki,menu}` replaces corresponding general/CLI feature
-paths. Tmux's public window path is `colors.apps.tmux.windows`, with `alert` as
+consumer vocabularies. Public commands use app-first and type-first short names. Only migration reads retired key namespaces. Native adapters, environment/file identities and literal
+bracket segments are excluded from renaming. Migration refuses conflicting declarations for the same field within one layer. Profile precedence applies independently of spelling.
+`colors.{todo,fonts,wiki,menu}` replaces corresponding general/CLI feature
+paths. Tmux's public window path is `colors.tmux.windows`, with `alert` as
 the public attention state. See [configuration discovery](configuration.md#canonical-keys-and-completion).
 
 Color values can be semantic names, literal hex, `palette.NAME`, or references to shared foreground and background fields. These include `colors.ROLE.fg`/`.bg` and [shared application glyph colors](configuration.md#application-identities). Unknown references and cycles fail validation. Missing
@@ -684,8 +686,8 @@ Private disposable widget records use schema 1 with finite acquisition/write/nex
 
 ## Completion appearance contract
 
-`apps.completion.enabled` is a boolean, default true, in the existing shared or
-profile `config.json`. `colors.apps.completion.*` lives in the corresponding
+`completion.enabled` is a boolean, default true, in the existing shared or
+profile `config.json`. `colors.completion.*` lives in the corresponding
 `colors.toml` and supports the standard foreground/background and attribute
 fields. It follows normal preference inheritance, with no separate store or
 published completion artifact. The ten roles and activation contract are listed
@@ -718,10 +720,10 @@ after the installed plugin selects and filters the group.
 
 ### Codex quota component preferences
 
-The `codex_usage` tmux component uses the existing `apps.tmux`, `formatting.apps.tmux`, `colors.apps.tmux` and `icons.apps.tmux` contracts; see the [complete control table](tmux.md#codex-weekly-quota). Timing values are bounded integers, the maximum stale age must be at least the refresh interval, and thresholds require `orange_at < yellow_at < green_at` within 0–100. Its percentage width is 0–20 cells. The literal `formatting.apps.tmux.codex_usage.git_separator` and corresponding color role control the separator before an adjacent visible Git component; empty hides it. Default placement is main right before Git and indicators; explicit component lists remain authoritative. The optional icon inherits the Codex identity glyph resolved for tmux and accepts an empty string to hide it. Config discovery, previews and completion do not invoke aistat. The existing schema-1 published preferences projection carries the settings; no new state-store schema is introduced.
+The `codex_usage` tmux component uses the existing `tmux`, `formatting.tmux`, `colors.tmux` and `icons.tmux` contracts; see the [complete control table](tmux.md#codex-weekly-quota). Timing values are bounded integers, the maximum stale age must be at least the refresh interval, and thresholds require `orange_at < yellow_at < green_at` within 0–100. Its percentage width is 0–20 cells. The literal `formatting.tmux.codex_usage.git_separator` and corresponding color role control the separator before an adjacent visible Git component; empty hides it. Default placement is main right before Git and indicators; explicit component lists remain authoritative. The optional icon inherits the Codex identity glyph resolved for tmux and accepts an empty string to hide it. Config discovery, previews and completion do not invoke aistat. The existing schema-1 published preferences projection carries the settings; no new state-store schema is introduced.
 
 Quota snapshots use the existing private widget-cache envelope with only `remaining_percent` as provider value. The cache identity includes home, executable identity and metadata for aistat's `~/.codex/auth.json` owner. No credentials or account identifiers are retained. Only one active account and its exact `seven_day` limit are accepted; booleans, nonfinite numbers and values outside 0–100 are invalid. An identity change during acquisition discards the result. Successful reads never transfer across an observed authentication-file change.
 
 ## Application and type paths
 
-Application and type paths identify the same owning field. Reads, provenance and edits use existing storage and profile precedence. Bare `files` retains its mapping array, while `apps.files` retains its application preferences. See the [Config key examples](configuration.md#browse-by-app-or-by-type) and [preview list contract](configuration.md#fzf-preview-order).
+Application and type paths identify the same owning field. Reads, provenance and edits use existing storage and profile precedence. Bare `files` retains its mapping array, while `files` retains its application preferences. See the [Config key examples](configuration.md#browse-by-app-or-by-type) and [preview list contract](configuration.md#fzf-preview-order).

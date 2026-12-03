@@ -17,11 +17,11 @@ enabled = true
 # Stock Termux does not send DECSET 1004 focus changes. Never treat the
 # attached client's default "focused" flag as proof that its pane was viewed.
 focus_policy = "conservative"
-# Exposed as apps.codex.alerts.regular.vibrate.{duration,force,count}; count=0 disables vibration.
+# Exposed as codex.alerts.regular.vibrate.{duration,force,count}; count=0 disables vibration.
 vibration_ms = 500
 force_vibration = true
 vibration_count = 1
-# Exposed by dots config as apps.codex.alerts.regular.toast.{bg,fg,position,short,bg_opacity}.
+# Exposed by dots config as codex.alerts.regular.toast.{bg,fg,position,short,bg_opacity}.
 # bg_opacity is 0..100 percent (100 by default), converted to Android #AARRGGBB.
 # Palette roles, palette.NAME/global color references or #RRGGBB colors.
 # short=true adds -s: shorter display duration, unchanged polling interval.
@@ -31,7 +31,7 @@ toast_gravity = "middle"
 toast_short = true
 excerpt_chars = 240
 
-# Independent completed-turn delivery, exposed as apps.codex.alerts.finished.*.
+# Independent completed-turn delivery, exposed as codex.alerts.finished.*.
 [termux.finished]
 vibration_ms = 500
 force_vibration = true

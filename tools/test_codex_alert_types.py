@@ -152,21 +152,23 @@ class Configuration(unittest.TestCase):
         old=self.toast.read_bytes();profile=self.path.read_bytes()
         finished='apps.codex.alerts.finished.'
         regular='apps.codex.alerts.regular.'
+        finished_key='codex.alerts.finished.'
+        regular_key='codex.alerts.regular.'
         for frontend in (False,True):
-            self.cli('set',finished+'toast.fg','#123456','--json',native=frontend)
-            self.cli('set',finished+'vibrate.duration','17','--json',native=frontend)
+            self.cli('set',finished_key+'toast.fg','#123456','--json',native=frontend)
+            self.cli('set',finished_key+'vibrate.duration','17','--json',native=frontend)
             self.assertEqual(Native(self.root).values['toast']['fg'],'#abcdef' if frontend else 'warning')
-            self.cli('set','apps.codex.toast.fg','#abcdef','--json',native=frontend)
+            self.cli('set','settings.codex.alerts.regular.toast.fg','#abcdef','--json',native=frontend)
             self.assertEqual(Native(self.root).resolve(regular+'toast.fg')['value'],'#abcdef')
             self.assertEqual(Native(self.root).resolve(finished+'toast.fg')['value'],'#123456')
         inventory=Inventory(self.root,self.platform)
         for key in KEYS:self.assertIsNotNone(inventory.find(key))
         for key in LEGACY_KEYS:self.assertIsNotNone(inventory.find(key))
         self.assertFalse(any(r.key in LEGACY_KEYS for r in inventory.rows))
-        self.assertEqual({v for v,_ in value_candidates(self.root,finished+'toast.short')},{'true','false'})
-        self.assertEqual({v for v,_ in value_candidates(self.root,finished+'vibrate.force')},{'true','false'})
-        self.assertIn(finished+'toast.',{v for v,_ in key_candidates(self.root,finished)})
-        self.assertIn(regular+'toast.fg',{v for v,_ in key_candidates(self.root,'apps.codex.toast.')})
+        self.assertEqual({v for v,_ in value_candidates(self.root,finished_key+'toast.short')},{'true','false'})
+        self.assertEqual({v for v,_ in value_candidates(self.root,finished_key+'vibrate.force')},{'true','false'})
+        self.assertIn(finished_key+'toast.',{v for v,_ in key_candidates(self.root,finished_key)})
+        self.assertIn(regular_key+'toast.fg',{v for v,_ in key_candidates(self.root,regular_key+'toast.')})
         plan=NativePlan(self.root,self.selected);plan.edit(finished+'toast.fg',unset=True)
         tx=plan.apply('unset');self.assertEqual(Native(self.root).resolve(finished+'toast.fg')['value'],'bright_green')
         self.assertEqual(Native(self.root).resolve(regular+'toast.fg')['value'],'#abcdef')
@@ -174,8 +176,9 @@ class Configuration(unittest.TestCase):
         store.apply('undo',operations,guards,retain=True,catalogs=catalogs)
         self.assertEqual(Native(self.root).resolve(finished+'toast.fg')['value'],'#123456')
         self.assertEqual(profile,self.path.read_bytes());self.assertFalse((state_root()/'codex-alerts').exists())
-        raw=json.loads(self.cli('list','apps','--json').stdout)
-        self.assertEqual(raw['config']['apps']['codex']['toast'],raw['config']['apps']['codex']['alerts']['regular']['toast'])
+        raw=json.loads(self.cli('list','codex','settings','--json').stdout)
+        self.assertEqual(raw['config']['settings']['alerts'],Native(self.root).values['alerts'])
+        self.assertNotIn('toast',raw['config']['settings'])
         for width in (40,80,120):
             ui=Presentation(io.StringIO(),terminal=True);ui.width=width;listing(ui,raw)
             self.assertIn('finished',ui.stream.getvalue())

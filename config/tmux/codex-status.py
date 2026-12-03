@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read local foreground Codex presence and emit bounded window/state tokens."""
+"""Report foreground Codex windows and local Codex client presence."""
 import os
 import hashlib
 import json
@@ -17,6 +17,16 @@ MAX_INVENTORY = 131072
 MAX_PANES = 2048
 MAX_PROCESSES = 8192
 MAX_STAT = 4096
+MAX_ROLE_BYTES = 16384
+# Global CLI options whose separate value must never be mistaken for a subcommand.
+VALUE_OPTIONS = frozenset(b'-c --config --enable --disable --remote --remote-auth-token-env '
+                          b'-i --image -m --model --local-provider -p --profile -s --sandbox '
+                          b'-C --cd --add-dir -a --ask-for-approval'.split())
+# Bare prompts and session commands (including exec and review) are clients.
+NONCLIENT_COMMANDS = frozenset(b'app-server app-server-proxy exec-server mcp-server remote-control '
+                               b'login logout mcp plugin completion update doctor sandbox debug '
+                               b'apply a queue archive delete migrate-rollouts migrate-nfs-db '
+                               b'unarchive features help'.split())
 # Reduce untrusted titles to flags inside tmux; never transport their text.
 INVENTORY = ('#{window_id} #{pane_id} #{pane_pid} '
              '#{m/r:(^|[|] *)Working([.]*|…)( *[|]|$),#{pane_title}} '
@@ -119,6 +129,48 @@ def processes(proc_root, deadline):
     return records
 
 
+def client_invocation(raw):
+    """Classify only the primary CLI operation; option values and prompts are private."""
+    complete = len(raw) <= MAX_ROLE_BYTES and raw.endswith(b'\0')
+    fields = raw[:MAX_ROLE_BYTES].split(b'\0')
+    tail = fields.pop()
+    arguments = iter(fields)
+    if next(arguments, b'').rsplit(b'/', 1)[-1] != b'codex':
+        return False
+    for argument in arguments:
+        if argument in VALUE_OPTIONS:
+            if next(arguments, None) is None:
+                return False
+        elif argument in (b'-h', b'--help', b'-V', b'--version') or argument.startswith(b'--codex-run-as-'):
+            return False
+        elif argument == b'--':
+            return True
+        elif not argument.startswith(b'-') or argument == b'-':
+            return argument not in NONCLIENT_COMMANDS
+    if len(raw) > MAX_ROLE_BYTES and tail and not tail.startswith(b'-'):
+        # A long initial prompt is still a client once it cannot be a subcommand.
+        return not any(command.startswith(tail) for command in NONCLIENT_COMMANDS)
+    return complete
+
+
+def has_client(records, proc_root, deadline):
+    uid = os.getuid()
+    for record in records.values():
+        if record['name'] != b'codex' or record['state'] in (b'Z', b'X', b'x'):
+            continue
+        if time.monotonic() >= deadline:
+            break
+        try:
+            with (proc_root / str(record['pid']) / 'cmdline').open('rb') as stream:
+                if os.fstat(stream.fileno()).st_uid != uid:
+                    continue  # The PID may have been reused since the stat inventory.
+                if client_invocation(stream.read(MAX_ROLE_BYTES + 1)):
+                    return time.monotonic() < deadline
+        except OSError:
+            continue  # Exited or unreadable candidates cannot establish presence.
+    return False
+
+
 def render(panes, records):
     inactive = (b'T', b't', b'Z', b'X', b'x')
     foreground = {(record['group'], record['tty']) for record in records.values()
@@ -181,11 +233,14 @@ def status(socket, proc_root=Path('/proc')):
     try:
         deadline = time.monotonic() + TIMEOUT
         panes = inventory(socket, deadline)
-        if not panes:
-            return ''
-        result = render(panes, processes(proc_root, deadline))
+        records = processes(proc_root, deadline)
+        result = render(panes, records)
         remaining(deadline)
-        return result + attention(socket, result) if result else ''
+        if result:
+            result += attention(socket, result)
+        if has_client(records, proc_root, deadline):
+            result = (result or '|') + 'codex-client|'
+        return result
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         return ''
 

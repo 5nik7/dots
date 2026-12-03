@@ -31,12 +31,32 @@ class ConfigList(unittest.TestCase):
         (generation/'fzf.sh').write_text('export _FZF_COLORS_="fg+:strip:#123456:bold,bg:-1,fg:regular,preview-label:red,preview-label:blue,madeup:green"\n')
         return generation
 
+    def test_effective_file_colors_in_both_layouts_with_exact_saved_values(self):
+        theme = self.publication()
+        (theme/'palette.json').write_text(json.dumps({'colors': {'warning': '#f9e2af', 'magenta': '#f5c2e7'}}))
+        (theme/'file-styles.tsv').write_text(
+            'dots-file-styles\t1\nsuffix\t.tar.gz\t1;38;2;249;226;175\tfold\n'
+            'suffix\t.mp3\t38;2;245;194;231\tfold\n')
+        for view, native in (('--tree', False), ('--classic', True)):
+            with self.subTest(view=view):
+                args = ('list', 'cli', 'colors', view)
+                output = fixtures.ANSI.sub('', self.cli(*args, native=native, COLUMNS='120').stdout)
+                self.assertRegex(output, r'archive +fg:warning,bold +\(\.tar\.gz\)')
+                self.assertRegex(output, r'audio +fg:magenta +\(\.mp3\)')
+                self.assertNotIn('fg:null', output)
+                raw = self.cli(*args, '--json', native=native).stdout
+                saved = json.loads(raw)['config']['colors']['icons']['files']
+                self.assertIsNone(saved['archive']['fg'])
+                self.assertIsNone(saved['audio']['bold'])
+                self.assertNotIn('\x1b', raw)
+                self.assertEqual(self.cli('get', 'colors.icons.files.archive.fg', native=native).stdout, 'null\n')
+
     def list_type_palette(self):
         # Distinct RGB colors let the tests identify each semantic role in the rendered text.
         roles = ('color7', 'green', 'blue', 'orange', 'yellow', 'foreground', 'muted', 'magenta',
                  'accent', 'red', 'label', 'cli_accent')
         colors = {role: f'#0102{index:02x}' for index, role in enumerate(roles, 1)}
-        self.path.with_name('config.json').write_text(json.dumps({'schema': 2, 'colors': {
+        self.path.with_name('config.json').write_text(json.dumps({'schema': 3, 'colors': {
             'ui': {'label': {'fg': colors['label']}, 'accent': {'fg': colors['cli_accent']}}}}))
         (self.publication()/'palette.json').write_text(json.dumps({'colors': colors}))
         return {role: re.compile(rf'\x1b\[(?:0;)?38;2;1;2;{index}m([^\x1b]+)\x1b\[0m')
@@ -60,7 +80,7 @@ class ConfigList(unittest.TestCase):
         self.assertEqual(colors['bg'].text,'bg:default')
         self.assertEqual(colors['fg'].text,'regular')
         self.assertEqual(colors['preview-label'].text,'fg:blue')
-        self.assertEqual(colors['nth'].text,'inherited')
+        self.assertEqual(colors['nth'].text,'FZF default or caller color')
         self.assertNotIn('madeup',colors)
         self.assertEqual(result['formatting']['apps']['tmux']['main_row'].text,'1' if self.platform=='termux' else '0')
 
@@ -75,7 +95,7 @@ class ConfigList(unittest.TestCase):
         for selected in (Styles(self.root,context(self.root,inactive)),Styles(self.root,defaults=True)):
             scoped=Fallbacks(selected,{})
             value=scoped.leaf(('apps','fzf','colors','fg+'),None)
-            self.assertEqual(value.text,'inherited');self.assertIsNone(value.value)
+            self.assertEqual(value.text,'FZF default or caller color');self.assertIsNone(value.value)
             with patch('config_fallbacks.read_data',side_effect=AssertionError('no other-scope provider inspection')):
                 value=scoped.leaf(('apps','tmux','battery','critical'),None)
                 self.assertEqual(value.text,'inherited')
@@ -88,12 +108,23 @@ class ConfigList(unittest.TestCase):
         self.assertEqual(fzf_values((generation/'fzf.sh').read_text()),{})
         self.assertFalse((self.root/'NEVER').exists())
 
+    def test_neovim_icon_samples_use_their_groups_and_explicit_overrides(self):
+        highlights = {'DiagnosticSignError': {'link': 'DiagnosticError', 'fg': '#010203'},
+                      'DiagnosticError': {'fg': '#ff0000', 'bold': True},
+                      'MiniIconsRed': {'fg': '#0a0b0c'}}
+        preview = Fallbacks(Styles(self.root), {'apps': {'nvim': {'highlights': highlights}}})
+        self.assertEqual(preview.nvim_icon_code(('diagnostics', 'Error')), '0;1;38;2;1;2;3')
+        self.assertEqual(preview.nvim_icon_code(('mini', 'file', '.DS_Store')), '0;38;2;10;11;12')
+        self.assertEqual(preview.nvim_icon_code(('diagnostics.Error',)), '0;39')
+
     def test_tmux_activity_icons_are_discoverable_without_saved_overrides(self):
         run=lambda *args,**kwargs:profile_fixtures.ProfileConfig.run_config(self,*args,**kwargs)
         raw=json.loads(run('list','icons','--json').stdout)
         original=copy.deepcopy(raw)
-        status_icons=raw['config']['icons']['apps']['tmux']['status']
-        self.assertEqual(status_icons, {'open':'', 'question':''})
+        status_icons=raw['config']['icons']['tmux']['status']
+        self.assertEqual(status_icons['open'], '')
+        self.assertEqual(status_icons['question'], '')
+        self.assertTrue({'working','waiting'} <= status_icons.keys())
         from config_view import icon_tree
         styles=Styles(self.root)
         for width in (40,80,120):
@@ -106,25 +137,25 @@ class ConfigList(unittest.TestCase):
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
         self.assertEqual(raw,original)
         icons=icon_tree({'open':'','working':'','waiting':''},styles,('apps','tmux','status'))
-        self.assertIn('colors.apps.tmux.indicators.open.fg',icons['open'].annotation)
+        self.assertIn('colors.tmux.indicators.open.fg',icons['open'].annotation)
         self.assertIn('inherited from icons.status.waiting',icons['waiting'].annotation)
         for native in (False,True):
             for state,glyph in (('open',''),('question',''),('working',''),('waiting','')):
-                key='icons.apps.tmux.status.'+state
+                key='icons.tmux.status.'+state
                 self.assertEqual(run('get',key,native=native).stdout.strip(),glyph)
                 explained=json.loads(run('explain',key,'--json',native=native).stdout)
                 self.assertTrue(any(c['app']=='tmux' and c['supported'] for c in explained['consumers']))
-            run('set','icons.apps.tmux.status.open','O','--json',native=native)
-            self.assertEqual(run('get','icons.apps.tmux.status.open',native=native).stdout.strip(),'O')
-            run('unset','icons.apps.tmux.status.open','--json',native=native)
-            self.assertEqual(run('get','icons.apps.tmux.status.open',native=native).stdout.strip(),'')
+            run('set','icons.tmux.status.open','O','--json',native=native)
+            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'O')
+            run('unset','icons.tmux.status.open','--json',native=native)
+            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'')
         self.assertEqual(json.loads(run('list','icons','--json').stdout),original)
 
     def test_categories_json_errors_and_frontend_completion(self):
         run=lambda *args,**kwargs:profile_fixtures.ProfileConfig.run_config(self,*args,**kwargs)
         for native in (False,True):
             result=json.loads(run('list','colors','--profile',self.platform,'icons','colors','formatting','--json',native=native).stdout)
-            self.assertEqual(list(result['config']),['colors','icons','formatting'])
+            self.assertEqual(list(result['config']),['colors','icon','icons','formatting'])
             self.assertNotIn('observed',result)
             self.assertNotIn('categories',json.loads(run('list','all','icons','--json',native=native).stdout))
             self.assertIn('unknown configuration category',run('list','unknown',native=native,code=2).stderr)
@@ -144,8 +175,8 @@ class ConfigList(unittest.TestCase):
 
     def test_app_and_type_filters_resolve_the_selected_profile(self):
         preferences = self.path.with_name('config.json')
-        preferences.write_text(json.dumps({'schema': 2, 'apps': {
-            'tmux': {'icon': 'T', 'colors': {'fg': 'cyan'}, 'icons': {'status': {'open': 'O'}}}
+        preferences.write_text(json.dumps({'schema': 3, 'tmux': {
+            'icon': 'T', 'colors': {'fg': 'cyan'}, 'icons': {'status': {'open': 'O'}}
         }}))
         before = preferences.read_bytes()
         for native in (False, True):
@@ -210,7 +241,7 @@ class ConfigList(unittest.TestCase):
         self.assertEqual(result, original)
 
     def test_profile_name_and_parenthesized_alias_across_scopes_and_layouts(self):
-        self.path.with_name('config.json').write_text(json.dumps({'schema': 2, 'colors': {'ui': {
+        self.path.with_name('config.json').write_text(json.dumps({'schema': 3, 'colors': {'ui': {
             'accent': {'fg': '#c05bd8', 'bg': '#563a21', 'underline': True},
             'label': {'fg': '#385fad'}}}}))
         active_alias = 'Desktop_profile_alias_long_enough_to_wrap_in_a_narrow_terminal'
@@ -274,7 +305,7 @@ class ConfigList(unittest.TestCase):
 
     def test_list_view_precedence_and_data_through_both_frontends(self):
         args = ['list', '--app', 'all', 'icons']
-        key = 'apps.config.list_view'
+        key = 'config.list_view'
         raw = self.cli(*args, '--json').stdout
         saved = json.loads(self.cli('set', key, 'classic', '--json').stdout)
         self.assertIn({'app': 'config', 'status': 'next invocation'}, saved['refresh']['consumers'])
@@ -303,10 +334,58 @@ class ConfigList(unittest.TestCase):
         mapping = dict(self.resource, app='config')
         data['files'] = {'dots': [mapping]}
         self.path.write_text(json.dumps(data))
-        for key in ('apps.config', 'config'):
+        for key in ('config',):
             value = json.loads(self.cli('get', key, '--json').stdout)['value']
             self.assertEqual(value['files'], [mapping])
-            self.assertEqual(value['list_view'], 'tree')
+            self.assertEqual(value['settings']['list_view'], 'tree')
+
+    def test_neovim_highlight_modes_share_the_cli_and_browser_inventory(self):
+        from config_menu import Inventory, tree_rows
+        from config_completion import key_candidates
+        from nvim_catalog import catalog
+        from nvim_color_groups import FAMILIES
+
+        def read(*args, native=False):
+            return json.loads(self.cli(*args, '--json', native=native).stdout)
+
+        self.cli('set', 'nvim.colors.WhichKeyBorder.fg', '#123456', '--no-refresh')
+        self.cli('set', 'nvim.colors.Borders.fg', '#224466', '--no-refresh')
+        self.assertEqual(read('get', 'colors.nvim.Borders.fg')['value'], '#224466')
+        self.assertNotEqual(read('get', 'color_groups.nvim.borders.fg')['value'], '#224466')
+        for native in (False, True):
+            full = read('list', 'nvim', 'colors', native=native)['config']
+            self.assertEqual(full, read('list', 'nvim', 'colors', '--all-highlights', native=native)['config'])
+            self.assertEqual(full['colors'], read('get', 'colors.nvim', native=native)['value'])
+            self.assertNotIn('color_groups', full)
+            self.assertTrue(catalog()['highlights'].keys() <= full['colors'].keys())
+            compact = read('list', 'nvim', 'colors', '--highlights=simple', native=native)['config']
+            self.assertEqual(compact, read('get', 'nvim.colors', '--highlights=simple', native=native)['value'])
+            self.assertEqual(set(compact['color_groups']), set(FAMILIES))
+            self.assertEqual(compact['colors']['WhichKeyBorder']['fg'], '#123456')
+            self.assertIn('SnacksDashboardTitle', compact['colors'])
+            self.assertNotIn('TelescopePromptBorder', compact['colors'])
+            self.assertEqual(read('list', 'nvim', 'colors', 'icons', '--highlights=simple', native=native)['config']['icons'],
+                             read('list', 'nvim', 'icons', native=native)['config']['icons'])
+        global_view = read('list', 'colors', '--highlights=simple')['config']
+        self.assertEqual(global_view['color_groups']['nvim'], compact['color_groups'])
+        self.assertEqual(global_view['colors']['nvim'], compact['colors'])
+        for spelling in ('nvim.color_groups.borders.', 'color_groups.nvim.borders.'):
+            self.assertIn(spelling + 'fg', dict(key_candidates(self.root, spelling)))
+        for mode in ('all', 'simple'):
+            inventory = Inventory(self.root, self.platform, highlights=mode)
+            keys = {row.key for row in tree_rows(inventory, 'colors')}
+            self.assertEqual('color_groups.nvim.borders' in keys, mode == 'simple')
+            self.assertEqual('colors.nvim.TelescopePromptBorder' in keys, mode == 'all')
+            self.assertIn('colors.nvim.WhichKeyBorder', keys)
+            self.assertIn('colors.nvim.SnacksDashboardTitle', keys)
+        for width in (40, 80, 120):
+            for layout in ('tree', 'classic'):
+                ui = Presentation(io.StringIO(), terminal=True)
+                ui.width = width
+                listing(ui, {'profile': self.platform, 'path': str(self.path), 'app': 'nvim', 'config': compact}, view=layout)
+                plain = re.sub(r'\x1b\[[0-9;]*m', '', ui.stream.getvalue())
+                self.assertIn('borders', plain)
+                self.assertIn('SnacksDashboardTitle', plain)
 
     def test_mapping_arrows_and_variable_references_in_list_views(self):
         mapping = dict(id='demo', app='tmux', category='config', strategy='link',
@@ -315,7 +394,7 @@ class ConfigList(unittest.TestCase):
         profile = json.loads(self.path.read_text())
         profile.update(files=[mapping], environment={'TMUX_DEMO': value})
         self.path.write_text(json.dumps(profile))
-        self.path.with_name('config.json').write_text(json.dumps({'schema': 2, 'colors': {'ui': {
+        self.path.with_name('config.json').write_text(json.dumps({'schema': 3, 'colors': {'ui': {
             'accent': {'fg': '#123456', 'bold': True}, 'muted': {'fg': '#abcdef', 'bg': '#445566'}}}}))
         (self.publication()/'palette.json').write_text(json.dumps({'colors': {'blue': '#334455'}}))
         accent = re.compile(r'\x1b\[(?:0;)?38;2;18;52;86m([^\x1b]+)\x1b\[0m')
@@ -352,6 +431,59 @@ class ConfigList(unittest.TestCase):
             self.assertNotIn('\x1b', redirected)
             self.assertIn(mapping['target'] if files else value, redirected)
         self.assertEqual(self.cli('get', 'environment.TMUX_DEMO').stdout, value + '\n')
+
+    def test_exact_theme_names_in_both_views_with_original_swatches_and_values(self):
+        (self.publication()/'palette.json').write_text(json.dumps({
+            'colors': {'color5': '#cba6f7', 'accent': '#CBA6F7', 'magenta': '#cba6f7'},
+            'palette': {'mauve': '#cba6f7', 'custom': '#abcd12'}}))
+        self.path.with_name('config.json').write_text(json.dumps({
+            'schema': 3, 'colors': {'ui': {'accent': {'fg': 'palette.mauve'}}}}))
+        original = {'fg': '#CbA6F7', 'bg': '#abcd12', 'sp': '#A1B2C3'}
+        report = dict(profile=self.platform, path=str(self.path), categories=['colors'],
+                      config={'colors': {'nvim': {'SnacksDashboardKey': original},
+                                         'fzf': {'fg+': '#cba6f7:bold'},
+                                         'ui': {'accent': {'fg': 'palette.mauve'}}},
+                              'color_groups': {'nvim': {'borders': {'fg': '#cba6f7'}}}})
+        for view in ('classic', 'tree'):
+            for enabled in (False, True):
+                ui = Presentation(io.StringIO(), terminal=True)
+                ui.width, ui.color = 120, enabled
+                listing(ui, report, view=view)
+                plain = fixtures.ANSI.sub('', ui.stream.getvalue())
+                self.assertIn('fg:accent,bg:palette.custom,sp:#A1B2C3', plain)
+                self.assertRegex(plain, r'borders +fg:accent')
+                self.assertIn('fg:accent,bold', plain)
+                self.assertIn('fg:palette.mauve', plain)
+                if enabled:
+                    self.assertIn('38;2;203;166;247', ui.stream.getvalue())
+        self.assertEqual(report['config']['colors']['nvim']['SnacksDashboardKey']['fg'], '#CbA6F7')
+
+    def test_named_interactive_read_popup_and_exact_scalar_and_json(self):
+        import config_cli
+        import config_menu
+        from config_color_names import active_names, key_value
+        (self.publication()/'palette.json').write_text(json.dumps({'colors': {'accent': '#cba6f7'}}))
+        key = 'nvim.colors.SnacksDashboardKey.fg'
+        raw = '#CBA6F7'
+        self.cli('set', key, raw, '--no-refresh', '--json')
+        for getter in (key, 'colors.nvim.SnacksDashboardKey.fg'):
+            self.assertEqual(self.cli('get', getter).stdout, raw + '\n')
+            self.assertEqual(json.loads(self.cli('get', getter, '--json').stdout)['value'], raw)
+            with patch('sys.stdout', new_callable=io.StringIO) as output, patch.object(output, 'isatty', return_value=True):
+                self.assertEqual(config_cli.main(['get', getter]), 0)
+                self.assertEqual(output.getvalue(), 'accent\n')
+        inventory = config_menu.Inventory(self.root, self.platform, no_refresh=True)
+        row = inventory.find(key)
+        self.assertEqual(row.value, raw)
+        self.assertIn('accent', config_menu.details(row, names=inventory.names))
+        draft = config_menu.Draft(inventory, row).prepare('#cba6f7')
+        self.assertIn('accent (#CBA6F7)', draft.review())
+        self.assertEqual(draft.proposed, '#cba6f7')
+        self.assertEqual(active_names('defaults'), {})
+        self.assertEqual(active_names('windows' if self.platform != 'windows' else 'linux'), {})
+        for literal_key in ('environment.TEST', 'files.test', 'nvim.icons.kinds.Method', 'nvim.colors.MyGroup.link', 'nvim.options.arbitrary.fg', 'environment.colors'):
+            self.assertEqual(key_value(inventory.names, literal_key, raw), raw)
+        self.assertEqual(key_value(inventory.names, 'nvim.dashboard.header.gradient', [raw, '#abcd12']), ['accent', '#abcd12'])
 
     def test_list_values_preserve_literals_and_sample_colors_around_references(self):
         values = {'argv': ['run', '${HOME}/work'], 'enabled': True, 'count': 2,
@@ -507,19 +639,19 @@ class ConfigList(unittest.TestCase):
 
     def test_filtered_human_views_keep_keys_and_widths_and_json_stays_declared(self):
         self.publication()
-        config={'settings':{'HIDDEN':True},'apps':{'fzf':{'colors':{'fg+':None}}},'icons':{'menu':{'wiki':'W'}}}
-        result=dict(profile=self.platform,path=str(self.path),config=config,categories=['apps','icons'])
+        config={'settings':{'HIDDEN':True},'colors':{'fzf':{'fg+':None}},'icons':{'menu':{'wiki':'W'}}}
+        result=dict(profile=self.platform,path=str(self.path),config=config,categories=['colors','icons'])
         for width in (40,80,120):
             for color in (False,True):
                 ui=Presentation(io.StringIO(),terminal=True);ui.width=width;ui.color=color
                 listing(ui,result);text=re.sub(r'\x1b\[[0-9;]*m','',ui.stream.getvalue())
                 self.assertNotIn('HIDDEN',text);self.assertNotIn('Native sources',text)
-                self.assertLess(text.index('Apps'),text.index('Icons'))
+                self.assertLess(text.index('Icons'),text.index('Colors'))
                 self.assertIn('fg:#123456,bold,strip',''.join(text.replace('│', '').split()))
                 self.assertTrue(all(cells(line)<=width for line in text.splitlines()),text)
         raw=json.loads(profile_fixtures.ProfileConfig.run_config(self,'list','apps','--json').stdout)
-        self.assertEqual(raw['config']['apps']['fzf']['colors']['fg+'], 'accent')
-        self.assertIsNone(raw['config']['apps']['fzf']['colors']['preview-label'])
+        self.assertEqual(raw['config']['colors']['fzf']['fg+'], 'accent')
+        self.assertIsNone(raw['config']['colors']['fzf']['preview-label'])
 
 
 if __name__=='__main__':unittest.main()

@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -262,7 +261,7 @@ class Quota(unittest.TestCase):
     def test_shared_battery_padding_preserves_marker_slot(self):
         spec=importlib.util.spec_from_file_location('battery',ROOT/'config/tmux/battery-status.py')
         battery=importlib.util.module_from_spec(spec);spec.loader.exec_module(battery)
-        fmt=json.loads((ROOT/'default/config.json').read_text())['apps']['tmux']['formatting']['battery']
+        fmt=json.loads((ROOT/'default/config.json').read_text())['tmux']['formatting']['battery']
         prefs={'formatting':{'battery':fmt},'icons':{'battery.normal':'B','battery.unknown':'B'}}
         from status_styles import cells
         for percent,tail in ((1,'1%  '),(80,'80% '),(100,'100% '),(None,'?%  ')):
@@ -305,17 +304,18 @@ class NativeQuota(GeneratedStatus):
         rows=self.await_screen(outer,'view',lambda rows:len(rows)>1 and '󰊤 BRANCH' in rows[1])
         self.assertNotIn('·',self.plain(rows[1]))
         self.assertFalse((self.home/'quota-calls').exists())
-        # Exercise the published condition with an open window distinct from this client's.
+        # Only the user-wide client token enables the published quota job.
         quota_job=inner('show-options','-gqv','@dots-codex-usage-job')
         inner('set-option','-g','@dots-codex-usage-job','quota-read')
-        for snapshot in ('', '<inventory not ready>', '|@7:attention|@7:question|'):
+        for snapshot in ('', '<inventory not ready>', '|@7:attention|@7:question|',
+                         '|@7:idle|', '|codex-client-extra|'):
             inner('set-option','-g','@dots-codex-snapshot',snapshot)
             self.assertEqual(inner('display-message','-p','#{E:@dots-codex-usage}'),'')
-        for state in ('idle','working','waiting'):
-            inner('set-option','-g','@dots-codex-snapshot',f'|@7:{state}|')
+        for snapshot in ('|codex-client|', '|@7:working|@7:attention|codex-client|'):
+            inner('set-option','-g','@dots-codex-snapshot',snapshot)
             self.assertEqual(inner('display-message','-p','#{E:@dots-codex-usage}'),'quota-read')
         inner('set-option','-g','@dots-codex-usage-job',quota_job)
-        inner('set-option','-g','@dots-codex-snapshot','|@7:idle|')
+        inner('set-option','-g','@dots-codex-snapshot','|codex-client|')
         for width in (40,80,120):
             outer('resize-window','-t','view','-x',str(width),'-y','24')
             rows=self.await_screen(outer,'view',lambda rows:len(rows)>1 and 'Q 72%' in self.plain(rows[1]) and 'BRANCH' in rows[1] and self.plain(rows[1]).index('BRANCH')>=width-10 and len(self.plain(rows[1]))<=width)
@@ -354,11 +354,28 @@ class NativeQuota(GeneratedStatus):
         self.await_screen(outer,'view',lambda rows:len(rows)>1 and 'Q 72%' not in self.plain(rows[1]))
         self.assertEqual((self.home/'quota-calls').read_text(),'call\n')
 
-    @unittest.skipUnless(sys.platform in ('linux', 'android') and Path('/proc/self/stat').exists(),
-                         'Linux or Termux foreground detection required')
-    def test_server_wide_quota_tracks_last_codex_and_isolates_sockets(self):
+    @unittest.skipUnless(hasattr(os, 'getuid'), 'requires a Unix process owner')
+    def test_quota_on_two_servers_tracks_the_last_client_outside_tmux(self):
         self.install_provider()
         self.write_theme()
+        # Each socket runs the real helper against the same fixture-owned process table.
+        proc = self.home / 'proc'
+        proc.mkdir()
+        helper = self.tmux_config / 'codex-status.py'
+        helper.rename(self.tmux_config / 'fixture_codex_status.py')
+        helper.write_text('import sys\nfrom pathlib import Path\n'
+                          'from fixture_codex_status import status\n'
+                          'print(status(sys.argv[1], Path.home() / "proc"))\n')
+
+        def codex_process(pid, arguments, state='S'):
+            directory = proc / str(pid)
+            directory.mkdir()
+            (directory / 'cmdline').write_bytes(b'\0'.join([b'codex', *arguments, b'']))
+            # All processes run outside the private panes, with no controlling tty.
+            (directory / 'stat').write_text(f'{pid} (codex) {state} 1 {pid} {pid} 0 -1' + ' 0' * 16)
+            return directory
+
+        codex_process(100, [b'app-server'])
         config = self.write_config(workspace_hooks=False)
         primary, primary_base = self.server('quota-primary')
         isolated, isolated_base = self.server('quota-isolated')
@@ -378,37 +395,20 @@ class NativeQuota(GeneratedStatus):
         expect('primary', 'primary', False)
         expect('isolated', 'isolated', False)
         self.assertFalse((self.home/'quota-calls').exists())
-        # Record the fixture process itself. The pane PID can belong to its shell.
-        sleeper = self.root/'foreground.py'
-        sleeper.write_text('import ctypes, os, time\nfrom pathlib import Path\n'
-                           'assert ctypes.CDLL(None).prctl(15, b"codex", 0, 0, 0) == 0\n'
-                           'Path.home().joinpath(os.environ["TMUX_PANE"] + ".pid").write_text(str(os.getpid()))\n'
-                           'time.sleep(90)\n')
-        command = shlex.join([sys.executable, '-B', str(sleeper)])
-        detached = primary('new-session', '-d', '-s', 'agent', '-P', '-F', '#{pane_id}', command)
+        stopped = codex_process(101, [], state='T')
         expect('primary', 'primary', True)
-        # tmux resumes a stopped direct child. A wrapper keeps the actual Codex suspended.
-        wrapped = shlex.join([self.env['SHELL'], '-c', command + ' & wait'])
-        local = primary('new-window', '-d', '-t', 'fixture:', '-P', '-F', '#{pane_id}', wrapped)
-        pidfile = self.home/(local + '.pid')
-        deadline = time.monotonic() + 4
-        while not pidfile.is_file() or not pidfile.read_text():
-            self.assertLess(time.monotonic(), deadline)
-            time.sleep(.03)
-        pid = int(pidfile.read_text())
-        primary('kill-pane', '-t', detached)
-        primary('set', '-g', '@dots-gitmux', 'local')
-        expect('primary', 'local', True)
-        isolated('set', '-g', '@dots-gitmux', 'separate')
-        expect('isolated', 'separate', False)
-        try:
-            os.kill(pid, signal.SIGSTOP)
-            expect('primary', 'local', False)
-        finally:
-            os.kill(pid, signal.SIGCONT)
-        expect('primary', 'local', True)
-        primary('kill-pane', '-t', local)
-        expect('primary', 'local', False)
+        expect('isolated', 'isolated', True)
+        headless = codex_process(102, [b'exec'])
+        shutil.rmtree(stopped)
+        # Check the current sample before tmux can reuse its last async result.
+        sampled = subprocess.run([sys.executable, '-B', str(helper), primary_base[-1]],
+                                 env=self.env, capture_output=True, text=True, timeout=3, check=True)
+        self.assertEqual(sampled.stdout, '|codex-client|\n')
+        primary('set', '-g', '@dots-gitmux', 'headless')
+        expect('primary', 'headless', True)
+        shutil.rmtree(headless)
+        expect('primary', 'headless', False)
+        expect('isolated', 'isolated', False)
         self.assertEqual((self.home/'quota-calls').read_text(), 'call\n')
 
     def test_profile_quota_publication_inheritance_and_icon_sample(self):
@@ -431,7 +431,7 @@ class NativeQuota(GeneratedStatus):
 
 def load_tests(loader,tests,pattern):
     return unittest.TestSuite([loader.loadTestsFromTestCase(Quota),NativeQuota('test_quota_cells_visibility_modes_and_right_placement'),
-        NativeQuota('test_server_wide_quota_tracks_last_codex_and_isolates_sockets'),NativeQuota('test_profile_quota_publication_inheritance_and_icon_sample')])
+        NativeQuota('test_quota_on_two_servers_tracks_the_last_client_outside_tmux'),NativeQuota('test_profile_quota_publication_inheritance_and_icon_sample')])
 
 
 if __name__=='__main__':unittest.main()

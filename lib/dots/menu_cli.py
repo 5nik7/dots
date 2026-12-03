@@ -126,7 +126,7 @@ FAMILIES = {
         Action('update-manifest', 'update package manifest', ('pkgs','export'), ('--update',), kind='package'),
         Action('manifest', 'inspect package manifest', ('pkgs','manifest'), kind='package'),
         Action('restore', 'restore package manifest', ('pkgs','restore'), kind='package'),
-        Action('configuration', 'package configuration', ('config','browse'), ('--query','apps.pkgs'), kind='popup'),
+        Action('configuration', 'package configuration', ('config','browse'), ('--query','pkgs'), kind='popup'),
         *leaves('pkgs', 'managers doctor'),
     ),
     'tmux': (
@@ -180,7 +180,7 @@ FAMILIES = {
     'wiki': (Action('browse', 'browse', ('wiki', 'browse'), kind='popup', icon='󰈙'),
              Action('search', 'search topics', ('wiki', 'browse'), kind='wiki-search', icon='󰈙'),
              *leaves('wiki', 'list check'),
-             Action('markdown-viewer', 'markdown viewer', ('config', 'set'), ('apps.cli.markdown_viewer',), kind='popup'),
+             Action('markdown-viewer', 'markdown viewer', ('config', 'set'), ('cli.markdown_viewer',), kind='popup'),
              Action('configuration', 'wiki configuration', ('config', 'browse'), ('--query','wiki'), kind='popup')),
 }
 

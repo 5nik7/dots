@@ -338,6 +338,10 @@ Lifecycle review regressions verify preview/apply retain native FIFO and filesys
 
 ## Shared Themes
 
+`python3 -B tools/test_pywal_scheme.py` checks the generated Pywal JSON against the Dots palette in both renderers. `python3 -B tools/test_pywal_plugin.py` exercises publication and retries with a recording Wal executable, plus real Pywal template rendering when installed. Run the suites sequentially on Termux. [Pywal export and import](themes.md#pywal-template-export)
+
+On native Windows, `python -B tools/test_native_cli.py NativeCLI.test_powershell_refresh_runs_plugin_on_unchanged_generation` checks a refresh through PowerShell 5.1 and 7 using a recording Wal command. Actual Pywal rendering on Windows, Linux and WSL requires a separate check with the platform's installed executable.
+
 The shared-theme suite also verifies current-theme Bash/Zsh color arrays against resolved colors, derived RGB/ANSI/metrics, native extras, generic and pywal palettes, fixed-flavor compatibility, stale-name cleanup and reserved-name publication refusal.
 
 Run `python3 -B tools/test_themes.py` for palette validation, all-flavor legacy
@@ -1276,6 +1280,8 @@ shell suites sequentially. `tools/test_todo_menu.py` includes native private
 popup checks at 40/80/120 columns. Fixtures are separate from actual Windows,
 Linux/WSL desktop and live-device activation evidence.
 
+For short Config keys, run `python3 -B tools/test_config_discovery.py`, `python3 -B tools/test_config_identity.py`, `python3 -B tools/test_unified_preferences.py` and `python3 -B tools/test_preference_files.py`. These cover paired spellings, the nested list report, retained migration and split-file ownership. Run `python3 -B tools/test_nvim_catalog.py` for the offline inventory and provider bindings, `python3 -B tools/test_nvim_dashboard.py` for plugin-independent header rendering, and `python3 -B tools/test_anodize_nvim.py` for palette publication and the running editor. Use isolated homes, state, Neovim configurations and plugin fixtures.
+
 ## Existing-source registration
 
 `tools/test_files.py` covers Termux PREFIX resolution, inactive-platform behavior, invalid roots, traversal rejection and absolute-to-template conversion. `tools/test_file_registration.py` covers prefix-link preview, registration/receipt ownership, repeated no-op and undo in an explicitly owned temporary PREFIX. Prefix-aware tests must never inherit the developer's real package installation as a writable destination.
@@ -1427,7 +1433,7 @@ mappings and environment redaction.
 Use the same suite for terminal tree and classic layouts, their command flags,
 box widths, redirected reports and exact JSON. `tools/test_config_browsing.py`
 covers the classic report, and the Config value and completion suites cover
-`apps.config.list_view` and the layout choices.
+`config.list_view` and the layout choices.
 
 ## Selective setup and WinGet
 
@@ -1586,7 +1592,7 @@ FZF-tab module requires separate evidence when absent from the local plugin.
 
 The same suite invokes the standalone command in an owned shell and PTY, covers simultaneous terminal/tmux reads with one fake provider call, and checks cold/warm, disabled-widget, missing-provider, configured styles, plain output and failure cases. The core-launcher lifecycle case in `tools/test_installation.py` verifies selective install/uninstall and Windows shim planning.
 
-Run `python3 -B tools/test_tmux_quota.py -v`, then the affected `tools/test_tmux_widgets.py`, `tools/test_gitmux.py`, `tools/test_tmux_status.py`, `tools/test_config_layout.py` and Config style/value/discovery/completion/live suites sequentially. The quota suite uses synthetic accounts, a fake aistat executable, owned cache/auth metadata and private tmux clients. It covers active weekly selection, thresholds/zero, failure retention, timeout, concurrent refresh coalescing, identity drift, warm-render latency and exact right-side placement. Private servers cover Codex in a detached session, suspend/resume, closing the last pane, and isolation between sockets. No live usage or credential refresh is a test. Termux/private-client evidence does not establish native Linux/WSL visuals or PowerShell 5.1/7 Config behavior.
+Run `python3 -B tools/test_codex_status.py -v` and `python3 -B tools/test_tmux_quota.py -v`, then the affected `tools/test_tmux_widgets.py`, `tools/test_gitmux.py`, `tools/test_tmux_status.py`, `tools/test_config_layout.py` and Config style/value/discovery/completion/live suites sequentially. The quota suite uses synthetic accounts, a fake aistat executable, owned cache/auth metadata and private tmux clients. It covers active weekly selection, thresholds/zero, failure retention, timeout, concurrent refresh coalescing, identity drift, warm-render latency and exact right-side placement. Use fixture-owned process records to verify client detection across two private tmux servers. Exercise a client outside tmux, a headless task, a suspended client, and the last client exiting while the app-server remains. Check that both servers show and hide together, preserve their own window markers, and share one provider refresh. No live usage or credential refresh is a test. Termux/private-client evidence does not establish native Linux/WSL visuals or PowerShell 5.1/7 Config behavior.
 
 ## Profile file mappings
 

@@ -3,6 +3,8 @@
 # dots:usage=[SUBCOMMAND] [OPTIONS]
 # dots:option=--defaults||flag|Use shared preference defaults
 # dots:option=--profile||profile-id|Select a profile without activating it
+# dots:option=--highlights||choice:simple,all|Select shared and custom Neovim colors or the full native highlight inventory
+# dots:option=--all-highlights||flag|Show all native Neovim highlights
 # dots:option=--json||flag|Print structured configuration data
 # dots:option=--query||string|Initial browser search
 # dots:option=--client||string|Initiating tmux client for browsing

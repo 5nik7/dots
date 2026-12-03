@@ -1,4 +1,5 @@
 """Explicit, journaled key migration; compatible readers never invoke this."""
+from copy import deepcopy
 import json
 import re
 from pathlib import Path
@@ -19,18 +20,21 @@ def apply_operations(action, operations, guards, catalogs):
 
 def style_text(path, group):
     """Rename individual semantic fields and typed color references, retaining comments."""
-    from preference_files import controls, control_reference, split_style_values, style_sections, text
+    from preference_files import controls, private_control, stored_control_value, stored_styles, style_sections, text
+    from config_namespace import public_key
     from style_config import flatten
     import tomllib
 
     original = text(path)
     raw = read(path)
-    after = split_style_values(group, raw, public=True, strict=True)
-    typed = controls(path)
-    translated = {key: control_reference(key, value, public=True) for key, value in typed.items()}
-    if raw == after and typed == translated:
+    after = stored_styles(group, raw)
+    typed = controls(path, raw_keys=True)
+    controls(path)  # Validate overlapping physical spellings before retaining a single row.
+    translated = {key: stored_control_value(private_control(key), value, public=True) for key, value in typed.items()}
+    names = {key: public_key(private_control(key)) for key in typed}
+    if raw == after and typed == translated and all(key == val for key,val in names.items()):
         return original
-    targets = {key: next(iter(split_style_values(group, {key: value}, public=True)))
+    targets = {key: next(iter(stored_styles(group, {key: value})))
                for key, value in raw.items()}
     tables = {}
     seen = set()
@@ -38,6 +42,7 @@ def style_text(path, group):
     pending = []
     preamble = []
     suffix = []
+    typed_seen = set()
     literal = re.compile(r"""^(\s*)([a-z][a-z0-9_]*)(\s*=\s*)("(?:[^"\\]|\\.)*"|'[^']*'|true|false)(.*)$""")
 
     def keep_notes():
@@ -61,13 +66,27 @@ def style_text(path, group):
         if section == 'controls':
             stripped = line.lstrip()
             if stripped.startswith('"'):
+                key_start = len(line) - len(stripped)
                 key, end = json.JSONDecoder().raw_decode(stripped)
+                if names[key] in typed_seen:
+                    raw_value = stripped[end:].lstrip()[1:].lstrip()
+                    if raw_value.startswith('{ inherit = true }'):
+                        length = len('{ inherit = true }')
+                    else:
+                        _, length = json.JSONDecoder().raw_decode(raw_value)
+                    comment = raw_value[length:].strip()
+                    if comment:
+                        suffix.append(comment)
+                    continue
+                typed_seen.add(names[key])
                 if typed[key] != translated[key]:
                     start = line.index(stripped) + end
                     match = re.match(r'(\s*=\s*)', line[start:])
                     value_start = start + match.end()
                     _, length = json.JSONDecoder().raw_decode(line[value_start:])
                     line = line[:value_start] + json.dumps(translated[key], ensure_ascii=False) + line[value_start+length:]
+                if names[key] != key:
+                    line = line[:key_start] + json.dumps(names[key]) + line[key_start + end:]
             suffix.append(line)
             continue
         match = literal.fullmatch(line)
@@ -99,50 +118,20 @@ def style_text(path, group):
 
 
 def migrated_unified(data):
-    """Change only owned leaves: preserve unrelated sparse and native declarations."""
-    import copy
-    from config_keys import identity_internal, identity_public, identity_reference
-    from config_values import assign, leaves, name, parts
-    from preference_files import control_reference, typed_style, unified_values
-    unified_values(data, strict=True)
-    changed = copy.deepcopy(data)
-    for path, value in leaves(data):
-        source = name(path)
-        if path[:1] in (('icons',), ('colors',)):
-            semantic = source
-        elif len(path) > 3 and path[0] == 'apps' and path[2] in ('icons','colors'):
-            group = path[2]
-            app = path[1]
-            if typed_style(app, group, path[3:]):
-                key = name(('apps', app, *path[3:])) if app == 'nvim' and group == 'colors' else name(path)
-                if app == 'menu':
-                    key = name(('colors', 'apps', app, *path[3:]))
-                new = control_reference(key, value, public=True)
-                if new != value:
-                    assign(changed, path, new)
-                continue
-            semantic = identity_internal(source) or name((group, 'apps', app, *path[3:]))
-        else:
-            semantic = identity_internal(source)
-            if not semantic:
-                continue
-        dest = identity_public(semantic)
-        new = identity_reference(value, public=True) if semantic.startswith('colors.') else value
-        if dest and dest != source:
-            target = parts(dest)
-            node = changed
-            for length, field in enumerate(target, 1):
-                if field not in node:
-                    break
-                node = node[field]
-                if (length < len(target)) != isinstance(node, dict):
-                    raise ValueError('cannot move ' + source + ' to ' + dest +
-                                     ': incompatible declaration at ' + name(target[:length]))
-            assign(changed, path, None, unset=True)
-            assign(changed, target, new)
-        elif new != value:
-            assign(changed, path, new)
-    return changed
+    """Round-trip through actual owners, checking aliases before merging them."""
+    from preference_files import unified_document, unified_values
+    if data.get('schema') == 2:
+        from config_keys import identity_internal, identity_public
+        from config_values import leaves, lookup, name, parts
+        for path, value in leaves(data):
+            dest = identity_public(identity_internal(name(path)) or name(path))
+            if dest and dest != name(path):
+                target = parts(dest)
+                for length in range(1, len(target)):
+                    parent = lookup(data, target[:length], {})
+                    if not isinstance(parent, dict):
+                        raise ValueError(f'cannot migrate {name(path)}: conflicting declaration at {name(target[:length])}')
+    return unified_document(*unified_values(data, strict=True))
 
 
 def shadowed_identity_conflicts(directory):
@@ -154,7 +143,7 @@ def shadowed_identity_conflicts(directory):
     if not config.exists() or not any(path.exists() for path in sidecars):
         return []
     raw = json_document(config)
-    if raw['schema'] != 2:
+    if raw['schema'] not in (2, 3) or raw.get('layout') == 'split':
         return []
     styles = unified_values(raw, strict=True)[1]
     problems = []
@@ -181,7 +170,7 @@ class KeyPlan:
     def __init__(self,root,selected,*,all_profiles=False):
         from profiles import available,directory
         from profile_config import context
-        from preference_files import FILES, json_document, text, typed_references
+        from preference_files import FILES, GROUPS, json_document, text, unified_document, unified_values
         self.root=Path(root);self.guards={};self.operations=[];self.items=[]
         profiles = [r['id'] for r in available(root)]
         identities=profiles if all_profiles else [selected['current']]
@@ -199,27 +188,41 @@ class KeyPlan:
         for path in guard_paths:
             parents_safe(path);self.guards[str(path)]=digest(path)
         problems = []
-        for path in paths:
-            if not path.exists():continue
-            if path.is_symlink() or not path.is_file() or path.stat().st_size>4*1024*1024:
-                raise ValueError('key migration requires a bounded regular file: '+str(path))
+        for directory_path in sorted({path.parent for path in paths}):
+            manifest = directory_path/'profile.json'
+            config = directory_path/'config.json'
+            source = config
             try:
-                before=path.read_text(encoding='utf-8-sig') if path.name == 'profile.json' else text(path)
-                if path.suffix=='.json':
-                    data=json_document(path) if path.name == 'config.json' else json.loads(before)
-                    if path.name == 'config.json' and data.get('schema') == 2:
-                        changed=migrated_unified(data)
-                    else:
-                        changed=typed_references(document(data,strict=True), public=True)
-                    if changed==data:continue
-                    after=json.dumps(changed,ensure_ascii=False,indent=2)+'\n'
-                else:after=style_text(path,path.stem)
+                raw = json_document(config)
+                structure = json.loads(text(manifest)) if manifest.is_file() else {}
+                inline = {g: structure[g] for g in GROUPS if g in structure}
+                sources = [(directory_path / (group + '.toml'), group) for group in ('colors','icons')]
+                for source, group in sources:
+                    if source.is_file():
+                        self.record(source, style_text(source, group))
+                source = config
+                split = raw.get('layout') == 'split' or raw['schema'] == 1
+                if split:
+                    # Conflicting declarations must be reported even across the JSON and TOML inputs.
+                    unified_layer(directory_path, structure)
+                    original = unified_values(raw, strict=True)[0] if raw['schema'] == 3 else raw
+                    combined = {}
+                    for data in (inline, original):
+                        merge_declarations(combined, unified_document(document(data, strict=True), {}), directory_path)
+                    if config.is_file() or inline or any(p.is_file() for p, _ in sources):
+                        self.record(config, {**combined, 'layout': 'split'})
+                else:
+                    if inline:
+                        scoped = migrated_unified(raw)
+                        check = deepcopy(scoped)
+                        merge_declarations(check, unified_document(inline, {}), directory_path)
+                        if check != scoped:
+                            raise ValueError(f'inactive preferences in {manifest} require reconciliation with {config}')
+                    self.record(config, migrated_unified(raw))
+                if inline:
+                    self.record(manifest, {k:v for k,v in structure.items() if k not in GROUPS})
             except ValueError as error:
-                problems.append(dict(path=str(path), reason=str(error)))
-                continue
-            if after!=before:
-                self.operations.append(dict(path=str(path),text=after))
-                self.items.append(dict(action='rename-keys',path=str(path)))
+                problems.append(dict(path=str(source), reason=str(error)))
         bad_directories = {Path(item['path']).parent for item in problems}
         for directory in sorted({path.parent for path in paths} - bad_directories):
             problems.extend(shadowed_identity_conflicts(directory))
@@ -232,14 +235,17 @@ class KeyPlan:
         from style_config import Styles,flatten
         from theme_styles import snapshot
         import tomllib
-        from preference_files import style_sections, put
+        from preference_files import private_control, style_sections, put
         replacements={Path(op['path']):(json.loads(op['text']) if op['path'].endswith('.json') else flatten(tomllib.loads(style_sections(op['text'])[0]))) for op in self.operations}
         control_replacements={path:data for path,data in replacements.items() if path.suffix=='.json'}
         for op in self.operations:
             path = Path(op['path'])
             if path.suffix == '.toml':
+                from config_values import parts
                 typed = {}
-                for key, value in tomllib.loads(op['text']).get('controls', {}).items():
+                fields = {private_control(key): value for key, value in tomllib.loads(op['text']).get('controls', {}).items()}
+                for key in sorted(fields, key=lambda field: len(parts(field))):
+                    value = fields[key]
                     put(typed, key, None if value == {'inherit': True} else value)
                 control_replacements[path] = typed
         checks = [(scope, False) for scope in scopes]
@@ -261,51 +267,68 @@ class KeyPlan:
         if any(digest(Path(path)) != expected for path, expected in self.guards.items()):
             raise ValueError('configuration changed during preview')
 
+    def record(self, path, value):
+        if isinstance(value, dict):
+            if path.exists() and json.loads(path.read_text(encoding='utf-8-sig')) == value:
+                return
+            value = json.dumps(value, ensure_ascii=False, indent=2) + '\n'
+        elif path.read_text(encoding='utf-8-sig') == value:
+            return
+        self.operations.append(dict(path=str(path), text=value))
+        self.items.append(dict(action='rename-keys', path=str(path)))
+
     def apply(self):
         return apply_operations('migrate-keys', self.operations, self.guards, self.catalogs)
 
 
+def merge_declarations(target, incoming, source, origins=None, path=()):
+    """Merge disjoint fields and keep both sources available for conflict reports."""
+    from config_values import name
+    if origins is None:
+        origins = {}
+    for field, value in incoming.items():
+        key = (*path, field)
+        if isinstance(value, dict) and isinstance(target.get(field, {}), dict):
+            target.setdefault(field, {})
+            origins.setdefault(key, source)
+            merge_declarations(target[field], value, source, origins, key)
+        elif field not in target:
+            target[field] = deepcopy(value)
+            origins[key] = source
+        elif type(value) is not type(target[field]) or value != target[field]:
+            prior = origins.get(key, source)
+            raise ValueError(f'conflicting configuration declarations for {name(key)} in {prior} and {source}')
+
+
 def unified_layer(directory, manifest):
     """Combine explicit declarations, requiring agreement at a shared address."""
-    from preference_files import GROUPS, controls, put, unified_document, unified_values
-    from config_values import name
+    from preference_files import GROUPS, controls, json_document, put, unified_document, unified_values
     from style_config import read as read_styles
 
     merged = {}
-    def merge(target, incoming, path=()):
-        for field, value in incoming.items():
-            key = (*path, field)
-            if field not in target:
-                target[field] = value
-            elif isinstance(value, dict) and isinstance(target[field], dict):
-                merge(target[field], value, key)
-            elif type(value) is not type(target[field]) or value != target[field]:
-                raise ValueError('conflicting configuration declarations in ' + str(directory) + ': ' + name(key))
+    origins = {}
+    def add_typed(data, source):
+        merge_declarations(merged, unified_document(document(data, strict=True), {}), source, origins)
 
-    empty_styles = {'colors': {}, 'icons': {}}
-    def add_typed(data):
-        # Test aliases before document() can replace one of their spellings.
-        merge(merged, unified_document(document(data, strict=True), empty_styles))
-
-    from preference_files import json_document
-    from copy import deepcopy
-    config = json_document(directory/'config.json')
-    if config.get('schema') == 2:
-        typed, styles = unified_values(config, strict=True)
-        merge(merged, unified_document(typed, styles))
+    path = directory/'config.json'
+    config = json_document(path)
+    if config.get('schema') in (2, 3):
+        merge_declarations(merged, unified_document(*unified_values(config, strict=True)), path, origins)
     else:
-        add_typed(config)
+        add_typed(config, path)
+    active = deepcopy(merged) if config['schema'] in (2, 3) and config.get('layout') != 'split' else None
     if manifest is not None:
-        add_typed({group: manifest[group] for group in GROUPS if group in manifest})
-    # Inline declarations still participate below schema 2. Sibling legacy TOML
-    # does not, so an unmerged entry there must be reviewed before removal.
-    active = deepcopy(merged) if config['schema'] == 2 else None
-    for group in empty_styles:
+        add_typed({group: manifest[group] for group in GROUPS if group in manifest}, directory/'profile.json')
+    for group in ('colors', 'icons'):
         path = directory/(group+'.toml')
         typed = {}
-        for key, value in controls(path).items():
-            put(typed, key, value)
-        merge(merged, unified_document(document(typed, strict=True), {**empty_styles, group: read_styles(path)}))
+        try:
+            for key, value in controls(path).items():
+                put(typed, key, value)
+            declarations = unified_document(document(typed, strict=True), {group: read_styles(path)})
+        except ValueError as error:
+            raise ValueError(f'{path}: {error}') from error
+        merge_declarations(merged, declarations, path, origins)
     if active is not None and active != merged:
         raise ValueError('legacy preferences beside unified configuration require explicit reconciliation: ' + str(directory))
     return merged

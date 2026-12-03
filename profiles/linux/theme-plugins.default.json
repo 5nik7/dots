@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "enabled": {
+    "pywal": "bundled/20-pywal.sh"
+  }
+}

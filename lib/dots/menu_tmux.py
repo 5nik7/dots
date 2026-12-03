@@ -35,15 +35,19 @@ def terminal_result(path, code):
     return 130 if code in (0, -1, 129) else status(code)
 
 
+def write_request(path, payload):
+    with path.open('x', encoding='utf-8') as stream:
+        if os.name != 'nt':
+            os.fchmod(stream.fileno(), 0o600)
+        stream.write(json.dumps(payload, ensure_ascii=True, separators=(',', ':')))
+
+
 @contextmanager
 def request_file(payload):
     """Private, short-lived transport; never emit its contents or retain a journal."""
     with tempfile.TemporaryDirectory(prefix='dots-menu-') as directory:
         path = Path(directory) / 'request.json'
-        with path.open('x', encoding='utf-8') as stream:
-            if os.name != 'nt':
-                os.fchmod(stream.fileno(), 0o600)
-            stream.write(json.dumps(payload, ensure_ascii=True, separators=(',', ':')))
+        write_request(path, payload)
         yield path
 
 

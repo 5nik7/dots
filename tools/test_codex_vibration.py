@@ -66,13 +66,13 @@ class Vibration(unittest.TestCase):
     def test_config_cli_popup_completion_and_reset(self):
         profile=self.path.read_bytes();original=self.toast.read_bytes()
         self.assertEqual(Native(self.root).values['vibrate'],DEFAULTS)
-        self.assertEqual(set(k for k in keys(self.root) if k.startswith('apps.codex.')),set(ALL_KEYS))
+        self.assertEqual(set(k for k in keys(self.root) if k.startswith('apps.codex.alerts.')),set(ALL_KEYS))
         for native in (False,True):
             for field,value in (('duration','17'),('force','false'),('count','3')):
-                self.cli('set','apps.codex.vibrate.'+field,value,'--json',native=native)
-            data=json.loads(self.cli('get','apps.codex.vibrate','--json',native=native).stdout)
+                self.cli('set','codex.alerts.regular.vibrate.'+field,value,'--json',native=native)
+            data=json.loads(self.cli('get','codex.alerts.regular.vibrate','--json',native=native).stdout)
             self.assertEqual(data['value'],dict(duration=17,force=False,count=3))
-            spec=json.loads(self.cli('explain',KEYS[2],'--json',native=native).stdout)
+            spec=json.loads(self.cli('explain','codex.alerts.regular.vibrate.count','--json',native=native).stdout)
             self.assertEqual(spec['constraints']['choices'],list(range(11)))
         self.assertEqual(profile,self.path.read_bytes());self.assertFalse(self.log.exists())
         inventory=Inventory(self.root,self.platform)
@@ -81,14 +81,14 @@ class Vibration(unittest.TestCase):
         self.assertEqual(draft.proposed,0);self.assertIn('alert setting default',Draft(inventory,inventory.find(KEYS[2])).prepare(reset=True).review())
         draft.save();self.assertEqual(Native(self.root).values['vibrate']['count'],0)
         for field in ('duration','force','count'):
-            self.cli('unset','apps.codex.vibrate.'+field,'--json')
+            self.cli('unset','codex.alerts.regular.vibrate.'+field,'--json')
         with patch.object(alerts,'HERE',self.toast.parent):
             prefs=alerts.preferences();self.assertEqual((prefs['termux']['vibration_ms'],prefs['termux']['force_vibration'],prefs['termux']['vibration_count']),(300,True,1))
         self.assertTrue(Native(self.root).resolve(KEYS[2])['source'].endswith('codex_vibration.py'))
         self.assertIn('toast_foreground = "warning"',self.toast.read_text())
         for shell in ('bash','zsh','fish','native'):
-            for key,expected in ((KEYS[1],{'true','false'}),(KEYS[2],{str(n) for n in range(11)}),(KEYS[0],{'100','300','500','1000'})):
-                words=['config','set',key,'']
+            for field,expected in (('force',{'true','false'}),('count',{str(n) for n in range(11)}),('duration',{'100','300','500','1000'})):
+                words=['config','set','codex.alerts.regular.vibrate.'+field,'']
                 command=([sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete',*words] if shell=='native' else
                          [str(self.root/'bin/dots'),'__complete',shell,str(len(words)),'--','dots',*words])
                 result=subprocess.run(command,env=self.env,text=True,capture_output=True,timeout=25)
@@ -101,7 +101,7 @@ class Vibration(unittest.TestCase):
             for value in values:
                 with self.assertRaises(ValueError):NativePlan(self.root,self.selected).edit('apps.codex.vibrate.'+field,value)
         self.assertEqual(original,self.toast.read_bytes())
-        self.cli('set',KEYS[2],'2','--dry-run','--json');self.assertEqual(original,self.toast.read_bytes())
+        self.cli('set','codex.alerts.regular.vibrate.count','2','--dry-run','--json');self.assertEqual(original,self.toast.read_bytes())
         plan=NativePlan(self.root,self.selected);plan.edit(KEYS[2],2);saved=plan.apply('set')
         again=NativePlan(self.root,self.selected);again.edit(KEYS[2],2);self.assertEqual(again.apply('set')['status'],'unchanged')
         store=Store(state_root());operations,guards,catalogs=store.inverse(saved['id'])
@@ -149,9 +149,9 @@ class Vibration(unittest.TestCase):
 
     @unittest.skipIf(os.name=='nt','Termux device adapter uses POSIX helpers')
     def test_debug_frontends_send_configured_pattern_and_single_toast(self):
-        for field,value in (('duration','10'),('force','false'),('count','3')):self.cli('set','apps.codex.vibrate.'+field,value,'--json')
-        self.cli('set','apps.codex.toast.bg','#123456','--json')
-        self.cli('set','apps.codex.toast.bg_opacity','50','--json')
+        for field,value in (('duration','10'),('force','false'),('count','3')):self.cli('set','codex.alerts.regular.vibrate.'+field,value,'--json')
+        self.cli('set','codex.alerts.regular.toast.bg','#123456','--json')
+        self.cli('set','codex.alerts.regular.toast.bg_opacity','50','--json')
         before=self.toast.read_bytes();state=list(state_root().rglob('*'))
         reports=[]
         for native in (False,True):
@@ -192,7 +192,7 @@ class Vibration(unittest.TestCase):
 
     @unittest.skipIf(os.name=='nt','Termux device adapter uses POSIX helpers')
     def test_debug_zero_disabled_failure_and_unavailable(self):
-        self.cli('set',KEYS[2],'3','--json')
+        self.cli('set','codex.alerts.regular.vibrate.count','3','--json')
         result=json.loads(self.debug('alert','--json',code=1,TERMUX_VERSION='fixture',DEVICE_FAIL='termux-vibrate').stdout)
         self.assertEqual(result['results']['vibrate']['attempted'],1)
         self.assertEqual(result['results']['toast']['status'],'sent')
@@ -204,7 +204,7 @@ class Vibration(unittest.TestCase):
         self.assertLess(time.monotonic()-started,9)
         result=json.loads(self.debug('alert','--json',native=True,code=1,TERMUX_VERSION='fixture',PATH='').stdout)
         self.assertTrue(all(row['status']=='unavailable' for row in result['results'].values()))
-        self.cli('set',KEYS[2],'0','--json')
+        self.cli('set','codex.alerts.regular.vibrate.count','0','--json')
         result=json.loads(self.debug('alert','--json',TERMUX_VERSION='fixture').stdout)
         self.assertEqual(result['results']['vibrate']['status'],'skipped')
         count=len(self.calls())
@@ -216,7 +216,7 @@ class Vibration(unittest.TestCase):
 
     def test_finished_debug_frontends_and_type_completion(self):
         for field,value in (('toast.fg','#00ff00'),('toast.bg','#010203'),('toast.short','true'),('vibrate.duration','10'),('vibrate.force','true'),('vibrate.count','1')):
-            self.cli('set','apps.codex.alerts.finished.'+field,value,'--json')
+            self.cli('set','codex.alerts.finished.'+field,value,'--json')
         for native in (False,True):
             data=json.loads(self.debug('alert','--type','finished','--json',native=native,TERMUX_VERSION='fixture').stdout)
             self.assertEqual(data['alert_type'],'finished')

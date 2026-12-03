@@ -105,7 +105,7 @@ Automatic unnamed Termux uv tool upgrades similarly add `--no-build`. uv can ret
 
 For an unnamed gem upgrade, pkgs checks whether the selected RubyGems installation disables self-updates. An APT-packaged RubyGems can declare that restriction. In that case pkgs leaves RubyGems upgrades to APT and continues with eligible gems. With an empty gem inventory, the gem row reads `unchanged · 1 skipped`. Use `pkgs up --manager gem --dry-run` to see the reason, “This RubyGems installation disables self-updates.” A run with `--raw` also prints the reason.
 
-Otherwise pkgs runs `gem update --system --no-document` after ordinary gem updates and before manager after-hooks, even with an empty inventory. An inconclusive check leaves the decision to the native command. A failed command retains its exit status. A verified version change appears as `RubyGems` in the Updated field. Set `apps.pkgs.upgrade.gem_system` to false to turn off the built-in step. Named gem upgrades and manager replacement recipes keep their own scope.
+Otherwise pkgs runs `gem update --system --no-document` after ordinary gem updates and before manager after-hooks, even with an empty inventory. An inconclusive check leaves the decision to the native command. A failed command retains its exit status. A verified version change appears as `RubyGems` in the Updated field. Set `pkgs.upgrade.gem_system` to false to turn off the built-in step. Named gem upgrades and manager replacement recipes keep their own scope.
 
 On Termux, RubyGems may warn that bundled source files are “not world-readable”
 when the installation uses owner-private permissions. A successful built-in
@@ -190,12 +190,12 @@ Commands are nonempty literal argv arrays, with no implicit shell evaluation. Wh
 Skips match exact identities (Python names normalize case and `-_.`). Direct install/upgrade/restore targets are excluded. Explicitly naming a skipped package errors unless `--ignore-skip` is supplied; automatic selection/restore reports and omits it. Skips are not dependency holds. Arch bulk operations retain `-Syu` and exclude skipped/custom targets, with custom targets handled separately.
 
 ```sh
-dots config get apps.pkgs.output
-dots config set apps.pkgs.upgrade.gem_system false
-dots config set apps.pkgs.output styled
-dots config set apps.pkgs.upgrade.managers '["apt","npm","go"]'
-dots config set apps.pkgs.policies.npm '{"skip":["held-package"]}'
-dots config unset apps.pkgs.output
+dots config get pkgs.output
+dots config set pkgs.upgrade.gem_system false
+dots config set pkgs.output styled
+dots config set pkgs.upgrade.managers '["apt","npm","go"]'
+dots config set pkgs.policies.npm '{"skip":["held-package"]}'
+dots config unset pkgs.output
 ```
 
 Dots Config and its Apps popup edit the same file through guarded Store writes, retained backups and undo, preserving unrelated fields. These native behavior controls do not create profile overrides; inactive-profile/shared-default edits are unavailable. Output colors use the profile-based controls below. Edit per-manager policy objects as JSON so dotted/slashed package names remain literal keys. `config explain` supplies choices and syntax.
@@ -211,12 +211,12 @@ Include `@openai/codex-linux-arm64` in the npm `skip` list: the replacement upda
 it alongside the main package, while ordinary npm updates must not treat the
 alias as a separately published registry package. Target `@openai/codex` for
 explicit install/upgrade. The literal `-g` recipe always targets global npm.
-Merge this with existing npm policies through `apps.pkgs.policies.npm`; setting
+Merge this with existing npm policies through `pkgs.policies.npm`; setting
 that key replaces its object. Recipe changes take effect on the next invocation.
 
 ## Output colors
 
-Dots-owned package views use `colors.apps.pkgs` through the Config browser and profile color files. Manager names default to bold `accent` and package names to bold `bright_magenta` from the active theme. Fields support foreground (`fg`),
+Dots-owned package views use `colors.pkgs` through the Config browser and profile color files. Manager names default to bold `accent` and package names to bold `bright_magenta` from the active theme. Fields support foreground (`fg`),
 background (`bg`) and shared text attributes. Unset/reset inherits; defaults,
 parent profiles and the selected profile resolve field by field. Changes apply on
 the next invocation or popup without publishing a theme.
@@ -233,11 +233,11 @@ the next invocation or popup without publishing a theme.
 | `preview.version` | Version and installed-version fields in the FZF preview. Inherits `version` unless a preview field overrides it. |
 
 ```sh
-dots config browse --query colors.apps.pkgs
-dots config set colors.apps.pkgs.package.fg bright_magenta
-dots config set colors.apps.pkgs.picker.description.fg light_foreground
-dots config set colors.apps.pkgs.error.fg red
-dots config unset colors.apps.pkgs.error.fg
+dots config browse --query colors.pkgs
+dots config set colors.pkgs.package.fg bright_magenta
+dots config set colors.pkgs.picker.description.fg light_foreground
+dots config set colors.pkgs.error.fg red
+dots config unset colors.pkgs.error.fg
 ```
 
 Resource paths retain file-type styles, and FZF/menu chrome retains its existing
@@ -347,11 +347,11 @@ paths and literal commands remain available in dry-run and raw output.
 
 Formatting strips terminal controls and uses shared semantic colors. Preparation, installs, removals and upgrades use shared progress controls, suspended while showing prompts. Explicit color, Dots color preferences, native color fallback and independent icons retain their precedence. JSON, completion and exported manifests remain undecorated.
 
-`pkgs up`, `dots pkgs up` and other compact install/remove/upgrade routes follow `apps.cli.progress` (`none`, `spinner`, `bar`, `both`; default `both`). Two rows separate overall completion from current activity. Bulk upgrades give each selected manager an equal share, then divide that share among preparation, execution and finalization; returned commands divide the execution share. The overall row contains only its full-width bar and percentage. The current row shows spinner, bare count such as `1/2`, activity, bar and measured percentage. Trailing unit labels such as `· commands` and the word `step` are omitted. Bars use the available width and configurable glyphs/colors; activity truncates first. Different command counts do not change a manager's overall share. Upgrades show tenths of a percent. APT advances the overall bar when it reports its transaction totals, requests each archive, finishes the download phase, and unpacks, configures or removes each package. Direct pacman upgrades advance as each next package starts. Go advances as it checks installed tools for newer versions. Inventory and final verification also have checkpoints.
+`pkgs up`, `dots pkgs up` and other compact install/remove/upgrade routes follow `cli.progress` (`none`, `spinner`, `bar`, `both`; default `both`). Two rows separate overall completion from current activity. Bulk upgrades give each selected manager an equal share, then divide that share among preparation, execution and finalization; returned commands divide the execution share. The overall row contains only its full-width bar and percentage. The current row shows spinner, bare count such as `1/2`, activity, bar and measured percentage. Trailing unit labels such as `· commands` and the word `step` are omitted. Bars use the available width and configurable glyphs/colors; activity truncates first. Different command counts do not change a manager's overall share. Upgrades show tenths of a percent. APT advances the overall bar when it reports its transaction totals, requests each archive, finishes the download phase, and unpacks, configures or removes each package. Direct pacman upgrades advance as each next package starts. Go advances as it checks installed tools for newer versions. Inventory and final verification also have checkpoints.
 
 Individual pip downloads and package counts printed by AUR helpers stay on the activity row. When a manager supplies no measurable events, the overall percentage holds until the next checkpoint. Existing confirmations suspend both rows, and cancellation freezes reached progress. Handled failures count as processed work; final manager status and verified Updated fields remain authoritative. No elapsed-time estimate is used.
 
-Slow terminal exports count inspected managers on stderr while retaining the manifest on stdout. Animation requires both streams to be terminals and is suppressed for raw, JSON, dry-run and ordinary redirected output. Set `dots config set apps.cli.progress bar` for bars alone or `dots config set apps.cli.progress none` to disable progress. `DOTS_PROGRESS` can override the saved setting for one invocation; see [shared progress](presentation.md#operation-progress).
+Slow terminal exports count inspected managers on stderr while retaining the manifest on stdout. Animation requires both streams to be terminals and is suppressed for raw, JSON, dry-run and ordinary redirected output. Set `dots config set cli.progress bar` for bars alone or `dots config set cli.progress none` to disable progress. `DOTS_PROGRESS` can override the saved setting for one invocation; see [shared progress](presentation.md#operation-progress).
 
 Help and operation previews use shared Dots headings, aligned fields and narrow-terminal wrapping. Bare invocation, `help`, `-h`, `-H` and `--help` share this layout without running package managers. Plain terminal mode keeps the layout; ordinary redirected help retains argparse text. Full formatted APT streams suppress only the exact “apt does not have a stable CLI interface” advisory; other warnings and errors remain visible. Raw forwarding retains every byte, including that advisory.
 

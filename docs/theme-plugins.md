@@ -1,8 +1,8 @@
 # Theme plugins
 
-Dots runs explicitly enabled local integrations after successful theme publication.
+Dots runs the active profile's selected integrations after successful theme publication.
 Ordinary themes and Anodize themes use the same publisher and plugin runner.
-All bundled and newly discovered user plugins start **disabled**.
+The four bundled profiles select Pywal. Newly discovered user hooks require explicit enablement.
 
 ```bash
 dots theme plugins
@@ -211,7 +211,15 @@ Bundled updates arrive with normal Dots source updates. Remote plugin installati
 self-update, upstream uninstall behavior and automatic restoration on disable
 are not implemented. The bundled GTK and Qt6ct integrations run on Termux, Linux
 and WSL. On native Windows the runner supports PowerShell hooks and the bundled
-Starship and Windows color adapters. Desktop appearance requires separate live acceptance.
+Starship, Pywal and Windows color adapters. Desktop appearance requires separate live acceptance.
+
+### Pywal template export
+
+The bundled `pywal` adapter passes the committed generation's `pywal.json` to the installed `wal` executable on Termux, Linux, WSL, and native Windows. It invokes `wal -n -q -s -t -e -f <absolute-scheme-path>` and suppresses the process's stdout and stderr. These flags skip wallpaper changes, terminal escape-sequence delivery, TTY changes, and desktop reloads. Wal still updates its ordinary template cache, including its cached palette and terminal sequences. [Pywal16 command implementation](https://github.com/eylles/pywal16/blob/master/pywal/__main__.py)
+
+Use `dots theme plugins doctor pywal` to check availability, `dots theme plugins run pywal` to retry an export, and `dots theme plugins disable pywal` to stop future exports. A missing executable is a skip. A failed export leaves the Dots theme published and can leave partial output in Wal's cache. Correct the problem and rerun the plugin. Pywal owns those cache files and regenerates them on the next successful export. When the selected theme is `pywal16-current`, the plugin skips the export to preserve the source palette. [Template paths and import behavior](themes.md#pywal-template-export)
+
+`dots theme files info pywal.json` shows whether the 19 cached colors match the published scheme. For a scripted check, `dots theme files check --app pywal --consumers --json` includes that comparison and the general inventory findings. For a missing or stale custom output, run Wal manually with `-n -s -t -e -f` and the path from `dots theme files path pywal.json` to see Wal's template diagnostics.
 
 ### Windows accent and Explorer background
 
@@ -246,6 +254,6 @@ Generated palette entries and existing single-line Git symbol fields are updated
 
 Configured symlinks are preserved: their physical targets and every traversed link are guarded against drift. The adapter acquires Blastoff's storage and active-file lock directories, never removes someone else's lock, and applies both changed files through the retained-backup file transaction engine. Malformed input, unsafe objects or concurrent edits prevent application; interrupted transactions use `dots files recover`. A hard interruption can leave a Blastoff lock directory for manual inspection. Plugin failure does not roll back the published theme; retry after resolving the reported problem.
 
-The saved personal theme preserves layout and module enablement. Git branch/status symbols come from shared `icons.git.*` preferences, with optional `icons.apps.starship.git.*` overrides; symbols are escaped for native Starship format strings. Unusual multiline symbol definitions are refused before mutation. Language/build styles use blue, cloud/container styles cyan, infrastructure/VCS styles magenta, secondary information muted, and success/warning/error green/yellow/red. Git status components use individual shared roles. All style-bearing built-ins supported by installed Starship 1.26.0 are covered; modules without style controls need no extra settings. The battery preset is commented because this Termux build lacks the battery module. `git_repo_owned` is available in the palette, but no custom ownership-detection command is added to Starship.
+The saved personal theme preserves layout and module enablement. Git branch/status symbols come from shared `icons.git.*` preferences, with optional `icons.starship.git.*` overrides; symbols are escaped for native Starship format strings. Unusual multiline symbol definitions are refused before mutation. Language/build styles use blue, cloud/container styles cyan, infrastructure/VCS styles magenta, secondary information muted, and success/warning/error green/yellow/red. Git status components use individual shared roles. All style-bearing built-ins supported by installed Starship 1.26.0 are covered; modules without style controls need no extra settings. The battery preset is commented because this Termux build lacks the battery module. `git_repo_owned` is available in the palette, but no custom ownership-detection command is added to Starship.
 
 Use Blastoff normally to activate the saved theme; its backups/provenance remain authoritative. Later Dots palette writes are external edits and may produce Blastoff's modified/source-changed indicators. The adapter does not forge provenance hashes or overwrite the previous `blastoff` theme. No shell restart is needed; colors appear at the next prompt.

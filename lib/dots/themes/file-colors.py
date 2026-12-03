@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parents[3]
 # Bootstrap shared imports from this checkout, independently of caller state.
 sys.path.insert(0, str(ROOT / 'lib/dots'))
 sys.path.insert(0, str(ROOT / 'lib/dots/files'))
+from terminal_style import ATTRS, parse_sgr
+
 LIMIT = 2 * 1024 * 1024
-ATTRS = dict(bold=1, dim=2, italic=3, underline=4, blink=5, blink_rapid=6,
-             reversed=7, hidden=8, crossed=9)
 CORE = dict(file='fi', dir='di', symlink='ln', broken_symlink='or', missing='mi',
             hardlink='mh', fifo='pi', socket='so', door='do', block_device='bd',
             character_device='cd', setuid='su', setgid='sg', capability='ca',
@@ -272,35 +272,6 @@ def decode(text):
                 out.append(escapes.get(text[i], text[i])); i += 1
         else: out.append(c)
     return ''.join(out)
-
-
-def parse_sgr(value):
-    if not re.fullmatch(r'[0-9;]*', value): raise ValueError('invalid SGR')
-    codes = [int(x or '0') for x in value.split(';')]
-    attrs = {v: k for k, v in ATTRS.items()}
-    removals = {22: ['bold', 'dim'], 23: ['italic'], 24: ['underline'], 25: ['blink', 'blink_rapid'],
-                27: ['reversed'], 28: ['hidden'], 29: ['crossed']}
-    result, i = {}, 0
-    while i < len(codes):
-        code = codes[i]; i += 1
-        if code == 0: result = {}
-        elif code in attrs: result[attrs[code]] = True
-        elif code in removals:
-            for key in removals[code]: result[key] = False
-        elif code in (39, 49): result['fg' if code == 39 else 'bg'] = 'reset'
-        elif 30 <= code <= 37 or 90 <= code <= 97: result['fg'] = code - (30 if code < 90 else 82)
-        elif 40 <= code <= 47 or 100 <= code <= 107: result['bg'] = code - (40 if code < 100 else 92)
-        elif code in (38, 48):
-            key = 'fg' if code == 38 else 'bg'
-            if i >= len(codes): raise ValueError('incomplete SGR')
-            mode = codes[i]; i += 1
-            count = {5: 1, 2: 3}.get(mode)
-            if count is None or i + count > len(codes): raise ValueError('invalid SGR color')
-            values = codes[i:i+count]; i += count
-            if any(x > 255 for x in values): raise ValueError('invalid SGR channel')
-            result[key] = values[0] if mode == 5 else '#%02x%02x%02x' % tuple(values)
-        else: raise ValueError('unsupported SGR attribute')
-    return result
 
 
 def parse_ls(value):
@@ -601,6 +572,9 @@ def main(argv):
                 print('git_' + key + ' = ' + json.dumps(value))
         else:
             out = Path(argv[2])
+            if os.path.lexists(out / 'pywal.json'):
+                from pywal_scheme import read_scheme
+                read_scheme(out / 'pywal.json')
             runtime = vivid_runtime()
             source = argv[3] if len(argv) > 3 else None
             write_snapshot(generate(doc, out / 'vivid.yml', runtime, source), out)

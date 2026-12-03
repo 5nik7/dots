@@ -179,10 +179,10 @@ def render_git(ui, rows):
     from resources import Resources
 
     class FixtureResources(Resources):
-        def describe(self, path, kind=None, mime=None, styled=True):
+        def describe_with_role(self, path, kind=None, mime=None, styled=True):
             # GitView passes paths for file styling; declare their mock kinds so
             # a coincidental real path can never influence the output.
-            return super().describe(path, kind or ('executable' if str(path).endswith('dots-git-info') else 'file'), mime, styled)
+            return super().describe_with_role(path, kind or ('executable' if str(path).endswith('dots-git-info') else 'file'), mime, styled)
 
     ui.resources = FixtureResources()
     for mode in ('default', 'short', 'verbose'):

@@ -37,6 +37,7 @@ class NativeCLI(unittest.TestCase):
                         SCOOP=str(self.home/'scoop'),
                         XDG_CONFIG_HOME=str(self.home/'config'), XDG_STATE_HOME=str(self.home/'state'),
                         XDG_CACHE_HOME=str(self.home/'cache'), XDG_DATA_HOME=str(self.home/'data'),
+                        PYWAL_CACHE_DIR=str(self.home/'cache/wal'),
                         APPDATA=str(self.home/'Roaming'), LOCALAPPDATA=str(self.home/'Local'),
                         CODEX_HOME=str(self.home/'codex'), CLAUDE_CONFIG_DIR=str(self.home/'.claude'), PI_CODING_AGENT_DIR=str(self.home/'pi'),
                         BAT_CONFIG_DIR=str(self.home/'config/bat'),
@@ -539,7 +540,16 @@ class NativeCLI(unittest.TestCase):
     def test_powershell_refresh_runs_plugin_on_unchanged_generation(self):
         shutil.copytree(ROOT / 'themes/nord', self.repo / 'themes/nord')
         shutil.copytree(ROOT / 'default', self.repo / 'default')
-        env = dict(self.env, PATH=str(Path(sys.executable).parent))
+        tools = self.home / 'wal tools'
+        tools.mkdir()
+        env = dict(self.env, PATH=os.pathsep.join([str(tools), str(Path(sys.executable).parent)]),
+                   DOTS_TEST_PYTHON=sys.executable)
+        (tools / 'wal.cmd').write_bytes(b'@"%DOTS_TEST_PYTHON%" "%~dp0record.py" %*\r\n')
+        wal_args = self.home / 'wal-args.json'
+        (tools / 'record.py').write_text(
+            'import json, os, sys\nfrom pathlib import Path\n'
+            'Path(os.environ["HOME"], "wal-args.json").write_text(json.dumps(sys.argv[1:]))\n'
+            'print("raw-wal-output")\n', encoding='utf-8')
         config = self.home / 'config/dots'
         hook = config / 'hooks/theme-set.d/10-probe.ps1'
         hook.parent.mkdir(parents=True)
@@ -566,6 +576,7 @@ class NativeCLI(unittest.TestCase):
         invoke(primary, 'theme', 'set', 'nord')
         generation = active.resolve(strict=True)
         invoke(primary, 'theme', 'plugins', 'enable', 'probe')
+        invoke(primary, 'theme', 'plugins', 'enable', 'pywal')
         for name, engine in engines.items():
             with self.subTest(engine=name):
                 if not engine:
@@ -574,7 +585,12 @@ class NativeCLI(unittest.TestCase):
                 self.assertIn('Theme unchanged: nord', result.stdout)
                 self.assertEqual(active.resolve(strict=True), generation)
                 self.assertEqual(Path(marker.read_text(encoding='utf-8')), generation)
+                args = json.loads(wal_args.read_text())
+                self.assertEqual(args[:-1], ['-n', '-q', '-s', '-t', '-e', '-f'])
+                self.assertTrue(Path(args[-1]).samefile(generation / 'pywal.json'))
+                self.assertNotIn('raw-wal-output', result.stdout + result.stderr)
                 marker.unlink()
+                wal_args.unlink()
 
         foreign = self.home / 'foreign' / generation.name
         shutil.copytree(generation, foreign)
@@ -583,6 +599,7 @@ class NativeCLI(unittest.TestCase):
         result = invoke(primary, 'theme', 'plugins', 'run', expected=1)
         self.assertIn('invalid published theme pointer', result.stderr)
         self.assertFalse(marker.exists())
+        self.assertFalse(wal_args.exists())
 
     def test_native_empty_legacy_commands_upgrade_even_with_same_fingerprint(self):
         import hashlib

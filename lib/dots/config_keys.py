@@ -115,9 +115,17 @@ def identity_internal(key):
 def identity_reference(value, *, public=True):
     """Translate only references to a shared identity foreground/background."""
     if isinstance(value, str) and value.endswith(('.fg', '.bg')):
-        old = identity_internal(value) or value
+        key = value
+        if value.startswith('colors.'):
+            _, app, *tail = value.split('.')
+            if app in IDENTITY_APPS:
+                key = 'apps.' + app + '.colors.' + '.'.join(tail)
+        elif not value.startswith('apps.'):
+            key = 'apps.' + value
+        old = identity_internal(key) or value
         if old.startswith('colors.icons.applications.'):
-            return (identity_public(old) or value) if public else old
+            short = identity_public(old)
+            return short.removeprefix('apps.') if public and short else old
     return value
 
 
@@ -204,11 +212,14 @@ def document(data, *, public=True, strict=False):
         for index in range(len(path)-2,-1,-1):
             if nodes[index+1]:break
             nodes[index].pop(path[index],None)
-    def place(path,value):
+    def place(path,value,source):
         node=result
-        for part in path[:-1]:node=node.setdefault(part,{})
-        if strict and path[-1] in node and node[path[-1]]!=value:
-            raise ValueError('conflicting configuration aliases: '+name(path))
+        for index,part in enumerate(path[:-1],1):
+            node=node.setdefault(part,{})
+            if not isinstance(node,dict):
+                raise ValueError(f'conflicting configuration aliases: {source} and {name(path[:index])}')
+        if strict and path[-1] in node and (type(node[path[-1]]) is not type(value) or node[path[-1]]!=value):
+            raise ValueError(f'conflicting configuration aliases: {source} and {name(path)}')
         node[path[-1]]=copy.deepcopy(value)
     def lookup(path):
         node=result
@@ -222,7 +233,7 @@ def document(data, *, public=True, strict=False):
         if found:
             # Canonical input wins when both spellings occur on a read.
             if public and not strict and lookup(parts(target))[0]:remove(parts(source));continue
-            remove(parts(source));place(parts(target),value)
+            remove(parts(source));place(parts(target),value,source)
     return result
 
 

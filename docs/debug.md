@@ -128,8 +128,8 @@ dots debug alert --type finished --json
 ```
 
 This explicit device test sends `Dots Codex alert test: toast and vibration` with
-the selected `apps.codex.alerts.TYPE.toast` appearance (including background opacity) and
-`apps.codex.alerts.TYPE.vibrate` duration,
+the selected `codex.alerts.TYPE.toast` appearance (including background opacity) and
+`codex.alerts.TYPE.vibrate` duration,
 force and count. `--type regular|finished` defaults to regular. JSON adds `alert_type` and preserves the selected `settings.toast`/`settings.vibrate` shape. It is not part of `debug check` or the curated `debug test`
 suites, and it is not in the read-only Debug launcher. `--json` changes output
 only: it still sends the test. The command does not require a running Codex or

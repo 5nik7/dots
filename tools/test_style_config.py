@@ -31,6 +31,23 @@ class StyleConfig(unittest.TestCase):
         current.cache_clear()
         self.addCleanup(current.cache_clear)
 
+    def test_scoped_namespace_preserves_all_field_owners(self):
+        from config_namespace import Namespace
+        from profile_config import keys
+        with patch.dict(os.environ, self.env, clear=True):
+            selected = context(self.root)
+            owners = keys(self.root, selected['current'], native=False)
+            apps = Namespace.load(self.root, selected, native=False).apps
+            for app in sorted(apps):
+                with self.subTest(app=app):
+                    with patch('profile_config.keys', return_value=owners):
+                        complete = Namespace.load(self.root, selected, app=app, native=False)
+                    scoped = Namespace.load(self.root, selected, app=app, native=False)
+                    self.assertEqual(scoped.owners, complete.owners)
+                    self.assertEqual(scoped.fields, complete.fields)
+                    self.assertEqual(scoped.files, complete.files)
+                    self.assertEqual(scoped.environment, complete.environment)
+
     def test_bookmark_site_glyphs_and_profile_override(self):
         from config_completion import key_candidates
         from style_catalog import supported

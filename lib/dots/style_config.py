@@ -1,5 +1,6 @@
 """Literal visual preferences. Reads only selected inputs; never publishes state."""
 from functools import lru_cache
+from copy import copy
 import json
 import os
 from pathlib import Path
@@ -144,6 +145,15 @@ class Styles:
             if isinstance(value,str) and identity_reference(value, public=False).startswith('colors.'):
                 self.color(value)
 
+    def without_published_palette(self):
+        """Keep this scope's declarations and resolve terminal colors using built-in fallbacks."""
+        view = copy(self)
+        view._palette = {}
+        view._native_palette = {}
+        view._codes = {}
+        view.__dict__.pop('_icon_paints', None)
+        return view
+
     def path(self, group):
         from preference_files import preference_path
         if group not in ('icons','colors'): raise ValueError('unknown style group')
@@ -165,14 +175,15 @@ class Styles:
         canonical_name = canonical(name) if group == 'icons' else name
         names = [k for k, v in ICON_ALIASES.items() if v == canonical_name] if group == 'icons' else []
         names.append(canonical_name)
+        candidates = []
+        for prefix in ('', 'apps.'+app+'.') if app else ('',):
+            for key in names:
+                candidates.extend(style_names(group, prefix+key))
+        # Preserve the final same-layer override for canonical feature fields.
+        candidates = sorted(dict.fromkeys(candidates), key=lambda k: k.startswith(
+            ('apps.todo.', 'apps.fonts.', 'apps.wiki.', 'apps.menu.', 'apps.pkgs.')))
         declarations = []
         for path, values in self.layers[group]:
-            candidates=[]
-            for prefix in ('', 'apps.'+app+'.') if app else ('',):
-                for key in names:
-                    candidates.extend(style_names(group,prefix+key))
-            # Canonical feature fields are the final same-layer override.
-            candidates=sorted(dict.fromkeys(candidates),key=lambda k:k.startswith(('apps.todo.','apps.fonts.','apps.wiki.','apps.menu.','apps.pkgs.')))
             for key in candidates:
                 if key in values:
                     source_key = values.origins.get(key, group+'.'+key)

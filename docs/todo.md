@@ -131,7 +131,7 @@ Thread associations are private local state under `<Dots state root>/todo/codex`
 
 ## Human tree views
 
-Human lists and popup rows default to `formatting.apps.todo.list_type=tree`.
+Human lists and popup rows default to `formatting.todo.list_type=tree`.
 Use `todo list --list-type regular` or `todo browse --list-type regular` for a
 flat view, or save that preference through `dots config`. Trees keep parents
 before children and rank siblings by priority, due date, creation time and UUID.
@@ -141,7 +141,7 @@ mutations. Popup fuzzy search rebuilds the hierarchy from an inert private
 snapshot, without opening the store or running goal content. An independent New
 Goal action remains available. Existing guarded updates still reread the store.
 
-`colors.apps.todo.field.FIELD.label` and `.value` style aliases, IDs, titles, notes,
+`colors.todo.field.FIELD.label` and `.value` style aliases, IDs, titles, notes,
 tags, due/parent fields, subgoal identities/titles, counts, acceptance and dates.
 Status/priority have their existing semantic styles. Todo indentation, level
 indentation, spacing and alignment remain scoped to its human views. JSON,

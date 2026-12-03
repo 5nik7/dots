@@ -125,7 +125,7 @@ class LauncherContracts(MenuFixture):
                 ('sample-help' if n=='help' else n,'debug demo',n+' --static','output') for n in ('pkgs','git','files','messages','help','all')]+[
                 (n+'-static','debug demo',n+' --static','output') for n in ('progress','spinner')],
             'profile': [(n,'profile '+n,'','output') for n in ('show','list','paths','layers','files','commands','env','check')]+[('check-all','profile check','--all','output')],
-            'wiki': [('browse','wiki browse','','popup'),('search','wiki browse','','wiki-search'),('list','wiki list','','output'),('check','wiki check','','output'),('markdown-viewer','config set','apps.cli.markdown_viewer','popup'),('configuration','config browse','--query wiki','popup')],
+            'wiki': [('browse','wiki browse','','popup'),('search','wiki browse','','wiki-search'),('list','wiki list','','output'),('check','wiki check','','output'),('markdown-viewer','config set','cli.markdown_viewer','popup'),('configuration','config browse','--query wiki','popup')],
         }
         expected['blastoff'] = [('pick','blastoff pick','','terminal'),('current','blastoff current','','output'),
             ('list','blastoff theme list','','output'),('edit','blastoff theme edit','','terminal'),
@@ -136,7 +136,7 @@ class LauncherContracts(MenuFixture):
             ('upgradable','pkgs upgrade','--list','output'),('cleanup','pkgs cleanup','','terminal'),
             ('refresh','pkgs refresh','','terminal'),('export','pkgs export','','package'),
             ('update-manifest','pkgs export','--update','package')]+[(n,'pkgs '+n,'','package') for n in ('manifest','restore')]+[
-            ('configuration','config browse','--query apps.pkgs','popup')]+[
+            ('configuration','config browse','--query pkgs','popup')]+[
             (n,'pkgs '+n,'','output') for n in ('managers','doctor')]
         for family, rows in expected.items():
             self.assertEqual([(a.id,' '.join(a.route),' '.join(a.options),a.kind) for a in menu_cli.actions(family)[:-1]], rows)
@@ -598,10 +598,10 @@ class NativeLauncher(NativeMenuFixture):
         defaults.mkdir()
         config=json.loads((ROOT/'default/config.json').read_bytes())
         config['icons']['menu'].update(anodize='A',bak='B')
-        config['apps']['menu']['colors'].update(icon={'fg':'#123456'},label={'fg':'#abcdef'})
+        config['menu']['colors'].update(icon={'fg':'#123456'},label={'fg':'#abcdef'})
         (defaults/'config.json').write_text(json.dumps(config))
         for field in ('label.bold', 'icon.dim'):
-            saved = subprocess.run([str(self.root/'bin/dots'), 'config', 'set', 'colors.apps.menu.'+field, 'true'],
+            saved = subprocess.run([str(self.root/'bin/dots'), 'config', 'set', 'menu.colors.'+field, 'true'],
                                    env=self.env, capture_output=True, text=True, timeout=20)
             self.assertEqual(saved.returncode, 0, saved.stdout+saved.stderr)
 
@@ -846,7 +846,7 @@ class NativeLauncher(NativeMenuFixture):
             directory=self.root/'profiles'/name;directory.mkdir(parents=True)
             (directory/'profile.json').write_text(json.dumps(dict(schema=1,id=name,settings={},files={})))
         before=(self.root/'default/config.json').read_bytes()
-        code="import os,sys;from pathlib import Path;from menus import run_action,dots_argv;from menu_tmux import TmuxContext;sys.exit(run_action(dots_argv(['config','set','apps.cli.markdown_viewer'],root=Path(os.environ['DOTS'])),kind='popup',context=TmuxContext.capture(client=os.environ['CLIENT'])))"
+        code="import os,sys;from pathlib import Path;from menus import run_action,dots_argv;from menu_tmux import TmuxContext;sys.exit(run_action(dots_argv(['config','set','cli.markdown_viewer'],root=Path(os.environ['DOTS'])),kind='popup',context=TmuxContext.capture(client=os.environ['CLIENT'])))"
         p=self.worker(code)
         self.receive(self.first[1],b'leaf')
         self.assertNotIn(b'markdown_viewer',self.drain(self.second[1]))

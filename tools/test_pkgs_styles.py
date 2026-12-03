@@ -33,7 +33,7 @@ class PackageStyles(unittest.TestCase):
     run_config=fixtures.StyleConfig.run_config
 
     def test_canonical_config_save_get_explain_reset_and_no_publication(self):
-        key='colors.apps.pkgs.package.fg'
+        key='colors.pkgs.package.fg'
         self.assertEqual(self.run_config('get',key).stdout,'bright_magenta\n')
         before=self.path.read_bytes()
         self.run_config('set',key,'#123456','--dry-run','--json')
@@ -46,11 +46,11 @@ class PackageStyles(unittest.TestCase):
         self.assertEqual(explained['consumers'][0]['resolved_color'],'#123456')
         self.run_config('unset',key)
         self.assertEqual(self.run_config('get',key).stdout,'bright_magenta\n')
-        self.run_config('set','colors.apps.pkgs.progress.bg','#010203',native=True)
+        self.run_config('set','colors.pkgs.progress.bg','#010203',native=True)
         for role in ('manager','package'):
-            self.assertEqual(self.run_config('get','colors.apps.pkgs.'+role+'.bold').stdout,'true\n')
-        self.run_config('set','colors.apps.pkgs.package.bold','false')
-        key='colors.apps.pkgs.manager.fg'
+            self.assertEqual(self.run_config('get','colors.pkgs.'+role+'.bold').stdout,'true\n')
+        self.run_config('set','colors.pkgs.package.bold','false')
+        key='colors.pkgs.manager.fg'
         self.assertEqual(self.run_config('get',key).stdout,'accent\n')
         self.run_config('set',key,'#234567','--json')
         self.assertEqual(self.run_config('get',key,native=True).stdout,'#234567\n')
@@ -59,13 +59,13 @@ class PackageStyles(unittest.TestCase):
         self.assertEqual(explained['consumers'][0]['resolved_color'],'#234567')
         self.run_config('unset',key)
         self.assertEqual(self.run_config('get',key).stdout,'accent\n')
-        self.assertEqual(self.run_config('get','colors.apps.pkgs.picker.description.fg',native=True).stdout,
+        self.assertEqual(self.run_config('get','colors.pkgs.picker.description.fg',native=True).stdout,
                          'light_foreground\n')
         self.run_config('check',native=True)
 
     def test_every_role_reaches_reports_previews_streams_and_progress(self):
         profile=self.path.parent/'colors.toml'
-        profile.write_text('\n'.join('[apps.pkgs.'+role+']\nfg="#123456"\nbg="#654321"\nbold=true\ndim=false\n' for role in PKGS))
+        profile.write_text('\n'.join('[pkgs.colors.'+role+']\nfg="#123456"\nbg="#654321"\nbold=true\ndim=false\n' for role in PKGS))
         prefs=Styles(self.root,selected={'layers':[{'root':str(profile.parent)}]},palette={'accent':'#abcdef'})
         expected='0;1;38;2;18;52;86;48;2;101;67;33'
         with patch.object(style_config,'current',return_value=prefs):
@@ -96,9 +96,9 @@ class PackageStyles(unittest.TestCase):
 
     def test_profile_inheritance_and_literal_fallbacks(self):
         parent=self.home/'parent';parent.mkdir()
-        (parent/'colors.toml').write_text('[apps.pkgs.package]\nfg="#111111"\n[apps.pkgs.error]\nfg="#222222"\n')
+        (parent/'colors.toml').write_text('[pkgs.colors.package]\nfg="#111111"\n[pkgs.colors.error]\nfg="#222222"\n')
         child=self.path.parent
-        (child/'colors.toml').write_text('[apps.pkgs.package]\nbold=false\n')
+        (child/'colors.toml').write_text('[pkgs.colors.package]\nbold=false\n')
         prefs=Styles(self.root,selected={'layers':[{'root':str(parent)},{'root':str(child)}]},palette={'accent':'#abcdef'})
         with patch.object(style_config,'current',return_value=prefs):
             self.assertEqual(presentation.styles()['package'],'0;38;2;17;17;17')
@@ -129,7 +129,7 @@ class PackageStyles(unittest.TestCase):
         palette = {'light_foreground': '#abcdef', 'muted': '#654321'}
         profile = self.path.parent / 'colors.toml'
         package = Package('example', description='demo')
-        setting = '[apps.pkgs.picker.description]\nfg="#123456"\nunderline=true\n'
+        setting = '[pkgs.colors.picker.description]\nfg="#123456"\nunderline=true\n'
         for config, expected in (('', '38;2;171;205;239'), (setting, '4;38;2;18;52;86')):
             profile.write_text(config)
             prefs = Styles(self.root, selected={'layers': [{'root': str(profile.parent)}]}, palette=palette)
@@ -141,8 +141,8 @@ class PackageStyles(unittest.TestCase):
 
     def test_preview_version_inherits_version_style_and_honors_its_own_override(self):
         profile = self.path.parent / 'colors.toml'
-        general = '[apps.pkgs.version]\nfg="cyan"\nbold=true\n'
-        override = '[apps.pkgs.preview.version]\nfg="yellow"\n'
+        general = '[pkgs.colors.version]\nfg="cyan"\nbold=true\n'
+        override = '[pkgs.colors.preview.version]\nfg="yellow"\n'
         package = Package('fixture', '2.1', installed=True, installed_version='1.7')
         for config, preview_color in ((general, '36'), (general + override, '33')):
             profile.write_text(config)
@@ -156,8 +156,8 @@ class PackageStyles(unittest.TestCase):
 
     def test_manager_spans_cover_human_surfaces_without_recoloring_packages(self):
         profile=self.path.parent/'colors.toml'
-        profile.write_text('[apps.pkgs.manager]\nfg="#123456"\n[apps.pkgs.package]\nfg="#abcdef"\n'
-                           '[apps.pkgs.progress]\nfg="#654321"\n')
+        profile.write_text('[pkgs.colors.manager]\nfg="#123456"\n[pkgs.colors.package]\nfg="#abcdef"\n'
+                           '[pkgs.colors.progress]\nfg="#654321"\n')
         prefs=Styles(self.root,selected={'layers':[{'root':str(profile.parent)}]})
         cfg={'color':'always','_explicit_color':'always'}
         with patch.object(style_config,'current',return_value=prefs), \
