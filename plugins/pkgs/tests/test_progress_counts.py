@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import test_workflows as fixtures
-from test_upgrade_output import Terminal
+from test_upgrade_output import Terminal, visible_rows
 from pkgs_lib import streams, upgrade_output, workflows, manifests, outdated, reports
 from pkgs_lib.backends import Backend
 from pkgs_lib.common import Package
@@ -272,11 +272,12 @@ class ProgressCounts(unittest.TestCase):
                 self.assertEqual(out.getvalue(), '')
                 if mode == 'none': self.assertEqual(err.getvalue(), '')
                 else:
-                    self.assertNotIn('Overall', err.getvalue())
-                    self.assertIn('33%', err.getvalue())
-                    self.assertIn('2/3', err.getvalue())
-                    self.assertNotIn('step 2/3', err.getvalue())
-                    self.assertEqual(bool(re.search(r'\[[#━-]+\]', err.getvalue())), mode in ('bar', 'both'))
+                    rows = visible_rows(err.getvalue().encode()).decode()
+                    self.assertNotIn('Overall', rows)
+                    self.assertIn('33%', rows)
+                    self.assertIn('2/3', rows)
+                    self.assertNotIn('step 2/3', rows)
+                    self.assertEqual(bool(re.search(r'\[[#━-]+\]', rows)), mode in ('bar', 'both'))
         for cfg, out in ((self.cfg, Terminal()), (dict(self.cfg, output='auto', _quiet_progress=True), Terminal()),
                          (dict(self.cfg, output='auto'), io.StringIO())):
             err = Terminal()

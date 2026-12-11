@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 import unittest
+
+from progress_terminal_fixture import visible_rows
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -215,7 +217,7 @@ class Gallery(unittest.TestCase):
                     if elapsed > .65 and not resized:
                         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 40, 0, 0))
                         resized = True
-                    if loop and elapsed > .85 and b'\x1b[2K' in output and not interrupted:
+                    if loop and elapsed > .85 and b'\x1b[1G' in output and not interrupted:
                         os.killpg(child.pid, signal.SIGINT)
                         interrupted = True
                     if select.select([master], [], [], .05)[0]:
@@ -228,8 +230,8 @@ class Gallery(unittest.TestCase):
             finally:
                 if child.poll() is None: child.kill(); child.wait()
                 os.close(master)
-            text = output.decode(errors='replace')
-            self.assertIn('\x1b[2K', text)
+            text = visible_rows(output).decode(errors='replace')
+            self.assertIn(b'\x1b[1G', output)
             self.assertNotIn('\x1b[?25l', text)
             self.assertNotIn('Overall', text)
             self.assertTrue(resized)

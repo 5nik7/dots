@@ -347,49 +347,31 @@ _dots_common_restore_traps() {
     eval "$_common_saved_traps"
   fi
 }
-_dots_common_spinner_width() {
-  local _common_candidate=${COLUMNS:-80} _common_rows
-  if command -v stty >/dev/null 2>&1; then
-    read -r _common_rows _common_candidate < <(stty size <&2 2>/dev/null) || _common_candidate=${COLUMNS:-80}
-  fi
-  [[ $_common_candidate =~ ^[0-9]{1,4}$ ]] || _common_candidate=80
-  _common_width=$((10#$_common_candidate))
-  (( _common_width > 0 )) || _common_width=80
-  _common_size_dirty=0
-}
-_dots_common_clear_spinner() {
-  (( _common_size_dirty )) && _dots_common_spinner_width
-  if (( _common_drawn )); then
-    local _common_rows=2 _common_row _common_cells=$_common_width
-    if (( _common_old_width > _common_width )); then
-      _common_rows=$(((${#_common_overall}+_common_cells-1)/_common_cells + (${#_common_line}+_common_cells-1)/_common_cells))
-      (( _common_rows >= 2 )) || _common_rows=2
-    fi
-    printf '\r\033[2K' >&2
-    for ((_common_row=1;_common_row<_common_rows;_common_row++)); do printf '\033[1A\r\033[2K' >&2; done
-    printf '\r' >&2
-    _common_drawn=0
-  fi
-}
 
 # A brace body keeps an asynchronous caller's $! attached to the actual worker.
 # Foreground calls restore caller traps before returning; the cursor stays visible.
 spinner() {
+  local _dpr_child_output=1
+  if [[ ${1-} == --quiet-child ]]; then _dpr_child_output=0; shift; fi
   [[ $# -ge 1 && $1 =~ ^[0-9]+$ ]] || return 2
-  local _common_pid=$1 _common_style=${2:-1} REPLY _common_chars _common_index=0 _common_drawn=0
-  local _common_width=${COLUMNS:-80} _common_old_width=0 _common_size_dirty=1 _common_line _common_overall
+  local _common_pid=$1 _common_style=${2:-1} REPLY _common_chars _common_index=0 _common_size_dirty=1
   (( _common_pid > 0 )) || return 2
   [[ -t 1 && -t 2 && ${TERM:-dumb} != dumb ]] || return 0
   command -v sleep >/dev/null 2>&1 || return 0
   setup_colors 2
   local _common_progress_mode=${DOTS_PROGRESS:-auto} _common_frame=0 _common_label _common_color=0 _common_icons=0
-  local _dpr_color _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
+  local _dpr_color _dpr_unicode _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
+  # The monitored command may write directly to both streams or leave an
+  # unterminated line. Keep its append cursor even on a native Termux TTY.
+  local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1 _dpr_layout
   local -A _dpr_symbols _dpr_colors
+  local -a _dpr_piece_keys=() _dpr_piece_wires=()
   [[ $_common_progress_mode != auto ]] || _common_progress_mode=${_DOTS_CLI_PROGRESS:-both}
   case $_common_progress_mode in spinner|bar|both) ;; *) return 0 ;; esac
   [[ -r ${_DOTS_COMMON_UI%/*}/progress_render.bash ]] || return 0
   # shellcheck source=lib/dots/progress_render.bash
   source "${_DOTS_COMMON_UI%/*}/progress_render.bash" || return 0
+  _dots_progress_layout
   # Match Bash operation progress: escaped transient labels have stable cells
   # even when names contain wide/combining characters or terminal controls.
   _dots_progress_clean "${3:-Working...}"
@@ -433,17 +415,16 @@ spinner() {
   trap '_common_size_dirty=1' WINCH
   command sleep 0.5 || :
   while (( ! _common_signal_status )) && kill -0 "$_common_pid" 2>/dev/null; do
-    _dots_common_clear_spinner
-    _dots_progress_rows "$((_common_width-1))" "$_common_progress_mode" "$_common_frame" "${_common_chars:_common_index:1}" 0 0 0 1 1 "$_common_label"
-    _common_overall=$_dpr_top_plain _common_line=$_dpr_bottom_plain
-    printf '\r\n\r\033[1A\r' >&2
-    printf '\r%s\n\r%s' "$_dpr_top" "$_dpr_bottom" >&2
-    ((_common_frame+=1))
-    _common_drawn=1 _common_old_width=$_common_width
-    _common_index=$(((_common_index+1)%${#_common_chars}))
+    if [[ $_dpr_layout != quiet ]]; then
+      if (( _common_size_dirty || _common_frame%5==0 )); then _dots_progress_geometry; _common_size_dirty=0; fi
+      _dots_progress_rows "$_dpr_width" "$_common_progress_mode" "$_common_frame" "${_common_chars:_common_index:1}" 0 0 0 1 1 "$_common_label"
+      _dots_progress_footer
+      ((_common_frame+=1))
+      _common_index=$(((_common_index+1)%${#_common_chars}))
+    fi
     command sleep 0.1 || break
   done
-  _dots_common_clear_spinner
+  _dots_progress_clear_footer
   _dots_common_restore_traps
   return "$_common_signal_status"
 }
@@ -463,6 +444,10 @@ _dots_common_stop_children() {
 
 # The legacy command-string interface evaluates trusted shell code once.
 run_with_spinner() {
+  local -a _common_spinner_flags=()
+  if [[ ${1-} == --quiet-child ]]; then _common_spinner_flags=(--quiet-child); shift; fi
+  # A command named like an option can still be passed literally after --.
+  if [[ ${1-} == -- && $# -gt 1 ]]; then shift; fi
   (($#)) || return 2
   local _common_cmd=$1 _common_style=${2:-0} _common_message=${3:-Working...} _common_show=${4:-0}
   local _common_command_pid='' _common_spinner_pid='' _common_rc=0 _common_saved_traps _common_signal_status=0
@@ -473,9 +458,9 @@ run_with_spinner() {
   fi
   trap '_common_signal_status=130; _dots_common_stop_children' INT
   trap '_common_signal_status=143; _dots_common_stop_children' TERM
-  (eval "$_common_cmd") &
+  (eval -- "$_common_cmd") &
   _common_command_pid=$!
-  spinner "$_common_command_pid" "$_common_style" "$_common_message" &
+  spinner "${_common_spinner_flags[@]}" "$_common_command_pid" "$_common_style" "$_common_message" &
   _common_spinner_pid=$!
   wait "$_common_command_pid" || _common_rc=$?
   _common_command_pid=''

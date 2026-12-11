@@ -2,6 +2,7 @@
 """Pkgs config/menu/setup integration in disposable Dots checkouts."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from progress_terminal_fixture import ProgressPane
 import test_bundled_apps as bundled_fixture
 ROOT = bundled_fixture.ROOT
 sys.path.insert(0,str(ROOT/'lib/dots'))
@@ -118,6 +120,137 @@ else: raise SystemExit('unexpected manager invocation')
             results = [self.call(argv) for argv in self.surfaces('pkgs',['up',*(['--raw'] if mode=='raw' else [])])]
             self.assertTrue(all(result == results[0] for result in results))
             self.assertIn(b'[*] (1) https://fixture.invalid: ok',results[0][0])
+
+    def rotating_upgrade_fixture(self):
+        self.fake_termux_apt()
+        self.env.pop('DOTS_MENU_CAPTURE')
+        self.env.update(DOTS_PROGRESS='both', DOTS_ICONS='never', DOTS_COLOR='never',
+                        TERM='xterm-256color', NO_COLOR='1', PREFIX=str(self.home/'usr'))
+        config = Path(self.env['XDG_CONFIG_HOME'])/'pkgs/config.json'
+        config.write_text(json.dumps({'upgrade': {'managers': ['apt', 'uv-tool']}}))
+        names = [f'example-package-{n:02}' for n in range(48)]
+        updated = self.home/'apt-finished'
+        finish = self.home/'finish-upgrade'
+        wait = """import pathlib, time
+deadline = time.monotonic() + 15
+while not pathlib.Path(WAIT_FOR).exists():
+    if time.monotonic() >= deadline: raise SystemExit(41)
+    time.sleep(.02)
+"""
+        def executable(name, script):
+            path = self.repo/'bin'/name
+            path.write_text('#!' + sys.executable + '\n' + script)
+            path.chmod(0o755)
+
+        executable('dpkg-query', f"""from pathlib import Path
+version = '2' if Path({str(updated)!r}).exists() else '1'
+for name in {names!r}: print(f'{{name}}\\t{{version}}\\tinstalled\\tfixture')
+""")
+        executable('pkg', "print('Upgrading: 48, Installing: 0, Removing: 0, Not Upgrading: 0')\n"
+                   "print('Get:1 https://fixture.invalid example-package-00 [1 kB]', flush=True)\n"
+                   + wait.replace('WAIT_FOR', repr(str(updated))))
+        executable('uv', """import sys
+if sys.argv[1:3] == ['tool', 'list']:
+    print('fixture-tool v1.0'); sys.exit()
+assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
+""" + wait.replace('WAIT_FOR', repr(str(finish))))
+        return names, updated, finish
+
+    @unittest.skipUnless(os.name == 'posix' and shutil.which('tmux'), 'private tmux required')
+    def test_rotating_bulk_upgrade_preserves_the_whole_summary(self):
+        names, updated, finish = self.rotating_upgrade_fixture()
+        for command in list(self.surfaces('pkgs', ['up']))[:2]:
+            with self.subTest(command=command):
+                for gate in (updated, finish):
+                    gate.unlink(missing_ok=True)
+                # Keep the pane open for inspection after the command exits.
+                shell = shutil.which('bash')
+                pane = ProgressPane(self, self.base, self.env, [shell, '--noprofile', '--norc',
+                    '-c', '"$@"; printf "EXIT %s\\n" "$?"; sleep 8', 'fixture', *command],
+                    width=40, height=24)
+                try:
+                    pane.wait_for(lambda rows: any('apt' in row and 'Downloading' in row for row in rows))
+                    pane.resize(120, 12)
+                    pane.wait_for(lambda rows: any(row.startswith('[') and len(row) == 119 for row in rows))
+                    pane.resize(40, 24)
+                    updated.touch()
+                    pane.wait_for(lambda rows: any('uv-tool' in row for row in rows))
+                    # A terminal can soft-wrap a report printed during rotation in
+                    # the middle of a name. Compare its complete logical lines.
+                    rows = pane.lines(join_wrapped=True)
+                    self.assertEqual(re.findall(r'example-package-\d+', ' '.join(rows)), names, '\n'.join(rows))
+                    pane.resize(80, 14)
+                    finish.touch()
+                    pane.wait_for(lambda lines: 'EXIT 0' in lines)
+                    transcript = ' '.join(' '.join(pane.lines(join_wrapped=True)).split())
+                    expected = ('Upgrade packages apt complete Updated ' + ', '.join(names)
+                                + ' uv-tool complete Updated none EXIT 0')
+                    self.assertEqual(transcript, expected)
+                finally:
+                    pane.close()
+
+    def check_package_frame(self, job, width):
+        screen = job.screen
+        pattern = re.compile(r'\[━+-+\] \d+\.\d%$')
+
+        def matches(rows):
+            return any(len(row) == width - 1 and pattern.fullmatch(row)
+                       and 'Downloading' in next_row for row, next_row in zip(rows, rows[1:]))
+
+        rows = job.wait_for(matches)
+        bar_row, = (i for i, row in enumerate(rows) if pattern.fullmatch(row))
+        top, bottom = rows[bar_row:bar_row + 2]
+        bar = screen.styles(bar_row)
+        self.assertEqual(bar[top.index('━')][:2], (0xff123456, 0xff654321))
+        self.assertNotEqual(bar[top.index('━')][2], bar[top.index('-')][2])
+        for char, rgb in [('[', 0xff56789a), (']', 0xff56789a),
+                          ('-', 0xff345678), ('%', 0xff789abc)]:
+            self.assertEqual(bar[top.index(char)][0], rgb, top)
+        activity = screen.styles(bar_row + 1)
+        self.assertEqual(activity[0][0], 0xff13579b)
+        self.assertEqual(activity[bottom.index('apt')][0], 0xff2468ac)
+        self.assertEqual(activity[bottom.index('Downloading')][0], 0xffbada55)
+        self.assertEqual([r for r in screen.lines() if r], ['Upgrade packages', top, bottom])
+
+    @unittest.skipUnless(os.path.isfile('/system/bin/pm'), 'installed Android emulator required')
+    def test_termux_emulator_preserves_package_progress_colors_and_results(self):
+        from termux_progress import Emulator
+        from progress_terminal_fixture import EmulatedCommand
+
+        names, updated, finish = self.rotating_upgrade_fixture()
+        self.config_fixture()
+        self.env.pop('TMUX', None)
+        self.env.pop('TMUX_PANE', None)
+        self.env.update(DOTS_PROFILE='termux', DOTS_COLOR='always', DOTS_ICONS='always')
+        profile = self.repo/'profiles/termux'
+        (profile/'colors.toml').write_text(
+            '[apps.cli.progress.filled]\nfg="#123456"\nbg="#654321"\nitalic=true\n'
+            '[apps.cli.progress.empty]\nfg="#345678"\n'
+            '[apps.cli.progress.surround]\nfg="#56789a"\n'
+            '[apps.cli.progress.percentage]\nfg="#789abc"\n'
+            '[apps.cli.pkgs.spinner]\nfg="#13579b"\n'
+            '[apps.cli.pkgs.manager]\nfg="#2468ac"\n'
+            '[apps.cli.pkgs.progress]\nfg="#bada55"\n'
+            '[apps.cli.pkgs.package]\nfg="#c0ffee"\n')
+
+        with Emulator(self.base) as screen:
+            for command in list(self.surfaces('pkgs', ['up']))[:2]:
+                with self.subTest(command=command):
+                    for gate in (updated, finish):
+                        gate.unlink(missing_ok=True)
+                    with EmulatedCommand(screen, command, self.home, self.env, 136, 16) as job:
+                        self.check_package_frame(job, 136)
+                        job.rotate_during_frame(64, 34)
+                        self.check_package_frame(job, 64)
+                        updated.touch()
+                        rows = job.wait_for(lambda rows: any('uv-tool' in row for row in rows))
+                        row = next(i for i, line in enumerate(rows) if names[-1] in line)
+                        self.assertEqual(screen.styles(row)[rows[row].index(names[-1])][0], 0xffc0ffee)
+                        finish.touch()
+                        self.assertEqual(job.finish(), 0)
+                        transcript = ' '.join(' '.join(screen.lines()).split())
+                        self.assertEqual(transcript, 'Upgrade packages apt complete Updated '
+                                         + ', '.join(names) + ' uv-tool complete Updated none')
 
     @unittest.skipIf(os.name=='nt','Termux pkg fixture')
     def test_apt_upgrade_shows_unmet_dependency_on_all_surfaces(self):

@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -11,6 +12,8 @@ import time
 import unittest
 from unittest.mock import patch
 
+sys.path.append(str(Path(__file__).resolve().parents[3] / 'tools'))
+from progress_terminal_fixture import visible_rows
 import test_workflows as fixtures
 from pkgs_lib import cli, streams, upgrade_output, workflows
 from pkgs_lib.backends import Backend
@@ -303,6 +306,10 @@ if sys.argv[1]=='ls':
 state=termios.tcgetattr(0)
 state[1] &= ~termios.ONLCR
 termios.tcsetattr(0,termios.TCSANOW,state)
+if os.environ.get('TEST_CANCEL_GATE'):
+    from pathlib import Path
+    Path(os.environ['TEST_CANCEL_GATE']).touch()
+    time.sleep(5)
 is_go=os.path.basename(sys.argv[0])=='go'
 is_remove=sys.argv[1]=='uninstall'
 print('Removing hello' if is_remove else 'go: downloading example.org/dependency v1.2.3' if is_go else 'npm http fetch GET 200 https://registry.invalid/hello/-/hello-2.0.tgz 1200ms',flush=True)
@@ -324,6 +331,8 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
         for width,mode,expected,manager,action in scenarios:
             with self.subTest(width=width,mode=mode,expected=expected,manager=manager,action=action):
                 (self.home/'db.json').write_text('{"hello":"1.0"}')
+                cancel_gate = self.home/'child-active'
+                cancel_gate.unlink(missing_ok=True)
                 pid,fd=pty.fork()
                 if pid==0:
                     try:
@@ -333,8 +342,7 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
                         os.environ['TEST_EXIT']=str(expected if expected!=130 else 0)
                         before=termios.tcgetattr(0)
                         if expected==130:
-                            import threading
-                            threading.Timer(.3,lambda:os.kill(os.getpid(),signal.SIGINT)).start()
+                            os.environ['TEST_CANCEL_GATE'] = str(cancel_gate)
                         if manager=='go':
                             plan=workflows.Plan(Backend('go'),action,names=['example.org/hello'],
                                                 commands=[['go','install','example.org/hello@latest']])
@@ -348,6 +356,7 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
                     except BaseException as error:
                         print(repr(error),flush=True);os._exit(99)
                 data=b'';status=None;start=time.monotonic()
+                interrupted = False
                 try:
                     while time.monotonic()-start<8:
                         if select.select([fd],[],[],.05)[0]:
@@ -355,6 +364,10 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
                             except OSError: break
                             if not chunk: break
                             data+=chunk
+                        if (expected == 130 and not interrupted and cancel_gate.exists()
+                                and b'\x1b[1G' in data):
+                            os.kill(pid, signal.SIGINT)
+                            interrupted = True
                         if status is None:
                             ended,state=os.waitpid(pid,os.WNOHANG)
                             if ended: status=state
@@ -365,7 +378,7 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
                         status=state
                 finally: os.close(fd)
                 self.assertEqual(os.waitstatus_to_exitcode(status),expected,data.decode(errors='replace'))
-                text=data.decode()
+                text=visible_rows(data).decode()
                 self.assertIn('RESTORED\r\n',text)
                 if expected==0:
                     self.assertIn(action.capitalize()+' packages',text)
@@ -392,7 +405,7 @@ sys.exit(int(__import__('os').environ.get('TEST_EXIT','0')))
                 else:
                     self.assertNotIn('complete',text)
                 self.assertEqual(bool(re.search(r'\x1b\[[0-9;]*m',text)),mode=='always')
-                plain=re.sub(r'\x1b\[[0-9;]*[A-Za-z]','',text)
+                plain=re.sub(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78D])','',text)
                 self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
 
 

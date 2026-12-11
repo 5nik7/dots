@@ -17,18 +17,26 @@ def os_release(path):
     return result
 
 
+def termux_prefix(env):
+    """Return the Termux prefix identified by the execution environment."""
+    prefix = env.get('TERMUX__PREFIX') or env.get('PREFIX', '')
+    if prefix.endswith('/com.termux/files/usr') or (env.get('TERMUX_VERSION') and prefix.endswith('/usr')):
+        return prefix
+    return ''
+
+
 def detect(*, env=None, system=None, release=None, machine=None, release_file=None):
     env = os.environ if env is None else env
     system = host.system() if system is None else system
     release = host.release() if release is None else release
     runtime = system.lower()
     evidence = []
-    prefix = env.get('TERMUX__PREFIX') or env.get('PREFIX', '')
+    prefix = termux_prefix(env)
     if system == 'Windows' or system.startswith(('MSYS', 'CYGWIN', 'MINGW')):
         selected = 'windows'
         runtime = 'native' if system == 'Windows' else system.split('_')[0].lower()
         evidence.append('operating-system')
-    elif prefix.endswith('/com.termux/files/usr') or (env.get('TERMUX_VERSION') and prefix.endswith('/usr')):
+    elif prefix:
         selected, runtime = 'termux', 'android'
         evidence.append('termux-prefix')
     elif system in ('Linux', 'Android') and ('microsoft' in release.lower() or env.get('WSL_INTEROP') or env.get('WSL_DISTRO_NAME')):

@@ -18,13 +18,14 @@ import termios
 import time
 import unittest
 
+from progress_terminal_fixture import visible_rows
 import test_file_operations as file_fixtures
 import test_git_operations as git_fixtures
 
 PROJECT = Path(__file__).resolve().parents[1]
 LIB = PROJECT / 'lib/dots'
 BASH = shutil.which('bash')
-ANSI = re.compile(rb'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78])')
+ANSI = re.compile(rb'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78D])')
 SGR = re.compile(rb'\x1b\[[0-9;]*m')
 
 
@@ -72,7 +73,7 @@ class ProgressTests(unittest.TestCase):
         ended = False
         try:
             while time.monotonic() - started < 12:
-                if interrupt and not sent and b'Waiting' in data:
+                if interrupt and not sent and b'Waiting' in visible_rows(data):
                     if interrupt == 'term':
                         os.kill(pid, signal.SIGTERM)
                     else:
@@ -94,7 +95,7 @@ class ProgressTests(unittest.TestCase):
                 os.killpg(pid, signal.SIGKILL)
             _, status = os.waitpid(pid, 0)
             os.close(fd)
-        return os.waitstatus_to_exitcode(status), data
+        return os.waitstatus_to_exitcode(status), visible_rows(data)
 
     def test_delayed_spinner_and_counted_phases(self):
         commands = [self.bash("dots::progress_start Scanning; sleep 0.65; dots::progress_update Copying 1 3; sleep 0.2; dots::progress_stop; echo done"),
@@ -320,7 +321,7 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(code, 9, data)
         code, data = self.terminal(self.python("with progress.Progress('Waiting'): time.sleep(5)"), interrupt='term')
         self.assertEqual(code, -signal.SIGTERM, data)
-        self.assertTrue(data.endswith(b'\r'), data)
+        self.assertTrue(data.endswith(b'\x1b8'), data)
 
     def test_nested_calls_and_renderer_failure(self):
         code, data = self.terminal(self.bash("inner() { sleep .65; }; outer() { dots::progress_run Inner inner; }; dots::progress_run Outer outer; echo done"))
@@ -418,7 +419,7 @@ manage.main()
         self.assertEqual(code, 0, data)
         self.assertIn(b'Inspecting repositor', data)
         self.assertIn(b'0%', data)
-        self.assertIn(b'1/1', data)
+        self.assertIn(b'1/2', data)  # Repository inspection precedes child discovery.
         self.assertNotIn(b'repo 1/1', data)
         self.assertIn(b'clean', data)
         for settings in (env, dict(env, DOTS_PROGRESS='never')):
@@ -450,7 +451,6 @@ Work.__enter__ = enter_slow_step
             [BASH, str(fixture.root / 'bin/dots'), 'config', 'list', 'settings', '--classic'],
             [sys.executable, '-B', str(lib / 'cli.py'), 'config', 'list', 'tmux', 'colors', 'icons', '--tree'],
         )
-        reports = []
         for command in commands:
             with self.subTest(command=command):
                 code, data = self.terminal(command, env)
@@ -459,12 +459,11 @@ Work.__enter__ = enter_slow_step
                 self.assertTrue(heading, data)
                 self.assertRegex(before, rb'\[-+\] 0(?:\.0)?%')
                 self.assertRegex(before, rb'\[#+-+\] 50(?:\.0)?%')
-                self.assertRegex(before, rb'\n\r[|/\\-] \S')
+                self.assertRegex(before, rb'\r[|/\\-] \S')
                 self.assertIn(b'Read tmux configuration' if 'tmux' in command else b'Read configuration', before)
                 self.assertIn(b'Format configuration', before)
-                self.assertTrue(before.endswith(b'\r\x1b[2K\x1b[1A\r\x1b[2K\r'), before)
+                self.assertRegex(before, rb'\x1b\[9999M(?:\x1b8)?$')
                 self.assertNotIn(b'\x1b', report)
-                reports.append((command, heading + report))
 
                 self.assertEqual(self.terminal([*command, '--dry-run'], env), (0, heading + report))
                 self.assertEqual(self.terminal(command, dict(env, DOTS_MENU_CAPTURE='1')), (0, heading + report))
@@ -484,10 +483,12 @@ Work.__enter__ = enter_slow_step
                 self.assertIn(b'Dots config', plain)
                 self.assertNotIn(b'\x1b', plain)
 
-        fixture.path.with_name('config.json').write_text(json.dumps({
-            'schema': 2, 'apps': {'cli': {'settings': {'progress': 'none'}}}}))
-        for command, report in reports:
-            self.assertEqual(self.terminal(command, env), (0, report))
+        fixture.cli('set', 'cli.progress', 'none')
+        for command in commands:
+            result = self.terminal(command, env)
+            self.assertEqual(result[0], 0)
+            self.assertNotIn(b'\x1b', result[1])
+            self.assertEqual(result, self.terminal([*command, '--dry-run'], env))
 
 
 if __name__ == '__main__':

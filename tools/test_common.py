@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from progress_terminal_fixture import ProgressPane, visible_rows
+
 REPO = Path(__file__).resolve().parents[1]
 SHELLS = {name: shutil.which(name) for name in ('bash', 'zsh')}
 
@@ -22,7 +24,7 @@ class CommonTests(unittest.TestCase):
         shutil.copy2(REPO / 'bin/lib/common.sh', self.repo / 'bin/lib/common.sh')
         (self.repo / 'scripts').mkdir()
         shutil.copy2(REPO / 'scripts/dirout', self.repo / 'scripts/dirout')
-        for name in ('ui.bash', 'progress_render.bash'):
+        for name in ('ui.bash', 'progress.bash', 'progress_render.bash'):
             shutil.copy2(REPO / 'lib/dots' / name, self.repo / 'lib/dots' / name)
         self.fake = self.root / 'tools'
         self.fake.mkdir()
@@ -427,6 +429,10 @@ spinner 99999999 1 quiet
 ''', stdout='out[+] Success!\n', stderr='err', DOTS_PROGRESS='never', PATH='')
         self.assertEqual((self.root / 'count').read_text(), 'xx')
         self.both("run_with_spinner 'return 9' 1 failure 1; [[ $? == 9 ]]", stderr='[x] Failed!\n')
+        self.stub('--quiet-child', "printf literal")
+        self.both('run_with_spinner -- --quiet-child 1 literal', stdout='literal')
+        self.both('run_with_spinner --quiet-child "return 7" 19 completion 1; [[ $? == 7 ]]',
+                  stderr='[x] Failed!\n')
 
     def test_shared_progress_rows_fill_width_and_resolve_custom_spans_without_tools(self):
         self.both('''set -eu
@@ -479,68 +485,321 @@ _dots_progress_rows 39 both 0 / 0 1 3 1 1 "$REPLY"
 [[ ${#_dpr_bottom_plain} == 39 ]]
 ''', PATH='')
 
+    def capture_spinner(self, shell, label, settings, *, expect_frame):
+        import errno
+        import pty
+        from concurrent.futures import ThreadPoolExecutor
+
+        master, slave = pty.openpty()
+        release = self.root / 'finish-spinner'
+        release.unlink(missing_ok=True)
+
+        def read_output():
+            data = bytearray()
+            while True:
+                try:
+                    chunk = os.read(master, 8192)
+                except OSError as error:
+                    if error.errno == errno.EIO:  # Linux PTY after its last slave closes.
+                        break
+                    raise
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if expect_frame and b'\x1b8' in data and not release.exists():
+                    release.touch()
+            return visible_rows(bytes(data)).decode()
+
+        command = 'while [[ ! -f $finish ]]; do sleep .03; done' if expect_frame else 'sleep .8'
+        script = ('source "$DOTS/bin/lib/common.sh"; finish=$2; '
+                  'run_with_spinner "$3" 19 "$1"; printf DONE')
+        flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+        try:
+            with ThreadPoolExecutor(max_workers=1) as reader:
+                capture = reader.submit(read_output)
+                try:
+                    result = subprocess.run([SHELLS[shell], *flags, script, 'spinner-fixture',
+                                             label, str(release), command], cwd=self.root,
+                                            env=self.env | settings, stdout=slave, stderr=slave, timeout=10)
+                finally:
+                    os.close(slave)
+                    release.touch()
+                output = capture.result(timeout=3)
+        finally:
+            os.close(master)
+        self.assertEqual(result.returncode, 0, output)
+        return output
+
+    def test_c_locale_footer_paints_whole_glyphs(self):
+        script = r'''source "$DOTS/lib/dots/progress_render.bash"
+if [[ $1 == byte ]]; then unsetopt multibyte; fi
+marker=━
+typeset -A _dpr_symbols _dpr_colors
+_dpr_live=1 _dpr_width=39 _dpr_height=24
+_dots_progress_init 0 1
+_dots_progress_rows 39 both 0 ⠋ 500000 1 2 1 3 Waiting
+_dots_progress_footer
+printf '%s %d' "$LC_ALL" "${#marker}"
+'''
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            for mode in (('auto', 'byte') if shell == 'zsh' else ('auto',)):
+                with self.subTest(shell=shell, mode=mode):
+                    flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+                    result = subprocess.run([executable, *flags, script, 'fixture', mode],
+                                            cwd=self.root, env=self.env | {'LC_ALL': 'C', 'DOTS_ICONS': 'always'},
+                                            capture_output=True, check=True, timeout=5)
+                    # Decode before the test fixture joins addressed cells so
+                    # it cannot hide UTF-8 split by a cursor movement.
+                    result.stderr.decode('utf-8')
+                    self.assertIn(b'\x1b[39G', result.stderr)
+                    self.assertNotIn(b'\x1b[@', result.stderr)
+                    text = visible_rows(result.stderr).decode('utf-8')
+                    if result.stdout == b'C 1':
+                        self.assertIn('━', text)
+                        self.assertIn('⠋ 1/3 · Waiting', text)
+                    else:
+                        self.assertEqual(result.stdout, b'C 3')
+                        self.assertTrue(result.stderr.isascii())
+                        self.assertIn('[#', text)
+                        self.assertIn('| 1/3 - Waiting', text)
+
+    def test_guarded_footer_waits_for_four_terminal_rows(self):
+        self.both(r'''source "$DOTS/lib/dots/progress_render.bash"
+_dpr_drawn=0 _dpr_width=39 _dpr_color=0 _dpr_top=top _dpr_bottom=bottom
+for _dpr_layout in inline tmux bottom; do
+  for _dpr_height in 2 3 4; do
+    frame=$(_dots_progress_footer 2>&1)
+    if (( _dpr_height == 4 )) || [[ $_dpr_layout == bottom && $_dpr_height == 3 ]]; then
+      [[ $frame == *top* && $frame == *bottom* ]] || exit 1
+    else
+      [[ -z $frame ]] || exit 2
+    fi
+  done
+  if [[ $_dpr_layout != bottom ]]; then
+    cleanup=$(LINES=1; _dpr_drawn=1; _dots_progress_clear_footer 2>&1; printf end)
+    [[ $cleanup == $'\r\nend' ]] || exit 3
+    for LINES in 2 3; do
+      cleanup=$(_dpr_drawn=1; _dots_progress_clear_footer 2>&1)
+      [[ $cleanup == *$'\e[9999M' ]] || exit 4
+    done
+  fi
+done''')
+
     @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
     def test_spinner_terminal_animation_and_disabled_fallback(self):
-        import pty
         (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
         for shell, executable in SHELLS.items():
             if not executable:
                 continue
-            flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
             for progress in ('auto', 'never', 'none', 'spinner', 'bar', 'both'):
                 with self.subTest(shell=shell, progress=progress):
-                    master, slave = pty.openpty()
-                    try:
-                        env = self.env | dict(DOTS_PROGRESS=progress, TERM='xterm-256color', COLUMNS='40')
-                        script = 'source "$DOTS/bin/lib/common.sh"; run_with_spinner "sleep 0.8" 19 "working"; printf DONE'
-                        p = subprocess.run([executable, *flags, script], cwd=self.root, env=env,
-                                           stdout=slave, stderr=slave, timeout=10)
-                        output = os.read(master, 8192).decode()
-                        self.assertEqual(p.returncode, 0, output)
-                        self.assertIn('DONE', output)
-                        self.assertEqual('working' in output, progress not in ('never','none'))
-                        self.assertEqual('[#' in output or '[-' in output, progress in ('auto','bar','both'))
-                        self.assertNotRegex(output, r'\x1b\[[0-9;]*m')
-                        if progress not in ('never','none'):
-                            self.assertNotIn('Overall', output)
-                            self.assertIn('0%', output)
-                            self.assertIn('1/1', output)
-                            self.assertNotIn('step 1/1', output)
-                        self.assertNotIn('⏳', output)  # Explicit ASCII icons.
-                    finally:
-                        os.close(master)
-                        os.close(slave)
+                    enabled = progress not in ('never', 'none')
+                    output = self.capture_spinner(shell, 'working',
+                                                  dict(DOTS_PROGRESS=progress, TERM='xterm-256color', COLUMNS='40'),
+                                                  expect_frame=enabled)
+                    self.assertIn('DONE', output)
+                    self.assertEqual('working' in output, enabled)
+                    self.assertEqual('[#' in output or '[-' in output, progress in ('auto','bar','both'))
+                    self.assertNotRegex(output, r'\x1b\[[0-9;]*m')
+                    if enabled:
+                        self.assertNotIn('Overall', output)
+                        self.assertIn('0%', output)
+                        self.assertIn('1/1', output)
+                        self.assertNotIn('step 1/1', output)
+                    self.assertNotIn('⏳', output)  # Explicit ASCII icons.
 
     @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
     def test_spinner_wide_activity_and_legacy_frames_stay_within_terminal(self):
-        import pty
         import re
-        import shlex
         import unicodedata
         (self.fake/'sleep').symlink_to(shutil.which('sleep'))
         for shell,executable in SHELLS.items():
             if not executable: continue
-            flags=['--noprofile','--norc','-c'] if shell=='bash' else ['-dfc']
-            master,slave=pty.openpty()
-            try:
+            with self.subTest(shell=shell):
                 label='wide 界 e\u0301 '+'x'*80
-                script=('source "$DOTS/bin/lib/common.sh"; run_with_spinner "sleep .8" 19 '+
-                        shlex.quote(label)+'; printf DONE')
-                result=subprocess.run([executable,*flags,script],cwd=self.root,
-                    env=self.env|dict(DOTS_PROGRESS='both',DOTS_COLOR='always',DOTS_ICONS='always',
-                                      TERM='xterm-256color',COLUMNS='40'),stdout=slave,stderr=slave,timeout=5)
-                output=os.read(master,8192).decode()
-                self.assertEqual(result.returncode,0,output)
+                output=self.capture_spinner(shell,label,dict(DOTS_PROGRESS='both',DOTS_COLOR='always',
+                    DOTS_ICONS='always',TERM='xterm-256color',COLUMNS='40'),expect_frame=True)
                 self.assertTrue(output.endswith('DONE'),output)
-                plain=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]','',output)
+                plain=re.sub(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78D])','',output)
                 self.assertIn('wide \\u754c e\\u0301',plain)
                 self.assertNotIn('⏳',plain); self.assertNotIn('⌛',plain)
                 for line in plain.splitlines():
                     cells=sum(0 if unicodedata.combining(c) else
                               2 if unicodedata.east_asian_width(c) in ('W','F') else 1 for c in line)
                     self.assertLess(cells,40,repr(line))
-            finally:
-                os.close(master);os.close(slave)
+
+    @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
+    def test_spinner_preserves_child_lines_and_partial_output_across_resize(self):
+        for tool in ('sleep', 'stty'):
+            (self.fake / tool).symlink_to(shutil.which(tool))
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            with self.subTest(shell=shell):
+                advance, finish = (self.root / (shell + suffix) for suffix in ('-advance', '-finish'))
+                env = self.env | dict(TERM='xterm-256color', SHELL=executable,
+                                      TMUX_TMPDIR=str(self.root), DOTS_PROGRESS='both')
+                script = r'''source "$DOTS/bin/lib/common.sh"
+for ((i=0;i<32;i++)); do printf 'previous %d\n' "$i"; done
+printf 'partial'
+child() {
+  while [[ ! -e $1 ]]; do sleep .03; done
+  printf ' joined\nfirst child line\n'
+  printf 'child diagnostic\n' >&2
+  printf 'last child line\nunterminated'
+  while [[ ! -e $2 ]]; do sleep .03; done
+  return 7
+}
+advance=$1 finish=$2
+run_with_spinner 'child "$advance" "$finish"' 1 waiting
+printf ' result %d\n' "$?"
+sleep 10
+'''
+                flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+                pane = ProgressPane(self, self.root, env, [executable, *flags, script, 'spinner-fixture',
+                                                          str(advance), str(finish)], width=120, height=12)
+                try:
+                    pane.wait_for(lambda rows: any('waiting' in row for row in rows))
+                    pane.resize(40, 24)
+                    pane.wait_for(lambda rows: '[' + '-' * 34 + '] 0%' in rows)
+                    advance.touch()
+                    pane.wait_for(lambda rows: 'unterminated' in rows)
+                    pane.resize(80, 12)
+                    finish.touch()
+                    rows = pane.wait_for(lambda lines: any('result 7' in line for line in lines))
+                    self.assertEqual([row for row in rows if row], [f'previous {i}' for i in range(32)] +
+                                     ['partial joined', 'first child line', 'child diagnostic',
+                                      'last child line', 'unterminated result 7'])
+                finally:
+                    pane.close()
+
+    @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
+    def test_termux_quiet_child_helpers_animate_across_rotation(self):
+        import signal
+        for tool in ('sleep', 'stty'):
+            (self.fake / tool).symlink_to(shutil.which(tool))
+        self.stub('quiet-job', 'printf "%s" "$$" > "$HOME/quiet-job.pid"; exec sleep 30')
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            for helper in ('spinner', 'run_with_spinner'):
+                with self.subTest(shell=shell, helper=helper):
+                    gate = self.root / (shell + helper)
+                    env = self.env | dict(TERM='xterm-256color', TERMUX_VERSION='fixture',
+                                          PREFIX='/example/usr', DOTS_PROGRESS='both')
+                    script = r'''source "$DOTS/bin/lib/common.sh"
+gate=$1
+quiet() { [[ -t 1 && -t 2 ]] || return 80; while [[ ! -f $gate ]]; do sleep .03; done; return 7; }
+printf 'completed\n'
+if [[ $2 == spinner ]]; then
+  quiet &
+  job=$!
+  spinner --quiet-child "$job" 19 'Quiet operation'
+  wait "$job"; rc=$?
+else
+  run_with_spinner --quiet-child quiet 19 'Quiet operation'; rc=$?
+fi
+printf 'result %d\n' "$rc"
+if [[ $2 == run_with_spinner ]]; then
+  printf '%s' "$$" > "$gate.pid"
+  run_with_spinner --quiet-child 'exec quiet-job' 1 'Interrupted operation'
+  printf 'interrupted %d\n' "$?"
+fi
+sleep 10
+'''
+                    flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+                    pane = ProgressPane(self, self.root, env, [executable, *flags, script, 'fixture',
+                                                              str(gate), helper], width=80, height=18)
+                    try:
+                        for width, height in ((80, 18), (120, 10), (40, 24), (80, 18)):
+                            pane.resize(width, height)
+                            meter = '[' + '-' * (width - 6) + '] 0%'
+                            rows = pane.wait_for(lambda rows: meter in rows and
+                                                 any('Quiet operation' in row for row in rows))
+                            visible = [row for row in rows if row]
+                            self.assertEqual(visible[:2], ['completed', meter])
+                            self.assertEqual(len(visible), 3)
+                        gate.touch()
+                        rows = pane.wait_for(lambda rows: 'result 7' in rows)
+                        self.assertEqual([row for row in rows if row], ['completed', 'result 7'])
+                        if helper == 'run_with_spinner':
+                            pane.wait_for(lambda rows: any('Interrupted operation' in row for row in rows))
+                            child = int((self.root / 'quiet-job.pid').read_text())
+                            os.kill(int(gate.with_suffix('.pid').read_text()), signal.SIGTERM)
+                            rows = pane.wait_for(lambda rows: 'interrupted 143' in rows)
+                            self.assertEqual([row for row in rows if row], ['completed', 'result 7', 'interrupted 143'])
+                            with self.assertRaises(ProcessLookupError):
+                                os.kill(child, 0)
+                    finally:
+                        pane.close()
+
+    @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
+    def test_termux_keeps_the_cursor_with_uncoordinated_writers(self):
+        for tool in ('sleep', 'stty'):
+            (self.fake / tool).symlink_to(shutil.which(tool))
+        helpers = [(shell, helper) for shell in SHELLS for helper in ('spinner', 'run_with_spinner')]
+        for shell, helper in [*helpers, ('bash', 'operation')]:
+            executable = SHELLS[shell]
+            if not executable:
+                continue
+            with self.subTest(shell=shell, helper=helper):
+                gate = self.root / (shell + helper)
+                # The fixture uses both forms of native detection, inside tmux.
+                env = self.env | dict(TERM='xterm-256color', TERMUX_VERSION='fixture',
+                                      PREFIX='/example/usr' if shell == 'zsh' else '/data/data/com.termux/files/usr',
+                                      DOTS_PROGRESS='both', DOTS_PROGRESS_HUMAN='1')
+                script = r'''source "$DOTS/bin/lib/common.sh"
+gate=$1 helper=$2
+for ((i=0;i<28;i++)); do printf 'completed %d\n' "$i"; done
+work() {
+  [[ -t 1 && -t 2 ]] || return 80
+  printf partial
+  sleep .8
+  : > "$gate.ready"
+  while [[ ! -f $gate ]]; do sleep .03; done
+  printf ' joined\n'
+  printf 'child diagnostic\n' >&2
+  printf unterminated
+  return 7
+}
+if [[ $helper == run_with_spinner ]]; then
+  run_with_spinner work 1 'Uncoordinated writer'
+  rc=$?
+elif [[ $helper == spinner ]]; then
+  work &
+  job=$!
+  spinner "$job" 1 'Uncoordinated writer'
+  if kill -0 "$job" 2>/dev/null; then printf 'spinner returned early\n'; fi
+  wait "$job"; rc=$?
+else
+  source "$DOTS/lib/dots/progress.bash"
+  dots::progress_start 'Coordinated phase'
+  while [[ ! -e $gate.phase ]]; do sleep .03; done
+  dots::progress_run 'Uncoordinated writer' work
+  rc=$?
+  dots::progress_stop
+fi
+printf ' result %d\n' "$rc"
+sleep 10
+'''
+                flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+                pane = ProgressPane(self, self.root, env, [executable, *flags, script, 'fixture',
+                                                          str(gate), helper], width=120, height=12)
+                try:
+                    if helper == 'operation':
+                        pane.wait_for(lambda rows: any('Coordinated phase' in row for row in rows))
+                        gate.with_suffix('.phase').touch()
+                    initial = pane.wait_for(lambda rows: gate.with_suffix('.ready').exists() and 'partial' in rows)
+                    self.assertFalse(any('Uncoordinated writer' in row for row in initial))
+                    pane.resize(40, 24)
+                    gate.touch()
+                    final = pane.wait_for(lambda rows: 'unterminated result 7' in rows)
+                    self.assertEqual([row for row in final if row], [f'completed {i}' for i in range(28)] +
+                                     ['partial joined', 'child diagnostic', 'unterminated result 7'])
+                finally:
+                    pane.close()
 
     @unittest.skipUnless(os.name == 'posix', 'requires process signals')
     def test_foreground_spinner_signals_restore_traps_and_return_status(self):

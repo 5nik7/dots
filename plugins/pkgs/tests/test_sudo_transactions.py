@@ -11,6 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from test_upgrade_output import visible_rows
 import test_workflows as fixtures
 from pkgs_lib.backends import Backend
 from pkgs_lib.common import Error
@@ -152,7 +153,7 @@ class SudoTransactions(unittest.TestCase):
             os.close(fd)
         self.assertEqual(len(waits), len(replies), data)
         for segment in waits:
-            self.assertNotIn(b'\x1b[2K', segment)
+            self.assertNotIn(b'\x1b[1G', segment)
         self.assertNotIn(b'fixture-only-response', data)
         self.assertNotIn(b'wrong-fixture-response', data)
         return os.waitstatus_to_exitcode(status), data
@@ -175,8 +176,8 @@ class SudoTransactions(unittest.TestCase):
                                  [b'wrong-fixture-response\n', b'fixture-only-response\n'])
         self.assertEqual(rc, 0, data)
         active = data.partition(b'manager running')[2].partition(b'manager finished')[0]
-        self.assertIn(b'apt', active)
-        self.assertIn(b'\x1b[2K', active, 'progress should repaint while the native transaction runs')
+        self.assertIn(b'apt', visible_rows(active))
+        self.assertIn(b'\x1b[1G', active, 'progress should repaint while the native transaction runs')
         self.assertEqual(self.commands().count(['apt', 'upgrade', '-y', '--']), 1)
 
     def test_native_helper_prompt_and_raw_sudo(self):

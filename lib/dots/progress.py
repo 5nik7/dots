@@ -42,28 +42,71 @@ def eligible(mode_override=None):
             and (mode_override or progress_mode()) in ('spinner','bar','both'))
 
 
-def terminal_columns(stream=None):
-    """Prefer the actual terminal over an inherited, possibly stale COLUMNS."""
+def terminal_size(stream=None):
+    """Prefer the output terminal over inherited COLUMNS and LINES."""
     try:
-        return max(1, os.get_terminal_size((stream or sys.stderr).fileno()).columns)
+        return os.get_terminal_size((stream or sys.stderr).fileno())
     except (AttributeError, OSError, ValueError):
-        return max(1, shutil.get_terminal_size((80, 24)).columns)
+        return shutil.get_terminal_size((80, 24))
+
+
+def terminal_columns(stream=None):
+    return max(1, terminal_size(stream).columns)
 
 
 def clean(value):
     return ''.join(c if c.isprintable() else repr(c)[1:-1] for c in str(value))
 
 
+def _cell_width(char):
+    if unicodedata.combining(char):
+        return 0
+    return 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+
+
 def clip(text, width):
     """Bound terminal cells, including combining and wide filename characters."""
     result, used = '', 0
     for char in text:
-        cells = 0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+        cells = _cell_width(char)
         if used + cells > width:
             break
         result += char
         used += cells
     return result, used
+
+
+def _addressed_row(parts, color, label_style):
+    """Paint each styled cell directly, working from right to left."""
+    cells = []
+    column = 0
+    for text, style in parts:
+        code = label_style if style is None else style
+        for char in text:
+            width = _cell_width(char)
+            if width:
+                column += width
+                cells.append([column, width, code, char])
+            elif cells:
+                cells[-1][3] += char
+
+    output = []
+    previous = None
+    for end, width, code, glyph in reversed(cells):
+        # CHA clamps at the current right margin even if our sampled width
+        # is stale. Step back before a wide glyph so it still has two cells.
+        output.append(f'\033[{end}G')
+        if width == 2:
+            output.append('\033[D')
+        if color and code != previous:
+            output.append('\033[0m')
+            if code:
+                output.append(f'\033[{code}m')
+            previous = code
+        output.append(glyph)
+    if color:
+        output.append('\033[0m')
+    return ''.join(output)
 
 
 class Progress(ContextDecorator):
@@ -79,8 +122,8 @@ class Progress(ContextDecorator):
         self.done = threading.Event()
         self.state = (clean(label), 0, 0)
         self.stream = sys.stderr
-        self.drawn = 0
-        self.drawn_lines = ()
+        self.footer_visible = False
+        self.layout = None
         self.overall = (Fraction(0), 'step', 1, 1)
         self.show_tenths = False
         self.step_hint = None
@@ -167,21 +210,25 @@ class Progress(ContextDecorator):
         """Freeze the operation when cancellation is returned as ordinary data."""
         self.cancelled = True
 
-    def _clear(self):
-        if self.drawn_lines:
-            # Account for a terminal reflow after a width reduction. Never hide
-            # the cursor or use an alternate screen owned by another workflow.
-            columns = terminal_columns(self.stream)
-            rows = sum(max(1, (cells + columns - 1) // columns) for cells in self.drawn_lines)
-            # Reflow keeps the cursor with the current row; saved absolute
-            # cursor coordinates do not follow that row when the terminal shrinks.
-            self.stream.write('\r\033[2K' + '\033[1A\r\033[2K' * (rows - 1) + '\r')
+    def _clear(self, size=None):
+        if self.footer_visible:
+            height = (size or terminal_size(self.stream)).lines
+            if self.layout in ('inline', 'tmux'):
+                if height < 2:
+                    # A one-row pane has no accessible guard. A new line keeps
+                    # old activity to the right of a short result off that line.
+                    self.stream.write('\r\n')
+                else:
+                    self.stream.write('\r\033[A\033[9999M')
+            elif height >= 2:
+                # IND makes room below the ordinary output cursor, including
+                # when cleanup follows a resize to the bottom of the screen.
+                self.stream.write('\033D\033[1A\0337\033[1B\r\033[9999M\0338')
             self.stream.flush()
-            self.drawn_lines = ()
-            self.drawn = 0
+            self.footer_visible = False
 
-    def lines(self, frame, width, color, icons):
-        """Two inert, cell-bounded rows, then optional SGR; no operation logic."""
+    def lines(self, frame, width, color, icons, *, footer=False):
+        """Lay out both rows once for snapshots and the cursor-addressed footer."""
         self.resolve_styles()
         width = max(1, width)
         fraction = self.overall[0]
@@ -216,6 +263,8 @@ class Progress(ContextDecorator):
 
         def paint(parts):
             parts, used = bounded(parts, width)
+            if footer:
+                return _addressed_row(parts, color, self.label_style), used
             text = '\033[0m' if color else ''
             for piece, style in parts:
                 code = self.label_style if style is None else style
@@ -253,24 +302,45 @@ class Progress(ContextDecorator):
         current.append((suffix, styles['percentage']))
         return paint(overall), paint(current)
 
+    def _paint_frame(self, frame, size, color, icons):
+        if self.layout is None:
+            from platform_info import termux_prefix
+            self.layout = 'bottom'
+            if os.name == 'posix' and termux_prefix(os.environ):
+                self.layout = 'tmux' if os.environ.get('TMUX') or os.environ.get('TMUX_PANE') else 'inline'
+        minimum_rows = 3 if self.layout == 'bottom' else 4
+        if size.lines < minimum_rows or size.columns < 2:
+            self._clear(size)
+            return
+        top, bottom = self.lines(frame, size.columns - 1, color, icons, footer=True)
+        if self.layout in ('inline', 'tmux'):
+            # Termux can rotate between bytes of one frame. Keep a blank owned
+            # row immediately above the indicator, and fill the lower row first.
+            # tmux reflows even blank lines below the meter. Pin both rows at
+            # the bottom so their wrapped fragments stay out of pane history.
+            pin = '\033[9999B' if self.layout == 'tmux' else ''
+            # Reserve the guard on its own line to protect partial output.
+            reserve = '' if self.footer_visible else pin + '\033D\033D'
+            display = (reserve + '\r\033[A\033[9999M\033D\033D' + pin + '\r' + bottom[0] +
+                       '\r\033[A' + top[0] + '\r')
+        else:
+            display = ('\033D\033D\033[2A\0337\033[1B\r\033[9999M'
+                       '\033[9999B\033[1A\r' + top[0] +
+                       '\033[1B\r' + bottom[0] + '\0338')
+        self.footer_visible = True
+        self.stream.write(display)
+        self.stream.flush()
+
     def _run(self):
         try:
             if self.done.wait(max(0, DELAY - (time.monotonic() - self.started))):
                 return
             frame = 0
             while not self.done.is_set():
-                width = max(1, terminal_columns(self.stream) - 1)
                 mode = os.environ.get('DOTS_COLOR', 'auto')
                 color = mode == 'always' or (mode == 'auto' and not os.environ.get('NO_COLOR'))
                 icons = os.environ.get('DOTS_ICONS', 'auto') in ('auto', 'always')
-                rows = self.lines(frame, width, color, icons)
-                self._clear()
-                # Reserve both rows before painting, including when the initial
-                # cursor sits on the bottom terminal row.
-                self.stream.write('\n\r\033[1A\r' + rows[0][0] + '\n\r' + rows[1][0])
-                self.stream.flush()
-                self.drawn_lines = tuple(row[1] for row in rows)
-                self.drawn = max(self.drawn_lines)
+                self._paint_frame(frame, terminal_size(self.stream), color, icons)
                 frame += 1
                 self.done.wait(INTERVAL)
         except (OSError, ValueError):

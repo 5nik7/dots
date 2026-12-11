@@ -26,43 +26,18 @@ dots::progress_clean() {
 # The worker consumes immutable frame snapshots. Sequence arithmetic stays in
 # the operation shell, so presentation cannot reorder or complete work.
 dots::progress_worker() {
-  local parent=$1 line='' width=${COLUMNS:-80} old_width=0 drawn=0 ticks=0 frame=0 status geometry_dirty=0
+  local parent=$1 line='' ticks=0 frame=0 status geometry_dirty=1
   local label='' completed=0 total=0 overall=0 unit=step group=1 groups=1 step=0 steps=0
-  local glyphs="|/-\\" spinner top bottom color=0 icons=0
-  local _dpr_color _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
+  local glyphs="|/-\\" spinner color=0 icons=0
+  local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1
+  local _dpr_color _dpr_unicode _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
   local -A _dpr_symbols _dpr_colors
-  # shellcheck source=lib/dots/progress_render.bash
-  source "${BASH_SOURCE[0]%/*}/progress_render.bash" || exit 0
+  local -a _dpr_piece_keys=() _dpr_piece_wires=()
   exec 8>&- 9>&-
-  dots::_progress_width() {
-    local candidate=${COLUMNS:-80}
-    if command -v stty >/dev/null 2>&1; then
-      read -r _ candidate < <(stty size <&2 2>/dev/null) || candidate=${COLUMNS:-80}
-    fi
-    [[ $candidate =~ ^[0-9]{1,4}$ ]] || candidate=80
-    width=$((10#$candidate)); ((width > 0 && width < 10000)) || width=80
-    ((width-=1)); ((width>0)) || width=1
-  }
-  dots::_progress_clear() {
-    ((drawn)) || return 0
-    if ((geometry_dirty)); then dots::_progress_width; geometry_dirty=0; fi
-    local rows=2 i columns=$((width+1))
-    if ((old_width > width && width > 0)); then
-      rows=$((((${#top}+columns-1)/columns)+ ((${#bottom}+columns-1)/columns)))
-      ((rows >= 2)) || rows=2
-    fi
-    # Work back from the current row. Saved absolute cursor coordinates become
-    # stale when terminal reflow moves the indicator toward scrollback.
-    printf '\r\033[2K' >&2
-    for ((i=1;i<rows;i++)); do printf '\033[1A\r\033[2K' >&2; done
-    printf '\r' >&2
-    drawn=0
-  }
-  dots::_progress_width
   if [[ ${DOTS_COLOR:-auto} == always || ( ${DOTS_COLOR:-auto} == auto && -z ${NO_COLOR:-} ) ]]; then color=1; fi
   if [[ ${DOTS_ICONS:-auto} == auto || ${DOTS_ICONS:-auto} == always ]]; then glyphs='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; icons=1; fi
   _dots_progress_init "$color" "$icons"
-  trap 'dots::_progress_clear' EXIT
+  trap '_dots_progress_clear_footer' EXIT
   trap 'exit 0' TERM HUP
   trap 'geometry_dirty=1' WINCH
   while kill -0 "$parent" 2>/dev/null; do
@@ -81,22 +56,20 @@ dots::progress_worker() {
       local now=${EPOCHREALTIME/./} start=${DOTS_PROGRESS_STARTED/./}
       ((now-start >= 500000)) || continue
     else ((ticks>=5)) || continue; fi
-    # Read geometry on actual frames, not from command output. SIGWINCH merely
-    # marks the next frame dirty; it never interrupts operation control flow.
-    if ((geometry_dirty)); then dots::_progress_width; geometry_dirty=0; fi
-    dots::_progress_clear
+    # Background process groups may miss WINCH. Refresh periodically while
+    # visible and immediately on a delivered resize, never on shell startup.
+    if ((geometry_dirty || frame%5==0)); then _dots_progress_geometry; geometry_dirty=0; fi
     spinner=${glyphs:frame%${#glyphs}:1}
-    _dots_progress_rows "$width" "$DOTS_PROGRESS_MODE" "$frame" "$spinner" "$overall" "$completed" "$total" "$step" "$steps" "$label"
-    top=$_dpr_top_plain bottom=$_dpr_bottom_plain
-    # Reserve the second row before painting, including at the screen bottom.
-    printf '\r\n\r\033[1A\r' >&2
-    printf '\r%s\n\r%s' "$_dpr_top" "$_dpr_bottom" >&2
-    drawn=1 old_width=$width; ((frame+=1))
+    _dots_progress_rows "$_dpr_width" "$DOTS_PROGRESS_MODE" "$frame" "$spinner" "$overall" "$completed" "$total" "$step" "$steps" "$label"
+    _dots_progress_footer
+    ((frame+=1))
   done
+  _dots_progress_clear_footer
+  trap - EXIT
 }
 
 dots::progress_start() {
-  local parent=$BASHPID
+  local parent=$BASHPID _dpr_layout _dpr_child_output=${_dots_progress_child_output:-0}
   DOTS_PROGRESS_LABEL=$1 DOTS_PROGRESS_COMPLETED=${2:-0} DOTS_PROGRESS_TOTAL=${3:-0}
   dots::progress_enabled || return 0
   # A nested shell owns its worker, not an inherited descriptor into its parent.
@@ -105,12 +78,19 @@ dots::progress_start() {
     DOTS_PROGRESS_FD='' DOTS_PROGRESS_PID=''
   fi
   if [[ -z ${DOTS_PROGRESS_FD:-} ]]; then
+    if ! declare -F _dots_progress_layout >/dev/null; then
+      # shellcheck source=lib/dots/progress_render.bash
+      source "${BASH_SOURCE[0]%/*}/progress_render.bash" || return 0
+    fi
+    _dots_progress_layout
+    [[ $_dpr_layout != quiet ]] || return 0
     if ((${DOTS_PROGRESS_DEPTH:-0}==0)); then
       DOTS_PROGRESS_OVERALL=0 DOTS_PROGRESS_GROUP=1 DOTS_PROGRESS_GROUPS=1 DOTS_PROGRESS_UNIT=step
       DOTS_PROGRESS_STEP=0 DOTS_PROGRESS_STEPS=0
     fi
     DOTS_PROGRESS_STARTED=${DOTS_PROGRESS_STARTED:-${EPOCHREALTIME:-}}
     DOTS_PROGRESS_RENDER_OWNER=$parent
+    DOTS_PROGRESS_RENDER_LAYOUT=$_dpr_layout
     if exec {DOTS_PROGRESS_FD}> >(dots::progress_worker "$parent"); then DOTS_PROGRESS_PID=$!
     else DOTS_PROGRESS_FD=''; fi
   fi
@@ -246,9 +226,14 @@ dots::progress_print() {
 }
 
 dots::progress_run() {
-  local label=$1 rc=0 owned=0
+  local label=$1 rc=0 owned=0 _dots_progress_child_output=1
   shift
-  [[ -n ${DOTS_PROGRESS_FD:-} ]] || owned=1
+  if [[ -z ${DOTS_PROGRESS_FD:-} ]]; then owned=1
+  elif [[ ${DOTS_PROGRESS_RENDER_LAYOUT:-bottom} != bottom && ${DOTS_PROGRESS_RENDER_OWNER:-$BASHPID} == "$BASHPID" ]]; then
+    # The callback inherits the terminal and may print between frames.
+    # Release the active Termux meter before it can write, even when nested.
+    dots::progress_stop
+  fi
   dots::progress_start "$label"
   "$@" || rc=$?
   (( ! owned )) || dots::progress_stop

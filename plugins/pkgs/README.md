@@ -219,7 +219,11 @@ while stdout remains JSON. Python roots are filtered before batched APT
 ownership queries. See [package output and export](../../docs/packages.md#output).
 
 `pkgs up` and `dots pkgs up` use the shared `cli.progress` preference, defaulting
-to `both`. An overall bar tracks equal manager shares and their preparation,
+to `both`. The two live rows refit to the terminal width when you rotate the
+phone. They follow the latest result in direct Termux and sit at the bottom
+of a tmux pane. Configured progress and package
+colors apply to the live rows. Completed summaries stay in normal scrollback.
+An overall bar tracks equal manager shares and their preparation,
 execution and finalization steps. It shows tenths of a percent and advances as
 APT processes packages, direct pacman transactions move between packages, and
 Go checks tools for updates. A second row shows the current step, spinner

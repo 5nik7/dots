@@ -404,9 +404,10 @@ operations_main() {
                 if [[ ${selected_edges[scope_i+3]} != available ]]; then
                     event "${selected_edges[scope_i]}" blocked "${selected_edges[scope_i+4]}"; RESULT=1
                 else
-                    dots::progress_run 'Collecting publish inputs' collect_publish "${selected_edges[scope_i]}" || RESULT=1
+                    collect_publish "${selected_edges[scope_i]}" || RESULT=1
                 fi
             done
+            dots::progress_stop
             local scope_note='Only selected subtrees will publish; excluded parent indexes remain unchanged.'
             if [[ $GIT_VIEW ]]; then
                 local -a scope_fields=(Scope "$scope_note")
@@ -417,7 +418,7 @@ operations_main() {
                 ((${#SCOPE_ROOTS[@]})) || dots::info 'No registered submodules.'
             fi
         else
-            dots::progress_run 'Collecting publish inputs' collect_publish "$ROOT" || RESULT=1
+            collect_publish "$ROOT" || RESULT=1
         fi
         dots::progress_sequence_start 'Publishing repositories' "${#PUB_DIRS[@]}" repo
         dots::progress_update 'Reviewing publication'

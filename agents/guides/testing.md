@@ -1,5 +1,7 @@
 # Testing Work Guide
 
+For shared progress changes, run the [operation progress tests](../../docs/testing.md#operation-progress), including the private tmux tests under Python, Bash and Zsh. For Termux, run the installed-emulator and fake package upgrade cases. Verify actual cell styles and check the complete scrollback for partial bars and missing permanent output after a resize during a frame. Changes to the standalone git-it indicator also require its own terminal tests.
+
 For `www` changes, run the [browser and bookmark checks](../../docs/testing.md#shared-shell-utilities) with a disposable checkout, home and state root. Substitute recording openers for Android, Linux, WSL and Windows, and use private clients for FZF and fzf-tab.
 
 For PowerShell Tab or Vi-mode changes, run the [native profile and picker checks](../../docs/testing.md#native-powershell-parity) with each installed engine. Exercise actual keystrokes in an isolated console for replacement, cancellation, prompt redraw and return from a full-screen editor.

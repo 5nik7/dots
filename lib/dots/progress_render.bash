@@ -1,6 +1,6 @@
-# Inert progress rows shared by Bash operations and Bash/Zsh compatibility helpers.
-# Callers resolve preferences once and own their terminal lifecycle. This file is
-# lazy-loaded; rendering uses shell builtins only and never queries configuration.
+# Progress rows shared by Bash operations and Bash/Zsh compatibility helpers.
+# Callers resolve preferences once. This file is lazy-loaded; row rendering
+# uses shell builtins only and never queries configuration.
 # Caller-local associative arrays carry the resolved spans.
 # shellcheck disable=SC2034,SC2004
 _dots_progress_clean() {
@@ -14,9 +14,28 @@ _dots_progress_clean() {
   done
 }
 
+_dots_progress_layout() {
+  local prefix=${TERMUX__PREFIX:-${PREFIX:-}}
+  # Match platform_info.detect. tmux reflows its own pane and scrollback.
+  # Only an operation that coordinates all output can own an inline row.
+  _dpr_layout=bottom
+  if [[ $prefix == */com.termux/files/usr || ( -n ${TERMUX_VERSION:-} && $prefix == */usr ) ]]; then
+    # A terminal resize can invalidate even a cursor saved within a single
+    # write. Do not reposition a child that independently owns the same TTY.
+    if [[ ${_dpr_child_output:-0} == 1 ]]; then _dpr_layout=quiet
+    elif [[ -n ${TMUX:-}${TMUX_PANE:-} ]]; then _dpr_layout=tmux
+    else _dpr_layout=inline; fi
+  fi
+}
+
 _dots_progress_init() {
-  local name key value fallback code
+  local name key value fallback code icons=$2 marker='━'
+  [[ -n ${_dpr_layout:-} ]] || _dots_progress_layout
   _dpr_color=$1
+  # C locales and Zsh's MULTIBYTE option differ across hosts. Test the
+  # indexing used by the frame writer, without changing the caller's locale.
+  _dpr_unicode=1
+  if (( ${#marker} != 1 )); then _dpr_unicode=0; icons=0; fi
   typeset -gA _DOTS_STYLE_ICONS _DOTS_STYLE_COLORS
   for name in filled empty left right; do
     case $name in filled) fallback='━' ;; empty) fallback='-' ;; left) fallback='[' ;; right) fallback=']' ;; esac
@@ -34,7 +53,7 @@ _dots_progress_init() {
             (code>=65024 && code<=65039) ||
             (code>=65281 && code<=65376) || (code>=128512 && code<=128591) )); then value=$fallback; fi
     fi
-    if [[ $2 != 1 && -n $value ]]; then
+    if [[ $icons != 1 && -n $value ]]; then
       printf -v code '%d' "'$value"
       if ((code>126)); then
         case $name in filled) value='#' ;; empty) value='-' ;; left) value='[' ;; right) value=']' ;; esac
@@ -59,9 +78,34 @@ _dots_progress_init() {
 _dots_progress_piece() {
   [[ -n $1 ]] || return 0
   _dpr_plain+=$1
-  if [[ $_dpr_color == 1 && -n $2 ]]; then
-    _dpr_painted+=$'\e['"$2"m"$1"$'\e[0m'
-  else _dpr_painted+=$1; fi
+  local piece=$1
+  if [[ ${_dpr_live:-0} == 1 ]]; then
+    # CHA clips to the real right margin if the screen shrinks after sampling.
+    # Paint towards the left so the surviving prefix keeps its own glyphs
+    # and colors. Inserting cells would shift styles incorrectly on Termux.
+    local text=$1 col=${#_dpr_plain} i
+    # Most ticks change only the spinner. Keep one address string per span
+    # from the last frame, including its column in the key for resize.
+    if (( ${#text} == 1 )); then
+      piece=$'\e['"${col}G$text"
+    else
+      local key="$col/$text"
+      _dpr_piece_index=$((_dpr_piece_index+1))
+      if [[ ${_dpr_piece_keys[$_dpr_piece_index]-} == "$key" ]]; then
+        piece=${_dpr_piece_wires[$_dpr_piece_index]}
+      else
+        piece=''
+        for ((i=${#text}-1;i>=0;i--,col--)); do
+          piece+=$'\e['"${col}G${text:$i:1}"
+        done
+        _dpr_piece_keys[$_dpr_piece_index]=$key
+        _dpr_piece_wires[$_dpr_piece_index]=$piece
+      fi
+    fi
+  fi
+  if [[ $_dpr_color == 1 && -n $2 ]]; then piece=$'\e['"$2"m"$piece"$'\e[0m'; fi
+  if [[ ${_dpr_live:-0} == 1 ]]; then _dpr_painted=$piece$_dpr_painted
+  else _dpr_painted+=$piece; fi
 }
 
 _dots_progress_bar() {
@@ -93,9 +137,16 @@ _dots_progress_rows() {
   local width=$1 mode=$2 frame=$3 spinner=$4 overall=$5 completed=$6 total=$7 step=$8 steps=$9
   shift 9
   local label=$1 percent="$((overall/10000))%" size surrounds prefix='' suffix='' current=-1 budget reserve=0 separator='' gap=0 wants_bar=0
-  local _dpr_plain='' _dpr_painted=''
+  local _dpr_plain='' _dpr_painted='' _dpr_piece_index=0 initial_style=''
+  local step_separator=' · '
+  if (( !_dpr_unicode )); then
+    local ascii_frames="|/-\\"
+    spinner=${ascii_frames:$((frame%4)):1}
+    step_separator=' - '
+  fi
   ((width>0)) || width=1
-  [[ $_dpr_color != 1 ]] || _dpr_painted=$'\e[0m'
+  # The live painter resets before addressing the first cell.
+  if [[ $_dpr_color == 1 && ${_dpr_live:-0} != 1 ]]; then initial_style=$'\e[0m'; fi
   surrounds=$((${#_dpr_symbols[left]}+${#_dpr_symbols[right]}))
   size=$((width-surrounds-1-${#percent}))
   if [[ $mode != spinner ]] && ((size>0)); then
@@ -103,13 +154,12 @@ _dots_progress_rows() {
     _dots_progress_piece ' ' ''
   fi
   _dots_progress_piece "${percent:0:$width}" "${_dpr_colors[percentage]}"
-  _dpr_top=$_dpr_painted _dpr_top_plain=$_dpr_plain
+  _dpr_top=$initial_style$_dpr_painted _dpr_top_plain=$_dpr_plain
   _dpr_plain='' _dpr_painted=''
-  [[ $_dpr_color != 1 ]] || _dpr_painted=$'\e[0m'
   if [[ $mode == spinner || $mode == both ]]; then prefix=$spinner; fi
   if ((steps>0)); then
     [[ -z $prefix ]] || prefix+=' '
-    prefix+="$step/$steps"; separator=' · '
+    prefix+="$step/$steps"; separator=$step_separator
   elif [[ -n $prefix ]]; then separator=' '; fi
   ((total<=0)) || { current=$completed; suffix=" $((100*completed/total))%"; }
   prefix=${prefix:0:$width}
@@ -133,5 +183,80 @@ _dots_progress_rows() {
   fi
   budget=$((width-${#_dpr_plain})); ((budget>=0)) || budget=0
   _dots_progress_piece "${suffix:0:$budget}" "${_dpr_colors[percentage]}"
-  _dpr_bottom=$_dpr_painted _dpr_bottom_plain=$_dpr_plain
+  _dpr_bottom=$initial_style$_dpr_painted _dpr_bottom_plain=$_dpr_plain
+}
+
+_dots_progress_geometry() {
+  local rows='' cols=''
+  if command -v stty >/dev/null 2>&1; then
+    read -r rows cols < <(stty size <&2 2>/dev/null) || :
+  fi
+  [[ $cols =~ ^[1-9][0-9]{0,3}$ ]] || cols=${COLUMNS:-80}
+  [[ $rows =~ ^[1-9][0-9]{0,3}$ ]] || rows=${LINES:-24}
+  [[ $cols =~ ^[1-9][0-9]{0,3}$ ]] || cols=80
+  [[ $rows =~ ^[1-9][0-9]{0,3}$ ]] || rows=24
+  _dpr_width=$((10#$cols-1))
+  _dpr_height=$((10#$rows))
+}
+
+_dots_progress_clear_footer() {
+  (( _dpr_drawn )) || return 0
+  _dots_progress_geometry
+  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then
+    if (( _dpr_height >= 2 )); then
+      printf '\r\033[A\033[9999M' >&2
+    else
+      # Reflow may move the guard into scrollback. Start a fresh line below
+      # the remaining cells without erasing a row that could hold a result.
+      printf '\r\n' >&2
+    fi
+  elif (( _dpr_height > 1 )); then
+    # Keep the append column, including an unterminated label. IND makes
+    # room for cleanup even if output has reached the bottom of the screen.
+    printf '\033D\033[1A\0337\033[1B\033[9999M\0338' >&2
+  fi
+  _dpr_drawn=0
+}
+
+_dots_progress_footer() {
+  local minimum_rows=3
+  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then minimum_rows=4; fi
+  if (( _dpr_height < minimum_rows || _dpr_width < 1 )); then
+    _dots_progress_clear_footer
+    return 0
+  fi
+  local reset=''
+  [[ $_dpr_color != 1 ]] || reset=$'\033[0m'
+  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then
+    # Leave one owned blank row above the bar so rotation while drawing the
+    # lower row can always be repaired from the start of the next frame.
+    local guard='' screen_bottom=''
+    # The first blank row after the append point is our guard. Advancing
+    # past it once keeps existing text on an unterminated initial line.
+    if [[ $_dpr_layout == tmux ]]; then
+      # tmux can reflow a row near the top into scrollback while leaving
+      # space below it. Pin the owned rows at the actual bottom of its pane.
+      screen_bottom=$'\033[9999B'
+    fi
+    (( _dpr_drawn )) || guard=$screen_bottom$'\033D\033D'
+    _dpr_drawn=1
+    printf '%s\r\033[A\033[9999M\033D\033D%s\r%s%s\r\033[A%s\r' \
+      "$guard" "$screen_bottom" "$reset" "$_dpr_bottom" "$_dpr_top" >&2
+    return
+  fi
+  # Reserve room below the live append point. Save/restore only within
+  # this write and descend relative to the actual screen bottom. An absolute
+  # row sampled before rotation could point into a completed result.
+  local reserve=2 down=$'\033D\033D'
+  if [[ ${_dpr_child_output:-0} == 1 ]] && (( _dpr_height >= 6 )); then
+    # The compatibility spinner can run alongside a child which owns its
+    # stdout. Keep a few empty lines for its output between animation ticks.
+    reserve=$((_dpr_height/2))
+    (( reserve <= 8 )) || reserve=8
+    printf -v down '%*s' "$reserve" ''
+    down=${down// /$'\033D'}
+  fi
+  _dpr_drawn=1
+  printf '%s\033[%dA\0337%s\033[1B\033[9999M\033[9999B\033[1A\r\033[2K%s\033[1B\r\033[2K%s\0338' \
+    "$down" "$reserve" "$reset" "$_dpr_top" "$_dpr_bottom" >&2
 }

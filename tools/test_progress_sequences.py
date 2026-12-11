@@ -15,6 +15,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lib/dots'))
 import progress
 import test_progress as terminal_fixtures
+from progress_terminal_fixture import ProgressPane
 
 
 class Model(unittest.TestCase):
@@ -252,86 +253,129 @@ print('done')
         self.assertIn(b'2/2',plain)
         self.assertIn(b'28%',plain);self.assertIn(b'npm - Downloading ws',plain)
         self.assertNotRegex(data,terminal_fixtures.SGR)
-        self.assertIn(b'\x1b[1A',data)
+        self.assertRegex(data, rb'\x1b\[1?A')
         self.assertTrue(data.endswith(b'done\r\n'))
 
     @unittest.skipUnless(shutil.which('tmux'),'private tmux terminal unavailable')
     def test_resize_erases_both_rows_without_erasing_previous_output(self):
-        for kind in ('python','bash','common'):
+        for kind in ('python', 'bash', 'common-bash', 'common-zsh'):
+            if kind == 'common-zsh' and not shutil.which('zsh'):
+                continue
             for bottom in (False,True):
                 with self.subTest(kind=kind,bottom=bottom):self.resize_case(kind,bottom)
 
-    def resize_case(self,kind,bottom=False):
+    @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
+    def test_termux_tmux_keeps_live_rows_out_of_scrollback(self):
+        for kind in ('python', 'bash'):
+            with self.subTest(kind=kind):
+                self.resize_case(kind, termux=True)
+
+    def resize_case(self,kind,bottom=False,termux=False):
         suffix=kind+('-bottom' if bottom else '')
-        socket=self.root/('terminal-'+suffix+'.sock')
-        env=dict(self.env,TMUX_TMPDIR=str(self.root),SHELL=terminal_fixtures.BASH,
-                 DOTS_COLOR='never',DOTS_PROGRESS='both')
-        def tmux(*args):
-            result=subprocess.run(['tmux','-S',str(socket),'-f',os.devnull,*args],
-                                  env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=5)
-            return result
-        self.addCleanup(lambda:tmux('kill-server'))
-        program=self.root/('display-'+suffix+'.py');finish=self.root/('finish-'+suffix)
-        program.write_text("""import progress,time,sys
+        env = dict(self.env, DOTS_COLOR='never', DOTS_PROGRESS='both', COLUMNS='999')
+        if termux:
+            env.update(TERMUX_VERSION='fixture', PREFIX=str(self.root / 'usr'))
+        program = self.root / ('display-' + suffix + '.py')
+        finish = self.root / ('finish-' + suffix)
+        geometry = self.root / ('geometry-' + suffix)
+        stale = self.root / ('stale-' + suffix)
+        # The first frame is sized for landscape. Release it only after the
+        # pane has rotated. This deterministically covers the measure/write race.
+        redraw = self.root / ('redraw-' + suffix)
+        env.update(FOOTER_GEOMETRY=str(geometry), FOOTER_STALE=str(stale), FOOTER_REDRAW=str(redraw))
+        history = [f'before {n}' for n in range(30)] if bottom else []
+        header = '\n'.join([*history, 'KEEP'])
+        if kind == 'python':
+            program.write_text("""import os, progress, sys, time
 from pathlib import Path
+sampled = Path(os.environ['FOOTER_GEOMETRY'])
+release = Path(os.environ['FOOTER_STALE'])
+normal_size = progress.terminal_size
+def delayed_size(stream=None):
+    size = normal_size(stream)
+    if not sampled.exists():
+        sampled.touch()
+        while not release.exists(): time.sleep(.01)
+    else:
+        while not Path(os.environ['FOOTER_REDRAW']).exists(): time.sleep(.01)
+    return size
+progress.terminal_size = delayed_size
 progress.configure()
-print('KEEP',flush=True)
-with progress.sequence('Run',2) as run:
- with run.step('Inspect'):
-  progress.report('Long '+('x'*120))
-  while not Path(sys.argv[1]).exists():time.sleep(.03)
- with run.step('Finalize'):pass
-print('FINAL',flush=True)
+print(sys.argv[2], flush=True)
+with progress.sequence('Run', 2) as run:
+    with run.step('Inspect'):
+        progress.report('Long ' + 'x' * 120)
+        while not Path(sys.argv[1]).exists(): time.sleep(.03)
+print('FINAL', flush=True)
 time.sleep(5)
 """)
-        if bottom:
-            program.write_text(program.read_text().replace("print('KEEP',flush=True)",
-                               "print('before\\n'*10,end='');print('KEEP',flush=True)"))
-        command=[sys.executable,'-B',str(program),str(finish)]
-        if kind!='python':
-            common=terminal_fixtures.PROJECT/'bin/lib/common.sh'
-            if kind=='bash':
-                body=('source '+shlex.quote(str(terminal_fixtures.LIB/'ui.bash'))+'\nsource '+
-                      shlex.quote(str(terminal_fixtures.LIB/'progress.bash'))+"\nDOTS_PROGRESS_HUMAN=1\nprintf 'KEEP\\n'\n"+
-                      "dots::progress_sequence_start Run 2\ndots::progress_step_start Inspect\n"+
-                      'dots::progress_update '+shlex.quote('Long '+'x'*120)+'\n'+
-                      'while [[ ! -e "$1" ]]; do sleep .03; done\n'+
-                      "dots::progress_step_end\ndots::progress_step_start Finalize\ndots::progress_step_end\ndots::progress_sequence_end\n")
+            command = [sys.executable, '-B', program, finish, header]
+        else:
+            sources = terminal_fixtures.LIB
+            # Stub only the initial size observation. All later stty calls use
+            # the actual pane so the test also exercises recovery to its new size.
+            body = """stty() {
+  local size
+  size=$(command stty "$@") || return
+  if [[ ! -e $FOOTER_GEOMETRY ]]; then
+    : > "$FOOTER_GEOMETRY"
+    while [[ ! -e $FOOTER_STALE ]]; do sleep .01; done
+  else
+    while [[ ! -e $FOOTER_REDRAW ]]; do sleep .01; done
+  fi
+  printf '%s\\n' "$size"
+}
+printf '%s\\n' "$2"
+"""
+            if kind == 'bash':
+                body += ('source ' + shlex.quote(str(sources/'ui.bash')) + '\nsource ' +
+                         shlex.quote(str(sources/'progress.bash')) + """
+DOTS_PROGRESS_HUMAN=1
+dots::progress_sequence_start Run 2
+dots::progress_step_start Inspect
+dots::progress_update "$3"
+while [[ ! -e "$1" ]]; do sleep .03; done
+dots::progress_step_end
+dots::progress_sequence_end
+""")
             else:
-                body=('source '+shlex.quote(str(common))+"\nprintf 'KEEP\\n'\n"+
-                      'while [[ ! -e "$1" ]]; do sleep .03; done &\nchild=$!\n'+
-                      'spinner "$child" 1 '+shlex.quote('Long '+'x'*120)+'\nwait "$child"\n')
-            body+="printf 'FINAL\\n'\nsleep 5\n"
-            if bottom:body=body.replace("printf 'KEEP\\n'", "printf 'before\\n%.0s' {1..10}; printf 'KEEP\\n'")
-            command=[terminal_fixtures.BASH,'--noprofile','--norc','-c',body,'progress-fixture',str(finish)]
-        result=tmux('new-session','-d','-s','progress','-x','80','-y','12',
-                    *command)
-        self.assertEqual(result.returncode,0,result.stderr)
-        def screen_until(check):
-            deadline=time.monotonic()+6; text=''
-            while time.monotonic()<deadline:
-                text=tmux('capture-pane','-p','-S','-','-t','progress:0.0').stdout
-                if check(text):return text
-                time.sleep(.05)
-            self.fail(text)
-        overall = re.compile(r'^\[[-#]+\] 0%$', re.M)
-        screen_until(lambda text:overall.search(text) and 'Long' in text)
-        for width in (40,120):
-            self.assertEqual(tmux('resize-window','-t','progress:0','-x',str(width),'-y','12').returncode,0)
-            time.sleep(.2)
-            text=screen_until(lambda text:overall.search(text) and 'Long' in text)
-            rows=overall.findall(text)
-            self.assertEqual(len(rows),1,text)
-            self.assertEqual(len(rows[0]),width-1,text)
-            self.assertEqual(text.count('Long'),1,text)
-            self.assertIn('KEEP',text)
+                common = terminal_fixtures.PROJECT/'bin/lib/common.sh'
+                body += ('source ' + shlex.quote(str(common)) + """
+while [[ ! -e "$1" ]]; do sleep .03; done &
+child=$!
+spinner "$child" 1 "$3"
+wait "$child"
+""")
+            body += """printf 'FINAL\\n'
+sleep 5
+"""
+            shell = ([shutil.which('zsh'), '-dfc'] if kind == 'common-zsh' else
+                     [terminal_fixtures.BASH, '--noprofile', '--norc', '-c'])
+            command = [*shell, body, 'progress-fixture', finish, header, 'Long ' + 'x' * 120]
+        pane = ProgressPane(self, self.root, env, command, width=120, height=12)
+        pane.wait_for(lambda lines: geometry.exists())
+        pane.resize(40, 24)
+        stale.touch()
+        history.append('KEEP')
+        lines = pane.wait_for(lambda rows: len(rows) >= 2 and rows[-2].startswith('[')
+                              and 'Long' in rows[-1])
+        self.assertEqual([line for line in lines[:-2] if line], history)
+        redraw.touch()
+        for width, height in ((40, 24), (120, 9), (80, 18), (40, 22)):
+            pane.resize(width, height)
+
+            def correct_frame(lines):
+                return (len(lines) >= 2 and len(lines[-2]) == width - 1
+                        and re.fullmatch(r'\[[-#]+\] 0%', lines[-2]) and 'Long' in lines[-1])
+
+            lines = pane.wait_for(correct_frame)
+            self.assertEqual([line for line in lines[:-2] if line], history, lines)
+        # Cleanup must handle a rotation even if it beats the next animation tick.
+        pane.resize(120, 10)
         finish.touch()
-        text=screen_until(lambda text:'FINAL' in text)
-        self.assertIn('KEEP',text)
-        self.assertIsNone(overall.search(text))
-        self.assertNotIn('Long',text)
-        self.assertNotIn('xxxx',text)
-        tmux('kill-server')
+        lines = pane.wait_for(lambda rows: 'FINAL' in rows)
+        self.assertEqual([line for line in lines if line], [*history, 'FINAL'])
+        pane.close()
 
 
 if __name__=='__main__':unittest.main()
