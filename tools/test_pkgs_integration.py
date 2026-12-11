@@ -169,12 +169,13 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                     '-c', '"$@"; printf "EXIT %s\\n" "$?"; sleep 8', 'fixture', *command],
                     width=40, height=24)
                 try:
-                    pane.wait_for(lambda rows: any('apt' in row and 'Downloading' in row for row in rows))
+                    pane.require_float(self)
+                    pane.wait_live(lambda rows: any('apt' in row and 'Downloading' in row for row in rows))
                     pane.resize(120, 12)
-                    pane.wait_for(lambda rows: any(row.startswith('[') and len(row) == 119 for row in rows))
+                    pane.wait_live(lambda rows: any(row.startswith('[') and len(row) == 119 for row in rows))
                     pane.resize(40, 24)
                     updated.touch()
-                    pane.wait_for(lambda rows: any('uv-tool' in row for row in rows))
+                    pane.wait_live(lambda rows: any('uv-tool' in row for row in rows))
                     # A terminal can soft-wrap a report printed during rotation in
                     # the middle of a name. Compare its complete logical lines.
                     rows = pane.lines(join_wrapped=True)
@@ -182,7 +183,10 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                     pane.resize(80, 14)
                     finish.touch()
                     pane.wait_for(lambda lines: 'EXIT 0' in lines)
-                    transcript = ' '.join(' '.join(pane.lines(join_wrapped=True)).split())
+                    rows = [line.rstrip() for line in pane.lines(join_wrapped=True)]
+                    report = rows[rows.index('Upgrade packages'):rows.index('EXIT 0') + 1]
+                    self.assertTrue(all(row.strip() for row in report), report)
+                    transcript = ' '.join(' '.join(report).split())
                     expected = ('Upgrade packages apt complete Updated ' + ', '.join(names)
                                 + ' uv-tool complete Updated none EXIT 0')
                     self.assertEqual(transcript, expected)
@@ -248,7 +252,11 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                         self.assertEqual(screen.styles(row)[rows[row].index(names[-1])][0], 0xffc0ffee)
                         finish.touch()
                         self.assertEqual(job.finish(), 0)
-                        transcript = ' '.join(' '.join(screen.lines()).split())
+                        rows = screen.lines()
+                        first_result = next(i for i, line in enumerate(rows) if line.strip().startswith('apt '))
+                        last_result = max(i for i, line in enumerate(rows) if line.strip())
+                        self.assertTrue(all(line.strip() for line in rows[first_result:last_result + 1]), rows)
+                        transcript = ' '.join(' '.join(rows).split())
                         self.assertEqual(transcript, 'Upgrade packages apt complete Updated '
                                          + ', '.join(names) + ' uv-tool complete Updated none')
 

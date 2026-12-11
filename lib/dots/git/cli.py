@@ -211,7 +211,6 @@ class Workflow:
         if 'R' in xy: label += ' renamed'
         return label
 
-    @permanent_output()
     def event(self, path, state, detail, file='', xy=''):
         row = dict(path=str(path), status=state, detail=detail, file=file, xy=xy)
         self.events.append(row)
@@ -219,7 +218,6 @@ class Workflow:
         if not self.args.json:
             self.render_event(path, state, detail, file, xy)
 
-    @permanent_output()
     def render_event(self, path, state, detail, file='', xy='', stream=None):
         ui = Presentation(stream) if stream is not None else Presentation(sys.stderr) if state in ('blocked', 'failed') else self.ui
         if self.output is not None and stream is None:
@@ -232,8 +230,14 @@ class Workflow:
                           ('Target', destination[2]), ('Message', self.args.message)]
             self.output.event(path, state, detail, file, xy, ui=ui, repo_role=self.presentation_roles[path], fields=fields)
             if self.view == 'verbose' and state == 'planned' and root(path) == path:
-                self.output.metadata(self.metadata(path))
+                metadata = self.metadata(path)
+                with permanent_output(fresh_line=self.ui.stream):
+                    self.output.metadata(metadata)
             return
+        with permanent_output(fresh_line=ui.stream):
+            self.render_plain_event(ui, path, state, detail, file, xy)
+
+    def render_plain_event(self, ui, path, state, detail, file, xy):
         if ui.icons and not hasattr(self.ui, '_git_identities'):
             from git_identity import Identities
             self.ui._git_identities = Identities()
@@ -370,16 +374,17 @@ class Workflow:
                 self.ui.emit('  ' + summary)
                 self.ui.emit('  Remote state uses local tracking refs; no fetch performed.')
 
-    def external_phase(self, label):
-        if self.view == 'verbose' and not self.args.json:
-            Presentation(sys.stderr).detail('Phase', label)
-        elif eligible():
-            Presentation(sys.stderr).detail('Phase', label)
+    def foreground_git(self, path, *args, phase=None):
+        # Hooks, filters and credential helpers can write to the controlling
+        # terminal even though git() captures stdout and stderr.
+        with permanent_output(resume=False):
+            if phase and (self.view == 'verbose' and not self.args.json or eligible()):
+                Presentation(sys.stderr).detail('Phase', phase)
+            return git(path, *args)
 
     def fetch(self, path, remote, ref, tracking):
-        with permanent_output():
-            self.external_phase('Fetching upstream · ' + path.name)
-            git(path, '-c', 'fetch.recurseSubmodules=false', 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--refmap=', '--', remote, ref + ':' + tracking)
+        self.foreground_git(path, '-c', 'fetch.recurseSubmodules=false', 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--refmap=', '--', remote, ref + ':' + tracking,
+                            phase='Fetching upstream · ' + path.name)
 
     def topology(self, path, target):
         old = {name for name, _ in children(path)}
@@ -397,7 +402,6 @@ class Workflow:
                 if name not in old and cursor.exists(): raise GitError('occupied new submodule path')
         if not old <= new: raise GitError('submodule removal or replacement needs manual review')
 
-    @permanent_output()
     def changed_files(self, path, before):
         if not self.output: return
         try:
@@ -410,9 +414,12 @@ class Workflow:
                 new = next(rows) if status[0] in ('R', 'C') else old
                 files.append(dict(xy=status[0] + ' ', path=new, old_path=old if new != old else '', changed=True))
         except (ValueError, OSError, StopIteration, IndexError):
-            self.output.fields_box([('Files', 'Change list unavailable; inspect the repository history.')], gutter='  ')
+            with permanent_output(fresh_line=self.ui.stream):
+                self.output.fields_box([('Files', 'Change list unavailable; inspect the repository history.')], gutter='  ')
             return
-        self.output.file_list(path, files)
+        if files:
+            with permanent_output(fresh_line=self.ui.stream):
+                self.output.file_list(path, files)
 
     @tracked('Synchronizing repositories')
     def sync(self, path, pinned=None, parent=None, relative=None):
@@ -450,9 +457,8 @@ class Workflow:
                             if git(path, 'cat-file', '-e', target + '^{commit}', required=False).returncode:
                                 branch = text(path, 'symbolic-ref', '--quiet', '--short', 'HEAD', required=False)
                                 source = text(path, 'config', '--get', 'branch.' + branch + '.remote', required=False) or 'origin'
-                                with permanent_output():
-                                    self.external_phase('Fetching recorded commit')
-                                    git(path, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--', source, target)
+                                self.foreground_git(path, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--', source, target,
+                                                    phase='Fetching recorded commit')
                         if not clean(path) or text(path, 'rev-parse', 'HEAD') != before: raise GitError('repository changed during fetch')
                         if pinned is None:
                             if git(path, 'merge-base', '--is-ancestor', target, 'HEAD', required=False).returncode == 0:
@@ -460,18 +466,16 @@ class Workflow:
                             else:
                                 if git(path, 'merge-base', '--is-ancestor', 'HEAD', target, required=False).returncode: raise GitError('local and upstream histories diverged')
                                 self.topology(path, target)
-                                with permanent_output():
-                                    self.external_phase('Updating repository · ' + path.name)
-                                    git(path, '-c', 'submodule.recurse=false', 'merge', '--ff-only', '--no-edit', '--no-overwrite-ignore', target)
+                                self.foreground_git(path, '-c', 'submodule.recurse=false', 'merge', '--ff-only', '--no-edit', '--no-overwrite-ignore', target,
+                                                    phase='Updating repository · ' + path.name)
                                 self.event(path, 'updated', 'fast-forwarded upstream')
                         elif before == target: self.event(path, 'unchanged', 'at selected submodule commit')
                         else:
                             if not text(path, 'for-each-ref', '--format=%(refname)', '--contains', before, 'refs/remotes/'):
                                 raise GitError('refusing to leave a submodule commit without remote reachability evidence')
                             self.topology(path, target)
-                            with permanent_output():
-                                self.external_phase('Updating repository · ' + path.name)
-                                git(path, '-c', 'submodule.recurse=false', 'checkout', '--quiet', '--detach', '--no-overwrite-ignore', target, '--')
+                            self.foreground_git(path, '-c', 'submodule.recurse=false', 'checkout', '--quiet', '--detach', '--no-overwrite-ignore', target, '--',
+                                                phase='Updating repository · ' + path.name)
                             self.event(path, 'updated', 'checked out selected commit; parent pointer is not staged')
                         self.changed_files(path, before)
                 with stages.step('Synchronize descendants'):
@@ -488,9 +492,8 @@ class Workflow:
                                         if self.args.dry_run:
                                             self.event(child, 'planned', 'initialize at recorded commit; deeper structure requires download'); continue
                                         if child.exists() and any(child.iterdir()): raise GitError('uninitialized submodule directory is not empty')
-                                        with permanent_output():
-                                            self.external_phase('Updating repository · ' + path.name)
-                                            git(path, '-c', 'submodule.recurse=false', '--literal-pathspecs', 'submodule', 'update', '--init', '--checkout', '--', relative)
+                                        self.foreground_git(path, '-c', 'submodule.recurse=false', '--literal-pathspecs', 'submodule', 'update', '--init', '--checkout', '--', relative,
+                                                            phase='Updating repository · ' + path.name)
                                     self.sync(child, oid, path, relative)
                                 except (GitError, OSError, ValueError) as error: self.event(child, 'blocked', str(error))
             except (GitError, OSError, ValueError) as error: self.event(path, 'blocked', str(error))
@@ -575,8 +578,8 @@ class Workflow:
                 self.event(Path(row['parent']), 'pending', 'Submodule ' + str(Path(row['path']).relative_to(row['parent']))
                            + ' differs from the parent index; record its pointer separately. Parent index was not changed by this command.')
 
-    def publish(self):
-        with sequence('Git publication', 3) as stages:
+    def publish(self, *, fresh_line=False):
+        with sequence('Git publication', 3, fresh_line=fresh_line) as stages:
             with stages.step('Prepare publication'), sequence('Prepare publication', 3 if getattr(self.args, 'update_packages', False) else 2) as preparation_steps:
                 if getattr(self.args, 'update_packages', False):
                     with preparation_steps.step('Prepare package manifest'):
@@ -612,7 +615,7 @@ class Workflow:
                                 else:
                                     self.collect(Path(row['path']))
                         if not self.args.json:
-                            with permanent_output():
+                            with permanent_output(fresh_line=self.ui.stream):
                                 fields = [('Scope', 'Only selected subtrees will publish; excluded parent indexes remain unchanged.')]
                                 if not self.scope_rows: fields.append(('Result', 'No registered submodules.'))
                                 if self.output: self.output.fields_box(fields)
@@ -621,7 +624,7 @@ class Workflow:
                     if self.wiki: self.wiki.collect()
                 with preparation_steps.step('Review publication'):
                     if self.output:
-                        with permanent_output(): self.ui.heading('Publish preview')
+                        with permanent_output(fresh_line=self.ui.stream): self.ui.heading('Publish preview')
                     expected = set()
                     for path in self.order:
                         parent = self.parents[path]
@@ -637,14 +640,13 @@ class Workflow:
                             for row in status_files(path):
                                 if self.output: self.output.renames[str(path),row['path']] = row['old_path']
                                 if self.args.all or row['xy'][0] not in (' ', '?'): self.event(path, 'selected', row['xy'] + ' ' + row['path'], row['path'], row['xy'])
-                            if self.output:
-                                with permanent_output(): self.output.flush_selected(path)
+                            if self.output: self.output.flush_selected(path)
                         except (ValueError, OSError) as error:
                             self.blocked.add(path)
                             if parent: self.blocked.add(parent)
                             self.event(path, 'blocked', str(error))
                     if self.output and expected:
-                        with permanent_output():
+                        with permanent_output(fresh_line=self.ui.stream):
                             self.output.fields_box([('Pointers', 'Published child pointers may be staged in their parents.')])
                     if self.args.dry_run or not self.destinations:
                         self.report_parent_pointers()
@@ -654,7 +656,7 @@ class Workflow:
                         if self.args.json:
                             for row in self.events:
                                 self.render_event(Path(row['path']), row['status'], row['detail'], row['file'], row['xy'], sys.stderr)
-                        with permanent_output():
+                        with permanent_output(resume=False):
                             approved = None if self.args.json else gum_confirm('Publish the selected changes?', 'Publish')
                             if approved is None:
                                 print('Publish the selected changes? [y/N] ', end='', file=sys.stderr, flush=True)
@@ -691,20 +693,18 @@ class Workflow:
                                 with publication_steps.step('Prepare selected changes'):
                                     if path == self.root and self.package_update:
                                         self.package_update.apply()
-                                        git(path, 'add', '--', ':(literal)' + self.package_relative)
+                                        self.foreground_git(path, 'add', '--', ':(literal)' + self.package_relative)
                                         self.event(path, 'updated' if self.package_selected else 'unchanged',
                                                    'Package manifest refreshed and staged' if self.package_selected else 'Package manifest already current',
                                                    self.package_relative)
-                                    if self.args.all: git(path, 'add', '--all', '--', '.', *[':(top,exclude,literal)' + name for name, _ in children(path)])
+                                    if self.args.all: self.foreground_git(path, 'add', '--all', '--', '.', *[':(top,exclude,literal)' + name for name, _ in children(path)])
                                 with publication_steps.step('Commit selected changes'):
                                     if git(path, 'diff', '--cached', '--quiet', '--ignore-submodules=none', '--', required=False).returncode:
-                                        with permanent_output():
-                                            self.external_phase('Committing selected changes')
-                                            git(path, 'commit', '-m', self.args.message)
+                                        self.foreground_git(path, 'commit', '-m', self.args.message,
+                                                            phase='Committing selected changes')
                                 with publication_steps.step('Push selected changes'):
-                                    with permanent_output():
-                                        self.external_phase('Pushing selected changes')
-                                        git(path, '-c', 'push.followTags=false', 'push', '--porcelain', '--recurse-submodules=check', '--', url, 'HEAD:' + ref)
+                                    self.foreground_git(path, '-c', 'push.followTags=false', 'push', '--porcelain', '--recurse-submodules=check', '--', url, 'HEAD:' + ref,
+                                                        phase='Pushing selected changes')
                                 with publication_steps.step('Finalize repository publication'):
                                     self.event(path, 'published', 'selected changes and ahead commits pushed')
                                     self.fetch(path, url, ref, tracking)
@@ -716,7 +716,7 @@ class Workflow:
                                         head = text(path, 'rev-parse', 'HEAD')
                                         if index not in (old, head): raise GitError('pre-existing staged child pointer differs; preserved for manual review')
                                         if self.fingerprint(parent) != self.snapshots[parent]: raise GitError('parent changed during child publication')
-                                        git(parent, 'add', '--', ':(literal)' + relative)
+                                        self.foreground_git(parent, 'add', '--', ':(literal)' + relative)
                                         self.snapshots[parent] = self.fingerprint(parent)
                             except (ValueError, OSError) as error:
                                 self.event(path, 'blocked', str(error))
@@ -748,7 +748,8 @@ class Workflow:
                     if self.args.dry_run: setup.append(('Preview', 'Local only; no network or writes'))
                     self.output.fields_box(setup, styles={'Root': self.ui.resources.match_style('', kind='dir')[0]})
                 if self.args.command == 'sync':
-                    with sequence('Synchronize repositories', 2 if self.wiki and self.wiki.row and not self.wiki.only else 1, unit='repo') as roots:
+                    with sequence('Synchronize repositories', 2 if self.wiki and self.wiki.row and not self.wiki.only else 1,
+                                  unit='repo', fresh_line=self.ui.stream) as roots:
                         with roots.step(self.root.name):
                             if self.wiki and self.wiki.only:
                                 self.wiki.recheck()
@@ -763,7 +764,7 @@ class Workflow:
                                         except (ValueError,OSError) as error:self.event(self.wiki.path,'blocked',str(error))
                                         else:self.sync(self.wiki.path)
                                 else: self.event(self.wiki.path,'skipped','Wiki unavailable; use dots wiki init')
-                else: self.publish()
+                else: self.publish(fresh_line=self.ui.stream if not self.args.json else False)
                 if self.args.json:
                     data = dict(schema=1, command=command, complete=not self.failed, dry_run=self.args.dry_run, events=self.events)
                     if self.scope_rows is not None:

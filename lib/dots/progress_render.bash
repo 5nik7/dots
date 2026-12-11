@@ -19,13 +19,43 @@ _dots_progress_layout() {
   # Match platform_info.detect. tmux reflows its own pane and scrollback.
   # Only an operation that coordinates all output can own an inline row.
   _dpr_layout=bottom
+  [[ -z ${TMUX:-}${TMUX_PANE:-} ]] || _dpr_layout=tmux
   if [[ $prefix == */com.termux/files/usr || ( -n ${TERMUX_VERSION:-} && $prefix == */usr ) ]]; then
     # A terminal resize can invalidate even a cursor saved within a single
     # write. Do not reposition a child that independently owns the same TTY.
     if [[ ${_dpr_child_output:-0} == 1 ]]; then _dpr_layout=quiet
-    elif [[ -n ${TMUX:-}${TMUX_PANE:-} ]]; then _dpr_layout=tmux
-    else _dpr_layout=inline; fi
+    elif [[ $_dpr_layout != tmux ]]; then _dpr_layout=inline; fi
   fi
+}
+
+# tmux owns its own visible pane. The first write wakes the reader so a fast
+# operation never starts Python. The writer stays in the calling shell to
+# observe its signal traps. Zsh waits for the process substitution on a brace
+# group; Bash exposes the same child through $! for an explicit wait.
+_dots_progress_display() {
+  if [[ $_dpr_layout != tmux ]]; then "$@"; return; fi
+  if [[ ! -r ${_dpr_tmux_helper:-} ]] || ! command -v python3 >/dev/null 2>&1; then
+    _dpr_layout=quiet
+    "$@"
+    return
+  fi
+  local helper_pid='' previous_pipe='' _dpr_stream_started=0 rc=0
+  if [[ -n ${ZSH_VERSION:-} ]]; then setopt localtraps
+  else previous_pipe=$(trap -p PIPE); fi
+  trap '' PIPE
+  {
+    helper_pid=$!
+    "$@" || rc=$?
+  } > >(IFS= read -r _ && exec python3 -B "$_dpr_tmux_helper" stream --rows 2)
+  if [[ -z ${ZSH_VERSION:-} ]]; then
+    # A resize trap can interrupt wait before the reader has closed its pane.
+    while ! wait "$helper_pid" 2>/dev/null; do
+      kill -0 "$helper_pid" 2>/dev/null || break
+    done
+    trap - PIPE
+    eval "$previous_pipe"
+  fi
+  return "$rc"
 }
 
 _dots_progress_init() {
@@ -202,7 +232,7 @@ _dots_progress_geometry() {
 _dots_progress_clear_footer() {
   (( _dpr_drawn )) || return 0
   _dots_progress_geometry
-  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then
+  if [[ ${_dpr_layout:-bottom} == inline ]]; then
     if (( _dpr_height >= 2 )); then
       printf '\r\033[A\033[9999M' >&2
     else
@@ -219,29 +249,35 @@ _dots_progress_clear_footer() {
 }
 
 _dots_progress_footer() {
+  if [[ ${_dpr_layout:-bottom} == tmux ]]; then
+    if (( !_dpr_stream_started )); then
+      _dpr_stream_started=1
+      printf '\n' 2>/dev/null || return 0
+    fi
+    printf '%s\n%s\n' "$_dpr_top" "$_dpr_bottom" 2>/dev/null || :
+    return
+  fi
   local minimum_rows=3
-  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then minimum_rows=4; fi
+  [[ ${_dpr_layout:-bottom} != inline ]] || minimum_rows=4
   if (( _dpr_height < minimum_rows || _dpr_width < 1 )); then
     _dots_progress_clear_footer
     return 0
   fi
   local reset=''
   [[ $_dpr_color != 1 ]] || reset=$'\033[0m'
-  if [[ ${_dpr_layout:-bottom} == inline || ${_dpr_layout:-bottom} == tmux ]]; then
+  if [[ ${_dpr_layout:-bottom} == inline ]]; then
     # Leave one owned blank row above the bar so rotation while drawing the
     # lower row can always be repaired from the start of the next frame.
-    local guard='' screen_bottom=''
-    # The first blank row after the append point is our guard. Advancing
-    # past it once keeps existing text on an unterminated initial line.
-    if [[ $_dpr_layout == tmux ]]; then
-      # tmux can reflow a row near the top into scrollback while leaving
-      # space below it. Pin the owned rows at the actual bottom of its pane.
-      screen_bottom=$'\033[9999B'
+    local guard=''
+    if (( !_dpr_drawn )); then
+      guard=$'\033D'
+      # A known fresh append line can serve as the guard. Otherwise put it
+      # below the current line so a caller's partial text survives teardown.
+      [[ ${_dpr_fresh:-0} == 1 ]] || guard+=$'\033D'
     fi
-    (( _dpr_drawn )) || guard=$screen_bottom$'\033D\033D'
     _dpr_drawn=1
-    printf '%s\r\033[A\033[9999M\033D\033D%s\r%s%s\r\033[A%s\r' \
-      "$guard" "$screen_bottom" "$reset" "$_dpr_bottom" "$_dpr_top" >&2
+    printf '%s\r\033[A\033[9999M\033D\033D\r%s%s\r\033[A%s\r' \
+      "$guard" "$reset" "$_dpr_bottom" "$_dpr_top" >&2
     return
   fi
   # Reserve room below the live append point. Save/restore only within

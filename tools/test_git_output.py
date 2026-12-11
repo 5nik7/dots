@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Human Git projections over disposable repositories; both operation controllers."""
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import shutil
 import sys
 import unicodedata
 import unittest
+from unittest.mock import patch
 
 import test_git_operations as fixtures
 import test_progress
@@ -212,6 +214,37 @@ class Views(unittest.TestCase):
             self.assertNotIn('staged', result)
             result = self.run_cmd([*command, '--view', 'short']).stdout
             self.assertNotIn('renamed', result)
+
+    def test_buffered_selections_and_duplicate_results_do_not_interrupt_progress(self):
+        sys.path.insert(0, str(PROJECT / 'lib/dots'))
+        from files.catalog import Presentation
+        from git_output import GitView
+        import progress
+
+        with patch.dict(os.environ, self.env, clear=True), patch.object(
+                progress, 'permanent_output', wraps=progress.permanent_output) as writing:
+            stream = io.StringIO()
+            view = GitView(Presentation(stream), 'default')
+            for i in range(24):
+                view.event(self.home, 'selected', 'added', f'file-{i}', 'A ')
+            view.flush_selected(self.base)  # nothing pending for a different repository
+            writing.assert_not_called()
+            self.assertEqual(stream.getvalue(), '')
+            view.flush_selected(self.home)
+            writing.assert_called_once_with(fresh_line=stream)
+            before = stream.getvalue()
+            view.event(self.home, 'updated', 'Already listed', 'file-0')
+            self.assertEqual(stream.getvalue(), before)
+            self.assertEqual(writing.call_count, 1)
+            view.event(self.home, 'unchanged', 'Initial review')
+            before = stream.getvalue()
+            view.event(self.home, 'unchanged', 'Already reviewed')
+            self.assertEqual(stream.getvalue(), before)
+            self.assertEqual(writing.call_count, 2)
+            view.mode = 'verbose'
+            view.event(self.home, 'updated', 'Visible details', 'file-0')
+            self.assertIn('Visible details', stream.getvalue())
+            self.assertEqual(writing.call_count, 3)
 
     def test_publish_reviews_each_file_once_and_preserves_blockers(self):
         for native in (False, True):

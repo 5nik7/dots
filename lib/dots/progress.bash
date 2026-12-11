@@ -1,5 +1,5 @@
 # Lazy, optional progress. Operations stay in the calling shell; only rendering
-# runs in a child. No temp files, stdin reads, cursor hiding, or parent traps.
+# runs in a child. No terminal input reads, cursor hiding, or parent traps.
 # shellcheck disable=SC2034
 dots::progress_enabled() {
   [[ ${DOTS_PROGRESS_HUMAN:-0} == 1 && -t 1 && -t 2 && ${TERM:-dumb} != dumb ]] || return 1
@@ -29,6 +29,7 @@ dots::progress_worker() {
   local parent=$1 line='' ticks=0 frame=0 status geometry_dirty=1
   local label='' completed=0 total=0 overall=0 unit=step group=1 groups=1 step=0 steps=0
   local glyphs="|/-\\" spinner color=0 icons=0
+  local _dpr_tmux_helper=${BASH_SOURCE[0]%/*}/tmux_progress.py _dpr_fresh=${_dots_progress_fresh_line:-0} stopping=0
   local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1
   local _dpr_color _dpr_unicode _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
   local -A _dpr_symbols _dpr_colors
@@ -38,9 +39,15 @@ dots::progress_worker() {
   if [[ ${DOTS_ICONS:-auto} == auto || ${DOTS_ICONS:-auto} == always ]]; then glyphs='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; icons=1; fi
   _dots_progress_init "$color" "$icons"
   trap '_dots_progress_clear_footer' EXIT
-  trap 'exit 0' TERM HUP
+  trap 'stopping=1' TERM HUP
   trap 'geometry_dirty=1' WINCH
-  while kill -0 "$parent" 2>/dev/null; do
+  _dots_progress_display dots::_progress_frames
+  _dots_progress_clear_footer
+  trap - EXIT
+}
+
+dots::_progress_frames() {
+  while (( ! stopping )) && kill -0 "$parent" 2>/dev/null; do
     status=0
     IFS= read -r -t 0.1 line || status=$?
     if ((status == 0)); then
@@ -48,6 +55,7 @@ dots::progress_worker() {
       IFS=$'\t' read -r overall unit group groups step steps completed total label <<< "$line"
     elif ((status <= 128)); then break
     fi
+    [[ $_dpr_layout != quiet ]] || continue
     [[ $overall =~ ^[0-9]{1,7}$ && $group =~ ^[0-9]{1,9}$ && $groups =~ ^[0-9]{1,9}$ && $step =~ ^[0-9]{1,9}$ && $steps =~ ^[0-9]{1,9}$ ]] || continue
     [[ $completed =~ ^[0-9]{1,9}$ && $total =~ ^[0-9]{1,9}$ ]] || { completed=0; total=0; }
     completed=$((10#$completed)); total=$((10#$total)); ((completed<=total)) || completed=$total
@@ -64,8 +72,6 @@ dots::progress_worker() {
     _dots_progress_footer
     ((frame+=1))
   done
-  _dots_progress_clear_footer
-  trap - EXIT
 }
 
 dots::progress_start() {
@@ -215,12 +221,19 @@ dots::progress_stop() {
   return 0
 }
 
+# Call after a complete stdout row when the meter shares that terminal.
+dots::_progress_stdout_line() {
+  if [[ /dev/fd/1 -ef /dev/fd/2 ]]; then _dots_progress_fresh_line=1; fi
+}
+
 # Permanent rows share the terminal with the worker, never race its output.
 dots::progress_print() {
   local active=${DOTS_PROGRESS_FD:-} label=${DOTS_PROGRESS_LABEL:-} completed=${DOTS_PROGRESS_COMPLETED:-0} total=${DOTS_PROGRESS_TOTAL:-0}
   local status=0
   dots::progress_stop
+  _dots_progress_fresh_line=0
   "$@" >&2 || status=$?
+  if (( status == 0 )) && [[ ${_dots_progress_prints_line:-0} == 1 ]]; then _dots_progress_fresh_line=1; fi
   [[ ! $active ]] || dots::progress_start "$label" "$completed" "$total"
   return "$status"
 }
@@ -235,6 +248,7 @@ dots::progress_run() {
     dots::progress_stop
   fi
   dots::progress_start "$label"
+  _dots_progress_fresh_line=0
   "$@" || rc=$?
   (( ! owned )) || dots::progress_stop
   return "$rc"
@@ -244,6 +258,8 @@ dots::progress_run() {
 # race a credential/signing prompt. Called before the child's own redirections.
 dots::progress_external() {
   dots::progress_stop
+  # Git hooks and credential or signing helpers may reopen the controlling tty.
+  _dots_progress_fresh_line=0
   if dots::progress_enabled; then
     dots::progress_clean "$1"
     dots::style 2

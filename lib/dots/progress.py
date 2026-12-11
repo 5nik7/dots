@@ -54,6 +54,18 @@ def terminal_columns(stream=None):
     return max(1, terminal_size(stream).columns)
 
 
+def _fresh_append(writer, stream):
+    """A caller may promise a fresh line only on the terminal it wrote to."""
+    if not writer:
+        return False
+    writer = sys.stdout if writer is True else writer
+    try:
+        return (writer.isatty() and stream.isatty() and
+                os.path.samestat(os.fstat(writer.fileno()), os.fstat(stream.fileno())))
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
 def clean(value):
     return ''.join(c if c.isprintable() else repr(c)[1:-1] for c in str(value))
 
@@ -110,7 +122,9 @@ def _addressed_row(parts, color, label_style):
 
 
 class Progress(ContextDecorator):
-    def __init__(self, label, *, marker_style=None, label_style=None, mode_override=None):
+    """A transient meter. fresh_line=True identifies stdout, or pass the newline's writer."""
+    def __init__(self, label, *, marker_style=None, label_style=None, mode_override=None,
+                 fresh_line=False):
         if mode_override not in (None, 'none', 'spinner', 'bar', 'both'):
             raise ValueError('invalid progress preview mode')
         self.label = label
@@ -122,6 +136,10 @@ class Progress(ContextDecorator):
         self.done = threading.Event()
         self.state = (clean(label), 0, 0)
         self.stream = sys.stderr
+        self.fresh_line = fresh_line
+        self.floating = None
+        self.printing = False
+        self.awaiting_line = False
         self.footer_visible = False
         self.layout = None
         self.overall = (Fraction(0), 'step', 1, 1)
@@ -211,9 +229,12 @@ class Progress(ContextDecorator):
         self.cancelled = True
 
     def _clear(self, size=None):
+        if self.floating is not None:
+            self.floating.close()
+            self.floating = None
         if self.footer_visible:
             height = (size or terminal_size(self.stream)).lines
-            if self.layout in ('inline', 'tmux'):
+            if self.layout == 'inline':
                 if height < 2:
                     # A one-row pane has no accessible guard. A new line keeps
                     # old activity to the right of a short result off that line.
@@ -306,22 +327,31 @@ class Progress(ContextDecorator):
         if self.layout is None:
             from platform_info import termux_prefix
             self.layout = 'bottom'
-            if os.name == 'posix' and termux_prefix(os.environ):
-                self.layout = 'tmux' if os.environ.get('TMUX') or os.environ.get('TMUX_PANE') else 'inline'
+            if os.name == 'posix':
+                if os.environ.get('TMUX') or os.environ.get('TMUX_PANE'):
+                    self.layout = 'tmux'
+                elif termux_prefix(os.environ):
+                    self.layout = 'inline'
         minimum_rows = 3 if self.layout == 'bottom' else 4
         if size.lines < minimum_rows or size.columns < 2:
             self._clear(size)
             return
         top, bottom = self.lines(frame, size.columns - 1, color, icons, footer=True)
-        if self.layout in ('inline', 'tmux'):
+        if self.layout == 'tmux':
+            if self.floating is None:
+                from tmux_progress import FloatingProgress
+                self.floating = FloatingProgress(self.stream)
+            self.floating.draw((top[0].encode('utf-8'), bottom[0].encode('utf-8')), size)
+            return
+        if self.layout == 'inline':
             # Termux can rotate between bytes of one frame. Keep a blank owned
             # row immediately above the indicator, and fill the lower row first.
-            # tmux reflows even blank lines below the meter. Pin both rows at
-            # the bottom so their wrapped fragments stay out of pane history.
-            pin = '\033[9999B' if self.layout == 'tmux' else ''
-            # Reserve the guard on its own line to protect partial output.
-            reserve = '' if self.footer_visible else pin + '\033D\033D'
-            display = (reserve + '\r\033[A\033[9999M\033D\033D' + pin + '\r' + bottom[0] +
+            # An already empty append line can be the guard. Otherwise reserve
+            # a new line to protect any text to the left of the cursor.
+            reserve = ''
+            if not self.footer_visible:
+                reserve = '\033D' if _fresh_append(self.fresh_line, self.stream) else '\033D\033D'
+            display = (reserve + '\r\033[A\033[9999M\033D\033D\r' + bottom[0] +
                        '\r\033[A' + top[0] + '\r')
         else:
             display = ('\033D\033D\033[2A\0337\033[1B\r\033[9999M'
@@ -384,9 +414,10 @@ class sequence:
     or Work.update credits overall progress; report/update are local activity.
     Python indexes are zero based; omitted indexes advance through the sequence.
     """
-    def __init__(self, label, total, unit='step', *, recovery=False):
+    def __init__(self, label, total, unit='step', *, recovery=False, fresh_line=False):
         self.label, self.total, self.unit = clean(label), max(0,int(total)), clean(unit)
         self.recovery = recovery
+        self.fresh_line = fresh_line
         self.next = 0
         self.context = None
 
@@ -398,7 +429,7 @@ class sequence:
             self.tracking = self.parent.sequence.tracking and not self.recovery
         else:
             if _current is None:
-                self.context = Progress(self.label)
+                self.context = Progress(self.label, fresh_line=self.fresh_line)
                 self.meter = self.context.__enter__()
             else: self.meter = _current
             self.base, self.span = Fraction(0), Fraction(1)
@@ -474,25 +505,40 @@ def report(label, completed=0, total=0):
 
 
 @contextmanager
-def permanent_output():
-    """Join the renderer before printing; resume the same phase without a delay reset."""
+def permanent_output(*, fresh_line=False, resume=True):
+    """Pause for output. resume=False waits for a later fresh line on the meter's terminal."""
     current = _current
-    running = current is not None and current.worker is not None and current.worker.is_alive()
+    if current is None:
+        yield
+        return
+    if current.printing:
+        if not resume and current.worker is not None:
+            current.awaiting_line = True
+        yield
+        return
+    running = current.worker is not None and current.worker.is_alive()
     if running:
         current._stop()
+        if not resume:
+            current.awaiting_line = True
+    current.printing = True
     try:
         yield
-    except BaseException:
-        # In particular, do not restart a worker while unwinding an interruption.
-        raise
-    else:
-        if running and _current is current:
-            current.done = threading.Event()
-            try:
-                current.worker = threading.Thread(target=current._run, name='dots-progress', daemon=True)
-                current.worker.start()
-            except (RuntimeError, OSError):
-                current.worker = None
+    finally:
+        current.printing = False
+    # On interruption the exception skips this ordinary-resume path.
+    if _current is current and (running or current.awaiting_line):
+        if not resume or current.awaiting_line and not _fresh_append(fresh_line, current.stream):
+            current.awaiting_line = True
+            return
+        current.awaiting_line = False
+        current.fresh_line = fresh_line
+        current.done = threading.Event()
+        try:
+            current.worker = threading.Thread(target=current._run, name='dots-progress', daemon=True)
+            current.worker.start()
+        except (RuntimeError, OSError):
+            current.worker = None
 
 
 def tracked(label):

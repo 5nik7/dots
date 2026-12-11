@@ -115,5 +115,9 @@ else
     source "$LIB/operations.bash"
     if [[ $GIT_VIEW ]]; then view_operation_heading
     elif ((!JSON)); then dots::heading "Git $OUTPUT_COMMAND"; fi
+    # Headings end on stdout. A separately attached progress tty may still
+    # contain a partial line, including after a confirmation on stderr.
+    _dots_progress_fresh_line=0
+    dots::_progress_stdout_line
     operations_main
 fi

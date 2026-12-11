@@ -277,7 +277,8 @@ def cli(args, cfg):
         if ui: ui.heading('Upgradable packages')
         else: print('Upgradable packages')
     progress_cfg = dict(cfg, _quiet_progress=args.dry_run or args.json or cfg.get('_quiet_progress', False))
-    with workflows.work_sequence('Checking package updates', len(selection), progress_cfg, unit='manager') as managers:
+    with workflows.work_sequence('Checking package updates', len(selection), progress_cfg,
+                                 unit='manager', fresh_line=not args.json) as managers:
         for index, (manager, scope) in enumerate(selection):
             with managers.step('Checking updates · '+manager, index):
                 try:
@@ -291,7 +292,7 @@ def cli(args, cfg):
                                  packages=[], skipped=[], error=clean(error)[:600], status='error')
                 groups.append(group)
                 if not args.json:
-                    with workflows.pause(): display(group, cfg)
+                    with workflows.pause(fresh_line=True): display(group, cfg)
     if args.json: print(json.dumps(dict(schema=1, groups=groups), indent=2, ensure_ascii=False))
     elif not groups: print('  No supported managers selected.')
     return int(any(g['error'] for g in groups))

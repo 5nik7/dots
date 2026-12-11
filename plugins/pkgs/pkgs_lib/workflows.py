@@ -32,7 +32,7 @@ class Plan:
                     packages=self.names, commands=self.commands, skipped=self.skipped, error=self.error)
 
 
-def _progress(label, cfg):
+def _progress(label, cfg, fresh_line):
     if cfg.get('_quiet_progress') or cfg.get('output') == 'raw': return nullcontext()
     try:
         from . import reports  # establishes the shared renderer import path
@@ -40,15 +40,15 @@ def _progress(label, cfg):
         from .presentation import styles, progress as package_progress
         configure(True)
         colors=styles()
-        meter = package_progress(label, colors)
+        meter = package_progress(label, colors, fresh_line=fresh_line)
         meter.show_tenths = cfg.get('_upgrade_tenths', False)
         return meter
     except (ImportError, OSError): return nullcontext()
 
 
 @contextmanager
-def progress(label, cfg):
-    with _progress(label, cfg) as meter:
+def progress(label, cfg, *, fresh_line=False):
+    with _progress(label, cfg, fresh_line) as meter:
         if meter is not None: meter.update(label)
         yield meter
 
@@ -59,9 +59,9 @@ class _QuietSequence:
 
 
 @contextmanager
-def work_sequence(label, total, cfg, *, unit='step'):
+def work_sequence(label, total, cfg, *, unit='step', fresh_line=False):
     """Keep the package data gates and styles around the shared sequence model."""
-    with progress(label, cfg) as meter:
+    with progress(label, cfg, fresh_line=fresh_line) as meter:
         if meter is None:
             yield _QuietSequence()
         else:
@@ -69,12 +69,12 @@ def work_sequence(label, total, cfg, *, unit='step'):
             with sequence(label, total, unit=unit) as work: yield work
 
 
-def pause():
+def pause(*, fresh_line=False):
     try:
         from . import reports  # shared renderer import path
         from progress import permanent_output
     except ImportError: return nullcontext()
-    return permanent_output()
+    return permanent_output(fresh_line=fresh_line)
 
 
 def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, preparation=None):
@@ -269,9 +269,10 @@ def execute(backend, action, names, args, cfg):
                             override=getattr(args,'ignore_skip',False),
                             preparation=work if action == 'upgrade' else None)
             def review(item):
-                with pause():
+                needs_prompt = action == 'uninstall' and bool(item.commands) and not args.yes
+                with pause(fresh_line=not needs_prompt):
                     upgrade_output.heading(cfg, backend, action=action)
-                    if action == 'uninstall' and item.commands and not args.yes:
+                    if needs_prompt:
                         upgrade_output.packages(cfg, 'Manager', [backend.name])
                         upgrade_output.packages(cfg, 'Remove', item.names)
                         return confirm(args.yes)
@@ -367,7 +368,7 @@ def apply_compact(item, cfg, *, prepare=None, manager=None, review=None):
                     output.updated = [name for name in output.updated if policies.identity(name, manager) in completed]
             output.failed = item.failed
             output.partial_result = bool(rc and item.completed)
-            with pause():
+            with pause(fresh_line=True):
                 output.result(rc, skipped=len(item.skipped), unchanged=not item.commands, names=item.names)
     return rc
 
@@ -379,7 +380,7 @@ def upgrade(args, cfg):
     cfg['_upgrade_tenths'] = compact
     if compact: upgrade_output.heading(cfg)
     entries, failed = [], False
-    with progress('Finding upgrade managers', cfg):
+    with progress('Finding upgrade managers', cfg, fresh_line=compact):
         with budget(45): selection = scopes.bulk(cfg)
         with work_sequence('Upgrading packages', len(selection), cfg, unit='manager') as managers:
             for index, (manager, scope) in enumerate(selection):
@@ -404,7 +405,7 @@ def upgrade(args, cfg):
                             return rc
                         failed |= bool(rc)
                     except (Error, OSError, ValueError) as error:
-                        with pause():
+                        with pause(fresh_line=sys.stderr):
                             if compact:
                                 output = upgrade_output.Output(manager, cfg)
                                 output.errors.append(str(error)); output.result(1)

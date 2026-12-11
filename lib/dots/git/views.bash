@@ -383,6 +383,6 @@ view_changes() {
 # Verbose phase evidence remains available even with transient progress off.
 view_phase() {
     dots::progress_stop
-    if [[ ${GIT_VIEW:-} == verbose ]]; then dots::row Phase "$1" >&2
+    if [[ ${GIT_VIEW:-} == verbose ]]; then _dots_progress_fresh_line=0; dots::row Phase "$1" >&2
     else dots::progress_external "$1"; fi
 }

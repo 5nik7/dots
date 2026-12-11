@@ -69,7 +69,7 @@ def activity_spans(label, colors):
     return [(label, colors['progress'])]
 
 
-def progress(label, colors):
+def progress(label, colors, *, fresh_line=False):
     """Keep sequence updates styled without putting escapes into activity data."""
     from progress import Progress
 
@@ -77,7 +77,8 @@ def progress(label, colors):
         def update(self, label, completed=0, total=0):
             self.update_spans(activity_spans(str(label), colors), completed, total)
 
-    return PackageProgress(label, marker_style=colors['spinner'], label_style=colors['progress'])
+    return PackageProgress(label, marker_style=colors['spinner'], label_style=colors['progress'],
+                           fresh_line=fresh_line)
 
 
 class PackagePresentation(Presentation):
@@ -114,7 +115,7 @@ def report(*args, **kwargs):
 def message(text, role='value', stream=None):
     from progress import permanent_output
     stream=stream or sys.stdout
-    with permanent_output():
+    with permanent_output(fresh_line=stream):
         ui=report(stream=stream)
         if ui: print(ui.ui.paint(text,ui.styles[role]),file=stream,flush=True)
         else: print(text,file=stream,flush=True)

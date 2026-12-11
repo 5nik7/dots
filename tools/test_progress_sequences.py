@@ -352,14 +352,25 @@ sleep 5
             shell = ([shutil.which('zsh'), '-dfc'] if kind == 'common-zsh' else
                      [terminal_fixtures.BASH, '--noprofile', '--norc', '-c'])
             command = [*shell, body, 'progress-fixture', finish, header, 'Long ' + 'x' * 120]
+        if not termux:
+            # Use tmux as a screen for the generic terminal path. The floating
+            # pane test below exercises actual tmux detection separately.
+            command = ['env', '-u', 'TMUX', '-u', 'TMUX_PANE', *command]
         pane = ProgressPane(self, self.root, env, command, width=120, height=12)
+        if termux:
+            pane.require_float(self)
         pane.wait_for(lambda lines: geometry.exists())
         pane.resize(40, 24)
         stale.touch()
         history.append('KEEP')
-        lines = pane.wait_for(lambda rows: len(rows) >= 2 and rows[-2].startswith('[')
+        wait_live = pane.wait_live if termux else pane.wait_for
+        if termux:
+            underlying = pane.lines()
+        else:
+            lines = wait_live(lambda rows: len(rows) >= 2 and rows[-2].startswith('[')
                               and 'Long' in rows[-1])
-        self.assertEqual([line for line in lines[:-2] if line], history)
+            underlying = lines[:-2]
+        self.assertEqual([line for line in underlying if line], history)
         redraw.touch()
         for width, height in ((40, 24), (120, 9), (80, 18), (40, 22)):
             pane.resize(width, height)
@@ -368,13 +379,16 @@ sleep 5
                 return (len(lines) >= 2 and len(lines[-2]) == width - 1
                         and re.fullmatch(r'\[[-#]+\] 0%', lines[-2]) and 'Long' in lines[-1])
 
-            lines = pane.wait_for(correct_frame)
-            self.assertEqual([line for line in lines[:-2] if line], history, lines)
+            lines = wait_live(correct_frame)
+            underlying = pane.lines() if termux else lines[:-2]
+            self.assertEqual([line for line in underlying if line], history, lines)
         # Cleanup must handle a rotation even if it beats the next animation tick.
         pane.resize(120, 10)
         finish.touch()
         lines = pane.wait_for(lambda rows: 'FINAL' in rows)
         self.assertEqual([line for line in lines if line], [*history, 'FINAL'])
+        if termux:
+            self.assertEqual(lines[lines.index('KEEP'):lines.index('FINAL') + 1], ['KEEP', 'FINAL'])
         pane.close()
 
 

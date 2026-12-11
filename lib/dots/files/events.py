@@ -19,7 +19,7 @@ class OperationOutput:
         try:
             if self.ui is None:
                 self.ui = Presentation(sys.stderr)
-            with permanent_output():
+            with permanent_output(fresh_line=self.ui.stream):
                 self.ui.operation_row(label, source, target, reason, kind, target_kind)
         except Exception:
             # A failed optional display must never turn a successful write into rollback.

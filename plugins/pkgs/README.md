@@ -220,9 +220,9 @@ ownership queries. See [package output and export](../../docs/packages.md#output
 
 `pkgs up` and `dots pkgs up` use the shared `cli.progress` preference, defaulting
 to `both`. The two live rows refit to the terminal width when you rotate the
-phone. They follow the latest result in direct Termux and sit at the bottom
-of a tmux pane. Configured progress and package
-colors apply to the live rows. Completed summaries stay in normal scrollback.
+phone. They follow the latest result in direct Termux. In tmux, a temporary floating
+pane shows progress at the bottom of the report when available. Configured
+progress and package colors apply to the live rows. Completed summaries stay in normal scrollback.
 An overall bar tracks equal manager shares and their preparation,
 execution and finalization steps. It shows tenths of a percent and advances as
 APT processes packages, direct pacman transactions move between packages, and

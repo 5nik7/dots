@@ -355,42 +355,49 @@ class GitView:
         """Render one complete review batch; original operation events stay intact."""
         selected = self.selections.pop(str(path), {})
         if not selected: return
-        if self.last_repo != str(path):
-            role = next(iter(selected.values()))['repo_role']
-            self.ui._spans([(self.identity(path, self.ui), self.role(role))], prefix='  ')
-        self.file_list(path, list(selected.values()))
-        for name, row in selected.items():
-            self.files.add((str(path), name))
-            if row.get('note'): self.fields_box([('Details', row['note'])], gutter='  ')
-        self.last_repo = str(path)
+        from progress import permanent_output
+        with permanent_output(fresh_line=self.ui.stream):
+            if self.last_repo != str(path):
+                role = next(iter(selected.values()))['repo_role']
+                self.ui._spans([(self.identity(path, self.ui), self.role(role))], prefix='  ')
+            self.file_list(path, list(selected.values()))
+            for name, row in selected.items():
+                self.files.add((str(path), name))
+                if row.get('note'): self.fields_box([('Details', row['note'])], gutter='  ')
+            self.last_repo = str(path)
 
     def event(self, path, state, detail, file='', xy='', *, ui=None, repo_role='repo', fields=None):
         target = self.ui if ui is None else ui
         key = (str(path), file)
+        # Keep progress running while selections accumulate for one displayed list.
         if file and state == 'selected':
             row = self.selections.setdefault(str(path), {}).setdefault(file, dict(path=file))
             row.update(xy=xy or row.get('xy', ''), old_path=self.renames.get(key, ''), repo_role=repo_role)
             if not xy: row['note'] = detail
             return
         if state != 'planned': self.flush_selected(path)
+        from progress import permanent_output
         if file and key in self.files and state not in ('blocked','failed','pending'):
-            if self.mode == 'verbose': self.fields_box([(state.capitalize(), detail)], gutter='  ', ui=target)
+            if self.mode == 'verbose':
+                with permanent_output(fresh_line=target.stream):
+                    self.fields_box([(state.capitalize(), detail)], gutter='  ', ui=target)
             return
         if file: self.files.add(key)
         if state == 'unchanged' and str(path) in self.previews and self.mode != 'verbose': return
         if state in ('planned','unchanged'): self.previews.add(str(path))
-        identity = self.identity(path, target)
-        role = 'blocked' if state in ('blocked','failed') else 'clean' if state in ('published','updated','unchanged') else 'modified'
-        if file:
-            if self.last_repo != str(path):
-                target._spans([(identity, self.role(repo_role))], prefix='  ')
-            self.file(path, dict(path=file,xy=xy,old_path=self.renames.get(key,'')), ui=target)
-            show_details = state in ('blocked','failed','pending') or self.mode == 'verbose' and not xy
-        else:
-            target._spans([(identity, self.role(repo_role)), ('  ' + state, self.role(role))], prefix='  ')
-            show_details = state in ('planned','blocked','failed','pending','cancelled','skipped') or self.mode == 'verbose'
-        if show_details:
-            label = 'Plan' if state == 'planned' else 'Reason' if state in ('blocked','failed') else 'Details'
-            self.fields_box(fields or [(label, detail)], gutter='  ', ui=target,
-                            styles={'Branch': self.role('branch'), 'Target': self.role('branch')})
-        self.last_repo = str(path)
+        with permanent_output(fresh_line=target.stream):
+            identity = self.identity(path, target)
+            role = 'blocked' if state in ('blocked','failed') else 'clean' if state in ('published','updated','unchanged') else 'modified'
+            if file:
+                if self.last_repo != str(path):
+                    target._spans([(identity, self.role(repo_role))], prefix='  ')
+                self.file(path, dict(path=file,xy=xy,old_path=self.renames.get(key,'')), ui=target)
+                show_details = state in ('blocked','failed','pending') or self.mode == 'verbose' and not xy
+            else:
+                target._spans([(identity, self.role(repo_role)), ('  ' + state, self.role(role))], prefix='  ')
+                show_details = state in ('planned','blocked','failed','pending','cancelled','skipped') or self.mode == 'verbose'
+            if show_details:
+                label = 'Plan' if state == 'planned' else 'Reason' if state in ('blocked','failed') else 'Details'
+                self.fields_box(fields or [(label, detail)], gutter='  ', ui=target,
+                                styles={'Branch': self.role('branch'), 'Target': self.role('branch')})
+            self.last_repo = str(path)

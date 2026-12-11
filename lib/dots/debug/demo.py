@@ -126,7 +126,7 @@ def animate(ui, kind, duration, loop):
     from progress import Progress, sequence, terminal_columns
     mode = 'spinner' if kind == 'spinner' else 'both'
     # Resolve before the first frame and retain the same appearance across loops.
-    meter = Progress('Mock output', mode_override=mode)
+    meter = Progress('Mock output', mode_override=mode, fresh_line=ui.stream)
     meter.resolve_styles()
     with meter:
         while True:

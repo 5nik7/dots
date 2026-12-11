@@ -24,7 +24,7 @@ class CommonTests(unittest.TestCase):
         shutil.copy2(REPO / 'bin/lib/common.sh', self.repo / 'bin/lib/common.sh')
         (self.repo / 'scripts').mkdir()
         shutil.copy2(REPO / 'scripts/dirout', self.repo / 'scripts/dirout')
-        for name in ('ui.bash', 'progress.bash', 'progress_render.bash'):
+        for name in ('ui.bash', 'progress.bash', 'progress_render.bash', 'tmux_progress.py'):
             shutil.copy2(REPO / 'lib/dots' / name, self.repo / 'lib/dots' / name)
         self.fake = self.root / 'tools'
         self.fake.mkdir()
@@ -565,10 +565,16 @@ printf '%s %d' "$LC_ALL" "${#marker}"
                         self.assertIn('[#', text)
                         self.assertIn('| 1/3 - Waiting', text)
 
+    def test_standalone_tmux_helper_matches_shared_implementation(self):
+        helper = REPO / 'plugins/git-it/lib/tmux_progress.py'
+        if not (helper.parent / 'progress.bash').is_file():
+            self.skipTest('standalone git-it checkout unavailable')
+        self.assertEqual(helper.read_bytes(), (REPO / 'lib/dots/tmux_progress.py').read_bytes())
+
     def test_guarded_footer_waits_for_four_terminal_rows(self):
         self.both(r'''source "$DOTS/lib/dots/progress_render.bash"
 _dpr_drawn=0 _dpr_width=39 _dpr_color=0 _dpr_top=top _dpr_bottom=bottom
-for _dpr_layout in inline tmux bottom; do
+for _dpr_layout in inline bottom; do
   for _dpr_height in 2 3 4; do
     frame=$(_dots_progress_footer 2>&1)
     if (( _dpr_height == 4 )) || [[ $_dpr_layout == bottom && $_dpr_height == 3 ]]; then
@@ -578,6 +584,12 @@ for _dpr_layout in inline tmux bottom; do
     fi
   done
   if [[ $_dpr_layout != bottom ]]; then
+    _dpr_height=4
+    for _dpr_fresh in 0 1; do
+      frame=$(_dots_progress_footer 2>&1)
+      if (( _dpr_fresh )); then [[ $frame == $'\eD\r'* ]] || exit 5
+      else [[ $frame == $'\eD\eD\r'* ]] || exit 6; fi
+    done
     cleanup=$(LINES=1; _dpr_drawn=1; _dots_progress_clear_footer 2>&1; printf end)
     [[ $cleanup == $'\r\nend' ]] || exit 3
     for LINES in 2 3; do
@@ -642,6 +654,7 @@ done''')
                 env = self.env | dict(TERM='xterm-256color', SHELL=executable,
                                       TMUX_TMPDIR=str(self.root), DOTS_PROGRESS='both')
                 script = r'''source "$DOTS/bin/lib/common.sh"
+unset TMUX TMUX_PANE
 for ((i=0;i<32;i++)); do printf 'previous %d\n' "$i"; done
 printf 'partial'
 child() {
@@ -678,7 +691,7 @@ sleep 10
     @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
     def test_termux_quiet_child_helpers_animate_across_rotation(self):
         import signal
-        for tool in ('sleep', 'stty'):
+        for tool in ('sleep', 'stty', 'tmux', 'python3'):
             (self.fake / tool).symlink_to(shutil.which(tool))
         self.stub('quiet-job', 'printf "%s" "$$" > "$HOME/quiet-job.pid"; exec sleep 30')
         for shell, executable in SHELLS.items():
@@ -713,19 +726,21 @@ sleep 10
                     pane = ProgressPane(self, self.root, env, [executable, *flags, script, 'fixture',
                                                               str(gate), helper], width=80, height=18)
                     try:
+                        pane.require_float(self)
                         for width, height in ((80, 18), (120, 10), (40, 24), (80, 18)):
                             pane.resize(width, height)
                             meter = '[' + '-' * (width - 6) + '] 0%'
-                            rows = pane.wait_for(lambda rows: meter in rows and
+                            rows = pane.wait_live(lambda rows: meter in rows and
                                                  any('Quiet operation' in row for row in rows))
                             visible = [row for row in rows if row]
-                            self.assertEqual(visible[:2], ['completed', meter])
-                            self.assertEqual(len(visible), 3)
+                            self.assertEqual(visible[0], meter)
+                            self.assertEqual(len(visible), 2)
+                            self.assertEqual(pane.lines()[0], 'completed')
                         gate.touch()
                         rows = pane.wait_for(lambda rows: 'result 7' in rows)
                         self.assertEqual([row for row in rows if row], ['completed', 'result 7'])
                         if helper == 'run_with_spinner':
-                            pane.wait_for(lambda rows: any('Interrupted operation' in row for row in rows))
+                            pane.wait_live(lambda rows: any('Interrupted operation' in row for row in rows))
                             child = int((self.root / 'quiet-job.pid').read_text())
                             os.kill(int(gate.with_suffix('.pid').read_text()), signal.SIGTERM)
                             rows = pane.wait_for(lambda rows: 'interrupted 143' in rows)
@@ -736,8 +751,61 @@ sleep 10
                         pane.close()
 
     @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
-    def test_termux_keeps_the_cursor_with_uncoordinated_writers(self):
+    def test_direct_progress_preserves_partial_hook_output_on_the_controlling_tty(self):
         for tool in ('sleep', 'stty'):
+            (self.fake / tool).symlink_to(shutil.which(tool))
+        env = self.env | dict(TERM='xterm-256color', TERMUX_VERSION='fixture', PREFIX='/example/usr',
+                              DOTS_PROGRESS='both', DOTS_PROGRESS_HUMAN='1')
+        for surface in ('dots', 'git-it'):
+            plugin = REPO / 'plugins/git-it'
+            if surface == 'git-it' and not (plugin / 'lib/progress.bash').exists():
+                continue
+            with self.subTest(surface=surface):
+                gate = self.root / surface
+                script = r'''unset TMUX TMUX_PANE
+gate=$1
+printf 'before\n'
+hook() { printf 'hook partial' >/dev/tty; sleep .8; : > "$gate.hook"; while [[ ! -f $gate ]]; do sleep .02; done; }
+if [[ $2 == dots ]]; then
+  source "$DOTS/lib/dots/ui.bash"
+  source "$DOTS/lib/dots/progress.bash"
+  _dots_progress_fresh_line=1
+  dots::progress_external 'External phase'
+  hook >/dev/null 2>&1
+  dots::progress_start 'Checking result' 1 4
+  while [[ ! -f $gate.stop ]]; do sleep .03; done
+  dots::progress_stop
+else
+  source "$3/lib/core.bash"
+  source "$3/lib/progress.bash"
+  JSON=0 COLOR=never; colors
+  progress_fresh_line=1
+  progress_run 'External phase' hook
+  progress_start 'Checking result' 1 4
+  while [[ ! -f $gate.stop ]]; do sleep .03; done
+  progress_stop
+fi
+printf 'done\n'
+sleep 10
+'''
+                pane = ProgressPane(self, self.root, env, [SHELLS['bash'], '-uc', script, 'fixture',
+                                                          str(gate), surface, str(plugin)])
+                try:
+                    rows = pane.wait_for(lambda rows: gate.with_suffix('.hook').exists() and 'hook partial' in rows)
+                    self.assertFalse(any('[' in row for row in rows), rows)
+                    gate.touch()
+                    pane.wait_for(lambda rows: any('Checking result' in row for row in rows))
+                    gate.with_suffix('.stop').touch()
+                    rows = pane.wait_for(lambda rows: 'done' in rows)
+                    expected = ['before', 'External phase', 'hook partial', 'done'] if surface == 'dots' else [
+                        'before', 'hook partial', 'done']
+                    self.assertEqual(rows[:rows.index('done') + 1], expected)
+                finally:
+                    pane.close()
+
+    @unittest.skipUnless(shutil.which('tmux'), 'private tmux terminal unavailable')
+    def test_termux_keeps_the_cursor_with_uncoordinated_writers(self):
+        for tool in ('sleep', 'stty', 'tmux', 'python3'):
             (self.fake / tool).symlink_to(shutil.which(tool))
         helpers = [(shell, helper) for shell in SHELLS for helper in ('spinner', 'run_with_spinner')]
         for shell, helper in [*helpers, ('bash', 'operation')]:
@@ -789,7 +857,8 @@ sleep 10
                                                           str(gate), helper], width=120, height=12)
                 try:
                     if helper == 'operation':
-                        pane.wait_for(lambda rows: any('Coordinated phase' in row for row in rows))
+                        pane.require_float(self)
+                        pane.wait_live(lambda rows: any('Coordinated phase' in row for row in rows))
                         gate.with_suffix('.phase').touch()
                     initial = pane.wait_for(lambda rows: gate.with_suffix('.ready').exists() and 'partial' in rows)
                     self.assertFalse(any('Uncoordinated writer' in row for row in initial))

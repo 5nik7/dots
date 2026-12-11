@@ -29,10 +29,31 @@ class ProgressPane:
         options = ['-J'] if join_wrapped else []
         return self.run('capture-pane', '-p', *options, '-S', '-', '-t', 'progress:0.0').stdout.splitlines()
 
+    def require_float(self, case):
+        command = self.run('list-commands', 'new-pane', check=False)
+        if '-X x-position' not in command.stdout or '-Y y-position' not in command.stdout:
+            case.skipTest('tmux floating panes unavailable')
+
+    def live_lines(self):
+        panes = self.run('list-panes', '-t', 'progress:0', '-F',
+                         '#{pane_id} #{pane_floating_flag}').stdout.splitlines()
+        for entry in panes:
+            target, _, floating = entry.partition(' ')
+            if floating == '1':
+                # The command can finish between listing and capturing its meter.
+                return self.run('capture-pane', '-p', '-t', target, check=False).stdout.splitlines()
+        return []
+
+    def wait_live(self, predicate):
+        return self._wait(self.live_lines, predicate)
+
     def wait_for(self, predicate):
+        return self._wait(self.lines, predicate)
+
+    def _wait(self, capture, predicate):
         deadline = time.monotonic() + 8
         while True:
-            lines = self.lines()
+            lines = capture()
             if predicate(lines):
                 return lines
             if time.monotonic() >= deadline:

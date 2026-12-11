@@ -3,6 +3,7 @@ source "${BASH_SOURCE[0]%/*}/progress.bash"
 
 dots::operation() {
   [[ ${DOTS_OPERATION_VERBOSE:-0} == 1 ]] || return 0
+  local _dots_progress_prints_line=1
   dots::progress_print dots::_operation_row "$@" || DOTS_OPERATION_VERBOSE=0
   return 0
 }

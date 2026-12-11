@@ -364,6 +364,7 @@ spinner() {
   # The monitored command may write directly to both streams or leave an
   # unterminated line. Keep its append cursor even on a native Termux TTY.
   local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1 _dpr_layout
+  local _dpr_fresh=$((1-_dpr_child_output)) _dpr_tmux_helper=${_DOTS_COMMON_UI%/*}/tmux_progress.py
   local -A _dpr_symbols _dpr_colors
   local -a _dpr_piece_keys=() _dpr_piece_wires=()
   [[ $_common_progress_mode != auto ]] || _common_progress_mode=${_DOTS_CLI_PROGRESS:-both}
@@ -414,6 +415,13 @@ spinner() {
   trap '_common_signal_status=143' TERM
   trap '_common_size_dirty=1' WINCH
   command sleep 0.5 || :
+  _dots_progress_display _dots_common_spinner_frames
+  _dots_progress_clear_footer
+  _dots_common_restore_traps
+  return "$_common_signal_status"
+}
+
+_dots_common_spinner_frames() {
   while (( ! _common_signal_status )) && kill -0 "$_common_pid" 2>/dev/null; do
     if [[ $_dpr_layout != quiet ]]; then
       if (( _common_size_dirty || _common_frame%5==0 )); then _dots_progress_geometry; _common_size_dirty=0; fi
@@ -424,9 +432,6 @@ spinner() {
     fi
     command sleep 0.1 || break
   done
-  _dots_progress_clear_footer
-  _dots_common_restore_traps
-  return "$_common_signal_status"
 }
 
 _dots_common_stop_children() {

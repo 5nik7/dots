@@ -20,14 +20,14 @@ from termux_progress import Emulator
 PROJECT = Path(__file__).resolve().parents[1]
 LIB = PROJECT / 'lib/dots'
 sys.path.insert(0, str(LIB))
-from progress import Progress
+from progress import Progress, configure
 from progress_preferences import Appearance
 
 HEADINGS = [f'Keep {n:02d}' for n in range(28)] + ['Upgrade packages']
 BODY = ('\r\n'.join(HEADINGS) + '\r\n').encode()
 
 
-def python_frames(width, height, *, wide=False):
+def python_meter(wide=False):
     meter = Progress('apt', marker_style='36', label_style='37')
     meter.appearance = Appearance()
     meter.appearance.colors.update(filled='32', empty='33', surround='35', percentage='34')
@@ -37,6 +37,11 @@ def python_frames(width, height, *, wide=False):
     meter.credit(Fraction(59, 1000))
     label = 'Downloading' if not wide else 'Downloading 界e\u0301 ' * 12
     meter.update_spans([('apt', '31'), (' · ', '37'), (label, '38;2;91;147;205')])
+    return meter
+
+
+def python_frames(width, height, *, wide=False):
+    meter = python_meter(wide)
     size = os.terminal_size((width, height))
     result = []
     for frame in (0, 1):
@@ -73,13 +78,7 @@ _dots_progress_clear_footer
     return proc.stderr.split(b'\0')
 
 
-def git_frames(env, width, height):
-    import pty
-    import termios
-    plugin = PROJECT / 'plugins/git-it'
-    if not (plugin / 'lib/progress.bash').is_file():
-        raise unittest.SkipTest('standalone git-it is not checked out')
-    script = r"""
+GIT_METER = r"""
 source "$1/lib/core.bash"
 source "$1/lib/progress.bash"
 JSON=0 COLOR=always
@@ -88,10 +87,26 @@ ui_prepare
 UI_COLORS[progress.filled]=32 UI_COLORS[progress.empty]=33
 UI_COLORS[progress.surround]=35 UI_COLORS[progress.percentage]=34
 progress_start 'Downloading' 1 4
+"""
+
+
+def git_frames(env, width, height, *, generic=False):
+    import pty
+    import termios
+    plugin = PROJECT / 'plugins/git-it'
+    if not (plugin / 'lib/progress.bash').is_file():
+        raise unittest.SkipTest('standalone git-it is not checked out')
+    script = GIT_METER + r"""
 IFS= read -r -t 12 _
 progress_stop
 """
     master, slave = pty.openpty()
+    if generic:
+        marker = b'\x1bD\x1b[A\x1b7\x1b[B\x1b[9999M\x1b[9999B\r'
+        clear = b'\x1bD\x1b[A\x1b7\x1b[B\x1b[9999M\x1b8'
+    else:
+        marker = b'\r\x1b[A\x1b[9999M\x1bD\r'
+        clear = b'\r\x1b[A\x1b[9999M'
     try:
         termios.tcsetwinsize(slave, (height, width))
         with subprocess.Popen(['bash', '--noprofile', '--norc', '-c', script, 'bash', str(plugin)],
@@ -107,7 +122,7 @@ progress_stop
                     data.extend(os.read(master, 65536))
                     # At the third header, two full paints have arrived. Stop
                     # on observed output even when the phone is heavily loaded.
-                    if not stopping and data.count(b'\r\x1b[A\x1b[9999M\x1bD') >= 3:
+                    if not stopping and data.count(marker) >= 3:
                         child.stdin.write(b'\n')
                         child.stdin.flush()
                         stopping = True
@@ -118,53 +133,34 @@ progress_stop
         os.close(master)
     # Keep actual first and later frames distinct, including the one-time
     # reservation and the worker's complete EXIT cleanup.
-    pinned = b'\x1b[9999B' if b'\x1b[9999M\x1bD\x1b[9999B' in data else b''
-    marker = b'\r\x1b[A\x1b[9999M\x1bD' + pinned + b'\r'
     rows = bytes(data).split(marker)
     if len(rows) < 3:
         raise AssertionError(f'expected multiple git-it frames, received {data!r}')
-    clear = b'\r\x1b[A\x1b[9999M'
     if not rows[-1].endswith(clear):
         raise AssertionError('git-it worker left its footer visible')
     return rows[0] + marker + rows[1], marker + rows[2].removesuffix(clear), clear
 
 
-def play_attached(root, steps, renderer):
-    """Play test-controlled production frames in the real tmux pane process."""
+def play_attached(root, renderer):
+    """Run the actual worker behind an attached client. Keystrokes stay with the command."""
     import tty
     tty.setraw(0)
     (root / 'ready').touch()
-    def emit(raw):
-        sys.stdout.buffer.write(raw)
-        sys.stdout.buffer.flush()
-    for n in range(steps + 1):
+    os.read(0, 1)
+    os.write(1, BODY)
+    if renderer == 'git-it':
+        command = GIT_METER + r'''
+IFS= read -rsn1 _
+progress_stop
+printf 'Finished\r\n'
+IFS= read -rsn1 _
+'''
+        os.execlp('bash', 'bash', '--noprofile', '--norc', '-c', command,
+                  'git-it-fixture', str(PROJECT / 'plugins/git-it'))
+    configure(True)
+    with python_meter(wide=True):
         os.read(0, 1)
-        if 0 < n < steps:
-            # Wait for the parent to resize the client between two pieces of
-            # the previous frame. Include cuts inside CSI and multi-byte text.
-            cut = (4, len(frame)//2, 8, len(frame)-1)[(n-1) % 4]
-            emit(frame[:cut])
-            (root/f'{n}.partial').touch()
-            os.read(0, 1)
-            emit(frame[cut:])
-        if n == steps:
-            emit(stop + b'Finished\r\n')
-        else:
-            # tmux can report the new pane width to a control client before
-            # the child sees TIOCGWINSZ. Await the next fresh sample after
-            # explicitly exercising the stale in-flight frame above.
-            expected = tuple(map(int, (root/f'{n}.size').read_text().split()))
-            deadline = time.monotonic() + 5
-            while (size := os.get_terminal_size(1)) != expected:
-                if time.monotonic() > deadline:
-                    raise RuntimeError(f'pane geometry remained {size}, expected {expected}')
-                time.sleep(.01)
-            if renderer == 'git-it':
-                start, frame, stop = git_frames(os.environ, *size)
-            else:
-                start, frame, stop = python_frames(*size, wide=True)
-            emit(BODY + start if n == 0 else frame)
-        (root/f'{n}.sent').touch()
+    os.write(1, b'Finished\r\n')
     os.read(0, 1)
 
 
@@ -228,6 +224,15 @@ class OnDeviceProgress(unittest.TestCase):
                 if name == 'python-wide':
                     self.assertIn('界e\u0301', activity)
 
+            # These entry points do not promise a fresh line. Protect an
+            # unfinished row and allow just one extra line at an empty cursor.
+            for prefix, expected in ((b'Partial', ['Partial', 'Finished']),
+                                     (b'Report\r\n\r\n', ['Report', '', '', 'Finished'])):
+                self.emu.reset(*before)
+                self.emu.feed(prefix + start + old + frames(before)[2] + b'Finished\r\n')
+                lines = self.emu.lines()
+                self.assertEqual(lines[:lines.index('Finished') + 1], expected)
+
             # A footer which starts after partial output (including the exact
             # right margin) must preserve every character through teardown.
             for partial in (b'KEEPME', b'P' * before[0]):
@@ -278,14 +283,15 @@ class OnDeviceProgress(unittest.TestCase):
         generic = dict(self.env)
         for key in ('PREFIX', 'TERMUX__PREFIX', 'TERMUX_VERSION', 'TMUX', 'TMUX_PANE'):
             generic.pop(key, None)
-        start, _, stop = git_frames(generic, 80, 12)
+        start, _, stop = git_frames(generic, 80, 12, generic=True)
         self.emu.reset(80, 12)
         self.emu.feed(b'Report\r\n' + start)
         viewport = self.emu.lines(history=False)
         self.assertEqual(viewport[0], 'Report')
         self.assertTrue(viewport[-1].endswith('1/4 25%'))
         self.emu.feed(stop + b'Finished\r\n')
-        self.assertEqual(self.nonblank(), ['Report', 'Finished'])
+        self.assertEqual(self.emu.lines()[:2], ['Report', 'Finished'])
+        self.assertFalse(any(self.emu.lines()[2:]))
 
     def test_standalone_teardown_preserves_prior_text_at_two_rows(self):
         plugin = PROJECT / 'plugins/git-it'
@@ -319,11 +325,12 @@ class OnDeviceProgress(unittest.TestCase):
         import pty
         import termios
         sizes = ((40, 24), (120, 24), (40, 24), (120, 9), (80, 18), (40, 22), (133, 16))
-        player = 'from test_termux_progress import play_attached; import sys; from pathlib import Path; ' \
-                 'play_attached(Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3])'
+        player = ('from test_termux_progress import play_attached; from pathlib import Path; '
+                  'import sys; play_attached(Path(sys.argv[1]), sys.argv[2])')
         env = dict(self.env, PYTHONPATH=str(Path(__file__).parent))
         pane = ProgressPane(self, self.root, env, [sys.executable, '-B', '-c', player, str(self.root),
-                            str(len(sizes)), renderer], width=sizes[0][0], height=sizes[0][1])
+                            renderer], width=sizes[0][0], height=sizes[0][1])
+        pane.require_float(self)
         pane.run('set-option', '-g', 'status', 'off')
         self.emu.reset(*sizes[0])
         client, master = pty.fork()
@@ -332,70 +339,70 @@ class OnDeviceProgress(unittest.TestCase):
             os.execve(pane.program, [pane.program, '-S', pane.socket, '-f', os.devnull,
                                      'attach-session', '-t', 'progress'], pane.env)
         replies = []
-        def pump():
-            if select.select([master], [], [], .03)[0]:
-                output = os.read(master, 65536)
-                if not output:
-                    self.fail('tmux client exited during the test')
-                response = self.emu.feed(output)
-                if response:
-                    replies.append(response)
-                    os.write(master, response)
+
+        def feed(output):
+            response = self.emu.feed(output)
+            if response:
+                replies.append(response)
+                os.write(master, response)
 
         def wait(check):
-            deadline = time.monotonic() + 6
+            deadline = time.monotonic() + 10
             while not check():
                 if time.monotonic() >= deadline:
-                    viewport = self.emu.lines(history=False)
-                    server = pane.run('capture-pane', '-p', '-t', 'progress:0.0').stdout.splitlines()
-                    sampled = {p.stem: p.read_text() for p in self.root.glob('*.size')}
-                    self.fail(f'tmux did not settle. Requested {sampled}. Client {viewport!r}. Pane {server!r}')
-                pump()
+                    self.fail(f'tmux did not settle. Client {self.emu.lines(history=False)!r}, '
+                              f'command {pane.lines()!r}, meter {pane.live_lines()!r}')
+                if select.select([master], [], [], .03)[0]:
+                    feed(os.read(master, 65536))
 
+        count = 1 if renderer == 'git-it' else 2
+        percent = '25%' if renderer == 'git-it' else '5.9%'
         try:
-            wait(lambda: (self.root/'ready').exists() and bool(replies))
-            for n, (cols, rows) in enumerate((*sizes, sizes[-1])):
-                if 0 < n < len(sizes):
-                    os.write(master, b'x')
-                    wait(lambda: (self.root/f'{n}.partial').exists())
-                    pump()
-                (self.root/f'{n}.size').write_text(f'{cols} {rows}')
+            wait(lambda: (self.root/'ready').exists() and replies)
+            os.write(master, b'x')
+            for n, (cols, rows) in enumerate(sizes):
+                # Interrupt a client update, even inside a control sequence, and
+                # feed its remainder to the resized Termux screen.
+                pending = b''
+                if n:
+                    self.assertTrue(select.select([master], [], [], 5)[0], 'expected a live paint')
+                    pending = os.read(master, 65536)
+                    cut = min((1, 4, 8)[n % 3], len(pending))
+                    feed(pending[:cut])
+                    pending = pending[cut:]
                 termios.tcsetwinsize(master, (rows, cols))
                 self.emu.resize(cols, rows)
-                wait(lambda: pane.run('display-message', '-p', '-t', 'progress:0.0',
-                     '#{pane_width}x#{pane_height}').stdout.strip() == f'{cols}x{rows}')
-                os.write(master, b'x')
-                wait(lambda: (self.root/f'{n}.sent').exists())
-                seen = '25%' if renderer == 'git-it' else '5.9%'
-                if n == len(sizes):
-                    seen = 'Finished'
-                def consistent():
-                    server = pane.run('capture-pane', '-p', '-t', 'progress:0.0').stdout.splitlines()
-                    viewport = self.emu.lines(history=False)
-                    return any(seen in line for line in viewport) and viewport == server
-                wait(consistent)
-                complete = [line for line in pane.lines() if line]
-                if n == len(sizes):
-                    self.assertEqual(complete, HEADINGS + ['Finished'])
-                elif renderer == 'git-it':
-                    self.assertEqual(complete[:-1], HEADINGS)
-                    bar = self.emu.lines(history=False)[-1]
-                    self.assertTrue(bar.endswith('1/4 25%'), bar)
-                    styles = self.emu.styles(rows - 1)
-                    self.assertEqual(styles[bar.index('[')][0], 5)
-                    self.assertEqual(styles[bar.index('%')][0], 4)
-                else:
-                    self.assertEqual(complete[:-2], HEADINGS)
-                    # Progress under tmux belongs to the physical bottom.
-                    self.assertEqual(self.emu.lines(history=False)[-2:], complete[-2:])
-                    self.assertTrue(complete[-2].endswith('5.9%'))
-                    self.assertIn('1/1 · apt · Downloading', complete[-1])
-                    top = self.emu.styles(rows - 2)
-                    bottom = self.emu.styles(rows - 1)
-                    self.assertEqual(top[0][0], 5)
-                    self.assertEqual(top[complete[-2].index('%')][0], 4)
-                    self.assertEqual(bottom[complete[-1].index('apt')][0], 1)
-            self.assertTrue(replies, 'no device replies were returned to the tmux client')
+                if pending:
+                    feed(pending)
+
+                def settled():
+                    bar = self.emu.lines(history=False)[-count]
+                    # tmux may paint the right-hand percentage before the
+                    # body of the new frame has reached the attached client.
+                    live = pane.live_lines()
+                    return (bool(live) and len(bar) == cols - 1 and bar.endswith(percent)
+                            and '[' in bar and ']' in bar and bar == live[0])
+
+                wait(settled)
+                viewport = self.emu.lines(history=False)
+                bar = viewport[-count]
+                styles = self.emu.styles(rows - count)
+                self.assertEqual(styles[bar.index('[')][0], 5)
+                self.assertEqual(styles[bar.index('%')][0], 4)
+                if count == 2:
+                    self.assertIn('1/1 · apt · Downloading', viewport[-1])
+                    self.assertEqual(self.emu.styles(rows-1)[viewport[-1].index('apt')][0], 1)
+                source = pane.lines()
+                self.assertEqual(source[:len(HEADINGS)], HEADINGS)
+                self.assertFalse(any(source[len(HEADINGS):]), source)
+
+            # This key reaches the original process while its overlay is active.
+            os.write(master, b'x')
+            wait(lambda: 'Finished' in self.emu.lines(history=False) and not pane.live_lines())
+            source = pane.lines()
+            self.assertEqual(source[:source.index('Finished')+1], HEADINGS + ['Finished'])
+            self.assertEqual(self.emu.lines(history=False),
+                             pane.run('capture-pane', '-p', '-t', 'progress:0.0').stdout.splitlines())
         finally:
             os.close(master)
             try:

@@ -433,6 +433,7 @@ operations_main() {
         fi
         if ((!DRY_RUN && PUBLISH_CANDIDATES > 0)); then
             if ((!YES)); then
+                _dots_progress_fresh_line=0
                 [[ -t 0 ]] || die 2 'publish requires a terminal confirmation or --yes'
                 if ((JSON)); then
                     local preview_i
@@ -454,7 +455,11 @@ operations_main() {
                 fi
                 if [[ $answer != y && $answer != Y ]]; then dots::progress_cancel; dots::progress_sequence_end 1; event "$ROOT" cancelled 'nothing committed or pushed'; operations_report; return "$RESULT"; fi
             fi
-            if ((!JSON)); then dots::heading "Publishing selected repositories"; LAST_EVENT_REPO=''; fi
+            if ((!JSON)); then
+                dots::heading "Publishing selected repositories"
+                dots::_progress_stdout_line
+                LAST_EVENT_REPO=''
+            fi
             for dir in "${PUB_DIRS[@]}"; do
                 dots::progress_step_start "Publishing repository: ${dir##*/}" "$((progress_count+1))"
                 parent=${PARENT[$dir]}

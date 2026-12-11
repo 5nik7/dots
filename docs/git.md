@@ -57,7 +57,9 @@ Info and submodule trees keep their inspection structure and show the same per-s
 
 Operation settings and explanations appear in labeled boxes. Each repository
 with a publish plan has a box showing **Branch**, **Push to**, **Target**, and
-**Message**. File lists follow outside the box. Sync plans, blockers, recovery
+**Message**. The preview collects selected files and prints each repository’s list
+directly below its box. Progress pauses once for the list, so selecting more files
+does not add blank lines. Sync plans, blockers, recovery
 instructions, and final results use the same box style. Long values wrap.
 
 File rows color directory components using the configured directory file style
@@ -81,7 +83,7 @@ Shared [progress preferences](presentation.md#operation-progress) control transi
 
 `dots menu` includes a Git family with report and submodule/wiki inspection choices, plus publish and sync. The Git and Git → Wiki publish choices pass `--all` to their respective commands and retain the existing terminal review and confirmation. Direct CLI publication remains staged-only by default. Menu sync first shows the local `--dry-run` report; a successful, normally dismissed preview opens a Cancel/Sync confirmation with Cancel selected. Only explicit Sync runs the existing command. Menu sync adds no flags or repository scope and does not change direct CLI sync behavior. See the [launcher mapping](commands.md#dots-workflow-menu).
 
-[Terminal progress](presentation.md#operation-progress) covers recursive inspection and local operation phases, with repository counts when known. Fetch, initialization, commit and push use static phase messages so credentials, hooks and signing retain terminal access. `DOTS_PROGRESS=never` disables both displays; JSON and dry runs bypass them. Completion counts do not imply that every repository was successfully published.
+[Terminal progress](presentation.md#operation-progress) covers recursive inspection and local operation phases, with repository counts when known. Fetch, initialization, commit and push use static phase messages so credentials, hooks and signing retain terminal access. After an interactive Git phase, the meter can resume when Dots prints its next complete report line. `DOTS_PROGRESS=never` disables both displays; JSON and dry runs bypass them. Completion counts do not imply that every repository was successfully published.
 
 ```bash
 dots git status

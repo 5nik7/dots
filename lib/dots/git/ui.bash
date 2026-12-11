@@ -232,7 +232,14 @@ event() {
             # Cache styles in the parent; the subshell keeps grouping state isolated.
             repo_presentation_style "$dir" 2
             (render_event "$@") >&2
-        else render_event "$@"; fi
+            _dots_progress_fresh_line=1
+        else
+            render_event "$@"
+            # The compact view can suppress duplicate files and unchanged rows.
+            if [[ ! ${GIT_VIEW:-} || ( -z ${4:-} && $state != @(selected|unchanged) ) ]]; then
+                dots::_progress_stdout_line
+            fi
+        fi
     fi
 }
 operations_report() {
