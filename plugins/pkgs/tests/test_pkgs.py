@@ -322,6 +322,35 @@ class Preview(Isolated):
                 self.assertEqual(selected, [candidates[-1]])
 
 class Completions(Isolated):
+    def test_fuzzy_shortcuts_keep_command_and_option_records_plain(self):
+        for word, selected, mode in (('in', 'install', 'always'), ('--p', '--preview', 'never')):
+            with self.subTest(word=word), patch.object(completion, 'which', return_value='fixture-fzf'), \
+                 patch.object(completion, 'invocation', return_value=([], {})), \
+                 patch('pkgs_lib.presentation.styles', return_value={'picker.muted': '90'}), \
+                 patch.object(completion.subprocess, 'run', return_value=subprocess.CompletedProcess(
+                     [], 0, selected + '\tdescription\n')) as fzf:
+                result = completion.complete([word], dict(self.cfg, color=mode), fuzzy=True)
+                args = fzf.call_args.args[0]
+                hint = 'Enter insert · Esc cancel'
+                self.assertIn('--no-preview', args)
+                self.assertIn('--header=' + (f'\x1b[90m{hint}\x1b[0m' if mode == 'always' else hint), args)
+                self.assertEqual('--color=bw' in args, mode == 'never')
+                self.assertNotIn('\x1b', fzf.call_args.kwargs['input'])
+                self.assertEqual(result[0][0], selected)
+
+    def test_fuzzy_install_respects_explicit_preview_layout(self):
+        layout = 'bottom:hidden:55%:wrap'
+        for options in (['-p', layout], ['--preview', layout], ['--preview=' + layout]):
+            with self.subTest(options=options), patch.object(completion, 'available', return_value=True), \
+                 patch.object(completion, 'inventory', return_value=[Package('demo')]), \
+                 patch.object(completion, 'pick', return_value=[]) as picker:
+                words = ['in', '--manager=apt', *options, '--color=never', '']
+                completion.complete(words, self.cfg, fuzzy=True)
+                cfg = picker.call_args.args[2]
+                self.assertEqual(cfg['preview'], layout)
+                self.assertEqual(cfg['color'], 'never')
+                self.assertEqual(self.cfg['preview'], 'bottom:55%:wrap')
+
     def test_install_is_idempotent_and_preserves_config(self):
         for shell in ('bash', 'zsh', 'fish'):
             dest, rc = completion.locations(shell)

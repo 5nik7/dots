@@ -27,7 +27,8 @@ REAL_FZF = which('fzf')
 @unittest.skipUnless(REAL_FZF, 'real fzf unavailable')
 class RealPicker(Isolated):
     def exercise(self, keys, slow=False, options_file=False, toggles=False, width=140, command='search',
-                 installed_only=False, reveal_all_installed=False):
+                 installed_only=False, reveal_all_installed=False, completion=False,
+                 inherited_hidden=False, open_preview=False):
         fakebin = self.home/'bin';fakebin.mkdir(exist_ok=True)
         meta = fakebin/'apt-cache'
         pidfile = self.home/'metadata.pid'
@@ -38,13 +39,16 @@ class RealPicker(Isolated):
                         + 'print("Package: alpha\\nDescription: fixture metadata\\nHomepage: https://example.org")\n')
         meta.chmod(0o755)
         hook=self.home/'bad-startup';hook.write_text('sleep 30\n')
-        opts='--color=fg:7 --layout=reverse --expect=enter'
+        opts='--color=fg:7 --layout=reverse --expect=enter --preview-window=right:50%:border-left'
+        if inherited_hidden:
+            opts += ':hidden'
         optsfile=self.home/'fzf-options';optsfile.write_text(opts)
         started=time.monotonic();pid,fd=pty.fork()
         if pid==0:
             try:
                 fcntl.ioctl(1,termios.TIOCSWINSZ,struct.pack('HHHH',40,width,0,0))
                 os.environ['PATH']=str(fakebin)+':'+os.environ['PATH']
+                os.environ['TERM']='xterm-256color'
                 os.environ['BASH_ENV']=str(hook)
                 os.environ['FZF_DEFAULT_OPTS']=opts if not options_file else ''
                 os.environ['FZF_DEFAULT_OPTS_FILE']=str(optsfile) if options_file else ''
@@ -57,23 +61,31 @@ class RealPicker(Isolated):
                             Package('beta', description='test tool', installed=True)]
                     if command == 'install' and not reveal_all_installed:
                         rows.reverse()
-                    selected = ui.pick(rows, Backend('apt'), self.cfg, command=command, installed_only=installed_only)
+                    selected = ui.pick(rows, Backend('apt'), self.cfg, command=command,
+                                       installed_only=installed_only, completion=completion)
                 print('PICK_RESULT='+json.dumps([p.name for p in selected]),flush=True)
                 os._exit(0)
             except BaseException as e:
                 print('PICK_ERROR='+repr(e),flush=True);os._exit(1)
         data=b'';sent=False;cancelled=None;status=None;ready=None;toggled=False;toggle_time=0
-        before_reveal = None
+        before_reveal = before_open = None
         try:
             while time.monotonic()-started<10:
                 if select.select([fd],[],[],.05)[0]:
-                    try: data+=os.read(fd,65536)
+                    try: chunk = os.read(fd,65536)
                     except OSError: break
+                    data += chunk
+                    if b'\x1b[6n' in chunk:
+                        os.write(fd, b'\x1b[1;1R')
                 if reveal_all_installed and not toggled and b'Alt-I show/hide installed' in data:
                     before_reveal = data
                     os.write(fd, b'\x1bi')
                     toggled = True
-                if ready is None and b'needle-marker' in data:ready=time.monotonic()-started
+                if ready is None and b'needle-marker' in data:
+                    ready = time.monotonic() - started
+                    if open_preview:
+                        before_open = data
+                        os.write(fd, b'\x18')  # Ctrl-X
                 if not sent and ready is not None and pidfile.exists() and (slow or b'fixture metadata' in data):
                     if toggles and not toggled:
                         os.write(fd,b'\x18\x1bi');toggled=True;toggle_time=time.monotonic()
@@ -94,6 +106,10 @@ class RealPicker(Isolated):
             self.assertNotIn(b'needle-marker', before_reveal)
             self.assertNotIn(b'test tool', before_reveal)
         self.assertIsNotNone(ready)
+        if open_preview:
+            for corner in '┌╭':
+                self.assertNotIn(corner.encode(), before_open)
+            self.assertNotIn(b'fixture metadata', before_open)
         self.assertTrue(sent, data[-1500:].decode(errors='replace'))
         self.assertLess(time.monotonic()-cancelled,2)
         self.assertFalse(list(self.home.glob('pkgs-*')))
@@ -106,6 +122,10 @@ class RealPicker(Isolated):
             self.assertTrue(not stat.exists() or stat.read_text().split()[2]=='Z','metadata child survived picker exit')
         return data
 
+    def assert_preview_corners(self, data, corners='┌┐└┘'):
+        for corner in corners:
+            self.assertTrue(corner.encode() in data, f'missing preview corner {corner}')
+
     def test_selection_real_protocol_and_preview(self):
         data=self.exercise(b'\t\t\r')
         self.assertIn(b'PICK_RESULT=["alpha", "beta"]',data)
@@ -115,17 +135,38 @@ class RealPicker(Isolated):
             for command, expected in (('search', 'beta · [i] · test tool'), ('uninstall', 'beta · test tool')):
                 with self.subTest(width=width, command=command):
                     data = self.exercise(b'\r', width=width, command=command)
+                    self.assert_preview_corners(data)
                     plain = re.sub(rb'\x1b\[[0-9;]*m', b'', data)
                     self.assertIn(expected.encode(), plain)
                     self.assertIn(b'PICK_RESULT=["alpha"]', data)
 
-    def test_install_starts_with_available_and_reveals_all_installed(self):
-        mixed = self.exercise(b'\r', command='install')
-        self.assertIn(b'PICK_RESULT=["alpha"]', mixed)
-        self.assertNotIn(b'test tool', mixed)
+    def test_install_opens_preview_despite_inherited_hidden(self):
+        for width in (40, 80, 120):
+            with self.subTest(width=width):
+                data = self.exercise(b'\r', width=width, command='install', inherited_hidden=True)
+                self.assert_preview_corners(data)
+                self.assertIn(b'PICK_RESULT=["alpha"]', data)
+                self.assertNotIn(b'test tool', data)
+        data = self.exercise(b'\r', command='install', completion=True, options_file=True, inherited_hidden=True)
+        self.assert_preview_corners(data)
+        self.assertIn(b'Enter insert names', data)
+        self.assertIn(b'PICK_RESULT=["alpha"]', data)
+
+    def test_ctrl_x_opens_initially_hidden_previews(self):
+        for command in ('search', 'uninstall'):
+            with self.subTest(command=command):
+                data = self.exercise(b'\r', command=command, inherited_hidden=True, open_preview=True)
+                self.assert_preview_corners(data)
+                self.assertIn(b'PICK_RESULT=["alpha"]', data)
+        self.cfg['preview'] = 'bottom:hidden:55%:wrap:border-rounded'
+        data = self.exercise(b'\r', command='install', open_preview=True)
+        self.assert_preview_corners(data, '╭╮╰╯')
+        self.assertIn(b'PICK_RESULT=["alpha"]', data)
+
+    def test_install_reveals_all_installed(self):
         revealed = self.exercise(b'\r', width=40, command='install', reveal_all_installed=True)
         self.assertIn(b'PICK_RESULT=["alpha"]', revealed)
-        explicit = self.exercise(b'\r', command='install', installed_only=True)
+        explicit = self.exercise(b'\r', command='install', installed_only=True, inherited_hidden=True)
         self.assertIn(b'PICK_RESULT=["beta"]', explicit)
 
     def test_escape_with_options_file(self):

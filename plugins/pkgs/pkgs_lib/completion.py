@@ -18,7 +18,7 @@ from .common import ROOT, Error, atomic, which, clean, budget, diagnostic, remai
 from .detect import MANAGERS, available, default_manager
 from .backends import Backend
 from .catalog import inventory
-from .ui import pick
+from .ui import colored, pick, picker_colors
 from .fzf import invocation, PROTOCOL
 
 from .grammar import COMMANDS, ALIASES
@@ -42,20 +42,31 @@ def context(words, cfg):
     command = None
     global_scope = False
     used = []
+    picker_options = {}
     skip = False
     for i, w in enumerate(before):
         if skip:
             skip = False
             continue
-        if w in VALUE_OPTIONS:
-            if i + 1 < len(before) and w == '--manager': manager = before[i+1]
-            skip = True
-        elif w.startswith('--manager='): manager = w.split('=', 1)[1]
+        option, inline, value = w.partition('=')
+        if option in VALUE_OPTIONS:
+            if not inline:
+                skip = True
+                if i + 1 == len(before): continue
+                value = before[i+1]
+            if option == '--manager':
+                manager = value
+            elif option in ('-p', '--preview') and value:
+                picker_options['preview'] = value
+            elif option == '--color' and value in ('auto', 'always', 'never'):
+                picker_options['color'] = value
+        elif w.startswith('-p'):
+            picker_options['preview'] = w[2:]
         elif w == '--global': global_scope = True
         elif not w.startswith('-'):
             if command is None: command = w if w == 'upls' else ALIASES.get(w, w)
             else: used.append(w)
-    return current, before, manager, command, global_scope, used
+    return current, before, manager, command, global_scope, used, picker_options
 
 
 def complete(words, cfg, fuzzy=False, *, display_types=False):
@@ -64,7 +75,9 @@ def complete(words, cfg, fuzzy=False, *, display_types=False):
 
 
 def _complete(words, cfg, fuzzy=False, *, display_types=False):
-    current, before, manager, command, global_scope, used = context(words, cfg)
+    current, before, manager, command, global_scope, used, picker_options = context(words, cfg)
+    if fuzzy and picker_options:
+        cfg = {**cfg, **picker_options}
     candidates = []
     role = 'value'
     roles = {}
@@ -123,9 +136,11 @@ def _complete(words, cfg, fuzzy=False, *, display_types=False):
     if fuzzy and candidates and which('fzf'):
         # Simple menus for commands/options; package candidates use the full preview above.
         args, env = invocation()
+        mode = cfg.get('color', 'auto')
+        header = colored('Enter insert · Esc cancel', 'picker.muted', mode, preview=True)
         p = subprocess.run(args + ['--ansi', '--no-multi', '+e', '--query=' + current,
-                            '--delimiter=\t', '--with-nth=1,2', '--no-preview', '--header=Enter insert · Esc cancel',
-                            ] + PROTOCOL,
+                            '--delimiter=\t', '--with-nth=1,2', '--no-preview', '--header=' + header,
+                            ] + picker_colors(mode, preview=False) + PROTOCOL,
                            input=''.join(a + '\t' + clean(b) + '\n' for a, b in candidates),
                            stdout=subprocess.PIPE, text=True, env=env)
         if p.returncode in (1, 130): return []

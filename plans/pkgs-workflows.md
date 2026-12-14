@@ -1,5 +1,41 @@
 # Package workflows
 
+## PKGS header for help and upgrades (2026-12-14)
+
+**Scope.** Show the supplied five lines once above package help, upgrades,
+upgrade dry runs and update listings. Use theme `cyan` with an ANSI cyan
+fallback, then leave one empty line before the existing heading. Keep the
+artwork plain when color is disabled and omit it below 30 columns. Preserve
+raw output, JSON, redirected text, completion and static `dots help pkgs`.
+
+**Menu update.** Existing package menu readers share the terminal header.
+No new menu actions are needed. **No configuration integration change needed.**
+The existing theme and color policy supply the foreground. The
+`dots-pkgs-maintenance` skill owns both launchers and the shared Python
+renderer. Command metadata, aliases and six-shell completion stay unchanged
+because the grammar is unchanged. The installed wrappers already use this
+renderer. Bootstrap, Windows app destinations and the root README's setup
+and first commands are unaffected.
+
+**Verification.** On Termux, 94 focused tests passed with isolated managers.
+Private tmux sessions covered both launchers at 40, 80 and 120 columns,
+the 29/30 cutoff, exact spacing, theme cyan and plain text. The installed
+Termux emulator preserved the header, live progress and final results across
+rotation. Twenty comparisons against `b9089a2` matched stdout, stderr and
+exit status for raw, JSON, redirected, error, completion and other unaffected
+outputs. Native Linux, WSL and Windows PowerShell 5.1/7 terminal checks
+remain pending.
+
+## FZF shortcuts and preview frame (2026-12-14)
+
+**Implemented menu update.** Both command forms and bundled fuzzy completion use muted shortcut lines and a sharp preview frame. Install opens its preview by default, including `in`, `--installed` and fuzzy install completion. Explicit package layouts take precedence. Other package pickers retain their initial visibility. Command and option completion keeps its small picker with muted shortcuts and no preview.
+
+**Configuration update.** Reuse `colors.pkgs.muted` and the active theme's `lighter_background` on the next invocation. Keep shell FZF settings, application configuration files and theme publication unchanged. The owner is `dots-pkgs-maintenance`. The installed wrappers already load this code, so installer assets, Windows destinations and the root README's setup instructions need no changes. Help, aliases, metadata and six-shell completion records keep the same grammar and data.
+
+**Verification.** On Termux, private tmux sessions with fixture managers and real FZF 0.75 checked `pkgs in`, `dots pkgs install`, `pkgs un` and `dots pkgs search` at 40, 80 and 120 columns. The captured hints and frame matched the fixture palette with inherited hidden previews and a left border. Ctrl-X, Alt-I, cancellation, fuzzy name insertion, explicit hidden layouts, `NO_COLOR` and `--color=never` passed. FZF still clips long hints in narrow panes. Isolated tests covered literal records, raw output, style overrides and native Windows selectors. Native Linux and WSL terminal checks and Windows PowerShell 5.1/7 regression checks remain pending. Windows keeps its Gum or numbered selector and Details action.
+
+All 67 focused package tests and 10 style tests passed. The Termux emulator integration passed on retry with Android runtime paths available. Nine broader core failures and the missing-prerequisite status mismatch also reproduced on unchanged `b9089a2`. They cover legacy completion migration, standalone installer preflight, mirror and export progress assertions, and setup reporting.
+
 ## npm direct dependency updates and APT failure details (2026-12-01)
 
 For automatic global npm upgrades and the read-only update listing, resolve

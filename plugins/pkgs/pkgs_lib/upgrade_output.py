@@ -53,6 +53,13 @@ def renderer(cfg, stream):
     return report(explicit=cfg.get('_explicit_color'), fallback=cfg.get('color', 'auto'), stream=stream)
 
 
+def header(args, cfg):
+    """Print once before progress, including detailed dry runs."""
+    if cfg.get('output') == 'raw' or getattr(args, 'json', False): return
+    ui = renderer(cfg, sys.stdout)
+    if ui: ui.ui.header()
+
+
 def heading(cfg, backend=None, *, action='upgrade'):
     title = action.capitalize()+' packages'
     ui = renderer(cfg, sys.stdout)

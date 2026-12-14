@@ -226,7 +226,7 @@ the next invocation or popup without publishing a theme.
 | `heading`, `label`, `identity`, `count`, `value`, `version` | Help, lists, plans, manifests and reports |
 | `package` | Package names in results, inventories, picker rows, previews and progress |
 | `manager` | Manager labels in reports, plans, results, diagnostics, help, pickers and progress |
-| `success`, `warning`, `error`, `muted`, `skipped` | Statuses, diagnostics, secondary text and skip counts. FZF middle dots use `muted` and default to the theme's muted foreground. |
+| `success`, `warning`, `error`, `muted`, `skipped` | Statuses, diagnostics, secondary text and skip counts. FZF middle dots and shortcut hints use `muted` and default to the theme's muted foreground. |
 | `picker.description` | FZF package descriptions. The default foreground is the theme's `light_foreground`. |
 | `progress`, `spinner` | Transient activity text and marker |
 | `preview.heading`, `preview.label`, `preview.success`, `preview.warning` | Package information, picker previews and row markers |
@@ -240,14 +240,15 @@ dots config set colors.pkgs.error.fg red
 dots config unset colors.pkgs.error.fg
 ```
 
-Resource paths retain file-type styles, and FZF/menu chrome retains its existing
-configuration. Explicit color modes and NO_COLOR still apply. JSON, completion,
-raw manager bytes and ordinary redirected data remain undecorated. Native package
-output is only themed in the owned formatted view, never in `--raw`.
+The two shortcut lines in the picker header and the shortcuts in the preview footer use `colors.pkgs.muted`. The bundled command and option completion picker uses the same style for Enter/Esc and has no preview. Package previews have a sharp border in the theme's `lighter_background` color. If that color is unavailable, FZF supplies its own preview border color.
+
+Resource paths retain file-type styles. Explicit color modes and `NO_COLOR` still apply. JSON, completion records, raw manager bytes and ordinary redirected data remain undecorated. Native package output is only themed in the owned formatted view.
 
 ## Package picker rows
 
-On Termux, Linux and WSL, `pkgs install` and `pkgs in` open FZF with installed packages hidden. Press **Alt-I** to show them, then press it again to hide them. Run `pkgs in --installed` to start with only installed packages visible. If you supply an exact package name, the command skips the picker.
+On Termux, Linux and WSL, `pkgs install` and `pkgs in` open FZF with the preview visible and installed packages hidden. Press **Ctrl-X** to toggle the preview and **Alt-I** to show or hide installed packages. Run `pkgs in --installed` to start with only installed packages visible. If you supply an exact package name, the command skips the picker.
+
+The install preview opens below the results by default, even if your shell hides FZF previews. Other package pickers inherit FZF's preview visibility. To start with the preview hidden, use `pkgs in --preview 'bottom:hidden:55%:wrap'`. The `--preview` (`-p`) layout overrides the `preview` setting in the native pkgs configuration. Both can override the default visibility and border style without changing global FZF preferences.
 
 | Command | Example row |
 | --- | --- |
@@ -257,9 +258,15 @@ On Termux, Linux and WSL, `pkgs install` and `pkgs in` open FZF with installed p
 
 `[i]` marks a package installed in the selected manager and scope. The uninstall picker lists only installed packages, so it omits that marker. A cached match for an external executable adds `[e]`, including during uninstall. When both markers apply in install or search, they appear together as `[i][e]`. Rows omit empty fields and their separators. An available package with no description or markers shows just its name. Version and repository details appear in the preview.
 
-The same rows and initial filter apply through `dots pkgs` and the bundled fuzzy package completion. Turning colors off preserves the row text. On native Windows, the Gum or numbered install selector also starts with installed packages hidden. Use its show/hide action to change the view, or pass `--installed` to open an installed-only selection.
+The same rows, initial filter and install preview apply through `dots pkgs` and the bundled fuzzy package completion. A visible preview can fetch registry metadata for the highlighted package. Accepting a completion only inserts names. Zsh fzf-tab controls its own preview. Turning colors off preserves the row text.
+
+On native Windows, the Gum or numbered install selector also starts with installed packages hidden. Use its show/hide action to change the view, or pass `--installed` to open an installed-only selection.
 
 ## Output
+
+In terminals and Dots menu readers at least 30 columns wide, `pkgs` and `dots pkgs` show a five-line PKGS wordmark once above help and upgrade output. This includes bare invocation, subcommand help, `up` and `upgrade` (including `--dry-run`), and the `upls`, `upgrade ls` and `upgrade --list` reports. The wordmark uses the theme's `cyan` color and stays readable in plain text when colors are off.
+
+Narrower views omit the wordmark. Other operations, error messages, `dots help pkgs`, `--raw`, JSON and ordinary redirects keep their existing output.
 
 ```sh
 pkgs install --manager npm --global typescript

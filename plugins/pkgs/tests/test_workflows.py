@@ -21,6 +21,15 @@ from pkgs_lib.common import Error, Package, Cache, config, budget
 from pkgs_lib.backends import Backend
 
 
+PKGS_HEADER = (
+    '┳━━━━━┓ ╻    ┏╸ ┏━━━━━┓ ┏━━━━━\n'
+    '┃     ┃ ┃   ┏┛  ┃       ┃\n'
+    '┣━━━━━┛ ┣━━━┫   ┃  ━━━┓ ┗━━━━┓\n'
+    '┃       ┃   ┗┓  ┃     ┃      ┃\n'
+    '╹       ╹    ┗╸ ┗━━━━━┛ ━━━━━┛\n\n'
+)
+
+
 class Workflows(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='pkgs-workflows-')
@@ -359,7 +368,7 @@ else:sys.exit(99)
                 with patch.dict(os.environ,COLUMNS=str(width),TERM='xterm-256color',NO_COLOR='1'), \
                      patch('pkgs_lib.common.subprocess.Popen',side_effect=AssertionError('manager probe')):
                     outputs=[]
-                    for words in ([],['help'],['-h'],['-H'],['refresh','--help']):
+                    for words in ([],['help'],['-h'],['-H'],['--help'],['refresh','--help']):
                         out=Terminal()
                         with contextlib.redirect_stdout(out):
                             try: code=cli.main([*words,'--color',colors])
@@ -369,11 +378,15 @@ else:sys.exit(99)
                     text=outputs[0]
                     self.assertIn('Usage',text);self.assertIn('Commands',text);self.assertIn('Options',text)
                     self.assertEqual('\x1b[' in text,colors=='always')
-                    self.assertTrue(all(cells(re.sub(r'\x1b\[[0-9;]*m','',line))<=width for line in text.splitlines()))
+                    plain = re.sub(r'\x1b\[[0-9;]*m', '', text)
+                    self.assertTrue(plain.startswith(PKGS_HEADER + 'pkgs\n'), plain)
+                    self.assertEqual(plain.count(PKGS_HEADER), 1)
+                    self.assertTrue(all(cells(line)<=width for line in plain.splitlines()))
                     out=Terminal()
                     workflows.display(workflows.Plan(Backend('apt'),'refresh',commands=[['pkg','update','-y']]),
                                       dict(self.cfg,_explicit_color=colors),stream=out)
                     self.assertIn('Refresh repositories',out.getvalue());self.assertIn('Manager',out.getvalue())
+                    self.assertNotIn('┳━━━━━┓', out.getvalue())
         plain=self.invoke('--help')
         self.assertEqual(plain.returncode,0);self.assertTrue(plain.stdout.startswith('usage: pkgs'))
         path=self.home/'config/pkgs/config.json';path.parent.mkdir(parents=True)
@@ -383,6 +396,7 @@ else:sys.exit(99)
             out=io.StringIO()
             with contextlib.redirect_stdout(out): self.assertEqual(cli.main(['help']),0)
             self.assertIn('\x1b[',out.getvalue())
+            self.assertNotIn('┳━━━━━┓', out.getvalue())
             out=io.StringIO()
             with contextlib.redirect_stdout(out): self.assertEqual(cli.main(['help','--color','never']),0)
             self.assertTrue(out.getvalue().startswith('usage: pkgs'));self.assertNotIn('\x1b[',out.getvalue())

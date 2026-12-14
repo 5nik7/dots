@@ -1,14 +1,25 @@
 """Package-specific consumers of Dots styles; native/data output stays separate."""
 from functools import lru_cache
+import os
 from pathlib import Path
+import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'lib/dots'))
 from files.catalog import Presentation
 from plugin_presentation import report as shared_report
+from resources import cells
 import style_config
 from style_config import ROLES, ANSI, ATTRS
 from .grammar import MANAGERS
+
+PKGS_HEADER = (
+    '┳━━━━━┓ ╻    ┏╸ ┏━━━━━┓ ┏━━━━━',
+    '┃     ┃ ┃   ┏┛  ┃       ┃',
+    '┣━━━━━┛ ┣━━━┫   ┃  ━━━┓ ┗━━━━┓',
+    '┃       ┃   ┗┓  ┃     ┃      ┃',
+    '╹       ╹    ┗╸ ┗━━━━━┛ ━━━━━┛',
+)
 
 # Keep each surface's established fallback, including the separate preview colors.
 FALLBACKS = dict(heading='1;96', label='94', identity='94', count='96', value='0',
@@ -21,7 +32,7 @@ FALLBACKS = dict(heading='1;96', label='94', identity='94', count='96', value='0
 @lru_cache(maxsize=16)
 def resolved(prefs):
     result = {}
-    # Picker punctuation follows the existing muted override.
+    # Picker punctuation and shortcut hints share the muted override.
     for role, binding, fields, ansi in (
         ('manager', 'manager', {'fg': 'accent', 'bold': True}, '1;34'),
         ('package', 'package', {'fg': 'bright_magenta', 'bold': True}, '1;95'),
@@ -48,6 +59,15 @@ def resolved(prefs):
 
 
 def styles(): return resolved(style_config.current())
+
+
+def preview_border():
+    """FZF needs a literal color, not an SGR sequence."""
+    prefs = style_config.current()
+    color = prefs.palette.get('lighter_background') if prefs else None
+    if isinstance(color, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', color):
+        return color
+    return None
 
 
 # Alternate executable labels can appear in owned diagnostic/progress fixtures.
@@ -86,6 +106,18 @@ class PackagePresentation(Presentation):
         super().__init__(*args, **kwargs)
         self.package_styles=styles()
 
+    def header(self):
+        if not self.stream.isatty() and os.environ.get('DOTS_MENU_CAPTURE') != '1':
+            return
+        if self.width < max(map(cells, PKGS_HEADER)):
+            return
+        prefs = style_config.current()
+        cyan = prefs.sgr_color('cyan') if prefs else '36'
+        for line in PKGS_HEADER:
+            self.emit(self.paint_guide(line, cyan))
+        self.emit()
+        self.stream.flush()
+
     def heading(self, title): self.heading_spans([(title,self.package_styles['heading'])])
 
     def detail_spans(self, label, spans, **kwargs):
@@ -104,7 +136,6 @@ class PackagePresentation(Presentation):
 def report(*args, **kwargs):
     # Shared gate stays lazy for raw/data/ordinary redirects.
     from plugin_presentation import color_mode
-    import os
     stream=kwargs.get('stream') or sys.stdout
     mode=color_mode(kwargs.get('explicit',args[0] if args else None),kwargs.get('fallback','auto'))
     human=stream.isatty() or os.environ.get('DOTS_MENU_CAPTURE')=='1' or mode=='always' or os.environ.get('DOTS_ICONS')=='always'

@@ -18,7 +18,7 @@ from style_catalog import PKGS
 from resources import cells
 
 sys.path.insert(0,str(fixtures.ROOT/'plugins/pkgs'))
-from pkgs_lib import presentation, reports, ui, upgrade_output, streams, workflows, outdated, manifests, grammar
+from pkgs_lib import fzf, presentation, reports, ui, upgrade_output, streams, workflows, outdated, manifests, grammar
 from pkgs_lib.common import Package
 from pkgs_lib.backends import Backend
 from progress import Progress
@@ -125,6 +125,42 @@ class PackageStyles(unittest.TestCase):
             for kind, code in (('manager','1;34'), ('title','1;95'), ('picker.description','39'), ('picker.muted','90')):
                 self.assertEqual(ui.colored('uv',kind,'always',True),'\x1b['+code+'muv\x1b[0m')
 
+    def test_package_header_uses_theme_cyan_only_when_it_fits(self):
+        profile = self.path.parent / 'colors.toml'
+        profile.write_text('[pkgs.colors.heading]\nfg="#765432"\n')
+        prefs = Styles(self.root, selected={'layers': [{'root': str(profile.parent)}]},
+                       palette={'cyan': '#123456', 'bright_cyan': '#abcdef'})
+        cases = (
+            (29, 'auto', False, 'terminal', None),
+            (30, 'auto', False, 'terminal', '38;2;18;52;86'),
+            (40, 'auto', True, 'terminal', ''),
+            (80, 'never', False, 'terminal', ''),
+            (120, 'always', True, 'capture', '38;2;18;52;86'),
+            (80, 'always', False, 'redirect', None),
+        )
+        for width, mode, no_color, destination, code in cases:
+            env = dict(self.env, COLUMNS=str(width), TERM='xterm-256color', DOTS_COLOR=mode)
+            if no_color: env['NO_COLOR'] = '1'
+            if destination == 'capture': env['DOTS_MENU_CAPTURE'] = '1'
+            stream = Terminal if destination == 'terminal' else io.StringIO
+            help_out, upgrade_out = stream(), stream()
+            with self.subTest(width=width, mode=mode, destination=destination), \
+                 patch.dict(os.environ, env, clear=True), patch.object(style_config, 'current', return_value=prefs), \
+                 patch('pkgs_lib.common.config', return_value={'color': 'auto'}):
+                self.assertTrue(reports.help_report(grammar.parser([]), [], help_out))
+                with contextlib.redirect_stdout(upgrade_out):
+                    upgrade_output.header(SimpleNamespace(json=False), {})
+                    upgrade_output.heading({})
+                for out, heading in ((help_out, 'pkgs'), (upgrade_out, 'Upgrade packages')):
+                    text = out.getvalue()
+                    if code is not None:
+                        rows = [f'\x1b[{code}m{line}\x1b[0m' if code else line for line in presentation.PKGS_HEADER]
+                        prefix = '\n'.join(rows) + '\n\n'
+                        self.assertTrue(text.startswith(prefix), text)
+                        text = text.removeprefix(prefix)
+                    self.assertNotIn('┳━━━━━┓', text)
+                    self.assertTrue(re.sub(r'\x1b\[[0-9;]*m', '', text).startswith(heading + '\n'), text)
+
     def test_picker_description_uses_its_own_theme_and_profile_style(self):
         palette = {'light_foreground': '#abcdef', 'muted': '#654321'}
         profile = self.path.parent / 'colors.toml'
@@ -138,6 +174,65 @@ class PackageStyles(unittest.TestCase):
                 self.assertTrue(row.endswith('\x1b[0;38;2;101;67;33m · \x1b[0m\x1b[0;' + expected + 'mdemo\x1b[0m'), row)
                 preview = ui.render(package, Backend('npm'), 'always', preview=True)
                 self.assertIn('\x1b[0;39mdemo\x1b[0m', preview)
+
+    def picker_view(self, prefs, mode, *, completion=False, no_color=False):
+        package = Package('example')
+        backend = SimpleNamespace(name='npm', scope='global', global_scope=True)
+        inherited = '--color=prompt:#abcdef,preview-border:#112233'
+        env = dict(self.env, FZF_DEFAULT_OPTS=inherited, TERM='xterm', DOTS_COLOR=mode)
+        if no_color:
+            env['NO_COLOR'] = '1'
+        cfg = dict(color=mode, preview='bottom:55%:wrap', external_detection=False)
+        with patch.dict(os.environ, env, clear=True), patch.object(style_config, 'current', return_value=prefs), \
+             patch.object(ui, 'which', return_value='fixture-fzf'), \
+             patch.object(fzf, 'details', return_value={'supported': True}), \
+             patch.object(fzf, 'which', return_value='fixture-bash'), \
+             patch.object(ui, 'phase', return_value=contextlib.nullcontext()), \
+             patch.object(ui.subprocess, 'run', return_value=SimpleNamespace(returncode=130, stdout='')) as native:
+            self.assertEqual(ui.pick([package], backend, cfg, command='install', completion=completion), [])
+            preview = ui.render(package, backend, mode, preview=True)
+        self.assertEqual(native.call_args.kwargs['env']['FZF_DEFAULT_OPTS'], inherited)
+        args = native.call_args.args[0]
+        header = next(arg.removeprefix('--header=') for arg in args if arg.startswith('--header='))
+        colors = [arg for arg in args if arg.startswith('--color=')]
+        return header.splitlines(), preview, colors
+
+    @unittest.skipIf(os.name == 'nt', 'Native package selection does not use FZF')
+    def test_picker_hints_and_preview_border_follow_the_theme(self):
+        palette = {'accent': '#abcdef', 'muted': '#654321', 'lighter_background': '#234567'}
+        profile = self.path.parent / 'colors.toml'
+        for mode, completion, setting, muted in (
+                ('auto', False, '', '101;67;33'),
+                ('always', True, '[pkgs.colors.muted]\nfg="#123456"\n', '18;52;86')):
+            profile.write_text(setting)
+            prefs = Styles(self.root, selected={'layers': [{'root': str(profile.parent)}]}, palette=palette)
+            with self.subTest(completion=completion):
+                header, preview, colors = self.picker_view(prefs, mode, completion=completion, no_color=mode == 'always')
+                hint = f'\x1b[0;38;2;{muted}m'
+                action = 'insert names' if completion else 'accept'
+                self.assertEqual(header, [
+                    '\x1b[0;1;38;2;171;205;239mnpm\x1b[0m · global',
+                    hint + 'Alt-I show/hide installed · Tab select · Ctrl-X preview · Alt-O URL\x1b[0m',
+                    hint + f'Enter {action} · Esc cancel · [e] cached; highlight for current evidence\x1b[0m',
+                ])
+                self.assertEqual(preview.splitlines()[-1], hint + 'Alt-O open URL · Ctrl-X preview\x1b[0m')
+                self.assertEqual(colors, ['--color=preview-border:#234567'])
+
+    @unittest.skipIf(os.name == 'nt', 'Native package selection does not use FZF')
+    def test_picker_inherits_border_without_palette_and_honors_disabled_color(self):
+        prefs = Styles(self.root, selected={'layers': []}, palette={})
+        header, preview, colors = self.picker_view(prefs, 'auto')
+        self.assertEqual(colors, [])
+        self.assertTrue(header[1].startswith('\x1b[0;90mAlt-I'))
+        self.assertTrue(preview.endswith('\x1b[0;90mAlt-O open URL · Ctrl-X preview\x1b[0m'))
+        prefs = Styles(self.root, selected={'layers': []}, palette={'lighter_background': '#234567'})
+        for mode, no_color in (('never', False), ('auto', True)):
+            with self.subTest(mode=mode):
+                plain, preview, colors = self.picker_view(prefs, mode, no_color=no_color)
+                self.assertEqual(colors, ['--color=bw'])
+                self.assertEqual(plain, [re.sub(r'\x1b\[[0-9;]*m', '', line) for line in header])
+                self.assertNotIn('\x1b', preview)
+                self.assertEqual(preview.splitlines()[-1], 'Alt-O open URL · Ctrl-X preview')
 
     def test_preview_version_inherits_version_style_and_honors_its_own_override(self):
         profile = self.path.parent / 'colors.toml'

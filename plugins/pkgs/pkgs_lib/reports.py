@@ -12,8 +12,10 @@ from .grammar import COMMANDS, DESCRIPTION, MANAGERS
 def help_report(parser, argv, stream=None):
     """Use the parser's option records without querying managers or optional UIs."""
     explicit = None
+    data = False
     for index, arg in enumerate(argv):
         if arg == '--': break
+        if arg in ('--raw', '--json'): data = True
         if arg.startswith('--color='): explicit = arg.partition('=')[2]
         elif arg == '--color' and index + 1 < len(argv): explicit = argv[index + 1]
     from .common import config, Error
@@ -26,6 +28,7 @@ def help_report(parser, argv, stream=None):
     from help_adapters import HelpView
     help_ui = HelpView(stream, prog='pkgs', commands=tuple(COMMANDS))
     help_ui.color, help_ui.human = ui.ui.color, ui.ui.human
+    if not data: ui.ui.header()
     help_ui.heading('pkgs')
     help_ui.text(DESCRIPTION.splitlines()[0], indent=2)
     help_ui.emit(); help_ui.heading('Usage')

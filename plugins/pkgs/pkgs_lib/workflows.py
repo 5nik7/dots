@@ -262,6 +262,7 @@ def execute(backend, action, names, args, cfg):
     cfg = dict(cfg, _quiet_progress=args.dry_run or getattr(args,'json',False))
     if action in ('install', 'upgrade', 'uninstall'):
         from . import upgrade_output
+        if action == 'upgrade': upgrade_output.header(args, cfg)
         if upgrade_output.enabled(args, cfg):
             cfg['_upgrade_tenths'] = action == 'upgrade'
             def prepare(work):
@@ -376,6 +377,7 @@ def apply_compact(item, cfg, *, prepare=None, manager=None, review=None):
 def upgrade(args, cfg):
     cfg = dict(cfg, _quiet_progress=args.dry_run or getattr(args, 'json', False))
     from . import upgrade_output
+    upgrade_output.header(args, cfg)
     compact = upgrade_output.enabled(args, cfg)
     cfg['_upgrade_tenths'] = compact
     if compact: upgrade_output.heading(cfg)

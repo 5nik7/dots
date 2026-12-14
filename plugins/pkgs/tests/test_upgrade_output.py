@@ -212,6 +212,9 @@ elif manager=='pip':
                 rc = workflows.upgrade(self.args('upgrade'),dict(self.cfg,output='auto'))
             self.assertEqual(rc,1)
             text = out.getvalue()+err.getvalue()
+            self.assertTrue(out.getvalue().startswith(fixtures.PKGS_HEADER + 'Upgrade packages\n'), text)
+            self.assertEqual(text.count(fixtures.PKGS_HEADER), 1)
+            text = text.removeprefix(fixtures.PKGS_HEADER)
             self.assertEqual(text.count('Upgrade packages'),1)
             self.assertEqual(text.count('complete'),3)
             self.assertEqual(text.count('failed (exit 42)'),1)
@@ -220,6 +223,27 @@ elif manager=='pip':
             for noise in ('Reading database','Requirement already','Nothing to upgrade','Command','held0','package0'):
                 self.assertNotIn(noise,text)
             self.assertLess(len(text.splitlines()),14,text)
+
+    def test_bulk_dry_run_has_one_header_across_manager_plans_in_menu_capture(self):
+        backends = [Backend('apt'), Backend('npm', True)]
+        plans = [workflows.Plan(b, 'upgrade', commands=[[b.name, 'fixture']]) for b in backends]
+        for output in ('auto', 'raw'):
+            out = io.StringIO()
+            with self.subTest(output=output), patch.dict(os.environ, DOTS_MENU_CAPTURE='1', COLUMNS='40'), \
+                 contextlib.redirect_stdout(out), \
+                 patch.object(workflows.scopes, 'bulk', return_value=[(b.name, None) for b in backends]), \
+                 patch.object(workflows, 'available', return_value=True), \
+                 patch.object(workflows.scopes, 'make', side_effect=backends), \
+                 patch.object(workflows, 'plan', side_effect=plans), \
+                 patch.object(workflows, 'apply', side_effect=AssertionError('dry-run executed a plan')):
+                rc = workflows.upgrade(self.args('up', '--dry-run'), dict(self.cfg, output=output))
+                self.assertEqual(rc, 0)
+                text = out.getvalue()
+                prefix = fixtures.PKGS_HEADER if output == 'auto' else ''
+                self.assertTrue(text.startswith(prefix + 'Upgrade packages\n'), text)
+                self.assertEqual(text.count(fixtures.PKGS_HEADER), int(output == 'auto'))
+                self.assertEqual(text.count('Upgrade packages'), 2)
+                self.assertEqual(text.count('planned'), 2)
 
     def test_unknown_failure_warning_and_prompt_survive_chunk_boundaries(self):
         out,err = Terminal(),Terminal()

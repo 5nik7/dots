@@ -23,9 +23,13 @@ PALETTE = {'package': '1;95', 'manager': '1;34', 'picker.description': '39', 'pi
            'preview.label': '36'}
 
 
+def _color_enabled(mode, *, picker):
+    # FZF displays these spans on its terminal even when stdout carries a selection.
+    return mode == 'always' or (mode == 'auto' and 'NO_COLOR' not in os.environ and (picker or sys.stdout.isatty()))
+
+
 def colorizer(mode, preview=False):
-    enabled = mode == 'always' or (mode == 'auto' and 'NO_COLOR' not in os.environ and (preview or sys.stdout.isatty()))
-    if not enabled:
+    if not _color_enabled(mode, picker=preview):
         return lambda text, kind: str(text)
     try:
         from .presentation import styles
@@ -42,6 +46,20 @@ def colorizer(mode, preview=False):
 
 def colored(text, kind, mode='auto', preview=False):
     return colorizer(mode, preview)(text, kind)
+
+
+def picker_colors(mode, *, preview):
+    """Preserve inherited FZF colors outside the package preview frame."""
+    if not _color_enabled(mode, picker=True):
+        return ['--color=bw']
+    if not preview:
+        return []
+    try:
+        from .presentation import preview_border
+    except ImportError:
+        return []
+    border = preview_border()
+    return ['--color=preview-border:' + border] if border else []
 
 
 def render(p, backend, color='auto', preview=False, message=''):
@@ -95,7 +113,7 @@ def render(p, backend, color='auto', preview=False, message=''):
         heading('Notice')
         wrap(message)
     if preview:
-        out.extend(['', c('Alt-O open URL · Ctrl-X preview', 'dim')])
+        out.extend(['', c('Alt-O open URL · Ctrl-X preview', 'picker.muted')])
     return '\n'.join(out)
 
 
@@ -175,14 +193,20 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
         binds = ['ctrl-x:toggle-preview', 'alt-i:reload(' + helper + 'toggle)',
                  'alt-o:execute-silent(' + helper + 'open {1})+refresh-preview',
                  'tab:toggle+down', 'shift-tab:toggle+up']
+        action = 'insert names' if completion else 'accept'
+        header = '\n'.join((
+            paint(backend.name, 'manager') + ' · ' + backend.scope,
+            paint('Alt-I show/hide installed · Tab select · Ctrl-X preview · Alt-O URL', 'picker.muted'),
+            paint(f'Enter {action} · Esc cancel · [e] cached; highlight for current evidence', 'picker.muted'),
+        ))
+        # FZF merges layout tokens in order. An explicit pkgs layout wins over
+        # these defaults, which in turn override inherited hidden/one-sided frames.
+        window = ('nohidden:' if install else '') + 'border-sharp:' + cfg['preview']
         args += ['--ansi', '--multi', '--cycle', '+e', '--no-hscroll',
                 '--delimiter=\t', '--with-nth=2..', '--preview=' + helper + 'preview {1}',
-                '--preview-window=' + cfg['preview'], '--query=' + query,
-                '--header=' + paint(backend.name, 'manager') + ' · ' + backend.scope + '\nAlt-I show/hide installed · Tab select · Ctrl-X preview · Alt-O URL\nEnter ' + ('insert names' if completion else 'accept') + ' · Esc cancel · [e] cached; highlight for current evidence',
-                '--bind=' + ','.join(binds)]
-        if cfg['color'] == 'never' or (cfg['color'] == 'auto' and 'NO_COLOR' in os.environ):
-            args += ['--color=bw']
-        # Preserve FZF_DEFAULT_OPTS/FILE (including colors); override record/output settings only.
+                '--preview-window=' + window, '--query=' + query,
+                '--header=' + header, '--bind=' + ','.join(binds)]
+        args += picker_colors(cfg['color'], preview=True)
         args += PROTOCOL
         with initial.open() as stream:
             diagnostic('Launching fzf: ' + fzf)

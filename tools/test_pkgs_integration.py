@@ -19,12 +19,57 @@ sys.path.insert(0,str(ROOT/'plugins/pkgs'))
 from pkgs_lib import manifests  # Keep fixture imports bound to the durable source tree.
 
 
+PKGS_ART = [
+    '┳━━━━━┓ ╻    ┏╸ ┏━━━━━┓ ┏━━━━━',
+    '┃     ┃ ┃   ┏┛  ┃       ┃',
+    '┣━━━━━┛ ┣━━━┫   ┃  ━━━┓ ┗━━━━┓',
+    '┃       ┃   ┗┓  ┃     ┃      ┃',
+    '╹       ╹    ┗╸ ┗━━━━━┛ ━━━━━┛',
+]
+
+
 class PackageIntegration(unittest.TestCase):
     setUp = bundled_fixture.BundledApps.setUp
     write = bundled_fixture.BundledApps.write
     receipt = bundled_fixture.BundledApps.receipt
     call = bundled_fixture.BundledApps.call
     surfaces = bundled_fixture.BundledApps.surfaces
+
+    def assert_pkgs_header(self, rows, heading):
+        if isinstance(rows, bytes):
+            rows = rows.decode('utf-8').splitlines()
+        prefix = [*PKGS_ART, '']
+        self.assertEqual(rows[:len(prefix) + 1], [*prefix, heading])
+        self.assertEqual(rows.count(PKGS_ART[0]), 1)
+        return rows[len(prefix):]
+
+    def test_help_header_and_plain_output_on_all_surfaces(self):
+        self.env.update(DOTS_MENU_CAPTURE='1', PYTHONIOENCODING='utf-8', COLUMNS='30')
+        for words in ([], ['help'], ['--help'], ['up', '--help']):
+            for argv in self.surfaces('pkgs', words):
+                with self.subTest(argv=argv):
+                    out, err, _ = self.call(argv)
+                    self.assert_pkgs_header(out, 'pkgs')
+                    self.assertIn(b'Usage', out)
+                    self.assertEqual(err, b'')
+        for words, code in ((['--version'], 0), (['up', '--json'], 1), (['--unknown'], 2)):
+            for argv in self.surfaces('pkgs', words):
+                out, err, _ = self.call(argv, code=code)
+                self.assertNotIn('┳'.encode(), out + err)
+                if code:
+                    self.assertEqual(out, b'')
+                    self.assertTrue(err)
+        self.env['COLUMNS'] = '29'
+        for argv in self.surfaces('pkgs', []):
+            self.assertEqual(self.call(argv)[0].splitlines()[0], b'pkgs')
+        self.env.pop('DOTS_MENU_CAPTURE')
+        self.env['COLUMNS'] = '80'
+        for argv in self.surfaces('pkgs', ['--help']):
+            self.assertTrue(self.call(argv)[0].startswith(b'usage: pkgs'))
+        for argv in self.surfaces('pkgs', ['--color=always', '--help']):
+            out, _, _ = self.call(argv)
+            self.assertIn(b'\x1b[', out)
+            self.assertNotIn('┳'.encode(), out)
 
     def cli(self, *args):
         return json.loads(bundled_fixture.BundledApps.cli(self, *args).stdout)
@@ -99,9 +144,11 @@ else: raise SystemExit('unexpected manager invocation')
     @unittest.skipIf(os.name=='nt','Termux pkg fixture; Windows retains its native managers')
     def test_termux_bulk_upgrade_aliases_and_mirror_output_on_all_surfaces(self):
         calls = self.fake_termux_apt()
+        self.env['COLUMNS'] = '80'
         for alias in ('up','upgrade'):
             results = [self.call(argv) for argv in self.surfaces('pkgs',[alias,'--dry-run'])]
             self.assertTrue(all(result == results[0] for result in results))
+            self.assert_pkgs_header(results[0][0], 'Upgrade packages')
             self.assertIn(b'pkg --check-mirror upgrade --fix-missing -y', results[0][0])
         self.assertFalse(calls.exists())
         for width in (40,80,120):
@@ -110,6 +157,7 @@ else: raise SystemExit('unexpected manager invocation')
                 results = [self.call(argv) for argv in self.surfaces('pkgs',[alias])]
                 self.assertTrue(all(result == results[0] for result in results))
                 out,err,_=results[0]
+                self.assert_pkgs_header(out, 'Upgrade packages')
                 self.assertIn(b'complete',out)
                 self.assertNotIn(b'fixture.invalid',out+err)
                 self.assertNotIn(b'Picking mirror',out+err)
@@ -119,6 +167,7 @@ else: raise SystemExit('unexpected manager invocation')
             if mode=='redirect': self.env.pop('DOTS_MENU_CAPTURE')
             results = [self.call(argv) for argv in self.surfaces('pkgs',['up',*(['--raw'] if mode=='raw' else [])])]
             self.assertTrue(all(result == results[0] for result in results))
+            self.assertNotIn('┳'.encode(), results[0][0])
             self.assertIn(b'[*] (1) https://fixture.invalid: ok',results[0][0])
 
     def rotating_upgrade_fixture(self):
@@ -156,6 +205,17 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
 """ + wait.replace('WAIT_FOR', repr(str(finish))))
         return names, updated, finish
 
+    @unittest.skipIf(os.name == 'nt', 'POSIX package manager fixtures')
+    def test_bulk_dry_run_shows_one_header_for_two_managers(self):
+        self.rotating_upgrade_fixture()
+        self.env.update(DOTS_MENU_CAPTURE='1', COLUMNS='80')
+        for argv in self.surfaces('pkgs', ['up', '--dry-run']):
+            out, _, _ = self.call(argv)
+            report = self.assert_pkgs_header(out, 'Upgrade packages')
+            self.assertEqual(report.count('Upgrade packages'), 2)
+            self.assertIn(b'pkg --check-mirror upgrade', out)
+            self.assertIn(b'uv tool upgrade', out)
+
     @unittest.skipUnless(os.name == 'posix' and shutil.which('tmux'), 'private tmux required')
     def test_rotating_bulk_upgrade_preserves_the_whole_summary(self):
         names, updated, finish = self.rotating_upgrade_fixture()
@@ -171,6 +231,7 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                 try:
                     pane.require_float(self)
                     pane.wait_live(lambda rows: any('apt' in row and 'Downloading' in row for row in rows))
+                    self.assert_pkgs_header(pane.lines(), 'Upgrade packages')
                     pane.resize(120, 12)
                     pane.wait_live(lambda rows: any(row.startswith('[') and len(row) == 119 for row in rows))
                     pane.resize(40, 24)
@@ -184,7 +245,7 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                     finish.touch()
                     pane.wait_for(lambda lines: 'EXIT 0' in lines)
                     rows = [line.rstrip() for line in pane.lines(join_wrapped=True)]
-                    report = rows[rows.index('Upgrade packages'):rows.index('EXIT 0') + 1]
+                    report = self.assert_pkgs_header(rows[:rows.index('EXIT 0') + 1], 'Upgrade packages')
                     self.assertTrue(all(row.strip() for row in report), report)
                     transcript = ' '.join(' '.join(report).split())
                     expected = ('Upgrade packages apt complete Updated ' + ', '.join(names)
@@ -214,7 +275,8 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
         self.assertEqual(activity[0][0], 0xff13579b)
         self.assertEqual(activity[bottom.index('apt')][0], 0xff2468ac)
         self.assertEqual(activity[bottom.index('Downloading')][0], 0xffbada55)
-        self.assertEqual([r for r in screen.lines() if r], ['Upgrade packages', top, bottom])
+        report = self.assert_pkgs_header(screen.lines(), 'Upgrade packages')
+        self.assertEqual([r for r in report if r], ['Upgrade packages', top, bottom])
 
     @unittest.skipUnless(os.path.isfile('/system/bin/pm'), 'installed Android emulator required')
     def test_termux_emulator_preserves_package_progress_colors_and_results(self):
@@ -252,7 +314,7 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                         self.assertEqual(screen.styles(row)[rows[row].index(names[-1])][0], 0xffc0ffee)
                         finish.touch()
                         self.assertEqual(job.finish(), 0)
-                        rows = screen.lines()
+                        rows = self.assert_pkgs_header(screen.lines(), 'Upgrade packages')
                         first_result = next(i for i, line in enumerate(rows) if line.strip().startswith('apt '))
                         last_result = max(i for i, line in enumerate(rows) if line.strip())
                         self.assertTrue(all(line.strip() for line in rows[first_result:last_result + 1]), rows)
@@ -359,6 +421,7 @@ else: raise SystemExit('unexpected uv invocation')
         results = [self.call(argv) for argv in self.surfaces('pkgs', ['in','--manager','npm','--global','hello'])]
         self.assertTrue(all(result == results[0] for result in results))
         out, err, _ = results[0]
+        self.assertNotIn('┳'.encode(), out)
         self.assertIn(b'Install packages', out)
         self.assertEqual(out.count(b'complete'), 1)
         self.assertIn(b'Installed', out)
@@ -383,6 +446,7 @@ else:raise SystemExit(9)"""))
             self.assertEqual(json.loads(db.read_text()), {})
         self.assertTrue(all(result == results[0] for result in results))
         out, err, _ = results[0]
+        self.assertNotIn('┳'.encode(), out)
         self.assertIn(b'Uninstall packages', out)
         self.assertEqual(out.count(b'complete'), 1)
         self.assertIn(b'Removed', out)
@@ -393,13 +457,20 @@ else:raise SystemExit(9)"""))
     @unittest.skipIf(os.name=='nt','POSIX npm fixture; WinGet has separate adapter tests')
     def test_compact_upgrade_names_on_all_entry_points(self):
         db = self.fake_npm()
-        self.env['DOTS_MENU_CAPTURE'] = '1'
+        self.env.update(DOTS_MENU_CAPTURE='1', COLUMNS='80')
+        words = ['up','--manager','npm','--global','hello','current']
+        for argv in self.surfaces('pkgs', [*words, '--dry-run']):
+            out, _, _ = self.call(argv)
+            self.assert_pkgs_header(out, 'Upgrade packages')
+            self.assertIn(b'Dry run', out)
+        self.assertEqual(json.loads(db.read_text()), {})
         results = []
-        for argv in self.surfaces('pkgs', ['up','--manager','npm','--global','hello','current']):
+        for argv in self.surfaces('pkgs', words):
             db.write_text('{"hello":"0","current":"1"}')
             results.append(self.call(argv))
         self.assertTrue(all(result == results[0] for result in results))
         out, err, _ = results[0]
+        self.assert_pkgs_header(out, 'Upgrade packages')
         self.assertIn(b'Updated', out)
         names = out.split(b'Updated',1)[1]
         self.assertIn(b'hello', names)
@@ -749,15 +820,23 @@ elif sys.argv[1]=='outdated':
     sys.exit(1)
 else:sys.exit(99)
 ''');fake.chmod(0o755)
+        self.env.update(DOTS_MENU_CAPTURE='1', COLUMNS='80')
         outputs=[]
         for alias in (['upls'],['upgrade','ls'],['upgrade','--list']):
-            for command in self.surfaces('pkgs',[*alias,'--manager','npm','--global','--json']):
+            words = [*alias, '--manager', 'npm', '--global']
+            for command in self.surfaces('pkgs', words):
+                out, _, _ = self.call(command)
+                self.assert_pkgs_header(out, 'Upgradable packages')
+                self.assertIn(b'hello', out)
+            for command in self.surfaces('pkgs', [*words, '--json']):
                 outputs.append(self.call(command)[0])
         self.assertTrue(all(value==outputs[0] for value in outputs))
         listing = json.loads(outputs[0])
         self.assertEqual(listing['schema'], 1)
         self.assertEqual(listing['groups'][0]['packages'],
                          [{'name':'hello', 'current':'1.0', 'candidate':'2.0'}])
+        for command in self.surfaces('pkgs', ['upls', '--manager', 'npm', '--global', '--raw']):
+            self.assertTrue(self.call(command)[0].startswith(b'Upgradable packages'))
         import menu_cli
         actions={a.id:a for a in menu_cli.FAMILIES['pkgs']}
         self.assertEqual(actions['upgradable'].route,('pkgs','upgrade'))

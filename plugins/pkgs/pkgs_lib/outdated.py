@@ -274,7 +274,9 @@ def cli(args, cfg):
     if not args.json:
         from .reports import report
         ui = report(explicit=cfg.get('_explicit_color'), fallback=cfg.get('color','auto'))
-        if ui: ui.heading('Upgradable packages')
+        if ui:
+            if cfg.get('output') != 'raw': ui.ui.header()
+            ui.heading('Upgradable packages')
         else: print('Upgradable packages')
     progress_cfg = dict(cfg, _quiet_progress=args.dry_run or args.json or cfg.get('_quiet_progress', False))
     with workflows.work_sequence('Checking package updates', len(selection), progress_cfg,

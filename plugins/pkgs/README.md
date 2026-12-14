@@ -211,6 +211,8 @@ leaving current/newer builds alone. It shows the binary being installed even whi
 Go is silent. Dry-run checks versions without installing; explicit replacement
 recipes retain their behavior. The helper is never selected automatically.
 
+In terminals and Dots menu readers at least 30 columns wide, help and upgrade output start with the five-line PKGS wordmark. This includes subcommand help, `up --dry-run`, `upls`, `upgrade ls` and `upgrade --list`. The wordmark uses the theme's `cyan` color and appears in plain text when colors are off. Narrower views, ordinary redirects, `--raw` and JSON omit it.
+
 Terminal help uses [configurable Dots syntax roles](../../docs/presentation.md#help-syntax-and-tagline). Operation previews use the shared Dots layout and colors,
 with wrapped plain output when color is disabled. Formatted APT output omits
 the exact unstable-CLI advisory; other warnings remain visible and `--raw`
@@ -239,9 +241,9 @@ disable progress; `spinner` and `both` are also available.
 
 ## Picker and preview
 
-The FZF install picker (`install`, `in`) opens with installed packages hidden, including in bundled fuzzy package completion. Press Alt-I to show them. Use `pkgs in --installed` to open an installed-only picker. Native Windows offers a show/hide action in its Gum or numbered install selector. Exact-name installs bypass the picker.
+The FZF install picker (`install`, `in`) opens with the preview visible and installed packages hidden, including in bundled fuzzy package completion. Press Ctrl-X to hide the preview or Alt-I to show installed packages. Use `pkgs in --installed` to open an installed-only picker. Native Windows offers a show/hide action in its Gum or numbered install selector. Exact-name installs bypass the picker.
 
-Search and install with installed packages visible show rows such as `ripgrep · [i] · Fast text search`. The uninstall picker (`uninstall`, `un`, `remove`) lists only installed packages and shows `ripgrep · Fast text search`. Both layouts show `[e]` when cached external evidence is available. Descriptions default to the theme's `light_foreground` through `colors.pkgs.picker.description.fg`. Middle dots use the theme's muted foreground. Missing fields and their separators disappear, so a row can consist of just the package name. Open the preview for version and repository details.
+Search and install with installed packages visible show rows such as `ripgrep · [i] · Fast text search`. The uninstall picker (`uninstall`, `un`, `remove`) lists only installed packages and shows `ripgrep · Fast text search`. Both layouts show `[e]` when cached external evidence is available. Descriptions default to the theme's `light_foreground` through `colors.pkgs.picker.description.fg`. Middle dots and shortcut hints use `colors.pkgs.muted`, which defaults to the theme's muted foreground. Missing fields and their separators disappear, so a row can consist of just the package name. The preview shows version and repository details.
 
 | Key | Action |
 |---|---|
@@ -257,14 +259,14 @@ manager/scope, external commands, package details, and links. Text wraps to the
 preview width; absent fields are omitted and terminal control characters are
 stripped from metadata. Registry previews may fetch metadata.
 
-Use `--preview 'right:55%:wrap'` for a wide terminal or
-`--preview 'bottom:hidden:55%:wrap'` to start hidden. The preview uses terminal
-palette colors and does not require bat or change `BAT_THEME`.
+Package previews have a sharp border in the theme's `lighter_background` color. If that color is unavailable, the border inherits its color from FZF. Install shows the preview even when your shell hides it by default. Other package pickers inherit FZF's preview visibility.
+
+Use `--preview 'right:55%:wrap'` for a wide terminal or `--preview 'bottom:hidden:55%:wrap'` to start hidden. The `--preview` (`-p`) layout takes precedence over the `preview` setting in `config.json`. Both can override the default visibility and border style. The preview does not require bat or change `BAT_THEME`.
 
 The `list`, `managers` and `doctor` reports use [Dots presentation](../../docs/presentation.md#application-reports) in terminals and popup readers. They share semantic headings/statuses, wrapped resource paths and independent `DOTS_ICONS` settings; doctor expands nested FZF/completion details into sections. Report color precedence is explicit `--color`, then `DOTS_COLOR`, then this application's configured `color`, then `auto`. Ordinary redirected formats and JSON remain unchanged. Package subprocesses use styled streams in terminals/menu readers, raw bytes on ordinary redirection, and explicit `--raw` passthrough; see [output](../../docs/packages.md#output).
 
 `--color auto` respects `NO_COLOR`; `--color never` disables pkgs colors;
-`--color always` explicitly enables them. Your fzf colors and compatible
+`--color always` explicitly enables them. Other FZF colors and compatible
 `FZF_DEFAULT_OPTS` / `FZF_DEFAULT_OPTS_FILE` preferences remain inherited.
 pkgs controls the picker layout, selection keys, preview, and returned records;
 see [troubleshooting](#troubleshooting) for incompatible defaults.
