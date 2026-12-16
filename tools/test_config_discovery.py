@@ -286,6 +286,48 @@ class Discovery(unittest.TestCase):
         self.assertEqual(draft.proposed,'accent')
         self.assertEqual(Controls(self.root).resolve('apps.tmux.indicators.open.text')['value'],None)
 
+    def test_plan_and_thinking_browser_and_completion_controls(self):
+        from config_menu import Inventory,Draft
+        inventory=Inventory(self.root,self.platform,no_refresh=True)
+        keys=['tmux.indicators.plan.enabled','colors.tmux.windows.plan_ready.name.fg',
+              'colors.tmux.tabs.plan_ready.surround.bold','colors.tmux.session.plan_ready.icon.bg',
+              'colors.tmux.indicators.plan_idle.dim']
+        for state in ('thinking','plan','plan_idle','plan_ready'):
+            keys.extend(('icons.tmux.status.'+state,'tmux.indicators.'+state+'.text',
+                         'colors.tmux.indicators.'+state+'.fg',
+                         'formatting.tmux.indicators.'+state+'.spacer'))
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIsNotNone(inventory.find(key))
+                self.assertIn(key,{k for k,_ in key_candidates(self.root,key)})
+        switch=inventory.find(keys[0])
+        self.assertIs(switch.value,True)
+        self.assertIs(Draft(inventory,switch).prepare('false').proposed,False)
+        self.assertIn(('false',''),value_candidates(self.root,keys[0]))
+
+    def test_harness_controls_and_presets(self):
+        from config_menu import Inventory,Draft
+        from harness_indicators import PRESETS,DIGITS,FORMATS
+        inventory=Inventory(self.root,self.platform,no_refresh=True)
+        for name,presets in PRESETS.items():
+            key='icons.tmux.harness.'+name
+            self.assertEqual(inventory.find(key).value,'')
+            self.assertTrue(set(presets+('off',)) <= {v for v,_ in value_candidates(self.root,key)})
+            self.assertEqual(Draft(inventory,inventory.find(key)).prepare('off').proposed,'off')
+            self.assertIsNotNone(inventory.find('colors.tmux.harness.'+name+'.plan.fg'))
+        for suffix,values in [('digits',DIGITS),('format',FORMATS)]:
+            key='tmux.indicators.subagents.'+suffix
+            self.assertTrue(set(values) <= {v for v,_ in value_candidates(self.root,key)})
+        for key,value in [('tmux.indicators.subagents.format',"crew '*' *"),
+                          ('tmux.indicators.subagents.digits','superscript'),
+                          ('colors.tmux.indicators.subagents.fg','#abcdef'),
+                          ('colors.tmux.indicators.editor.visual.fg','magenta')]:
+            self.assertEqual(Draft(inventory,inventory.find(key)).prepare(value).proposed,value)
+        for key,value in [('subagents.format','a'*65),('subagents.digits','invalid'),
+                          ('finished.seconds','0'),('finished.seconds','61')]:
+            with self.assertRaises(ValueError):
+                Draft(inventory,inventory.find('tmux.indicators.'+key)).prepare(value)
+
     def test_tmux_compiler_literal_controls(self):
         from tmux_controls import compile_options
         data=json.loads(self.path.read_text());data['apps']={'tmux':{'indicators':{'prefix':{'text':'#(touch /tmp/escape)'}}}}

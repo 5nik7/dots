@@ -15,12 +15,13 @@ _codex() {
 
     local context curcontext="$curcontext" state line
     _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--remote=[Connect the TUI to a remote app server endpoint]:ADDR:_default' \
 '--remote-auth-token-env=[Name of the environment variable containing the bearer token to send to a remote app server websocket]:ENV_VAR:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
 '*-i+[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '-m+[Model the agent should use]:MODEL:_default' \
@@ -38,11 +39,12 @@ never\:"Never ask for user approval Execution failures are immediately returned 
 '--ask-for-approval=[Configure when the model requires human approval before executing a command]:APPROVAL_POLICY:((on-request\:"The model decides when to ask the user for approval"
 never\:"Never ask for user approval Execution failures are immediately returned to the model"))' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
+'--cloud[Open the session on Codex Cloud]' \
 '--oss[Use open-source provider]' \
 '--dangerously-bypass-hook-trust[Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS. Intended only for automation that already vets hook sources]' \
 '--worktree[Run the session in a new managed Git worktree]' \
 '(-a --ask-for-approval)--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
-'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
+'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With \`codex agents\`, applies throughout the session.]' \
 '--search[Enable live web search. When enabled, the native Responses \`web_search\` tool is available to the model (no per‑call approval)]' \
 '--no-alt-screen[Disable alternate screen mode]' \
 '--no-daemon[Run without the shared background server, even if it is already running]' \
@@ -62,14 +64,16 @@ never\:"Never ask for user approval Execution failures are immediately returned 
         case $line[2] in
             (agents)
 _arguments "${_arguments_options[@]}" : \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
 '--remote=[Connect the TUI to a remote app server endpoint]:ADDR:_default' \
 '--remote-auth-token-env=[Name of the environment variable containing the bearer token to send to a remote app server websocket]:ENV_VAR:_default' \
 '-C+[Use this directory for new tasks on a remote server]:DIR:_files' \
 '--cd=[Use this directory for new tasks on a remote server]:DIR:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
+'--cloud[Open the session on Codex Cloud]' \
 '--no-daemon[Run the agents overview with an embedded app server]' \
 '--no-alt-screen[Disable alternate screen mode]' \
 '-h[Print help (see more with '\''--help'\'')]' \
@@ -83,17 +87,18 @@ _arguments "${_arguments_options[@]}" : \
 '--port=[Published SSH port]:PORT:_default' \
 '(--environment-id)--target=[ERS-issued legacy CONNECT authority; requires a private token file]:TARGET:_default' \
 '--token-file=[One-use bearer in a private file, supplied by Desktop. Never read from SSH stdin]:TOKEN_FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--transport=[Select the tunnel transport. WebSocket requires native OAuth]:TRANSPORT:(auto connect websocket)' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (exec)
 _arguments "${_arguments_options[@]}" : \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '*-i+[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the initial prompt]:FILE:_files' \
@@ -109,14 +114,15 @@ _arguments "${_arguments_options[@]}" : \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '--color=[Specifies color settings for use in the output]:COLOR:(always never auto)' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
@@ -129,6 +135,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \
@@ -148,19 +155,20 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*-i+[Optional image(s) to attach to the prompt sent after resuming]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the prompt sent after resuming]:FILE:_files' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--last[Resume the most recent recorded session (newest) without specifying an id]' \
 '--all[Show all sessions (disables cwd filtering)]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
@@ -173,6 +181,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::session_id -- Conversation/session id (UUID) or thread name. UUIDs take precedence if it parses. If omitted, use --last to pick the most recent recorded session:_default' \
@@ -183,19 +192,20 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*-i+[Optional image(s) to attach to the prompt sent after forking]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the prompt sent after forking]:FILE:_files' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
 '--dangerously-bypass-hook-trust[Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS. Intended only for automation that already vets hook sources]' \
@@ -206,6 +216,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':session_id -- Conversation/session id (UUID) or thread name to fork:_default' \
@@ -217,19 +228,20 @@ _arguments "${_arguments_options[@]}" : \
 '(--uncommitted --commit)--base=[Review changes against the given base branch]:BRANCH:_default' \
 '(--uncommitted --base)--commit=[Review the changes introduced by a commit]:SHA:_default' \
 '--title=[Optional commit title to display in the review summary]:TITLE:_default' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '(--base --commit)--uncommitted[Review staged, unstaged, and untracked changes]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
@@ -241,6 +253,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::prompt -- Custom review instructions. If `-` is used, read from stdin:' \
@@ -284,7 +297,7 @@ esac
 ;;
 (e)
 _arguments "${_arguments_options[@]}" : \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '*-i+[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the initial prompt]:FILE:_files' \
@@ -300,14 +313,15 @@ _arguments "${_arguments_options[@]}" : \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '--color=[Specifies color settings for use in the output]:COLOR:(always never auto)' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
@@ -320,6 +334,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \
@@ -339,19 +354,20 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*-i+[Optional image(s) to attach to the prompt sent after resuming]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the prompt sent after resuming]:FILE:_files' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--last[Resume the most recent recorded session (newest) without specifying an id]' \
 '--all[Show all sessions (disables cwd filtering)]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
@@ -364,6 +380,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::session_id -- Conversation/session id (UUID) or thread name. UUIDs take precedence if it parses. If omitted, use --last to pick the most recent recorded session:_default' \
@@ -374,19 +391,20 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*-i+[Optional image(s) to attach to the prompt sent after forking]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the prompt sent after forking]:FILE:_files' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
 '--dangerously-bypass-hook-trust[Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS. Intended only for automation that already vets hook sources]' \
@@ -397,6 +415,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':session_id -- Conversation/session id (UUID) or thread name to fork:_default' \
@@ -408,19 +427,20 @@ _arguments "${_arguments_options[@]}" : \
 '(--uncommitted --commit)--base=[Review changes against the given base branch]:BRANCH:_default' \
 '(--uncommitted --base)--commit=[Review the changes introduced by a commit]:SHA:_default' \
 '--title=[Optional commit title to display in the review summary]:TITLE:_default' \
-'--remote=[Connect to an existing app server]:ADDR:_default' \
+'--remote=[Connect to an existing app server. Explicit --model and -c model_reasoning_effort overrides update the remote thread for this turn and subsequent turns; omitted settings are inherited from the server]:ADDR:_default' \
 '--remote-auth-token-env=[Environment variable containing the remote WebSocket bearer token]:ENV_VAR:_default' \
 '-m+[Model the agent should use]:MODEL:_default' \
 '--model=[Model the agent should use]:MODEL:_default' \
 '--thread-source=[Source classification for newly created or forked threads]:SOURCE:_default' \
 '--cyber-access-program=[Request an experimental Cyber access program for this turn (OpenAI provider only). Omit to use server defaults. Not supported with review; fork requires a prompt]:PROGRAM:(standard daybreak_blue daybreak_red)' \
-'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape]:FILE:_files' \
+'--output-schema=[Path to a JSON Schema file describing the model'\''s final response shape. Not supported with review]:FILE:_files' \
 '-o+[Specifies file where the last message from the agent should be written]:FILE:_files' \
 '--output-last-message=[Specifies file where the last message from the agent should be written]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '(--base --commit)--uncommitted[Review staged, unstaged, and untracked changes]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
@@ -432,6 +452,7 @@ _arguments "${_arguments_options[@]}" : \
 '--ignore-user-config[Do not load \`\$CODEX_HOME/config.toml\`; auth still uses \`CODEX_HOME\`]' \
 '--ignore-rules[Do not load user or project execpolicy \`.rules\` files]' \
 '--json[Print events to stdout as JSONL]' \
+'--cloud[Open the session on Codex Cloud]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::prompt -- Custom review instructions. If `-` is used, read from stdin:' \
@@ -478,10 +499,10 @@ _arguments "${_arguments_options[@]}" : \
 '(--uncommitted --commit)--base=[Review changes against the given base branch]:BRANCH:_default' \
 '(--uncommitted --base)--commit=[Review the changes introduced by a commit]:SHA:_default' \
 '--title=[Optional commit title to display in the review summary]:TITLE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--trust[Save trust for this project and future chats, including MCP commands outside the sandbox. Persists even with --ephemeral. Does not override an explicitly untrusted project]' \
 '(--base --commit)--uncommitted[Review staged, unstaged, and untracked changes]' \
@@ -495,10 +516,10 @@ _arguments "${_arguments_options[@]}" : \
 '--api-key=[(deprecated) Previously accepted the API key directly; now exits with guidance to use --with-api-key]::API_KEY:_default' \
 '--experimental_issuer=[EXPERIMENTAL\: Use custom OAuth issuer base URL (advanced) Override the OAuth issuer base URL (advanced)]:URL:_default' \
 '--experimental_client-id=[EXPERIMENTAL\: Use custom OAuth client ID (advanced)]:CLIENT_ID:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--with-api-key[Read the API key from stdin (e.g. \`printenv OPENAI_API_KEY | codex login --with-api-key\`)]' \
 '--with-access-token[Read the access token from stdin (e.g. \`printenv CODEX_ACCESS_TOKEN | codex login --with-access-token\`)]' \
 '--device-auth[]' \
@@ -516,10 +537,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (status)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -554,10 +575,10 @@ esac
 ;;
 (git-credential)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':operation:(get store erase capability)' \
@@ -565,20 +586,20 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (logout)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (mcp)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__mcp_commands" \
@@ -593,10 +614,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (list)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output the configured servers as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -604,10 +625,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (get)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output the server configuration as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -623,10 +644,10 @@ _arguments "${_arguments_options[@]}" : \
 '--oauth-client-secret=[Optional OAuth client secret for the pre-registered client]:CLIENT_SECRET:_default' \
 '--oauth-client-registration=[OAuth client-registration strategy for the immediate login only]:AUTO|CIMD|DCR:(auto cimd dcr)' \
 '--oauth-resource=[Optional OAuth resource parameter to include during MCP login]:RESOURCE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':name -- Name for the MCP server configuration:_default' \
@@ -635,10 +656,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (remove)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':name -- Name of the MCP server configuration to remove:_default' \
@@ -648,10 +669,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*--scopes=[Comma-separated list of OAuth scopes to request]:SCOPE,SCOPE:_default' \
 '--oauth-client-registration=[OAuth client-registration strategy for this login only]:AUTO|CIMD|DCR:(auto cimd dcr)' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--no-browser[Print the authorization URL and accept the callback URL without opening a browser]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -660,10 +681,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (logout)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':name -- Name of the MCP server to deauthenticate:_default' \
@@ -719,10 +740,10 @@ esac
 ;;
 (plugin)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__plugin_commands" \
@@ -739,10 +760,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Marketplace name to use when PLUGIN does not include @MARKETPLACE]:MARKETPLACE:_default' \
 '--marketplace=[Marketplace name to use when PLUGIN does not include @MARKETPLACE]:MARKETPLACE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output install result as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -753,10 +774,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-m+[Only list plugins from this marketplace name]:MARKETPLACE:_default' \
 '--marketplace=[Only list plugins from this marketplace name]:MARKETPLACE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output plugin list as JSON]' \
 '--available[Include uninstalled marketplace plugins in the JSON output]' \
 '-h[Print help (see more with '\''--help'\'')]' \
@@ -765,10 +786,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (marketplace)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__plugin__marketplace_commands" \
@@ -785,10 +806,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--ref=[Git ref to fetch for Git marketplace sources]:REF:_default' \
 '*--sparse=[Sparse checkout path for Git marketplace sources. Can be repeated]:PATH:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output add result as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -797,10 +818,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (list)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output marketplace list as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -808,10 +829,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (upgrade)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output upgrade result as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -820,10 +841,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (remove)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output remove result as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -874,10 +895,10 @@ esac
 _arguments "${_arguments_options[@]}" : \
 '-m+[Marketplace name to use when PLUGIN does not include @MARKETPLACE]:MARKETPLACE:_default' \
 '--marketplace=[Marketplace name to use when PLUGIN does not include @MARKETPLACE]:MARKETPLACE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Output remove result as JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -967,11 +988,12 @@ _arguments "${_arguments_options[@]}" : \
 '--ws-issuer=[Expected issuer for signed JWT bearer tokens]:ISSUER:_default' \
 '--ws-audience=[Expected audience for signed JWT bearer tokens]:AUDIENCE:_default' \
 '--ws-max-clock-skew-seconds=[Maximum clock skew when validating signed JWT bearer tokens]:SECONDS:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'--startup-sign-out[Sign out using the managed auth path before loading fresh startup requirements]' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
+'(--startup-oauth)--startup-sign-out[Sign out using the managed auth path before loading fresh startup requirements]' \
+'(--listen --stdio --remote-control --managed-daemon)--startup-oauth[Serve startup requirements and configuration-server OAuth requests over standard input and output]' \
 '(--listen --stdio --remote-control --managed-daemon)--print-startup-config[Validate configuration and print requirements as JSON without starting the app server]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '(--listen)--stdio[Use stdio as the transport (equivalent to \`--listen stdio\://\`)]' \
@@ -992,10 +1014,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (daemon)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__app-server__daemon_commands" \
@@ -1010,10 +1032,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (bootstrap)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--remote-control[Launch the managed app-server with remote control enabled]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1021,30 +1043,30 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (start)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (restart)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (update)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--from-cli[Copy and pin this CLI package]' \
 '-y[Confirm replacing the daemon package without an interactive prompt]' \
 '--yes[Confirm replacing the daemon package without an interactive prompt]' \
@@ -1054,40 +1076,40 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (enable-remote-control)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (disable-remote-control)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (stop)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (version)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1095,10 +1117,10 @@ _arguments "${_arguments_options[@]}" : \
 (pid-update-loop)
 _arguments "${_arguments_options[@]}" : \
 '--restore-release=[Authorize one production restoration of this selected release]:RESTORE_RELEASE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--check-package-ownership[Check support for daemon-owned packages without starting the updater]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1167,10 +1189,10 @@ esac
 (proxy)
 _arguments "${_arguments_options[@]}" : \
 '--sock=[Path to the app-server Unix domain socket to connect to]:SOCKET_PATH:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1181,10 +1203,10 @@ _arguments "${_arguments_options[@]}" : \
 '--out=[Output directory where .ts files will be written]:DIR:_files' \
 '-p+[Optional path to the Prettier executable to format generated files]:PRETTIER_BIN:_files' \
 '--prettier=[Optional path to the Prettier executable to format generated files]:PRETTIER_BIN:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--experimental[Include experimental methods and fields in the generated output]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1194,10 +1216,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-o+[Output directory where the schema bundle will be written]:DIR:_files' \
 '--out=[Output directory where the schema bundle will be written]:DIR:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--experimental[Include experimental methods and fields in the generated output]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1207,10 +1229,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-o+[Output directory where internal JSON Schema artifacts will be written]:DIR:_files' \
 '--out=[Output directory where internal JSON Schema artifacts will be written]:DIR:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1309,10 +1331,10 @@ esac
 ;;
 (remote-control)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Emit machine-readable JSON]' \
 '--no-daemon[Run an embedded app-server in the foreground until Ctrl-C]' \
 '-h[Print help (see more with '\''--help'\'')]' \
@@ -1329,10 +1351,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (start)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Emit machine-readable JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1340,10 +1362,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (stop)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Emit machine-readable JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1351,10 +1373,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (pair)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Emit machine-readable JSON]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1398,10 +1420,10 @@ esac
 ;;
 (completion)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::shell -- Shell to generate completions for:(bash elvish fish powershell zsh)' \
@@ -1409,10 +1431,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (update)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1420,10 +1442,10 @@ _arguments "${_arguments_options[@]}" : \
 (doctor)
 _arguments "${_arguments_options[@]}" : \
 '--probe-filesystem-path=[Internal isolated filesystem probe; exits before loading configuration]:PROBE_FILESYSTEM_PATH:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--json[Emit a redacted machine-readable report]' \
 '--network-only[Run config, network environment, provider HTTP, and Responses WebSocket checks]' \
 '--feedback[Limit database integrity scans when collecting a feedback attachment]' \
@@ -1445,10 +1467,10 @@ _arguments "${_arguments_options[@]}" : \
 '--profile=[Layer \$CODEX_HOME/<name>.config.toml on top of the base user config]:CONFIG_PROFILE:_default' \
 '-C+[Working directory used for profile resolution and command execution]:DIR:_files' \
 '--cd=[Working directory used for profile resolution and command execution]:DIR:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--transparent-tcp[Route outbound TCP through the managed SOCKS proxy]' \
 '--sandbox-state-disable-network[Disable direct network access in the supplied sandbox state]' \
 '--include-managed-config[Include managed requirements while resolving an explicit permissions profile]' \
@@ -1467,10 +1489,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[2] in
             (uninstall)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1505,10 +1527,10 @@ esac
 ;;
 (debug)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__debug_commands" \
@@ -1523,10 +1545,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (models)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--bundled[Skip refresh and dump only the bundled catalog shipped with this binary]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
@@ -1534,10 +1556,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (app-server)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__debug__app-server_commands" \
@@ -1552,10 +1574,10 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (send-message-v2)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':user_message:_default' \
@@ -1593,10 +1615,10 @@ esac
 _arguments "${_arguments_options[@]}" : \
 '*-i+[Optional image(s) to attach to the user prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the user prompt]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::prompt -- Optional user prompt to append after session context:_default' \
@@ -1606,10 +1628,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '-o+[Output path for reduced RolloutTrace JSON. Defaults to TRACE_BUNDLE/state.json]:FILE:_files' \
 '--output=[Output path for reduced RolloutTrace JSON. Defaults to TRACE_BUNDLE/state.json]:FILE:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':trace_bundle -- Trace bundle directory containing manifest.json and trace.jsonl:_files' \
@@ -1617,10 +1639,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (clear-memories)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1687,10 +1709,10 @@ esac
 ;;
 (execpolicy)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__execpolicy_commands" \
@@ -1707,10 +1729,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*-r+[Paths to execpolicy rule files to evaluate (repeatable)]:PATH:_files' \
 '*--rules=[Paths to execpolicy rule files to evaluate (repeatable)]:PATH:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--pretty[Pretty-print the JSON output]' \
 '--resolve-host-executables[Resolve absolute program paths against basename rules, gated by any \`host_executable()\` definitions in the loaded policy files]' \
 '-h[Print help (see more with '\''--help'\'')]' \
@@ -1746,32 +1768,11 @@ esac
     ;;
 esac
 ;;
-(apply)
-_arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-':task_id:_default' \
-&& ret=0
-;;
-(a)
-_arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-':task_id:_default' \
-&& ret=0
-;;
 (resume)
 _arguments "${_arguments_options[@]}" : \
 '--remote=[Connect the TUI to a remote app server endpoint]:ADDR:_default' \
 '--remote-auth-token-env=[Name of the environment variable containing the bearer token to send to a remote app server websocket]:ENV_VAR:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
 '*-i+[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '-m+[Model the agent should use]:MODEL:_default' \
@@ -1788,19 +1789,20 @@ _arguments "${_arguments_options[@]}" : \
 never\:"Never ask for user approval Execution failures are immediately returned to the model"))' \
 '--ask-for-approval=[Configure when the model requires human approval before executing a command]:APPROVAL_POLICY:((on-request\:"The model decides when to ask the user for approval"
 never\:"Never ask for user approval Execution failures are immediately returned to the model"))' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--last[Continue the most recent session without showing the picker]' \
 '--all[Show all sessions (disables cwd filtering and shows CWD column)]' \
 '--include-non-interactive[Include non-interactive sessions in the resume picker and --last selection]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
+'--cloud[Open the session on Codex Cloud]' \
 '--oss[Use open-source provider]' \
 '--dangerously-bypass-hook-trust[Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS. Intended only for automation that already vets hook sources]' \
 '--worktree[Run the session in a new managed Git worktree]' \
 '(-a --ask-for-approval)--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
-'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
+'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With \`codex agents\`, applies throughout the session.]' \
 '--search[Enable live web search. When enabled, the native Responses \`web_search\` tool is available to the model (no per‑call approval)]' \
 '--no-alt-screen[Disable alternate screen mode]' \
 '--no-daemon[Run without the shared background server, even if it is already running]' \
@@ -1830,10 +1832,10 @@ _arguments "${_arguments_options[@]}" : \
 '-C+[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '--cd=[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '*--add-dir=[Additional directories that should be writable alongside the primary workspace]:DIR:_files -/' \
-'*-c+[Override a startup configuration value (key=value). Queued messages use the thread'\''s model.]:key=value:_default' \
-'*--config=[Override a startup configuration value (key=value). Queued messages use the thread'\''s model.]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy startup configuration key. Queued messages use the thread'\''s model.]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy startup configuration key. Queued messages use the thread'\''s model.]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--resume[After queueing, try to resume the thread on the local daemon or selected --remote server. A failed resume produces a warning and the command still succeeds]' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
@@ -1861,10 +1863,10 @@ _arguments "${_arguments_options[@]}" : \
 '-C+[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '--cd=[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '*--add-dir=[Additional directories that should be writable alongside the primary workspace]:DIR:_files -/' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
@@ -1892,10 +1894,10 @@ _arguments "${_arguments_options[@]}" : \
 '-C+[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '--cd=[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '*--add-dir=[Additional directories that should be writable alongside the primary workspace]:DIR:_files -/' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
@@ -1912,10 +1914,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '*--thread=[Restrict inspection or migration to one or more thread IDs]:THREAD_ID:_default' \
 '--max-mib-per-second=[Limit aggregate rollout read and write throughput, in MiB per second]:MIB:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--apply[Publish the migration. Without this flag the command only reports eligible sessions]' \
 '--json[Emit the complete per-thread report as JSON]' \
 '--verbose[Print one line for every inspected rollout]' \
@@ -1926,10 +1928,10 @@ _arguments "${_arguments_options[@]}" : \
 (migrate-nfs-db)
 _arguments "${_arguments_options[@]}" : \
 '--staging-dir=[Use a local directory with space for the database and WAL files. The default is the system temporary directory]:STAGING_DIR:_files' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
@@ -1950,10 +1952,10 @@ _arguments "${_arguments_options[@]}" : \
 '-C+[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '--cd=[Tell the agent to use the specified directory as its working root]:DIR:_files' \
 '*--add-dir=[Additional directories that should be writable alongside the primary workspace]:DIR:_files -/' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--oss[Use open-source provider]' \
 '(-s --sandbox --dangerously-bypass-approvals-and-sandbox)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
 '--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
@@ -1969,6 +1971,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--remote=[Connect the TUI to a remote app server endpoint]:ADDR:_default' \
 '--remote-auth-token-env=[Name of the environment variable containing the bearer token to send to a remote app server websocket]:ENV_VAR:_default' \
+'--env=[Use this saved Cloud environment when starting a thread with --cloud]:ENV_ID:_default' \
 '*-i+[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '*--image=[Optional image(s) to attach to the initial prompt]:FILE:_files' \
 '-m+[Model the agent should use]:MODEL:_default' \
@@ -1985,18 +1988,19 @@ _arguments "${_arguments_options[@]}" : \
 never\:"Never ask for user approval Execution failures are immediately returned to the model"))' \
 '--ask-for-approval=[Configure when the model requires human approval before executing a command]:APPROVAL_POLICY:((on-request\:"The model decides when to ask the user for approval"
 never\:"Never ask for user approval Execution failures are immediately returned to the model"))' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--last[Fork the most recent session without showing the picker]' \
 '--all[Show all sessions (disables cwd filtering and shows CWD column)]' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
+'--cloud[Open the session on Codex Cloud]' \
 '--oss[Use open-source provider]' \
 '--dangerously-bypass-hook-trust[Run enabled hooks without requiring persisted hook trust for this invocation. DANGEROUS. Intended only for automation that already vets hook sources]' \
 '--worktree[Run the session in a new managed Git worktree]' \
 '(-a --ask-for-approval)--dangerously-bypass-approvals-and-sandbox[Skip all confirmation prompts and execute commands without sandboxing. EXTREMELY DANGEROUS. Intended solely for running in environments that are externally sandboxed]' \
-'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox]' \
+'(-s --sandbox --dangerously-bypass-approvals-and-sandbox -a --ask-for-approval)--approve-for-me[Route approval requests through automatic review using the workspace-write sandbox. Applies to the initial conversation only. With \`codex agents\`, applies throughout the session.]' \
 '--search[Enable live web search. When enabled, the native Responses \`web_search\` tool is available to the model (no per‑call approval)]' \
 '--no-alt-screen[Disable alternate screen mode]' \
 '--no-daemon[Run without the shared background server, even if it is already running]' \
@@ -2008,133 +2012,6 @@ never\:"Never ask for user approval Execution failures are immediately returned 
 '::prompt -- Optional user prompt to start the session:' \
 && ret=0
 ;;
-(cloud)
-_arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-'-V[Print version]' \
-'--version[Print version]' \
-":: :_codex__cloud_commands" \
-"*::: :->cloud" \
-&& ret=0
-
-    case $state in
-    (cloud)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:codex-cloud-command-$line[1]:"
-        case $line[1] in
-            (exec)
-_arguments "${_arguments_options[@]}" : \
-'--env=[Target environment identifier (see \`codex cloud\` to browse)]:ENV_ID:_default' \
-'--attempts=[Number of assistant attempts (best-of-N)]:ATTEMPTS:_default' \
-'--branch=[Git branch to run in Codex Cloud (defaults to current branch)]:BRANCH:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-'::query -- Task prompt to run in Codex Cloud:_default' \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-':task_id -- Codex Cloud task identifier to inspect:_default' \
-&& ret=0
-;;
-(list)
-_arguments "${_arguments_options[@]}" : \
-'--env=[Filter tasks by environment identifier]:ENV_ID:_default' \
-'--limit=[Maximum number of tasks to return (1-20)]:N:_default' \
-'--cursor=[Pagination cursor returned by a previous call]:CURSOR:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'--json[Emit JSON instead of plain text]' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-&& ret=0
-;;
-(apply)
-_arguments "${_arguments_options[@]}" : \
-'--attempt=[Attempt number to apply (1-based)]:N:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-':task_id -- Codex Cloud task identifier to apply:_default' \
-&& ret=0
-;;
-(diff)
-_arguments "${_arguments_options[@]}" : \
-'--attempt=[Attempt number to display (1-based)]:N:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
-'-h[Print help (see more with '\''--help'\'')]' \
-'--help[Print help (see more with '\''--help'\'')]' \
-':task_id -- Codex Cloud task identifier to display:_default' \
-&& ret=0
-;;
-(help)
-_arguments "${_arguments_options[@]}" : \
-":: :_codex__cloud__help_commands" \
-"*::: :->help" \
-&& ret=0
-
-    case $state in
-    (help)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:codex-cloud-help-command-$line[1]:"
-        case $line[1] in
-            (exec)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(list)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(apply)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(diff)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(help)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-        esac
-    ;;
-esac
-;;
-        esac
-    ;;
-esac
-;;
 (responses-api-proxy)
 _arguments "${_arguments_options[@]}" : \
 '--port=[Port to listen on. If not set, an ephemeral port is used]:PORT:_default' \
@@ -2145,10 +2022,10 @@ _arguments "${_arguments_options[@]}" : \
 '--identity-provider-id=[OpenAI workload identity provider ID]:ID:_default' \
 '--service-account-id=[OpenAI service account ID selected by the provider mapping]:ID:_default' \
 '--github-oidc-request-url=[HTTPS token-request URL from GitHub'\''s runner-provided ACTIONS_ID_TOKEN_REQUEST_URL]:URL:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--http-shutdown[Enable HTTP shutdown endpoint at GET /shutdown]' \
 '--github-oidc[Authenticate to the OpenAI API using GitHub Actions workload identity. In this mode stdin supplies the GitHub OIDC request token, not an API key]' \
 '-h[Print help (see more with '\''--help'\'')]' \
@@ -2160,7 +2037,7 @@ _arguments "${_arguments_options[@]}" : \
 '--linux-sandbox-pid-namespace=[Linux PID namespace\: isolate (default) or inherit. Inherit allows signals to other same-UID processes; enable only when provisioning a dedicated environment]:MODE:_default' \
 '--tcp-upstream-proxy=[Require this HTTP CONNECT proxy for raw TCP from the managed SOCKS listener]:HOST:PORT:_default' \
 '--concurrent-requests=[Maximum number of requests to process concurrently on each connection]:COUNT:_default' \
-'(--remote)--listen=[Transport endpoint URL. Supported values\: \`ws\://IP\:PORT\` (default), \`stdio\`, \`stdio\://\`]:URL:_default' \
+'--listen=[Transport endpoint URL. Supported values\: \`ws\://IP\:PORT\` (default), \`stdio\`, \`stdio\://\`, \`stdio-mux\`]:URL:_default' \
 '--ws-auth=[Authentication mode for incoming WebSocket connections]:MODE:(capability-token signed-bearer-token)' \
 '--ws-token-file=[Absolute path to the capability-token file]:PATH:_files' \
 '--ws-token-sha256=[Hex-encoded SHA-256 digest of the capability token]:HEX:_default' \
@@ -2176,10 +2053,10 @@ _arguments "${_arguments_options[@]}" : \
 '--aws-profile=[AWS profile used for SigV4 authentication]:PROFILE:_default' \
 '--aws-region=[AWS signing region. Uses the SDK region chain when omitted]:REGION:_default' \
 '--aws-service=[AWS signing service]:SERVICE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--linux-sandbox-transparent-tcp[Route managed Linux sandbox TCP through the SOCKS proxy]' \
 '--proxy-private-ips-via-upstream[Allow permitted private IP destinations to use the configured upstream proxy. If no valid upstream proxy applies to the request protocol, connect directly. Loopback stays local. This flag does not require upstream routing]' \
@@ -2213,10 +2090,10 @@ _arguments "${_arguments_options[@]}" : \
 '--aws-profile=[AWS profile used for SigV4 authentication]:PROFILE:_default' \
 '--aws-region=[AWS signing region. Uses the SDK region chain when omitted]:REGION:_default' \
 '--aws-service=[AWS signing service]:SERVICE:_default' \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '--strict-config[Error out when config.toml contains fields that are not recognized by this version of Codex]' \
 '--linux-sandbox-transparent-tcp[Route managed Linux sandbox TCP through the SOCKS proxy]' \
 '--proxy-private-ips-via-upstream[Allow permitted private IP destinations to use the configured upstream proxy. If no valid upstream proxy applies to the request protocol, connect directly. Loopback stays local. This flag does not require upstream routing]' \
@@ -2259,10 +2136,10 @@ esac
 ;;
 (features)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ":: :_codex__features_commands" \
@@ -2277,20 +2154,20 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (list)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 && ret=0
 ;;
 (enable)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':feature -- Feature key to update (for example\: unified_exec):_default' \
@@ -2298,10 +2175,10 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (disable)
 _arguments "${_arguments_options[@]}" : \
-'*-c+[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--config=[Override a configuration value that would otherwise be loaded from \`~/.codex/config.toml\`. Use a dotted path (\`foo.bar.baz\`) to override nested values. The \`value\` portion is parsed as TOML. If it fails to parse as TOML, the raw string is used as a literal]:key=value:_default' \
-'*--enable=[Enable a feature (repeatable). Equivalent to \`-c features.<name>=true\`]:FEATURE:_default' \
-'*--disable=[Disable a feature (repeatable). Equivalent to \`-c features.<name>=false\`]:FEATURE:_default' \
+'*-c+[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--config=[Deprecated. Override a legacy configuration key]:key=value:_default' \
+'*--enable=[Enable a feature (repeatable)]:FEATURE:_default' \
+'*--disable=[Disable a feature (repeatable)]:FEATURE:_default' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 ':feature -- Feature key to update (for example\: unified_exec):_default' \
@@ -2739,10 +2616,6 @@ _arguments "${_arguments_options[@]}" : \
     ;;
 esac
 ;;
-(apply)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
 (resume)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -2774,42 +2647,6 @@ _arguments "${_arguments_options[@]}" : \
 (fork)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
-;;
-(cloud)
-_arguments "${_arguments_options[@]}" : \
-":: :_codex__help__cloud_commands" \
-"*::: :->cloud" \
-&& ret=0
-
-    case $state in
-    (cloud)
-        words=($line[1] "${words[@]}")
-        (( CURRENT += 1 ))
-        curcontext="${curcontext%:*:*}:codex-help-cloud-command-$line[1]:"
-        case $line[1] in
-            (exec)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(status)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(list)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(apply)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-(diff)
-_arguments "${_arguments_options[@]}" : \
-&& ret=0
-;;
-        esac
-    ;;
-esac
 ;;
 (responses-api-proxy)
 _arguments "${_arguments_options[@]}" : \
@@ -2897,8 +2734,6 @@ _codex_commands() {
 'sandbox:Run commands within a Codex-provided sandbox' \
 'debug:Debugging tools' \
 'execpolicy:Execpolicy tooling' \
-'apply:Apply the latest diff produced by Codex agent as a \`git apply\` to your local working tree' \
-'a:Apply the latest diff produced by Codex agent as a \`git apply\` to your local working tree' \
 'resume:Resume a previous interactive session (picker by default; use --last to continue the most recent)' \
 'queue:Queue a message for an existing session' \
 'archive:Archive a saved session by id or session name' \
@@ -2907,7 +2742,6 @@ _codex_commands() {
 'migrate-nfs-db:\[experimental\] Migrate configured SQLite databases to DELETE mode in place' \
 'unarchive:Unarchive a saved session by id or session name' \
 'fork:Fork a previous interactive session (picker by default; use --last to fork the most recent)' \
-'cloud:\[EXPERIMENTAL\] Browse tasks from Codex Cloud and apply changes locally' \
 'responses-api-proxy:Internal\: run the responses API proxy' \
 'exec-server:\[EXPERIMENTAL\] Run the standalone exec-server service' \
 'features:Inspect feature flags' \
@@ -3176,94 +3010,10 @@ _codex__app-server__proxy_commands() {
     local commands; commands=()
     _describe -t commands 'codex app-server proxy commands' commands "$@"
 }
-(( $+functions[_codex__apply_commands] )) ||
-_codex__apply_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex apply commands' commands "$@"
-}
 (( $+functions[_codex__archive_commands] )) ||
 _codex__archive_commands() {
     local commands; commands=()
     _describe -t commands 'codex archive commands' commands "$@"
-}
-(( $+functions[_codex__cloud_commands] )) ||
-_codex__cloud_commands() {
-    local commands; commands=(
-'exec:Submit a new Codex Cloud task without launching the TUI' \
-'status:Show the status of a Codex Cloud task' \
-'list:List Codex Cloud tasks' \
-'apply:Apply the diff for a Codex Cloud task locally' \
-'diff:Show the unified diff for a Codex Cloud task' \
-'help:Print this message or the help of the given subcommand(s)' \
-    )
-    _describe -t commands 'codex cloud commands' commands "$@"
-}
-(( $+functions[_codex__cloud__apply_commands] )) ||
-_codex__cloud__apply_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud apply commands' commands "$@"
-}
-(( $+functions[_codex__cloud__diff_commands] )) ||
-_codex__cloud__diff_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud diff commands' commands "$@"
-}
-(( $+functions[_codex__cloud__exec_commands] )) ||
-_codex__cloud__exec_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud exec commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help_commands] )) ||
-_codex__cloud__help_commands() {
-    local commands; commands=(
-'exec:Submit a new Codex Cloud task without launching the TUI' \
-'status:Show the status of a Codex Cloud task' \
-'list:List Codex Cloud tasks' \
-'apply:Apply the diff for a Codex Cloud task locally' \
-'diff:Show the unified diff for a Codex Cloud task' \
-'help:Print this message or the help of the given subcommand(s)' \
-    )
-    _describe -t commands 'codex cloud help commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__apply_commands] )) ||
-_codex__cloud__help__apply_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help apply commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__diff_commands] )) ||
-_codex__cloud__help__diff_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help diff commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__exec_commands] )) ||
-_codex__cloud__help__exec_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help exec commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__help_commands] )) ||
-_codex__cloud__help__help_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help help commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__list_commands] )) ||
-_codex__cloud__help__list_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help list commands' commands "$@"
-}
-(( $+functions[_codex__cloud__help__status_commands] )) ||
-_codex__cloud__help__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud help status commands' commands "$@"
-}
-(( $+functions[_codex__cloud__list_commands] )) ||
-_codex__cloud__list_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud list commands' commands "$@"
-}
-(( $+functions[_codex__cloud__status_commands] )) ||
-_codex__cloud__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex cloud status commands' commands "$@"
 }
 (( $+functions[_codex__completion_commands] )) ||
 _codex__completion_commands() {
@@ -3594,7 +3344,6 @@ _codex__help_commands() {
 'sandbox:Run commands within a Codex-provided sandbox' \
 'debug:Debugging tools' \
 'execpolicy:Execpolicy tooling' \
-'apply:Apply the latest diff produced by Codex agent as a \`git apply\` to your local working tree' \
 'resume:Resume a previous interactive session (picker by default; use --last to continue the most recent)' \
 'queue:Queue a message for an existing session' \
 'archive:Archive a saved session by id or session name' \
@@ -3603,7 +3352,6 @@ _codex__help_commands() {
 'migrate-nfs-db:\[experimental\] Migrate configured SQLite databases to DELETE mode in place' \
 'unarchive:Unarchive a saved session by id or session name' \
 'fork:Fork a previous interactive session (picker by default; use --last to fork the most recent)' \
-'cloud:\[EXPERIMENTAL\] Browse tasks from Codex Cloud and apply changes locally' \
 'responses-api-proxy:Internal\: run the responses API proxy' \
 'exec-server:\[EXPERIMENTAL\] Run the standalone exec-server service' \
 'features:Inspect feature flags' \
@@ -3707,51 +3455,10 @@ _codex__help__app-server__proxy_commands() {
     local commands; commands=()
     _describe -t commands 'codex help app-server proxy commands' commands "$@"
 }
-(( $+functions[_codex__help__apply_commands] )) ||
-_codex__help__apply_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help apply commands' commands "$@"
-}
 (( $+functions[_codex__help__archive_commands] )) ||
 _codex__help__archive_commands() {
     local commands; commands=()
     _describe -t commands 'codex help archive commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud_commands] )) ||
-_codex__help__cloud_commands() {
-    local commands; commands=(
-'exec:Submit a new Codex Cloud task without launching the TUI' \
-'status:Show the status of a Codex Cloud task' \
-'list:List Codex Cloud tasks' \
-'apply:Apply the diff for a Codex Cloud task locally' \
-'diff:Show the unified diff for a Codex Cloud task' \
-    )
-    _describe -t commands 'codex help cloud commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud__apply_commands] )) ||
-_codex__help__cloud__apply_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help cloud apply commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud__diff_commands] )) ||
-_codex__help__cloud__diff_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help cloud diff commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud__exec_commands] )) ||
-_codex__help__cloud__exec_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help cloud exec commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud__list_commands] )) ||
-_codex__help__cloud__list_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help cloud list commands' commands "$@"
-}
-(( $+functions[_codex__help__cloud__status_commands] )) ||
-_codex__help__cloud__status_commands() {
-    local commands; commands=()
-    _describe -t commands 'codex help cloud status commands' commands "$@"
 }
 (( $+functions[_codex__help__completion_commands] )) ||
 _codex__help__completion_commands() {

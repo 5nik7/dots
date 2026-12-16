@@ -599,6 +599,8 @@ dots files recover TRANSACTION_ID --dry-run
 
 History, backup listing and details accept `--json`. Undo reverses a completed
 transaction only when affected objects match recorded post-operation state.
+Backup commands can read older snapshots larger than 4 MiB, including records
+that embed a previous [font catalog](fonts.md#catalogs-and-downloads).
 Recover rolls back an interrupted transaction; pending recovery blocks new writes.
 Restore replaces backed-up data objects, not catalog metadata (use undo for that).
 A changed occupied restore target requires a new explicit backup. All three

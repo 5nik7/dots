@@ -24,6 +24,24 @@ spec.loader.exec_module(tabs)
 THREAD = '01234567-1234-1234-1234-0123456789ab'
 
 
+def styled_cells(text):
+    """Collect visible characters and effective tmux styling across span resets."""
+    fields, cells = {}, []
+    for token in re.findall(r'##|#\[[^]]*\]|.', text):
+        if not token.startswith('#['):
+            cells.append(('#' if token == '##' else token, fields.copy()))
+            continue
+        for field in token[2:-1].split(','):
+            name, _, value = field.partition('=')
+            if name == 'default':
+                fields.clear()
+            elif name.startswith('no'):
+                fields[name[2:]] = False
+            else:
+                fields[name] = value or True
+    return cells
+
+
 class Attention(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='dots-attention-')
@@ -104,9 +122,15 @@ class Attention(unittest.TestCase):
             self.assertLessEqual(len(plain), width)
             self.assertIn(' 1 ', plain)
             self.assertIn('[ 2]', plain)
-            self.assertIn('[2 ]', plain)
-            self.assertIn('fg=#ff0000,bold,nounderscore,noreverse,nodim]>#[default]', result)
-            self.assertIn('fg=#ff0000,bold,nounderscore,noreverse,nodim][2 ]#[default]', result)
+            self.assertIn('[2  ]', plain)
+            cells = styled_cells(result)
+            for label in ('[2  ]', '>', '[ 2]'):
+                start = plain.index(label)
+                for _, fields in cells[start:start + len(label)]:
+                    self.assertEqual((fields['fg'], fields['bg']), ('#ff0000', '#101010'))
+                    self.assertTrue(fields['bold'])
+                    for field in ('underscore','reverse','dim'):
+                        self.assertFalse(fields[field])
         one = dict(count=1, sessions=[dict(pid=10, tty='pts/1')])
         result = tabs.render_attention_tabs(one, 'pts/1', colors, 22, '#555555', '#111111', {}, 1, 'brightred', 'black')
         self.assertEqual(result, '')
@@ -129,7 +153,7 @@ class Attention(unittest.TestCase):
         result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, 80, '#555555', '#111111',
                                             states, 1, '#ff0000', '#101010')
         plain = re.sub(r'#\[[^]]*\]', '', result)
-        self.assertIn('[1 ]', plain)
+        self.assertIn('[1  ]', plain)
         self.assertIn('[ 1]', plain)
 
     def test_menu_overlay_preserves_data_and_names(self):
@@ -152,7 +176,9 @@ class Attention(unittest.TestCase):
         rows = (Row('project', record.name, Project(self.root, record.name), (record,)),)
         for width in (40, 80, 120):
             for mode in ('always', 'never'):
-                with patch.dict(os.environ, DOTS_COLOR=mode, DOTS_ICONS=mode):
+                # Check terminal fallbacks independently of the developer's
+                # configurable Codex glyph and CLI status colors.
+                with patch.dict(os.environ, DOTS_COLOR=mode, DOTS_ICONS=mode), patch('style_config.current',return_value=None):
                     labels, previews = ui.render(rows, Presentation(terminal=True), width)
                 self.assertLessEqual(cells(ui.ANSI.sub('', labels[0])), width)
                 self.assertIn('@2 / %2 · waiting', ui.ANSI.sub('', previews[0]))

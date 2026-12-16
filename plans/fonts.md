@@ -1,5 +1,15 @@
 # Personal font management
 
+## Updating large font catalogs
+
+**Implemented.** Fonts checks the formatted UTF-8 bytes of each catalog and collection against the existing 32 MiB limit before staging a Store text operation. Retained transactions keep the exact original file for undo. Files reads its own large backup records through the journal reader and can undo earlier retained JSON writes that crossed the 4 MiB catalog limit. No history migration or cache deletion is needed.
+
+The isolated Termux reproduction used a synthetic 4,638,159-byte catalog with 2,139 families and 10,995 glyphs. Bash and the native Python controller completed consecutive updates with offline provider fixtures. Both undo operations restored the exact previous bytes. Regression checks covered version and glyph retention, read-only previews, malformed and oversized metadata, interrupted publication, drift, legacy backup inspection and restore. Live provider refresh and native Linux, WSL and Windows PowerShell 5.1/7 remain unverified.
+
+Two presentation tests still use retired `apps.fonts` keys for Config and completion. Both failures reproduced on the original revision `8142546`. Catalog storage changes leave those interfaces alone.
+
+The Fonts and Files owners share this fix. No menu or configuration integration change is needed because storage limits and recovery are internal. The existing commands, six-shell completions, [presentation contract](../docs/presentation.md), Windows destinations and installer choices stay the same. Setup consumes the shared collection plan. No README change is needed because first use and navigation are unchanged.
+
 ## All-users installation on native Windows
 
 **Implemented.** Install accepts `--system` with retained personal, directory

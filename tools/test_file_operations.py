@@ -95,6 +95,74 @@ class Operations(unittest.TestCase):
         self.assertFalse(self.path.is_symlink())
         self.assertEqual(self.records(),[])
 
+    def legacy_font_update(self):
+        self.env.update(XDG_CACHE_HOME=str(self.home/'.cache'), XDG_DATA_HOME=str(self.home/'.data'))
+        store = Store(self.home/'.state/dots')
+        path = self.home/'.cache/dots/fonts/catalog.json'
+        path.parent.mkdir(parents=True)
+        # Older updates embedded the prior JSON in the backup. The file fit
+        # the Files catalog limit but the indented snapshot and new file do not.
+        limit = 4 * 1024 * 1024
+        glyph = dict(name='x' * 3990, glyph='a', codepoint='U+0061', collection='fixture')
+        old = dict(schema=1, families={}, glyphs={'v1.0.0': [glyph] * 1024})
+        original = json.dumps(old).encode('utf-8')
+        self.assertLess(len(original), limit)
+        path.write_bytes(original)
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            result = store.apply('fonts-update', [dict(path=str(path), data=dict(old, updated='new'))],
+                                 {str(path): digest(path)}, retain=True)
+        self.assertIn('before_data', result['operations'][0])
+        self.assertGreater(path.stat().st_size, limit)
+        self.assertGreater((store.backups/(result['id'] + '.json')).stat().st_size, limit)
+        return store, result['id'], path, original
+
+    def test_legacy_large_font_backup_list_show_and_restore(self):
+        store, identity, path, original = self.legacy_font_update()
+        payload = store.payload(identity, 0, 'before')
+        before = digest(self.home)
+        for args in (('backups-list',), ('backups-show', identity)):
+            record, = json.loads(self.run_cli(*args, '--json').stdout)['items']
+            self.assertEqual(record['id'], identity)
+            self.assertEqual(record['objects'][0]['path'], str(path))
+        preview = json.loads(self.run_cli('backups-restore', identity, '--dry-run', '--json').stdout)
+        self.assertEqual(preview['items'], [dict(path=str(path), status='restore')])
+        self.assertEqual(digest(self.home), before)
+        expected = {str(path): digest(path), str(payload): digest(payload)}
+        restored = json.loads(self.run_cli('backups-restore', identity, '--yes', '--json').stdout)
+        self.assertEqual(restored['status'], 'complete')
+        self.assertEqual(restored['guards'], expected)
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(payload.read_bytes(), original)
+
+    def test_legacy_large_font_update_undo_uses_verified_payload(self):
+        store, identity, path, original = self.legacy_font_update()
+        payload = store.payload(identity, 0, 'before')
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            ops, guards, catalogs = store.inverse(identity)
+            self.assertEqual(ops, [dict(path=str(path), source=str(payload))])
+            self.assertEqual(guards, {str(path): digest(path), str(payload): digest(payload)})
+            payload.write_bytes(b'changed after preview')
+            with self.assertRaisesRegex(ValueError, 'changed after preview'):
+                store.apply('undo', ops, guards, catalogs=catalogs)
+            self.assertEqual(digest(path), guards[str(path)])
+            payload.write_bytes(original)
+            store.apply('undo', ops, guards, catalogs=catalogs)
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_backup_manifests_still_require_regular_schema_one_files(self):
+        store = Store(self.home/'.state/dots')
+        store.backups.mkdir(parents=True)
+        identity = 'a' * 32
+        path = store.backups/(identity+'.json')
+        for content in ('{"schema":2}', '{"schema":true}', '{"schema":1,"id":1,"id":2}'):
+            path.write_text(content)
+            with self.assertRaises(ValueError): store.backup_records()
+            with self.assertRaises(ValueError): store.load_backup(identity)
+        path.unlink()
+        path.symlink_to(self.path)
+        with self.assertRaisesRegex(ValueError, 'invalid catalog'): store.load_backup(identity)
+        with self.assertRaisesRegex(ValueError, 'invalid backup ID'): store.load_backup('../outside')
+
     def test_gitmux_home_mapping_adoption_backup_and_idempotence(self):
         registry = json.loads((PROJECT / '.dots/file-locations.json').read_text())
         location = next(item for item in registry['locations'] if item['id'] == 'gitmux')

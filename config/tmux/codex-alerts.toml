@@ -1,6 +1,6 @@
 # User preferences: preserve these when maintaining Codex/tmux integration.
 # Brackets cover the whole label; tmux's shared alert style supplies bold
-# regular bright_red / finished bright_green on darker_background.
+# regular bright_red / finished bright_green / plan_ready yellow on darker_background.
 schema = 1
 enabled = true
 poll_seconds = 5
@@ -41,3 +41,8 @@ toast_foreground = "bright_green"
 toast_gravity = "middle"
 toast_short = true
 toast_background_opacity = 100
+
+# codex.alerts.plan_ready.* inherits Finished field by field, except that
+# the implementation prompt defaults to yellow even after a foreground reset.
+[termux.plan_ready]
+toast_foreground = "yellow"

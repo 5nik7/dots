@@ -263,7 +263,7 @@ def action_menu(row, context, termux):
         entries.append(Entry('termux', 'new Termux', 'Attach in a new Termux tab', icon=style_icon('files.shell', '')))
     if row is None:
         entries = [e for e in entries if e.id == 'new']
-    entries.append(Entry('alerts', 'Codex alerts', 'All registered tmux servers', icon=style_icon('navigation.codex', '')))
+    entries.append(Entry('alerts', 'Harness alerts', 'All registered tmux servers', icon=style_icon('navigation.codex', '')))
     try:
         entry = choose(Menu('session-actions', 'Session actions', tuple(entries)), mode='browse', context=context,
                        navigation={}, prompt='dots·tmux·actions')
@@ -387,7 +387,7 @@ def browse(context=None, query=''):
 
 
 def with_attention(server, items):
-    from codex_attention import load, sessions, socket_key, display_state
+    from codex_attention import load, sessions, socket_key
     try:
         key = socket_key(server.socket)
     except OSError:
@@ -400,15 +400,22 @@ def with_attention(server, items):
 
 def browse_attention(context=None):
     """Read-only overview; each explicit action pins and rechecks its target."""
-    from codex_attention import load, sessions, socket_key, display_state
+    from codex_attention import load, sessions, socket_key, display_state, pane_alert_type
     from menu_session_host import is_termux, launch_termux, termux_transport
+    from harness_indicators import HARNESSES
+    def description(pane):
+        name = HARNESSES[pane.get('harness', 'codex')]
+        kind = pane_alert_type(pane)
+        if kind == 'plan_ready':
+            return f'Plan ready · unread {name} alert'
+        return display_state(pane) + f' · unread {name} {kind} alert'
     while True:
         records = [(s, p) for s in sessions(load()) for p in s['panes'] if p['attention']]
         entries = tuple(Entry(str(i), f"{Path(s['socket']).name} ({s['key'][:6]}) · {s['id']} / {p['window']} / {p['pane']}",
-                              display_state(p) + ' · unread Codex ' + (p.get('alert_type') or 'regular') + ' alert', icon=style_icon('navigation.codex', ''))
+                              description(p), icon=style_icon('navigation.codex', ''))
                         for i, (s, p) in enumerate(records))
         try:
-            chosen = choose(Menu('codex-alerts', 'Codex alerts', entries), mode='browse', context=context,
+            chosen = choose(Menu('codex-alerts', 'Harness alerts', entries), mode='browse', context=context,
                             navigation={}, prompt='dots·tmux·alerts',
                             header='Enter: actions  Esc: back\nCtrl-C: quit')
         except SelectionEvent:
@@ -423,7 +430,7 @@ def browse_attention(context=None):
         if is_termux():
             actions.insert(1 if same else 0, Entry('termux', 'New Termux tab', 'Attach to this tmux session', icon=style_icon('files.shell', '')))
         try:
-            action = choose(Menu('codex-alert-actions', 'Codex alert actions', tuple(actions)),
+            action = choose(Menu('codex-alert-actions', 'Harness alert actions', tuple(actions)),
                             mode='browse', context=context, navigation={}, prompt='dots·tmux·alert',
                             header='Enter: choose  Esc: back\nCtrl-C: quit')
         except SelectionEvent:
@@ -462,7 +469,7 @@ def browse_attention(context=None):
                 server.read('select-pane', '-t', pane['pane'])
                 return SessionOutcome(selected=True, code=server.select(target, context))
         except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as error:
-            show_message(clean(str(error)), context=context, title='Codex alerts', code=2)
+            show_message(clean(str(error)), context=context, title='Harness alerts', code=2)
 
 
 def acknowledge_alert(socket, pane):

@@ -259,6 +259,15 @@ def style_spelling(group, key):
 
 def description(key):
     key=canonical(key)
+    if key == 'apps.tmux.indicators.plan.enabled':
+        return 'Recognize Plan mode and implementation prompts in foreground harnesses'
+    if key.startswith('apps.tmux.indicators.'):
+        label = {'editor.enabled':'Use Neovim mode colors during Codex prompt editing',
+                 'finished.seconds':'Seconds to show completion in an already selected window',
+                 'subagents.enabled':'Show the number of running subagents when positive',
+                 'subagents.format':'Label and count template for running subagents',
+                 'subagents.digits':'Numeral style for running subagents'}.get(key.removeprefix('apps.tmux.indicators.'))
+        if label:return label
     if key == 'apps.config.list_view':
         return 'Default layout for dots config list'
     if key == 'apps.files.list_view':

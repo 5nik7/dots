@@ -125,6 +125,11 @@ class ConfigList(unittest.TestCase):
         self.assertEqual(status_icons['open'], '')
         self.assertEqual(status_icons['question'], '')
         self.assertTrue({'working','waiting'} <= status_icons.keys())
+        for state in ('thinking','plan','plan_idle','plan_ready'):
+            self.assertIsNone(status_icons[state])
+        inherited=re.sub(r'\x1b\[[0-9;]*m','',run('list','tmux','icons','--tree').stdout)
+        for state,base in (('thinking','working'),('plan','working'),('plan_idle','open'),('plan_ready','open')):
+            self.assertRegex(inherited,rf'\b{state}\s+\s+icons\.tmux\.status\.{base}\b')
         from config_view import icon_tree
         styles=Styles(self.root)
         for width in (40,80,120):

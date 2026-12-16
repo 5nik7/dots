@@ -304,21 +304,21 @@ class GeneratedStatus(fixtures.TmuxStatus):
                 for tokens,glyph,color,alert in (
                     (('idle',),'',(136,136,136),False),
                     (('working',),'',(171,205,239),False),
-                    (('waiting',),'',(171,205,239),False),
-                    (('working','waiting','question'),'',(255,85,85),False),
-                    (('working','question','attention'),'',(255,85,85),True),
+                    (('waiting',),' ',(171,205,239),False),
+                    (('working','waiting','question'),' ',(255,85,85),False),
+                    (('working','question','attention'),' ',(255,85,85),True),
                     (('idle','attention','finished'),'',(85,255,85),True)):
                     inner('set-option','-g','@dots-codex-snapshot','|'+''.join(window+':'+t+'|' for t in tokens))
                     expected=('[1 agent '+glyph+']') if alert else '1 agent '+glyph
                     for name in ('view','view2'):
                         rows=self.await_screen(outer,name,lambda rows: expected in self.plain(rows[1]) and self.colors_at(rows[1],glyph)['fg']==color,styled=True)
                         row=rows[1];plain=self.plain(row)
-                        self.assertEqual(sum(plain.count(g) for g in ('','','')),1)
+                        self.assertEqual(plain.count(''),1)
                         if alert:
                             for part in ('[','agent',glyph,']'):
                                 self.assertEqual(self.colors_at(row,part)['fg'],color)
                                 self.assertTrue(self.bold_at(row,part))
-                        if glyph=='':self.assertTrue(self.bold_at(row,glyph))
+                        if glyph.endswith(''):self.assertTrue(self.bold_at(row,glyph))
 
     def test_component_span_attributes_do_not_leak(self):
         import shlex

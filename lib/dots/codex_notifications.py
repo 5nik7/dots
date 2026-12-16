@@ -2,7 +2,8 @@
 import codex_toast
 import codex_vibration
 
-TYPES = ('regular', 'finished')
+TYPES = ('regular', 'finished', 'plan_ready')
+FOREGROUNDS = {'finished': 'bright_green', 'plan_ready': 'yellow'}
 GROUPS = {'toast': codex_toast, 'vibrate': codex_vibration}
 LEGACY_KEYS = tuple(key for schema in GROUPS.values() for key in schema.KEYS)
 KEYS = tuple('apps.codex.alerts.' + kind + '.' + group + '.' + field
@@ -27,12 +28,16 @@ def split(key):
 def options(termux, kind='regular'):
     if kind not in TYPES:
         raise ValueError('unknown Codex alert type')
-    source = termux if kind == 'regular' else termux.get('finished', {})
+    source = termux if kind == 'regular' else termux.get(kind, {})
     if not isinstance(source, dict):
-        raise ValueError('invalid finished notification settings')
+        raise ValueError('invalid ' + kind + ' notification settings')
     source = dict(source)
-    if kind == 'finished':
-        source.setdefault('toast_foreground', 'bright_green')
+    if kind in FOREGROUNDS:
+        source.setdefault('toast_foreground', FOREGROUNDS[kind])
+    if kind == 'plan_ready':
+        # Overlay only the validated toast and vibration fields. Private
+        # delivery policy (enabled, focus, etc.) belongs to the root table.
+        source = {**options(termux, 'finished'), **source}
     result = dict(termux)
     for schema in GROUPS.values():
         result.update({schema.FIELDS[key]: value for key, value in schema.values(source).items()})
@@ -40,8 +45,10 @@ def options(termux, kind='regular'):
 
 
 def values(termux):
-    alerts = {kind: {group: schema.values(options(termux, kind))
-                     for group, schema in GROUPS.items()} for kind in TYPES}
+    alerts = {}
+    for kind in TYPES:
+        settings = options(termux, kind)
+        alerts[kind] = {group: schema.values(settings) for group, schema in GROUPS.items()}
     # Existing JSON paths retain their values; there is only one native store.
     return dict(alerts['regular'], alerts=alerts)
 
@@ -52,6 +59,10 @@ def constraints(key):
     except ValueError:
         return {}
     result = GROUPS[group].constraints('apps.codex.' + group + '.' + field)
-    if kind == 'finished' and group == 'toast' and field == 'fg':
-        result = dict(result, default='bright_green')
+    if kind in FOREGROUNDS and group == 'toast' and field == 'fg':
+        result = dict(result, default=FOREGROUNDS[kind])
+    elif kind == 'plan_ready':
+        result.pop('default', None)
+        result['inherits'] = f'codex.alerts.finished.{group}.{field}'
+        result['syntax'] = ' · '.join(filter(None, (result.get('syntax'), 'Reset inherits ' + result['inherits'])))
     return result

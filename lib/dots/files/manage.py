@@ -658,7 +658,7 @@ def main():
         elif args.action == 'history':
             rows = manager.store.records()
         else:
-            rows = [read_json(p) for p in sorted(manager.store.backups.glob('*.json'))] if manager.store.backups.exists() else []
+            rows = manager.store.backup_records()
             if args.action == 'backups-show':
                 if len(args.values) != 1:
                     parser.error('show requires one backup ID')
@@ -768,9 +768,7 @@ def main():
                     ops, guards, catalogs = manager.store.inverse(identity)
                     views = [dict(x, status='undo') for x in ops]
                 else:
-                    record = read_json(manager.store.backups / (identity + '.json')) if re.fullmatch('[a-f0-9]{32}', identity) else None
-                    if not record:
-                        raise ValueError('invalid backup ID')
+                    manager.store.load_backup(identity)
                     doc = manager.store.load(identity)
                     if doc['status'] != 'complete':
                         raise ValueError('backup transaction is not complete')

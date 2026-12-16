@@ -14,7 +14,7 @@ import shutil
 import stat
 import uuid
 
-from catalog import atomic_json, read_json
+from catalog import MAX_CATALOG_BYTES, atomic_json, read_json
 from file_platform import (sync_dir, lock, open_nofollow, check_object, copy_file, publish_new_file,
                            prepare_text, native_staging_suffix, WINDOWS_EXECUTABLE_SUFFIXES)
 
@@ -168,23 +168,32 @@ class Store:
                 pass
 
     @staticmethod
-    def _read_journal(path):
-        # Store.save writes complete operation lists, which can exceed a catalog's size limit.
+    def _read_record(path):
+        # Store-owned journals and backup manifests can include complete operation
+        # lists and older inline snapshots larger than the Files catalog limit.
         return read_json(path, max_bytes=None)
+
+    def backup_records(self):
+        return [self._read_record(path) for path in sorted(self.backups.glob('*.json'))]
+
+    def load_backup(self, identity):
+        if not identity or len(identity) != 32 or any(c not in '0123456789abcdef' for c in identity):
+            raise ValueError('invalid backup ID')
+        return self._read_record(self.backups / (identity + '.json'))
 
     def _journal_paths(self):
         return self.root.glob('*/journal.json')
 
     @tracked('Reading transaction history')
     def records(self):
-        return sorted((self._read_journal(path) for path in self._journal_paths()),
+        return sorted((self._read_record(path) for path in self._journal_paths()),
                       key=lambda row: row.get('created', row['id']))
 
     @tracked('Checking unfinished transactions')
     def _require_finished(self):
         pending = []
         for path in self._journal_paths():
-            record = self._read_journal(path)
+            record = self._read_record(path)
             identity = record['id']
             if record['status'] in ('applying', 'rolling-back', 'recovery-required', 'preparing'):
                 pending.append((record.get('created', identity), identity, record.get('action','')))
@@ -201,7 +210,7 @@ class Store:
     def load(self, identity):
         if not identity or any(c not in '0123456789abcdef' for c in identity) or len(identity) != 32:
             raise ValueError('invalid transaction or backup ID')
-        return self._read_journal(self.root / identity / 'journal.json')
+        return self._read_record(self.root / identity / 'journal.json')
 
     def payload(self, identity, index, phase, entry=None):
         """Resolve a journal payload, including original unsuffixed journals."""
@@ -547,7 +556,10 @@ class Store:
                 if 'before_link' in entry:
                     op['link'] = entry['before_link']
                     op['directory'] = entry.get('before_directory', Path(entry['before_link']).is_dir())
-                elif 'before_data' in entry:
+                # A legacy JSON write could grow past the catalog read limit.
+                # Replaying another data operation would fail on that new file.
+                elif 'before_data' in entry and not (
+                        doc.get('retain_backup') and Path(entry['path']).lstat().st_size > MAX_CATALOG_BYTES):
                     op['data'] = entry['before_data']
                 elif exists(source):
                     if digest(source) != entry['before']:

@@ -952,8 +952,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                          '    return {(901,100,"pts/9999"):dict(state="waiting",attention=True)}, 1\n')
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            lines = self.await_screen(outer, 'view', lambda rows: rows and '[2 ]' in rows[0] and '[ 1]' in rows[0] and '80%' in rows[0])
-            for label in ('[2 ]', '[ 1]'):
+            lines = self.await_screen(outer, 'view', lambda rows: rows and '[2  ]' in rows[0] and '[ 1]' in rows[0] and '80%' in rows[0])
+            for label in ('[2  ]', '[ 1]'):
                 for offset in range(len(label)):
                     self.assertEqual(self.colors_at(lines[0], label, offset), {'fg': (255,85,85), 'bg': (1,2,3)})
                     self.assertTrue(self.bold_at(lines[0], label, offset))
@@ -965,7 +965,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             self.snapshot([tty])
             self.await_screen(outer, 'view', lambda rows: rows and '80%' in rows[0] and '[' not in rows[0] and '' not in rows[0])
             self.snapshot([tty, 'pts/9999'])
-            self.await_screen(outer, 'view', lambda rows: rows and '[2 ]' in rows[0] and '[ 1]' in rows[0])
+            self.await_screen(outer, 'view', lambda rows: rows and '[2  ]' in rows[0] and '[ 1]' in rows[0])
         (self.home / 'attention-off').touch()
         lines = self.await_screen(outer, 'view', lambda rows: rows and '[2' not in rows[0] and '' not in rows[0] and ' 2 ' in rows[0])
         self.assertNotEqual(self.colors_at(lines[0], ' 2 ')['fg'], (255,85,85))

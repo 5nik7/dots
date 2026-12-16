@@ -356,16 +356,13 @@ The optional `dots git it` plugin runs with Bash 5 on Termux, Linux and WSL. Nat
 
 ### Codex attention notifications
 
-The `codex.alerts.regular.toast` and `codex.alerts.regular.vibrate` Config bindings share the Bash/native Python
-controller and edit the checkout-owned TOML without changing application
-destinations. Python 3.11+ is required; edits also require tomlkit. Native Windows
-can edit these portable settings but has no Android delivery adapter. Actual
-PowerShell 5.1/7 editing and Android appearance remain separate acceptance checks.
+The [Codex toast and vibration controls](configuration.md#codex-warning-toast) for regular, finished and Plan-ready alerts share a Python controller across Bash and native PowerShell. The checkout-owned TOML requires Python 3.11+ to read and tomlkit to edit. Native Windows can edit the settings. Application destinations stay unchanged. Actual PowerShell 5.1/7 editing and Android appearance remain separate acceptance checks.
 
-`dots debug alert` is available through both controllers and reports unavailable
-outside Termux without Android calls. On Termux it sends a labelled toast and
-waits for configured vibration requests. Normal alert workers hand repeated
-pulses to a finite POSIX helper; count zero preserves toast-only delivery.
+`dots debug alert`, including `--type plan-ready`, reports unavailable outside Termux without Android calls. On Termux it sends a labelled toast and waits for configured vibration requests. Normal alert workers hand repeated pulses to a finite POSIX helper. Count zero preserves toast-only delivery.
+
+The [Claude Code and Pi observers](tmux.md#enable-pi-and-claude-code) and Codex Neovim draft mode integration use POSIX tmux and same-user procfs. They share the existing Termux notification adapter. PowerShell can edit shared Config keys. Native Windows has no tmux observer, Pi extension installation or Claude hook installation through these helpers. Live Claude, Linux and WSL checks remain separate.
+
+On Termux, Linux and WSL, Working and Thinking use the Codex terminal title. Plan checks also require tmux visible-pane searches and recognizable English Codex footer or prompt text. If the layout changes, the prompt is clipped or the [checks are disabled](configuration.md#codex-indicators-in-tmux), ordinary activity and completion styles still work. Native Windows has no corresponding pane check.
 
 The optional [Codex attention bridge](themes.md#codex-attention-notifications) uses the same Python implementation with Bash/Zsh/Fish-launched tmux on Termux, Linux and WSL. It requires Python 3.11+, tmux and same-user procfs observation; setup additionally capability-checks tomlkit. Android toast/vibration is enabled only in Termux and each executable is checked independently. Native Windows has no tmux/Termux consumer. Its private bridge now implements same-user PID/creation-time observation, protected native queue storage, metadata-only pending-event inspection and exact event acknowledgement. Pane/thread visibility and focus remain unknown; no native worker or duplicate notifier is installed. The setup helper still refuses until a separately reviewed hook/trust activation exists. Owned Windows filesystem/SQLite tests are distinct from live delivery acceptance. Native Termux fixture results do not establish Linux/WSL visuals, terminal-emulator focus reporting, real Android delivery or Codex hook trust/reload behavior.
 

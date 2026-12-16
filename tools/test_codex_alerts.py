@@ -37,7 +37,7 @@ def fixture_bridge(root):
     shutil.copytree(ROOT/'lib/dots',checkout/'lib/dots',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     target=checkout/'config/tmux'
     target.mkdir(parents=True)
-    for name in ('codex-alerts.py','codex-status.py'):
+    for name in ('codex-alerts.py','codex-status.py','status_styles.py'):
         shutil.copy2(ROOT/'config/tmux'/name,target/name)
     (target/'codex-alerts.toml').write_text(tomlkit.dumps(fixture_preferences()))
     return str(target/'codex-alerts.py')
@@ -201,10 +201,9 @@ class Queue(unittest.TestCase):
         alerts.record(event(request='request-2'), self.prefs)
         self.assertEqual(len(self.run_events()), 1)
 
-    def test_focused_events_never_alert_when_later_unfocused(self):
+    def test_focused_questions_never_alert_when_later_unfocused(self):
         self.panes(focused=True)
-        for payload in (event(), complete()):
-            alerts.record(payload, self.prefs)
+        alerts.record(event(), self.prefs)
         self.assertEqual(self.run_events(), [])
         self.panes()
         self.assertEqual(self.run_events(), [])
@@ -255,11 +254,15 @@ class Queue(unittest.TestCase):
         alerts.record(payload, self.prefs)
         self.assertEqual(len(self.run_events()), 1)
 
-    def test_focus_at_receipt_is_acknowledged_even_before_worker_tick(self):
+    def test_selected_at_receipt_is_preserved_even_before_worker_tick(self):
         self.panes()
-        with patch.object(alerts, 'snapshot', return_value=[{'thread': THREAD, 'focused': True}]):
+        with patch.object(alerts.status, 'socket_key', return_value='socket-a'), \
+                patch.object(alerts, 'snapshot', return_value=[{'thread': THREAD, 'focused': True, 'selected': True}]):
             alerts.record(complete(), self.prefs)
-        self.assertEqual(self.phases()[0]['phase'], 'ack')
+        self.assertEqual(self.phases()[0]['phase'], 'candidate')
+        self.assertEqual(self.phases()[0]['selected'], 1)
+        self.assertEqual(self.run_events(), ['Codex finished: Finished the work.'])
+        self.assertGreater(self.phases()[0]['expires'], time.time())
         self.assertEqual(self.run_events(), [])
 
     def test_async_acceptance_is_not_answer_and_same_pane_waiting_wins(self):
@@ -383,6 +386,9 @@ class Queue(unittest.TestCase):
         self.assertEqual(marker['previous_notify'], ['old-notifier', '--flag'])
         handlers = json.loads((home / 'hooks.json').read_text())['hooks']['PermissionRequest']
         self.assertEqual(handlers[0], original_hooks['hooks']['PermissionRequest'][0])
+        for name in ('SubagentStart', 'SubagentStop'):
+            handler = json.loads((home / 'hooks.json').read_text())['hooks'][name][0]['hooks'][0]
+            self.assertEqual(handler['command'], marker['hook_command'])
         self.assertEqual(setup.plan(home)[0], [])
         ops, undo_guards, catalogs = store.inverse(result['id'])
         store.apply('codex-notifications-undo', ops, undo_guards, retain=True, catalogs=catalogs)
@@ -441,7 +447,7 @@ class Native(unittest.TestCase):
     def test_real_inventory_attention_brackets_focus_and_expiry(self):
         pane = self.inner('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'agent', self.command('alert'))
         self.pid('alert')
-        self.inner('select-pane', '-t', pane, '-T', f'Waiting | Working | {self.title_id()}')
+        self.inner('select-pane', '-t', pane, '-T', f'[ ! ] Action Required | Working | {self.title_id()}')
         self.view()
         self.inner('select-window', '-t', ':0')
         socket = self.base[self.base.index('-S') + 1]
@@ -456,8 +462,8 @@ class Native(unittest.TestCase):
             alerts.record(event(), prefs)
             alerts.tick(socket, prefs)
             device.assert_called_once()
-            row = self.color('[1 agent ]', (255, 85, 85))
-            for part in ('[', '1', 'agent', '', ']'):
+            row = self.color('[1 agent  ]', (255, 85, 85))
+            for part in ('[', '1', 'agent', '', '', ']'):
                 style = self.fixture.colors_at(row, part)
                 self.assertEqual(style['fg'], (255, 85, 85))
                 self.assertTrue(self.fixture.bold_at(row, part))
@@ -466,9 +472,9 @@ class Native(unittest.TestCase):
             for width in (40, 80, 120):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
                 alerts.tick(socket, prefs)
-                row = self.color('[1 agent ]', (255, 85, 85))
-                self.assertIn('│[1 agent ]', self.fixture.plain(row))
-                self.assertNotIn(' [1 agent ] ', self.fixture.plain(row))
+                row = self.color('[1 agent  ]', (255, 85, 85))
+                self.assertIn('│[1 agent  ]', self.fixture.plain(row))
+                self.assertNotIn(' [1 agent  ] ', self.fixture.plain(row))
             self.inner('select-window', '-t', pane)
             alerts.tick(socket, prefs, deliver=False)
             self.assertEqual(alerts.status.attention(socket, '|@1:waiting|'), '@1:question|')
@@ -479,6 +485,9 @@ class Native(unittest.TestCase):
             self.assertEqual(alerts.status.attention(socket, '|@1:waiting|'), '')
             self.inner('select-pane', '-t', pane, '-T', f'Ready | {self.title_id()}')
             alerts.record(complete(), prefs)
+            # Exercise a normal poll after the chooser repaint grace interval.
+            with alerts.database() as db:
+                db.execute("UPDATE events SET created=created-1 WHERE kind='complete'")
             alerts.tick(socket, prefs)
             self.inner('set', '-g', '@dots-window-finished-fg', '#55ff55')
             self.color('[1 agent ]', (85, 255, 85))
@@ -488,6 +497,7 @@ class Native(unittest.TestCase):
             self.color('[1 ]', (85, 255, 85))
 
     def test_native_worker_exclusive_lock_callback_and_snapshot(self):
+        import tomlkit
         pane = self.inner('new-window', '-d', '-P', '-F', '#{pane_id}', '-n', 'agent', self.command('worker'))
         self.pid('worker')
         self.inner('select-pane', '-t', pane, '-T', f'Waiting | {self.title_id()}')
@@ -496,12 +506,22 @@ class Native(unittest.TestCase):
         home = Path(env['CODEX_HOME'])
         home.mkdir()
         bridge = fixture_bridge(self.root)
+        # Keep the same worker running through a red input request and the
+        # following green completion. Test the actual device argv, not just
+        # the event type or the aggregate window style.
+        prefs = fixture_preferences()
+        prefs['termux'].update(toast_foreground='bright_red', finished=dict(toast_foreground='bright_green'))
+        Path(bridge).with_suffix('.toml').write_text(tomlkit.dumps(prefs))
+        palette = Path(env['XDG_STATE_HOME']) / 'dots/current/theme/palette.json'
+        palette.parent.mkdir(parents=True, exist_ok=True)
+        palette.write_text(json.dumps(dict(colors=dict(bright_red='#f38ba8', bright_green='#a6e3a1'))))
         (home / 'dots-notifications.json').write_text(json.dumps(dict(schema=1, owner='dots-codex-alerts', bridge=bridge)))
         calls = self.root / 'android-calls'
         for name in ('termux-toast', 'termux-vibrate'):
             tool = self.fixture.tools / name
-            tool.write_text('#!' + sys.executable + '\nimport pathlib\n'
-                            + f'with pathlib.Path({str(calls)!r}).open("a") as f:f.write({name!r}+"\\n")\n')
+            tool.write_text('#!' + sys.executable + '\nimport json,pathlib,sys\n'
+                            + f'with pathlib.Path({str(calls)!r}).open("a") as f:'
+                              'f.write(json.dumps(sys.argv[1:])+"\\n")\n')
             tool.chmod(0o700)
         hook = subprocess.run([sys.executable, '-B', bridge, 'hook'], input=json.dumps(event()),
                               env=env, capture_output=True, text=True, timeout=5)
@@ -512,15 +532,75 @@ class Native(unittest.TestCase):
             worker.terminate()
             worker.wait(timeout=3)
         self.addCleanup(stop)
-        deadline = time.monotonic() + 4
-        while not calls.exists() or len(calls.read_text().splitlines()) != 2:
-            self.assertLess(time.monotonic(), deadline)
-            time.sleep(.05)
+        def check_delivery(count, prefix, color):
+            deadline = time.monotonic() + 9
+            while not calls.exists() or len(calls.read_text().splitlines()) < 2 * count:
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(.05)
+            commands = [json.loads(line) for line in calls.read_text().splitlines()]
+            toasts = [cmd for cmd in commands if '-c' in cmd]
+            self.assertEqual(len(toasts), count)
+            self.assertEqual(len(commands), 2 * count)
+            self.assertIn(prefix, toasts[-1][-1])
+            self.assertEqual(toasts[-1][toasts[-1].index('-c') + 1], color)
+        check_delivery(1, 'Codex needs input', '#f38ba8')
         duplicate = subprocess.run([sys.executable, '-B', bridge, 'watch', '--socket', socket], env=env,
                                    capture_output=True, timeout=3)
         self.assertEqual(duplicate.returncode, 0)
         with patch.dict(os.environ, env, clear=True):
             self.assertIn(':attention|', alerts.status.status(socket))
+        self.inner('select-pane', '-t', pane, '-T', f'Ready | {self.title_id()}')
+        done = subprocess.run([sys.executable, '-B', bridge, 'notify', json.dumps(complete())],
+                              env=env, capture_output=True, text=True, timeout=5)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, '', ''))
+        check_delivery(2, 'Codex finished', '#a6e3a1')
+
+    def test_real_selected_window_timer_expires_while_device_is_still_busy(self):
+        pane = self.inner('new-window', '-P', '-F', '#{pane_id}', '-n', 'timed', self.command('timed'))
+        self.pid('timed')
+        self.inner('select-pane', '-t', pane, '-T', f'Ready | {self.title_id()}')
+        self.inner('set-option', '-g', 'status-interval', '60')
+        self.view()
+        socket = self.base[self.base.index('-S') + 1]
+        env = dict(self.env, CODEX_HOME=str(self.fixture.home / '.codex'), TERMUX_VERSION='fixture')
+        bridge = fixture_bridge(self.root)
+        home = Path(env['CODEX_HOME'])
+        home.mkdir()
+        (home / 'dots-notifications.json').write_text(json.dumps(dict(schema=1, owner='dots-codex-alerts', bridge=bridge)))
+        done = self.root / 'slow-toast'
+        for name in ('termux-toast', 'termux-vibrate'):
+            tool = self.fixture.tools / name
+            body = ("import pathlib,time\ntime.sleep(3.5)\n" + f"pathlib.Path({str(done)!r}).touch()\n"
+                    if name == 'termux-toast' else 'pass\n')
+            tool.write_text('#!' + sys.executable + '\n' + body)
+            tool.chmod(0o700)
+        worker = subprocess.Popen([sys.executable, '-B', bridge, 'watch', '--socket', socket],
+                                  env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        def stop():
+            worker.terminate()
+            worker.wait(timeout=3)
+        self.addCleanup(stop)
+        with patch.dict(os.environ, env, clear=True):
+            path = alerts.status.alert_root() / (alerts.status.socket_key(socket) + '.json')
+            def wait_for(test, timeout):
+                limit = time.monotonic() + timeout
+                while not test():
+                    self.assertIsNone(worker.poll())
+                    self.assertLess(time.monotonic(), limit)
+                    time.sleep(.02)
+            # Startup can span the initial failed inventory and one regular retry.
+            wait_for(path.exists, 12)
+            callback = subprocess.run([sys.executable, '-B', bridge, 'notify', json.dumps(complete())],
+                                      env=env, capture_output=True, timeout=5)
+            self.assertEqual((callback.returncode, callback.stdout, callback.stderr), (0, b'', b''))
+            def green():
+                return json.loads(path.read_text())['alert_types'] == {'@1': 'finished'}
+            wait_for(green, 3)
+            published = time.monotonic()
+            wait_for(lambda: not green(), 3.2)
+            self.assertGreater(time.monotonic() - published, 1.7)
+            self.assertFalse(done.exists())
+            wait_for(done.exists, 3)
 
 
 class NativeShortTitles(Native):
@@ -559,7 +639,7 @@ class NativeShortTitles(Native):
             approval = event('PermissionRequest') | {'tool_name': 'Bash', 'tool_input': {'description': 'Allow?'}}
             alerts.record(approval, prefs)
             alerts.tick(socket, prefs)
-            self.color('[1 agent ]', (255, 85, 85))
+            self.color('[1 agent  ]', (255, 85, 85))
             device.assert_called_once()
             alerts.acknowledge_pane(socket, pane, thread=THREAD)
             self.assertEqual(alerts.status.attention(socket, '|@1:waiting|'), '@1:question|')

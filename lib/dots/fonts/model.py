@@ -10,8 +10,11 @@ import sys
 LIB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LIB / 'files'))
 from transactions import Store, digest, exists, parents_safe
+from catalog import unique_json_object
 from file_platform import state_root, link_target_matches
 from platform_info import detect
+
+MAX_METADATA_BYTES = 32 * 1024 * 1024
 
 
 def token(value):
@@ -28,15 +31,15 @@ def read_text(path):
         return stream.read()
 
 
-def read(path, default):
+def read(path, default, *, strict=False):
     path = Path(path)
     parents_safe(path)
     if not exists(path): return deepcopy(default)
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_METADATA_BYTES:
         raise ValueError('invalid font metadata file: ' + str(path))
-    try: data = json.loads(path.read_text(encoding='utf-8'))
+    try: data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_json_object if strict else None)
     except (ValueError, UnicodeError): raise ValueError('invalid font metadata: ' + str(path)) from None
-    if not isinstance(data, dict) or data.get('schema') != 1:
+    if not isinstance(data, dict) or data.get('schema') != 1 or (strict and type(data['schema']) is not int):
         raise ValueError('unsupported font metadata schema')
     return data
 
@@ -91,7 +94,7 @@ class Library:
         self.catalog_path = (self.state if system else self.cache) / 'catalog.json'
         self.guard = digest(self.path)
         self.catalog_guard = digest(self.catalog_path)
-        self.collection = read(self.path, dict(schema=1, families={}, targets={}))
+        self.collection = read(self.path, dict(schema=1, families={}, targets={}), strict=True)
         if any(not isinstance(self.collection.get(k),dict) for k in ('families','targets')):
             raise ValueError('invalid font collection')
         if any(not isinstance(row,dict) for key in ('families','targets') for row in self.collection[key].values()):
@@ -100,7 +103,7 @@ class Library:
         if not isinstance(directories,dict):raise ValueError('invalid font directory inventories')
         self.document=(deepcopy(directories.get(self.directory_key,dict(schema=1,families={},targets={})))
                        if self.directory else self.collection)
-        self.catalog = read(self.catalog_path, dict(schema=1, families={}, glyphs={}))
+        self.catalog = read(self.catalog_path, dict(schema=1, families={}, glyphs={}), strict=True)
         if digest(self.path) != self.guard: raise ValueError('font collection changed while reading')
         if digest(self.catalog_path) != self.catalog_guard: raise ValueError('font catalog changed while reading')
         for doc, fields in ((self.document, ('families', 'targets')), (self.catalog, ('families', 'glyphs'))):
@@ -232,19 +235,28 @@ class Plan:
 
     def put(self, path, **operation):
         path = Path(path)
-        if 'data' in operation:
-            if len(json.dumps(operation['data'],ensure_ascii=True).encode()) > 32*1024*1024:
-                raise ValueError('font metadata exceeds its 32 MiB limit; existing state is unchanged')
         before = self.guard(path)
-        if 'source' in operation:
+        if 'data' in operation and path in (self.library.catalog_path, self.library.path):
+            # Keep large documents in the Store's verified file payloads. Inline
+            # JSON snapshots would duplicate them in every journal and backup.
+            data = operation.pop('data')
+            if before is not None and read(path, None, strict=True) == data:
+                return
+            text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+            if len(text.encode('utf-8')) > MAX_METADATA_BYTES:
+                raise ValueError('font metadata exceeds its 32 MiB limit; existing state is unchanged')
+            operation['text'] = text
+        elif 'source' in operation:
             source = Path(operation['source'])
             after = self.guard(source)
             operation['source'] = str(source)
             if before == after and 'font_registry' not in operation: return
         elif 'text' in operation and path.is_file() and not path.is_symlink():
             if read_text(path) == operation['text']: return
-        elif 'data' in operation and path.is_file() and not path.is_symlink():
-            if (json.loads(path.read_text(encoding='utf-8')) == operation['data']
+        elif 'data' in operation:
+            if len(json.dumps(operation['data'],ensure_ascii=True).encode()) > MAX_METADATA_BYTES:
+                raise ValueError('font metadata exceeds its 32 MiB limit; existing state is unchanged')
+            if (path.is_file() and not path.is_symlink() and json.loads(path.read_text(encoding='utf-8')) == operation['data']
                     and 'font_registry' not in operation and 'console_face' not in operation): return
         elif operation.get('delete') and before is None and 'font_registry' not in operation: return
         elif 'link' in operation and link_target_matches(path, operation['link']): return

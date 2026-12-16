@@ -59,6 +59,16 @@ class ListStyles(unittest.TestCase):
         self.assertEqual(row.children, raw)
         self.assertEqual(row.text, 'runtime style')
 
+    def test_tmux_plan_markers_match_their_color_and_icon_previews(self):
+        from config_view import icon_sample
+        resolver = self.resolver()
+        for state, code in (('plan', '0;1;35'), ('plan_idle', '0;35')):
+            row = resolver.record('indicators.' + state, {}, {}, app='tmux')
+            icon = icon_sample(resolver.styles, 'apps.tmux.status.' + state, 'I')
+            self.assertEqual(row.code, code)
+            self.assertEqual(icon.code, code)
+            self.assertIn('colors.tmux.indicators.' + state + '.fg', icon.annotation)
+
     def test_tmux_reads_color_literals_and_leaves_runtime_foreground_unspecified(self):
         theme = self.home/'state/dots/current/theme'
         theme.mkdir(parents=True)

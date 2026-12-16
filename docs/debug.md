@@ -125,30 +125,16 @@ The Dots launcher has **Debug → Output demos**. Static package, Git, file, mes
 ```sh
 dots debug alert
 dots debug alert --type finished --json
+dots debug alert --type plan-ready
 ```
 
-This explicit device test sends `Dots Codex alert test: toast and vibration` with
-the selected `codex.alerts.TYPE.toast` appearance (including background opacity) and
-`codex.alerts.TYPE.vibrate` duration,
-force and count. `--type regular|finished` defaults to regular. JSON adds `alert_type` and preserves the selected `settings.toast`/`settings.vibrate` shape. It is not part of `debug check` or the curated `debug test`
-suites, and it is not in the read-only Debug launcher. `--json` changes output
-only: it still sends the test. The command does not require a running Codex or
-tmux session, queue an event, change attention, restart workers or read messages.
+**These commands send real Termux notifications, including with `--json`.** The test uses the fixed message `Dots Codex alert test: toast and vibration` and the selected toast appearance, vibration duration, force and count. It runs independently of Codex and tmux. It reads no messages, creates no event and leaves the worker and unread alerts untouched. The Debug launcher, `debug check` and curated `debug test` suites omit this device test.
 
-The test honors Termux alert enablement and vibration count zero. Toast and
-vibration run independently, and the report identifies sent, skipped,
-unavailable and failed requests. It waits for the bounded vibration sequence;
-each API request has a five-second deadline. A failed pulse stops the sequence.
-Ctrl-C cancels remaining pulses; an in-flight API call retains its deadline.
-Status `sent` means the API command succeeded, not proof of physical delivery.
-See [vibration controls](configuration.md#codex-vibration) for limits and spacing.
+The default `--type regular` tests questions and approvals. Use `--type finished` for an ordinary completion or `--type plan-ready` for the implementation prompt. The latter reads [`codex.alerts.plan_ready`](configuration.md#codex-warning-toast) with a yellow foreground and inherited finished settings unless overridden. It tests delivery only. It does not check whether tmux can recognize the prompt.
 
-Exit status is 0 for successful/skipped requests, 1 for unavailable/failed
-requests, 2 for invalid arguments/configuration and 130 on interruption. Termux
-with its API executables is required for device delivery; other platforms return
-an unavailable report without executing Android tools. The shared native
-controller preserves this behavior for PowerShell. JSON version 1 contains
-`message`, `source`, literal `settings`, per-tool `results` and `exit_code`.
+The test honors Termux alert enablement and vibration count zero. Toast and vibration run independently. The report identifies sent, skipped, unavailable and failed requests. It waits for the vibration sequence, with a five-second deadline per API request. A failed pulse stops the sequence. Ctrl-C cancels remaining pulses while an in-flight API call retains its deadline. Status `sent` confirms API success only. Verify physical delivery on the device. See [vibration controls](configuration.md#codex-vibration) for limits and spacing.
+
+Exit status is 0 for successful or skipped requests, 1 for unavailable or failed requests, 2 for invalid arguments or configuration and 130 on interruption. Device delivery requires Termux and its API executables. Other platforms, including native PowerShell, return an unavailable report without executing Android tools. JSON version 1 includes `message`, `alert_type` using the command spelling, `source`, effective `settings.toast` and `settings.vibrate`, per-tool `results` and `exit_code`.
 
 ## Startup order and timings
 

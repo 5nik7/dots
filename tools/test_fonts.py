@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Font lifecycle/provider/config/CLI checks, exclusively in owned roots."""
+from contextlib import redirect_stdout
 from copy import deepcopy
 import hashlib
 import io
@@ -630,6 +631,124 @@ class Fonts(unittest.TestCase):
         with patch('fonts.providers.get',side_effect=ValueError('rate limited')):
             with self.assertRaisesRegex(ValueError,'rate'):providers.refresh(catalog,'nerd')
         self.assertEqual(self.library().catalog,catalog)
+
+    def test_large_catalog_refresh_history_and_exact_undo(self):
+        from fonts_cli import run
+        from catalog import read_json
+
+        def update(*options):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(run(['update', '--json', *options]), 0)
+            return json.loads(output.getvalue())
+
+        library = self.library()
+        path = library.catalog_path
+        path.parent.mkdir(parents=True)
+        old = dict(schema=1, families={}, glyph_version='v1.0.0', glyphs={'v1.0.0': [
+            dict(name=f'old-{i}-' + 'x' * 1024, collection='old', glyph='\ue000', codepoint='U+E000')
+            for i in range(4096)]})
+        # Keep a noncanonical original to distinguish exact undo from reserialization.
+        original = json.dumps(old, ensure_ascii=False).encode('utf-8') + b'\r\n'
+        path.write_bytes(original)
+        path.chmod(0o600)
+        self.assertGreater(len(original), 4 * 1024 * 1024)
+        with self.assertRaisesRegex(ValueError, 'invalid catalog'):
+            read_json(path)
+        with patch.object(providers, 'get', side_effect=ValueError('offline')) as request:
+            self.assertEqual(update('--dry-run')['status'], 'preview')
+            request.assert_not_called()
+            with self.assertRaisesRegex(ValueError, 'offline'):
+                update()
+        self.assertFalse(library.state.exists())
+        self.assertEqual(path.read_bytes(), original)
+
+        store = Store(library.state)
+        transactions = []
+        for version, revision in (('v2.0.0', 'a'*40), ('v3.0.0', 'b'*40)):
+            release = dict(tag_name=version, assets=[dict(name='Fixture.zip',
+                browser_download_url='https://github.com/ryanoasis/nerd-fonts/releases/download/'+version+'/Fixture.zip')])
+            responses = [release, {'test-icon': dict(code='e001')}, dict(sha=revision),
+                         dict(tree=[dict(path='ofl', type='tree', sha='c'*40)]),
+                         dict(tree=[dict(path='abel', type='tree', sha='d'*40)])]
+            with patch.object(providers, 'get', side_effect=responses):
+                result = update()
+            self.assertEqual(result['status'], 'complete')
+            identity = result['transaction']
+            transactions.append(identity)
+            entry, = store.load(identity)['operations']
+            self.assertNotIn('before_data', entry)
+            self.assertEqual(read_json(store.backups/(identity+'.json'))['objects'], [entry])
+            self.assertEqual(digest(store.payload(identity, 0, 'before')), entry['before'])
+            if os.name != 'nt': self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+        row, = json.loads(self.execute('search', 'Fixture', '--json').stdout)['items']
+        self.assertEqual(set(row['versions']), {'v2.0.0', 'v3.0.0'})
+        self.assertEqual(self.execute('icons', 'test-icon', '--format', 'glyph').stdout, '\ue001')
+        catalog = self.library().catalog
+        self.assertEqual(set(catalog['glyphs']), {'v1.0.0', 'v2.0.0', 'v3.0.0'})
+        self.assertEqual(set(catalog['families']['google:ofl/abel']['versions']), {'a'*40, 'b'*40})
+        for identity in reversed(transactions):
+            self.execute('undo', identity, '--yes', '--json')
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_large_collection_noop_drift_and_interrupted_replacement(self):
+        library = self.library()
+        path = library.path
+        path.parent.mkdir(parents=True)
+        original = json.dumps(dict(library.collection, note='x' * (4 * 1024 * 1024))).encode()
+        path.write_bytes(original)
+        library = self.library()
+        plan = Plan(library)
+        plan.put(path, data=library.collection)
+        self.assertFalse(plan.operations)
+        plan.document['note'] += 'ü'
+        plan.finish()
+        path.write_bytes(original + b' ')
+        with self.assertRaisesRegex(ValueError, 'changed after preview'):
+            plan.apply('import')
+        self.assertEqual(path.read_bytes(), original + b' ')
+        path.write_bytes(original)
+        save = Store.save
+        def interrupt(store, doc):
+            save(store, doc)
+            if doc['status'] == 'applying' and doc['operations'][0]['phase'] == 'done':
+                raise KeyboardInterrupt
+        with patch.object(Store, 'save', interrupt), self.assertRaises(KeyboardInterrupt):
+            plan.apply('import')
+        self.assertEqual(path.read_bytes(), original)
+        result = plan.apply('import')
+        self.assertEqual(self.library().collection, plan.document)
+        self.execute('undo', result['transaction'], '--yes', '--json')
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_font_store_size_and_strict_json(self):
+        library = self.library()
+        limit = 32 * 1024 * 1024
+        # The compact representation fits, but the final formatted newline does not.
+        data = dict(library.catalog, updated='')
+        overhead = len(json.dumps(data, indent=2).encode())
+        data['updated'] = 'x' * (limit - overhead)
+        with self.assertRaisesRegex(ValueError, '32 MiB'):
+            Plan(library).put(library.catalog_path, data=data)
+        # Multi-byte glyphs count once as UTF-8, without ASCII escapes.
+        data['updated'] = '\ue000'
+        size = len((json.dumps(data, indent=2, ensure_ascii=False) + '\n').encode('utf-8'))
+        with patch('fonts.model.MAX_METADATA_BYTES', size):
+            plan = Plan(library)
+            plan.put(library.catalog_path, data=data)
+            self.assertEqual(len(plan.operations[0]['text'].encode('utf-8')), size)
+            with self.assertRaisesRegex(ValueError, '32 MiB'):
+                Plan(library).put(library.catalog_path, data=dict(data, updated='\ue000x'))
+        self.assertFalse(library.catalog_path.exists())
+        self.assertFalse(library.state.exists())
+        for path in (library.path, library.catalog_path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            for invalid in ('"schema":true', '"schema":1,"schema":1', '"schema":1,"extra":{"k":1,"k":2}'):
+                path.write_text('{' + invalid + ',"families":{},"glyphs":{},"targets":{}}')
+                with self.subTest(path=path, invalid=invalid), self.assertRaises(ValueError):
+                    self.library()
+            path.unlink()
 
     def test_completion_no_writes_and_literal_values(self):
         identity,version,_=self.imported()

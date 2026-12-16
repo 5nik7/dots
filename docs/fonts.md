@@ -114,6 +114,12 @@ Custom variable-axis instances and font patching are outside this interface.
 
 Catalog refreshes are explicit. Reads, completion, popup opening and `--dry-run`
 do not fetch data. Failed refreshes/downloads retain the last saved catalog/library.
+The catalog and the local collection can each grow to 32 MiB. If an older checkout
+reported `invalid catalog file` for a valid catalog over 4 MiB, retry
+`dots fonts update` with the updated checkout. Keep the cache so the refresh
+can preserve earlier versions and glyph indexes. A refresh that would exceed
+32 MiB stops before replacing the saved catalog.
+
 `search --monospace` filters fonts whose downloaded metadata establishes that
 property; it does not infer it from an unexamined upstream filename.
 

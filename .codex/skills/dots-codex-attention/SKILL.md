@@ -1,6 +1,6 @@
 ---
 name: dots-codex-attention
-description: Maintain Dots Codex attention events, tmux indicators and Termux alerts across panes, sessions and clients. Use for this bridge, not general Codex account or server management.
+description: Maintain Dots attention events, tmux indicators and Termux alerts for Codex, Pi and Claude Code. Use for this bridge, not general Codex account or server management.
 ---
 
 # Dots Codex Attention
@@ -9,14 +9,12 @@ Read the [notification guide](../../../agents/guides/codex-notifications.md) and
 
 Use [dots-config](../dots-config/SKILL.md) when changing configurable attention colors/icons or other settings, tracing each binding to its actual consumer. Changes to Dots command behavior require configuration and menu assessments through [command maintenance](../dots-command-maintenance/SKILL.md); a visual preference must not silently alter delivery or acknowledgement policy.
 
-Distinguish terminal focus, a client's selected pane, and the Android tab the person can see. Stock Termux does not report DECSET 1004 focus changes: an attached client's `focused` flag is not viewing evidence. Preserve conservative delivery and explicit pane acknowledgement unless the user chooses a different policy. Neither rendering nor opening a picker acknowledges an event.
+Use the [harness guide](../../../agents/guides/codex-notifications.md#harness-activity-and-attention) for ownership, setup, signal privacy, lifecycle and tests. Keep activity and attention on a single verified foreground pane per window. Carry that pane's icon, state, editor mode, explicit wait or question suffix and running agent count together. Keep automatic multi-project session suppression and the hidden singleton's borrowed marker intact.
 
-Map current client TTYs to validated live tab leaders and start times. Never infer a tab from server ancestry or workspace origin. Keep socket identity, session creation time, pane/thread identity and expiring snapshots separate; linked windows and multiple clients must not duplicate device delivery. Activity can be displayed without a thread ID, but an event cannot be associated without one.
+Separate the window selected by an interactive tmux client from terminal focus and Android tab visibility. A selected completion flashes green, while a background completion clears on window selection. Keep Android delivery claims independent. Acknowledgement preserves a pending yellow implementation choice and an unanswered red question marker. Preserve linked-pane deduplication, stale identity rejection and singleton Termux tab suppression.
 
-Keep one window marker with question > working > waiting > open precedence, and use foreground detection for open. With zero/one validated Termux app tab, hide the entire upper alert strip without changing pending events or delivery. Automatic multi-project sessions hide their component while retaining their real names; use cached project count rather than the label.
+Use foreground-only visible-grid probes for Codex Plan activity and chooser confirmation. Respect the published detection switch. Use Claude Code and Pi lifecycle observations with private identity metadata and fixed notification labels. Keep application prompts, transcript paths, Plan bodies, titles and tool arguments out of Pi and Claude state and notifications. Confirm setup and rollback with `tools/test_harness_notifications.py`. Keep application trust changes separate from setup.
 
-Question presence survives unread acknowledgement until resolved or no longer waiting. Finished is a green alert type; regular/question takes priority in mixed groups. Keep per-type native toast/vibration settings independent, legacy aliases for regular, and snapshot compatibility.
-
-Use the isolated suites in the guide, including multi-server topology, stale identities, full-label styling and narrow panes. Confirm the final title identity is a full UUID or the supported truncated form and resolves unambiguously to a full event ID, without printing unrelated title text. Private PTYs and Android stand-ins do not prove real device delivery or hook trust.
+Use the isolated suites in the guide, including multi-server topology, stale identities, full-label styling and narrow panes. For Codex, confirm the final title identity is a full UUID or the supported truncated form and resolves unambiguously to a full event ID, without printing unrelated title text. Private PTYs and Android stand-ins do not prove real device delivery or hook trust.
 
 For authorized activation, retain source/runtime recovery and change only owned settings and workers. Do not restart a shared Codex server or bypass `/hooks`. Follow the existing documentation/wiki workflow. Use the shell integration skill for changes to startup timing.

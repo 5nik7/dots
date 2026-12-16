@@ -147,6 +147,9 @@ def style(value):
 
 
 def enum_choices(path):
+    if path == ('apps','tmux','indicators','subagents','digits'):
+        from harness_indicators import DIGITS
+        return tuple(DIGITS)
     if path == ('apps', 'config', 'list_view'):
         return CONFIG_LIST_VIEWS
     return ENUMS.get(path[-1], ())
@@ -200,6 +203,14 @@ def validate_value(defaults,path,value):
             if not isinstance(value,list) or len(value)>100 or any(not isinstance(v,str) or len(v)>512 or '\0' in v for v in value):raise ValueError('clipboard exclusions require up to 100 bounded glob patterns')
             return
     if path[:2]==('apps','tmux'):
+        if path[2:]==('indicators','finished','seconds'):
+            if type(value) is not int or not 1<=value<=60:
+                raise ValueError('finished indicator duration must be 1..60 seconds')
+            return
+        if path[2:]==('indicators','subagents','format'):
+            if not isinstance(value,str) or len(value)>64 or any(ord(c)<32 or 127<=ord(c)<160 for c in value):
+                raise ValueError('subagent format requires up to 64 printable characters')
+            return
         if path[2:3]==('codex_usage',):
             bounds={'refresh_seconds':(15,3600),'timeout_seconds':(1,60),
                     'max_stale_seconds':(15,86400),'green_at':(0,100),
@@ -369,6 +380,12 @@ def constraints(defaults, key):
                     syntax='Next invocation; no theme publication or application reload')
     if key == 'apps.cleanup.checkpoint_min_age_days':
         return dict(type='integer', examples=[7,30,90], syntax='Minimum checkpoint age in days, 0..36500; next cleanup invocation')
+    if key=='apps.tmux.indicators.subagents.format':
+        from harness_indicators import FORMATS
+        return dict(type='string', choices=list(FORMATS),
+                    syntax="none shows just the count. * inserts it, '*' prints an asterisk. Plain labels append the count.")
+    if key=='apps.tmux.indicators.finished.seconds':
+        return dict(type='integer',syntax='Selected window flash duration in seconds, 1..60')
     choices={'apps.tmux.clock.icon_mode':['none','fixed','daylight'],'apps.tmux.session.name_source':['workspace','session','repository']}
     if key in choices:return dict(type='string',choices=choices[key])
     if key in ('apps.tmux.clock.location_refresh_seconds','apps.tmux.clock.sun_times_max_stale_seconds'):

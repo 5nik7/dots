@@ -10,6 +10,16 @@ from style_config import ATTRS
 from terminal_style import display_sgr
 
 
+def tmux_indicator_roles(state):
+    """Match the marker layers used by the tmux window renderer."""
+    if state == 'plan_ready':
+        return ('window.attention', 'window.finished', 'window.plan_ready',
+                'indicators.finished', 'indicators.plan_ready')
+    base = {'thinking': 'working', 'plan': 'working', 'plan_idle': 'open'}.get(state, state)
+    roles = ('status.' + base, 'icons.status.' + base, 'indicators.' + base)
+    return roles + (('indicators.' + state,) if state != base else ())
+
+
 @dataclass
 class Sample:
     fields: dict
@@ -123,16 +133,16 @@ class ListStyleResolver:
                 fields['fg'] = colors[state]
                 fields.update(configured)
                 return self.sample(fields)
-        if component == 'indicators' and state in ('open', 'working', 'waiting', 'question'):
-            fields = self.styles.style('status.' + state, app='tmux')
-            fields = self.styles.style('icons.status.' + state, fields, app='tmux')
-            fields = self.styles.style('indicators.' + state, fields, app='tmux')
+        if component == 'indicators' and state in ('open', 'working', 'thinking', 'plan', 'plan_idle', 'plan_ready', 'waiting', 'question'):
+            fields = {'bold': True} if state in ('working','thinking','plan','plan_ready') else {}
+            for name in tmux_indicator_roles(state):
+                fields = self.styles.style(name, fields, app='tmux')
             return self.sample({**fields, **configured}, 'tmux window state' if not fields and not configured else '',
                                incomplete=not fields and not configured)
         if component in ('tabs', 'session', 'window'):
             base = {}
             if component == 'tabs' and state in STATES:
-                if state in ('alert', 'finished'):
+                if state in ('alert', 'finished', 'plan_ready'):
                     fg, bg = 'window-alert-fg', 'window-alert-bg'
                 elif state == 'active':
                     fg, bg = 'termux-tab-current-fg', 'termux-current-bg'
@@ -146,6 +156,10 @@ class ListStyleResolver:
                     base = dict(fg=self.tmux_colors.get('termux-current-fg'),
                                 bg=self.tmux_colors.get('termux-current-bg'), bold=True)
                 base = self.styles.style(component, base, app='tmux')
+            if state == 'plan_ready':
+                base = self.styles.style('window.attention', dict(base, bold=True), app='tmux')
+                base = self.styles.style(component + '.finished', base, app='tmux')
+                base = self.styles.style(component + '.plan_ready', base, app='tmux')
             if state in (*STATES, 'attention') and len(parts) == 3 and parts[2] in SPANS:
                 base = self.styles.style(component + '.' + state, base, app='tmux')
                 base = self.styles.style(component + '.' + parts[2], base, app='tmux')

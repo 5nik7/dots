@@ -208,7 +208,7 @@ The last example opens that option's editor in a usable terminal. Color editors 
 
 Bare `dots config` opens List/Get/Set/Import appearance in shared-default scope. List is read-only. All shows meaningful endpoints across categories: individual icons/settings and grouped color styles such as `colors.todo.field.alias.value`. A selected category immediately shows all its endpoints. Enter opens a style's fg/bg/attribute fields or the selected value's details/actions; Escape returns to the endpoint list. Alt-F opens category/subcategory filters and sorting (key A–Z, Z–A, or local overrides first). Alt-G changes category directly, Alt-A toggles individual leaf fields, Alt-S changes profile/default scope, and F1 opens help. Queries and focus are remembered. Reviewed edits keep Cancel and Save visible, with Cancel selected initially; Alt-P toggles the preview. Cancellation leaves storage unchanged. The [popup guide](profiles.md#configuration-popup) covers the complete interaction.
 
-The [classic List layout](#choose-the-list-layout) prints a categorized terminal report with the profile alias and source path, file-owner counts and corresponding `get` commands, and recursively indented settings, icons, colors, formatting and application controls. Color records combine their fields on one row, for example `high fg:warning,bold,underline` or `selection fg:bright_foreground,bg:selection_background,bold`. The value previews that exact color/style; field names remain blue. An explicitly disabled attribute appears as `bold:false` or its equivalent. Unset fields inherit the style used by the consumer. Icons show their resolved preview color with a muted annotation: native direct color/style names, or the configuration key supplying the color. Menu icon previews use `colors.menu.icon` (theme accent by default), then any consumed icon-specific and representative per-entry overrides, matching the shared menu renderer. This also covers Keys application categories, Weather/navigation choices and launcher icons. Semantic status samples name the actual status or label control; activity/stash/separator samples identify their tmux or Gitmux context. Icons with only the ordinary text-foreground fallback have no color-key annotation. App-specific entries use their corresponding app override. Human icon listings include `icons.tmux.status.open`, `.working`, `.waiting` and `.question`, resolving inherited values with declaration provenance without saving extra overrides. The open sample uses its muted indicator style; question uses its red indicator style. Tmux clock/battery samples follow their component styles; window/session samples identify the active state in their annotation. Native weather icons use their native style and fallback rules under Icons; their stored keys remain `wttr.icons` and `wttr.night_icons`. File and Git samples read the existing published theme tables and label their representative filename/type or repository context. Annotations name the native `file-colors.toml` field (following `use` inheritance) or a Vivid suffix rule, rather than inventing a `dots config` key. These published samples are shown only for the active profile; saved native rule edits require the usual explicit theme publication. Other consumers may use a different context. Unbound navigation placeholders remain unannotated. Shared CLI formatting and color/icon preferences apply. JSON and ordinary redirected listings retain their existing formats.
+The [classic List layout](#choose-the-list-layout) prints a categorized terminal report with the profile alias and source path, file-owner counts and corresponding `get` commands, and recursively indented settings, icons, colors, formatting and application controls. Color records combine their fields on one row, for example `high fg:warning,bold,underline` or `selection fg:bright_foreground,bg:selection_background,bold`. The value previews that exact color/style; field names remain blue. An explicitly disabled attribute appears as `bold:false` or its equivalent. Unset fields inherit the style used by the consumer. Icons show their resolved preview color with a muted annotation: native direct color/style names, or the configuration key supplying the color. Menu icon previews use `colors.menu.icon` (theme accent by default), then any consumed icon-specific and representative per-entry overrides, matching the shared menu renderer. This also covers Keys application categories, Weather/navigation choices and launcher icons. Semantic status samples name the actual status or label control; activity/stash/separator samples identify their tmux or Gitmux context. Icons with only the ordinary text-foreground fallback have no color-key annotation. App-specific entries use their corresponding app override. Human icon listings show [tmux Codex markers](#codex-indicators-in-tmux), including inherited values and their sources. The open sample uses its muted indicator style and question uses its red indicator style. Tmux clock/battery samples follow their component styles; window/session samples identify the active state in their annotation. Native weather icons use their native style and fallback rules under Icons; their stored keys remain `wttr.icons` and `wttr.night_icons`. File and Git samples read the existing published theme tables and label their representative filename/type or repository context. Annotations name the native `file-colors.toml` field (following `use` inheritance) or a Vivid suffix rule, rather than inventing a `dots config` key. These published samples are shown only for the active profile; saved native rule edits require the usual explicit theme publication. Other consumers may use a different context. Unbound navigation placeholders remain unannotated. Shared CLI formatting and color/icon preferences apply. JSON and ordinary redirected listings retain their existing formats.
 
 Config menu previews, Details and Save/Reset reviews show paths under the current home directory as `~/…` (`~` for home itself). This includes source/destination files, winning sources, file mappings and path-valued settings, including nested lists and objects. File colors and icons still describe the original resource. Paths outside home, relative paths and literal `${HOME}` references retain their spelling; editors, saved values and scalar/JSON output retain the full original values.
 
@@ -288,17 +288,67 @@ List first reads the whole configuration or the selected app's configuration, th
 
 Piping or redirecting List keeps the usual plain output. Request `--tree` explicitly to write a plain boxed tree to a file or pipe. `--json` returns the same configuration data in either view.
 
+## Codex indicators in tmux
+
+Codex shows its action description in the pane. The tmux marker stays compact. Working and Thinking share the bold accent marker by default. An ordinary wait uses accent and idle uses muted. Plan waits use magenta for both symbols. With a visible Plan mode footer, active work uses bold magenta. Idle Plan markers on the lower row use normal-weight magenta without dimming in selected and background windows. A confirmed question takes priority in bright red. When Codex asks **Implement this plan?** after completing a turn, the alert uses yellow. Other completed turns use bright green.
+
+| What to change | Config key |
+| --- | --- |
+| Working color, also inherited by Thinking | `colors.tmux.indicators.working.fg` |
+| Idle color | `colors.tmux.indicators.open.fg` |
+| Active Plan color | `colors.tmux.indicators.plan.fg` |
+| Idle Plan color and emphasis on the lower row | `colors.tmux.indicators.plan_idle.fg`, `.dim` and `.bold` |
+| Implementation prompt label | `colors.tmux.windows.plan_ready.fg`, `colors.tmux.tabs.plan_ready.fg`, `colors.tmux.session.plan_ready.fg` |
+| Marker appearance | `icons.tmux.status.STATE`, `tmux.indicators.STATE.text`, `colors.tmux.indicators.STATE`, `formatting.tmux.indicators.STATE` |
+
+For the new marker overrides, replace `STATE` with `thinking`, `plan`, `plan_idle` or `plan_ready`. Thinking inherits Working. Active Plan mode builds on Working or Thinking. Idle Plan mode inherits the `open` icon, text and spacing. The implementation prompt inherits the finished alert style and uses yellow by default. A text override takes precedence over that state's icon. Unset an override to resume inheritance, or set an empty string to hide the marker and its spacing.
+
+```sh
+dots config browse --query tmux.indicators
+dots config explain colors.tmux.indicators.plan.fg
+dots config set colors.tmux.indicators.working.fg bright_cyan
+dots config unset colors.tmux.indicators.working.fg
+```
+
+`tmux.indicators.plan.enabled` defaults to `true`. Run `dots config set tmux.indicators.plan.enabled false` to turn off active and idle Plan footer checks and implementation prompt detection. Working and Thinking still use the title, idle uses `open`, and new completions use ordinary finished settings. See [privacy and detection limits](safety.md#codex-attention-bridge).
+
+### Harness icons and subagents
+
+Codex, Claude Code and Pi share these activity colors, the three alert types and the [Termux delivery settings](#codex-warning-toast). Dots keeps one group per window, with its harness first, then any wait or question symbol, then its running subagent count. For example, `1   ³` shows three active Codex subagents during a background wait. A confirmed question replaces the wait symbol, as in `[1  ]`. Ordinary idle tabs stay numeric on the upper strip. See [setup and lifetimes](tmux.md#component-preferences).
+
+| Config key | Choices and defaults |
+| --- | --- |
+| `icons.tmux.harness.codex` | ``, ``, Off or literal text |
+| `icons.tmux.harness.claude` | ``, ``, Off or literal text |
+| `icons.tmux.harness.pi` | ``, `󰏿`, `Pi`, Off or literal text |
+| `colors.tmux.harness.NAME.STATE.fg` | Optional foreground for one harness and state, inheriting the shared style |
+| `tmux.indicators.finished.seconds` | 1–60 seconds, default 2 when already selected |
+| `tmux.indicators.subagents.enabled` | Show positive counts by default |
+| `tmux.indicators.subagents.format` | `none` for bare digits, `a*`, `a:*`, `sa*`, `sa:*`, ` *` or up to 64 printable characters |
+| `tmux.indicators.subagents.digits` | `decimal`, `superscript`, `subscript`, `md-numeric`, `md-numeric-box`, `md-numeric-box-outline`, `md-numeric-box-multiple`, `md-numeric-box-multiple-outline`, `md-numeric-circle` or `md-numeric-circle-outline` |
+| `colors.tmux.indicators.subagents.fg` | Inherit the current marker color, or choose a color |
+| `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |
+| `colors.tmux.indicators.editor.MODE.fg` | `normal`, `insert`, `visual`, `replace`, `command` or `terminal` |
+
+Shared defaults use `` and decimal numbers. The Termux profile selects ``, ``, `Pi` and superscripts. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Brackets, suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
+
+Each unquoted `*` inserts the count. Write `'*'` to display a literal asterisk. Without a placeholder, Dots adds a space and the count after the label. For example, `team '*' *` gives `team * ³` for three running agents using superscripts.
+
+```sh
+dots config browse --query tmux.harness
+dots config set tmux.indicators.subagents.format 'sa:*'
+dots config set tmux.indicators.subagents.format none
+dots config set colors.tmux.indicators.subagents.fg cyan
+dots config unset colors.tmux.indicators.subagents.fg
+```
+
 ## Codex warning toast
 
-`codex.alerts.{regular,finished}.toast` exposes five fields per alert type
-from `config/tmux/codex-alerts.toml`. Regular settings use the existing `[termux]`
-fields; finished settings use independent `[termux.finished]` fields. The short keys use `codex.alerts.regular` and `codex.alerts.finished` for the two alert types.
+`codex.alerts.{regular,finished,plan_ready}.toast` exposes five fields per alert type in `config/tmux/codex-alerts.toml`. Regular uses `[termux]`, finished uses `[termux.finished]`, and the implementation prompt uses `[termux.plan_ready]`.
 
-The table shows regular keys and built-in reset values. Finished has the same
-fields/defaults except `fg=bright_green`. The saved checkout currently uses
-`bright_red` regular text, `bright_green` finished text, short middle toasts,
-opaque `dark_background`, and one forced 500 ms pulse for each type. Editing or
-resetting one type never changes the other.
+The table shows regular reset values. Finished has the same defaults except for `fg=bright_green`. **Plan ready inherits each finished toast and vibration setting unless overridden**, with one exception. Its foreground resets to `yellow`. Use `dots config explain` to see the source of an inherited field.
+
+The saved checkout uses `bright_red` for questions and approvals, `bright_green` for ordinary completions and `yellow` for the implementation prompt. All three use short middle toasts on opaque `dark_background` and one forced 500 ms pulse.
 
 | Config key | Native `[termux]` field | Default / allowed values |
 | --- | --- | --- |
@@ -310,6 +360,8 @@ resetting one type never changes the other.
 
 ```sh
 dots config get codex.alerts.finished.toast
+dots config get codex.alerts.plan_ready.toast.fg
+dots config explain codex.alerts.plan_ready.toast.position
 dots config set codex.alerts.regular.toast.fg warning
 dots config set codex.alerts.regular.toast.bg dark_background
 dots config set codex.alerts.regular.toast.bg_opacity 50
@@ -317,29 +369,15 @@ dots config set codex.alerts.regular.toast.position top
 dots config set codex.alerts.regular.toast.short true
 ```
 
-Tab offers colors, positions, booleans and example opacity percentages. The Config popup uses the same editors
-and guarded review/save flow. List shows both types of native values with
-their owning fields; foreground/background values preview their delivery color.
-Opacity applies after resolving the background color: 50% on `#123456` sends
-`-b "#80123456"` (Android alpha before RGB). The opaque default keeps the
-existing six-digit argument. Terminal samples preview RGB and show the opacity
-as a number; they do not simulate Android transparency.
-Edits preserve TOML comments and unrelated notification settings, use retained
-transactions, and can be undone with the reported `dots files undo` command.
-Unset restores the built-in default. These native fields have no profile
-inheritance; inactive profiles and `--defaults` are unavailable for this group.
+Tab offers colors, positions, booleans and example opacity percentages. The Config popup uses the same editors and guarded review/save flow. List shows the source of each value and previews the foreground and background colors. Opacity applies after resolving the background color. For example, 50% on `#123456` sends `-b "#80123456"` with the Android alpha byte first. The opaque default keeps the six-digit argument. Terminal samples show RGB and a numeric opacity.
 
-The worker rereads settings each five-second cycle. An already running worker
-must load the updated code once before using new opacity/hex/reference colors or reset
-fallbacks. Config saves do not restart it or send a test notification. Toast
-delivery remains Termux-only; `short` does not change polling or event timing.
-Missing/unresolvable colors retain black backgrounds, with yellow regular and green finished foreground fallbacks.
-See [Codex notifications](themes.md#codex-attention-notifications).
+Edits preserve TOML comments and unrelated settings. Use the reported `dots files undo` command to undo a save. Unset removes the declaration and restores its default or inherited value. These checkout settings have no profile overlay. Inactive profiles and `--defaults` are unavailable for this group.
+
+An updated worker rereads settings every five seconds. Config saves leave workers running and send no test alerts. Toast delivery requires Termux. The `short` setting changes only the toast duration. Unresolved colors fall back to a black background with green finished text or yellow regular and Plan-ready text. See [Codex notifications](themes.md#codex-attention-notifications).
 
 ## Codex vibration
 
-`codex.alerts.{regular,finished}.vibrate` uses the same native configuration, scope rules, Config
-popup, completion and retained undo as the toast controls:
+`codex.alerts.{regular,finished,plan_ready}.vibrate` uses the same native configuration, scope rules, Config popup, completion and retained undo as the toast controls. Unset a Plan-ready field to follow its finished counterpart again.
 
 | Config key | Native `[termux]` field | Default / allowed values |
 | --- | --- | --- |
@@ -351,7 +389,7 @@ popup, completion and retained undo as the toast controls:
 dots config set codex.alerts.regular.vibrate.duration 300
 dots config set codex.alerts.regular.vibrate.force true
 dots config set codex.alerts.regular.vibrate.count 3
-dots debug alert --type finished
+dots config explain codex.alerts.plan_ready.vibrate.duration
 ```
 
 `termux-vibrate` has no count option. Dots sends the configured number of requests
@@ -362,10 +400,7 @@ settings captured at delivery. Repeats use a finite helper so toast delivery and
 worker polling remain independent; an already started sequence can finish after
 the event is acknowledged. Count and reset handling need an updated worker.
 
-[`dots debug alert`](debug.md#test-codex-alerts) sends a labelled test toast and
-uses regular settings by default, or finished settings with `--type finished`, immediately, without creating a Codex event or restarting
-the worker. It waits for all API requests and reports their results. The Config
-List shows these fields for each type with their actual native/default source.
+[`dots debug alert`](debug.md#test-codex-alerts) sends a real test toast and vibration on Termux. It defaults to regular settings. Select `--type finished` or `--type plan-ready` to test the corresponding completion settings. It waits for the API requests and reports their results without creating a Codex event or restarting the worker.
 
 ## Launcher menu appearance
 

@@ -65,7 +65,7 @@ def parse(raw):
     return {'remaining_percent': value}
 
 
-def layout(value, prefs, stale=False, icons=True):
+def layout(value, prefs, stale=False, icons=True, *, pad_icon=None):
     options = options_for(prefs)
     state, text = 'unknown', '?%'
     if valid_percent(value):
@@ -82,7 +82,13 @@ def layout(value, prefs, stale=False, icons=True):
     icon = glyph('codex_usage', glyph('applications.codex', '', prefs), prefs)
     parts = [('surround', fmt.get('before', ' '))]
     if icons and icon:
-        parts.extend([('icon', icon), ('spacer', fmt.get('spacer', ' '))])
+        spacer = fmt.get('spacer', ' ')
+        if pad_icon:
+            padded = pad_icon(icon)
+            if padded.endswith(' ') and not icon.endswith(' '):
+                spacer = spacer.removeprefix(' ')
+            icon = padded
+        parts.extend([('icon', icon), ('spacer', spacer)])
     parts.extend([('text', text), ('surround', fmt.get('after', ''))])
     return state, parts
 

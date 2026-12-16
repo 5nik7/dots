@@ -231,7 +231,62 @@ class Vibration(unittest.TestCase):
                  [str(self.root/'bin/dots'),'__complete',shell,str(len(words)),'--','dots',*words])
             p=subprocess.run(cmd,env=self.env,capture_output=True,text=True,timeout=10)
             self.assertEqual(p.returncode,0,p.stderr)
-            self.assertIn('regular',p.stdout);self.assertIn('finished',p.stdout)
+            for kind in ('regular','finished','plan-ready'):self.assertIn(kind,p.stdout)
+        from native_completion import complete
+        for shell in ('powershell','nu','xonsh'):
+            candidates=complete(self.root,shell,['dots','debug','alert','--type',''])
+            self.assertEqual({item['value'] for item in candidates},{'regular','finished','plan-ready'})
+
+    def test_plan_ready_inherits_finished_and_overrides_only_explicit_fields(self):
+        palette=state_root()/'current/theme/palette.json'
+        palette.parent.mkdir(parents=True,exist_ok=True)
+        palette.write_text(json.dumps({'colors':{'yellow':'#f9e2af'}}))
+        key='codex.alerts.plan_ready.'
+        finished='codex.alerts.finished.'
+        for field,value in (('toast.fg','#00ff00'),('toast.bg','#010203'),('toast.short','true'),
+                            ('toast.position','top'),('vibrate.duration','12'),('vibrate.force','false')):
+            self.cli('set',finished+field,value,'--json')
+        for native in (False,True):
+            result=json.loads(self.cli('explain',key+'vibrate.duration','--json',native=native).stdout)
+            self.assertEqual(result['inherited_from'],finished+'vibrate.duration')
+            self.assertEqual(result['value'],12)
+            self.assertEqual(self.cli('get',key+'toast.fg',native=native).stdout,'yellow\n')
+            data=json.loads(self.debug('alert','--type','plan-ready','--json',native=native,TERMUX_VERSION='fixture').stdout)
+            self.assertEqual(data['alert_type'],'plan-ready')
+            self.assertEqual(data['settings']['vibrate'],dict(duration=12,force=False,count=1))
+        self.assertEqual([r[1] for r in self.calls() if r[0]=='termux-vibrate'],[['-d','12']]*2)
+        self.assertEqual([r[1][:8] for r in self.calls() if r[0]=='termux-toast'],
+                         [['-b','#010203','-c','#f9e2af','-g','top','-s','--']]*2)
+        self.assertFalse((state_root()/'codex-alerts').exists())
+        original=self.toast.read_bytes()
+        inventory=Inventory(self.root,self.platform)
+        row=inventory.find('apps.'+key+'vibrate.count')
+        self.assertEqual(row.inherited_from,finished+'vibrate.count')
+        draft=Draft(inventory,row).prepare('0')
+        self.assertEqual(draft.proposed,0)
+        self.assertEqual(self.toast.read_bytes(),original)
+        draft.save()
+        self.cli('set',key+'toast.fg','#123456','--json')
+        self.cli('set',key+'toast.short','false','--json')
+        self.cli('set',finished+'vibrate.duration','19','--json')
+        alerts_doc=Native(self.root).values['alerts']
+        self.assertEqual(alerts_doc['plan_ready']['vibrate'],dict(duration=19,force=False,count=0))
+        self.assertFalse(alerts_doc['plan_ready']['toast']['short'])
+        self.assertEqual(alerts_doc['plan_ready']['toast']['fg'],'#123456')
+        self.assertTrue(alerts_doc['finished']['toast']['short'])
+        self.assertEqual(alerts_doc['finished']['toast']['fg'],'#00ff00')
+        self.assertEqual(alerts_doc['finished']['vibrate']['count'],1)
+        self.cli('unset',key+'toast.short','--json')
+        self.cli('unset',key+'toast.fg','--json')
+        tx=json.loads(self.cli('unset',key+'vibrate.count','--json').stdout)
+        settings=Native(self.root).values['alerts']['plan_ready']
+        self.assertTrue(settings['toast']['short'])
+        self.assertEqual(settings['toast']['fg'],'yellow')
+        self.assertEqual(settings['vibrate']['count'],1)
+        store=Store(state_root());ops,guards,catalogs=store.inverse(tx['transaction'])
+        store.apply('undo',ops,guards,retain=True,catalogs=catalogs)
+        self.assertEqual(Native(self.root).values['alerts']['plan_ready']['vibrate']['count'],0)
+        self.assertEqual(len(self.calls()),4)
 
     def test_help_completion_and_curated_tests_never_send(self):
         for native in (False,True):

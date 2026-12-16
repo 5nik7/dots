@@ -777,11 +777,14 @@ def main(argv=None):
                 from importlib import import_module
                 constraints=import_module('config_'+native_app).constraints
                 result.update(constraints=constraints(args.key), activation=activation)
+                if resolved.get('inherited_from'):
+                    result['inherited_from']=resolved['inherited_from']
             print_value(dict(result,source=resolved['source']),args.key,resolved['value'],args.json,spelling=requested_key)
             if args.action == 'explain' and native_app in ('pkgs','codex') and not args.json:
                 from config_values import constraint_details
                 ui=Presentation()
                 for label,value in constraint_details(result['constraints']): ui.detail(label,value)
+                if resolved.get('inherited_from'):ui.detail('Inherited from',resolved['inherited_from'])
                 ui.detail('Source',resolved['source']);ui.detail('Activation',activation)
         elif args.action=='path':print(json.dumps(result) if args.json else native.original)
         elif args.action in ('set','unset'):

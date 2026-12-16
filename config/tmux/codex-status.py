@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report foreground Codex windows and local Codex client presence."""
+"""Report foreground agent windows and independent local Codex client presence."""
 import os
 import hashlib
 import json
@@ -12,12 +12,23 @@ import sys
 import time
 
 
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1] / 'lib/dots'))
+try:
+    import codex_attention as topology
+except ImportError:
+    topology = None  # Legacy standalone installs still show foreground activity.
+
+
 TIMEOUT = 1.0
 MAX_INVENTORY = 131072
 MAX_PANES = 2048
 MAX_PROCESSES = 8192
 MAX_STAT = 4096
 MAX_ROLE_BYTES = 16384
+MAX_PLAN_PANES = 32
+PLAN_TIMEOUT = .20
 # Global CLI options whose separate value must never be mistaken for a subcommand.
 VALUE_OPTIONS = frozenset(b'-c --config --enable --disable --remote --remote-auth-token-env '
                           b'-i --image -m --model --local-provider -p --profile -s --sandbox '
@@ -29,10 +40,34 @@ NONCLIENT_COMMANDS = frozenset(b'app-server app-server-proxy exec-server mcp-ser
                                b'unarchive features help'.split())
 # Reduce untrusted titles to flags inside tmux; never transport their text.
 INVENTORY = ('#{window_id} #{pane_id} #{pane_pid} '
-             '#{m/r:(^|[|] *)Working([.]*|…)( *[|]|$),#{pane_title}} '
+             '#{m/r:(^|[|] *)(Working|Thinking)([.]*|…)( *[|]|$),#{pane_title}} '
              '#{m/r:(^|[|] *)(Waiting([.]*|…)|[[] [!.] []] Action Required)( *[|]|$),#{pane_title}}')
-ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01])\Z')
-STATE_PRIORITY = {'idle': 0, 'waiting': 1, 'working': 2}
+EXTENDED_INVENTORY = INVENTORY + ' #{m/r:(^|[|] *)Thinking([.]*|…)( *[|]|$),#{pane_title}}'
+BACKGROUND_WAIT = '#{m/r:(^|[|] *)Waiting([.]*|…)( *[|]|$),#{pane_title}}'
+ACTION_REQUIRED = '#{m/r:(^|[|] *)[[] [!.] []] Action Required( *[|]|$),#{pane_title}}'
+EDITOR_MODES = 'normal|insert|visual|replace|command|terminal'
+EDITOR = '[1-9][0-9]*:(' + EDITOR_MODES + ')'
+EDITOR_FIELD = '#{?#{m/r:^' + EDITOR + '$,#{@dots-codex-editor}},#{@dots-codex-editor},-}'
+VIEW_INVENTORY = (EXTENDED_INVENTORY + ' #{pane_active} ' + BACKGROUND_WAIT + ' ' + ACTION_REQUIRED +
+                  ' ' + EDITOR_FIELD)
+ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01])(?: ([01])'
+                 r'(?: ([01]) ([01]) ([01]) (-|[1-9][0-9]*:(?:' + EDITOR_MODES + r')))?)?\Z')
+STATE_PRIORITY = {'idle': 0, 'waiting': 1, 'thinking': 2, 'working': 3}
+UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+
+# tmux C/r returns only the first matching visible row (one-based), or zero.
+# Codex renders a compact footer at narrow widths and a separate selection
+# view for the implementation prompt. Keep all text on the tmux side.
+# #{a:37} avoids display-message treating the percent as a time format.
+PLAN_FOOTER = ('#{C/r:^  ( +|.*(  |… | · ))?Plan mode( [(](⇧tab|shift[+]tab) to cycle[)])?'
+               '( · IDE context)?( +[0-9]+#{a:37} context left)?$}')
+# Idle Codex can leave blank rows below the composer in a background window.
+# Its footer sits three rows below the visible input cursor. Compare in tmux
+# because cursor_y is zero-based and C/r returns a one-based row.
+PLAN_AT_PROMPT = '#{&&:#{cursor_flag},#{==:#{e|+:#{cursor_y},4},' + PLAN_FOOTER + '}}'
+PLAN_CHOOSER = ('#{C/r:^  Implement this plan[?]$} '
+                '#{C/r:^(› |  )1[.] Yes, implement this plan( +|$)} '
+                '#{C/r:^(› |  )3[.] No, stay in Plan mode( +|$)}')
 
 
 def remaining(deadline):
@@ -43,8 +78,13 @@ def remaining(deadline):
 
 
 def inventory(socket, deadline, fmt=INVENTORY, parser=None):
-    process = subprocess.Popen(['tmux', '-S', socket, 'list-panes', '-a',
-                                '-f', '#{==:#{pane_dead},0}', '-F', fmt],
+    raw = query(socket, deadline, ['list-panes', '-a', '-f', '#{==:#{pane_dead},0}', '-F', fmt])
+    return (parser or parse_inventory)(raw)
+
+
+def query(socket, deadline, args):
+    remaining(deadline)
+    process = subprocess.Popen(['tmux', '-S', socket, *args],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL, start_new_session=True)
     try:
@@ -62,7 +102,7 @@ def inventory(socket, deadline, fmt=INVENTORY, parser=None):
                     raise ValueError('oversized inventory')
         if process.wait(timeout=remaining(deadline)):
             raise ValueError('inventory unavailable')
-        return (parser or parse_inventory)(bytes(output))
+        return bytes(output)
     finally:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -83,14 +123,109 @@ def parse_inventory(raw):
         match = ROW.fullmatch(row)
         if not match:
             raise ValueError('invalid inventory')
-        window, pane, pid, working, waiting = match.groups()
-        # A blocked pane can retain a Working field; explicit waiting wins here.
-        state = 'waiting' if waiting == '1' else 'working' if working == '1' else 'idle'
+        window, pane, pid, working, waiting, thinking, active, background, blocked, editor = match.groups()
+        # Only a background terminal can wait while the harness keeps working.
+        # The older inventory lacks that distinction, so retain its precedence.
+        state = ('waiting' if waiting == '1' and not (working == background == '1' and blocked == '0')
+                 else 'thinking' if thinking == working == '1'
+                 else 'working' if working == '1' else 'idle')
         record = (window, int(pid), state)
+        if thinking is not None:
+            record += (pane,)
+        if active is not None:
+            record += (active == '1', background == '1' and blocked != '1', blocked == '1', editor)
         if pane in panes and panes[pane] != record:
             raise ValueError('conflicting pane')
         panes[pane] = record  # Linked windows may repeat identical panes.
     return list(panes.values())
+
+
+def read_preferences():
+    """A long-lived worker must see each newly published preference."""
+    from status_styles import read_preferences as read
+    return read()
+
+
+def indicator_enabled(name):
+    try:
+        options = read_preferences().get('options', {})
+        return options.get('indicators', {}).get(name, {}).get('enabled', True) is True
+    except (ImportError, AttributeError, OSError, ValueError, RecursionError):
+        return False
+
+
+def plan_enabled():
+    return indicator_enabled('plan')
+
+
+def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False, observed=None):
+    """Probe only panes already confirmed by the foreground process check."""
+    if not detected or len(detected) > MAX_PLAN_PANES:
+        return {}
+    if not (plan_enabled() if enabled is None else enabled):
+        return {}
+    args, requested = [], {}
+    for row in detected:
+        pane, window, pid = row['pane'], row['window'], row['pid']
+        check_prompt = idle_footer and row['state'] == 'idle'
+        check_footer = row['state'] in ('working', 'thinking', 'waiting') or check_prompt
+        thread = row.get('thread', '')
+        check_chooser = isinstance(thread, str) and bool(UUID.fullmatch(thread))
+        if not check_footer and not check_chooser:
+            continue
+        if not (re.fullmatch('%[0-9]+', pane) and re.fullmatch('@[0-9]+', window)
+                and type(pid) is int and pid > 0):
+            return {}
+        # Recheck the pane before searching. The worker resolves clipped IDs
+        # uniquely first. Confirm its thread again in this same tmux frame.
+        guard = ('#{==:#{pane_id} #{window_id} #{pane_pid} #{pane_dead},'
+                 + '#{a:37}' + f'{pane[1:]} {window} {pid} 0' + '}')
+        footer = PLAN_FOOTER if check_footer else '0'
+        chooser = '0 0 0' if observed is None else '0 0 0 0'
+        if check_chooser:
+            expected = thread[:29] + '[.][.][.]' if row.get('thread_clipped') else thread
+            identity = '#{m/r:(^|[|] *)' + expected + ' *$,#{pane_title}}'
+            probe = PLAN_CHOOSER if observed is None else PLAN_CHOOSER + ' 1'
+            chooser = '#{?' + identity + ',' + probe + ',' + chooser + '}'
+        prompt = PLAN_AT_PROMPT if check_prompt else '0'
+        fmt = '#{?' + guard + ',#{pane_id} #{pane_height} ' + footer + ' ' + prompt + ' ' + chooser + ',}'
+        requested[pane] = (check_footer, check_prompt, check_chooser)
+        if args:
+            args.append(';')
+        args.extend(['display-message', '-p', '-t', pane, '-F', fmt])
+    if not args:
+        return {}
+    try:
+        end = time.monotonic() + PLAN_TIMEOUT
+        raw = query(socket, min(deadline - .025, end) if deadline is not None else end, args)
+        signals, sampled = {}, set()
+        for line in raw.decode('ascii').splitlines():
+            if not line:
+                continue
+            pane, *numbers = line.split()
+            if pane not in requested or not all(value.isdecimal() for value in numbers):
+                return {}
+            check_footer, check_prompt, check_chooser = requested.pop(pane)
+            if observed is not None and (len(numbers) != 7 or numbers[-1] not in ('0', '1')):
+                return {}
+            matched = observed is None or numbers.pop() == '1'
+            height, footer, prompt, title, first, last = map(int, numbers)
+            ready = (check_chooser and matched and 0 < title < first < last <= height
+                     and height - title <= 17 and first - title <= 4 and last - first >= 2 and height - last <= 5)
+            # An incomplete chooser may be repainting. Only a fully matching
+            # chooser or a known absence can resolve a pending Plan choice.
+            if ready or (check_chooser and matched and height > 0 and title == first == last == 0):
+                sampled.add(pane)
+            if ready:
+                signals[pane] = 'plan_ready'
+            elif (check_footer and 0 < footer <= height
+                  and (height - footer <= 2 or (check_prompt and prompt == 1))):
+                signals[pane] = 'plan'
+        if observed is not None:
+            observed.update(sampled)
+        return signals
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}  # An unavailable optional probe cannot erase ordinary activity.
 
 
 def parse_stat(raw):
@@ -100,7 +235,8 @@ def parse_stat(raw):
     fields = raw[closing + 1:].split()
     # comm can contain spaces, parentheses and newlines. No argv or environment.
     return dict(pid=int(raw[:opening]), name=raw[opening + 1:closing],
-                state=fields[0], group=int(fields[2]), tty=int(fields[4]),
+                state=fields[0], ppid=int(fields[1]), group=int(fields[2]), tty=int(fields[4]),
+                starttime=int(fields[19]) if len(fields) > 19 else None,
                 foreground=int(fields[5]))
 
 
@@ -171,22 +307,144 @@ def has_client(records, proc_root, deadline):
     return False
 
 
-def render(panes, records):
-    inactive = (b'T', b't', b'Z', b'X', b'x')
+INACTIVE = (b'T', b't', b'Z', b'X', b'x')
+
+
+def editor_identity(marker, records, foreground):
+    """Accept only a foreground Neovim child of this pane's Codex process."""
+    if not isinstance(marker, str) or marker == '-' or len(marker) > 20 or not re.fullmatch(EDITOR, marker):
+        return {}
+    pid, mode = marker.split(':')
+    process = records.get(int(pid))
+    if (not process or process['name'] != b'nvim' or process['state'] in INACTIVE
+            or (process['group'], process['tty']) != foreground
+            or process['foreground'] != process['group']):
+        return {}
+    parent = records.get(process.get('ppid'))
+    if (not parent or parent['name'] != b'codex' or parent['state'] in INACTIVE
+            or (parent['group'], parent['tty']) != foreground
+            or parent['foreground'] != parent['group']):
+        return {}
+    return dict(editor=mode, editor_pid=pid)
+
+
+def external_panes(socket, rows, records, deadline):
+    """Only the optional adapter can attest a Claude or Pi foreground process."""
+    if not (HERE / 'harness_events.py').is_file():
+        return []
+    try:
+        from harness_events import panes
+        return panes(socket, rows, records, deadline=deadline)
+    except (ImportError, OSError, TypeError, ValueError, KeyError, AttributeError):
+        return []
+
+
+def foreground_panes(panes, records, socket, deadline):
     foreground = {(record['group'], record['tty']) for record in records.values()
-                  if record['name'] == b'codex' and record['state'] not in inactive
+                  if record['name'] == b'codex' and record['state'] not in INACTIVE
                   and record['tty'] != 0 and record['group'] > 0}
-    windows = {}
-    for window, pid, state in panes:
+    detected, other = [], []
+    for window, pid, state, *identity in panes:
         parent = records.get(pid)
-        if (parent is None or parent['state'] in inactive
-                or (parent['foreground'], parent['tty']) not in foreground):
+        if parent is None or parent['state'] in INACTIVE:
             continue
-        # Across separate panes, any actual Working pane wins over waiting.
-        windows[window] = max(windows.get(window, 'idle'), state, key=STATE_PRIORITY.__getitem__)
-    tokens = [window + ':' + windows[window]
-              for window in sorted(windows, key=lambda value: int(value[1:]))]
+        pane = identity[0] if identity else ''
+        row = dict(window=window, pid=pid, pane=pane, active=False, attention=False)
+        key = parent['foreground'], parent['tty']
+        if len(identity) > 1:
+            row['active'] = identity[1]
+        if key not in foreground:
+            if socket and pane:
+                other.append(row)
+            continue
+        row.update(harness='codex', thinking=state == 'thinking',
+                   state='working' if state == 'thinking' else state)
+        if len(identity) > 1:
+            row['background_wait'], row['blocked'], marker = identity[2:]
+            row.update(editor_identity(marker, records, key))
+        detected.append(row)
+    if other:
+        detected.extend(external_panes(socket, other, records, deadline))
+    return detected
+
+
+def activity_tokens(row):
+    """Only fixed flags, validated identities and bounded decimal counts leave the helper."""
+    state = row['state']
+    if state == 'waiting' and (row.get('blocked') or row.get('background_wait') is False):
+        state = 'blocked'
+    yield state
+    if state == 'working' and row.get('thinking'):
+        yield 'thinking'
+    if row.get('plan'):
+        yield 'plan'
+    if row.get('background_wait') and state == 'working':
+        yield 'waiting'
+    if row['harness'] in ('pi', 'claude'):
+        yield row['harness']
+    if row.get('editor'):
+        yield 'editing' + row['editor_pid']
+        yield 'editor_' + row['editor']
+    count = row.get('subagents')
+    if type(count) is int and 0 < count <= 4096:
+        yield 'agents' + str(count)
+    if row.get('attention'):
+        yield 'attention'
+        if row.get('alert_type') == 'finished' and not row.get('question'):
+            yield 'finished'
+            if row.get('plan_ready'):
+                yield 'plan_ready'
+    if row.get('question'):
+        yield 'question'
+
+
+def render(panes, records, *, socket=None, deadline=None, overview=None):
+    detected = foreground_panes(panes, records, socket, deadline)
+    # Reserve the bounded probe for active work first. Idle footer checks
+    # cannot displace another pane's work or read Neovim's screen.
+    codex = [row for row in detected if row['harness'] == 'codex' and row['pane'] and not row.get('editor')]
+    busy = {row['window'] for row in detected if row['state'] != 'idle'}
+    candidates = [row for row in codex if row['state'] == 'working']
+    candidates.extend(row for row in codex if row['state'] == 'waiting' and 'background_wait' in row)
+    candidates.extend(row for row in codex if row['window'] not in busy)
+    signals = (plan_signals(socket, deadline, candidates[:MAX_PLAN_PANES], idle_footer=True)
+               if socket and candidates else {})
+    editors = [row for row in detected if row.get('editor')]
+    if editors and not indicator_enabled('editor'):
+        for row in editors:
+            del row['editor']
+    windows = {}
+    for row in detected:
+        window, pane = row['window'], row['pane']
+        if row['harness'] == 'codex':
+            row['plan'] = signals.get(pane) == 'plan'
+        # Resolve every field against the same foreground pane. The worker
+        # supplies attention and counts, never a stale title or editor mode.
+        saved = (overview or {}).get((window, pane))
+        if (saved and saved.get('harness', 'codex') == row['harness']
+                and (row['harness'] == 'codex' or row['thread'] == saved['thread'])):
+            for field in ('question', 'attention', 'alert_type', 'plan_ready', 'subagents'):
+                if field in saved:
+                    row[field] = saved[field]
+        if topology is not None:
+            rank = topology.pane_rank(row)
+        else:
+            rank = (bool(row.get('editor')), STATE_PRIORITY[row['state']], row.get('plan', False),
+                    not row.get('thinking'), row['active'])
+        if window not in windows or rank > windows[window][0]:
+            windows[window] = rank, row
+    tokens = [window + ':' + token
+              for window in sorted(windows, key=lambda value: int(value[1:]))
+              for token in activity_tokens(windows[window][1])]
     return '|' + '|'.join(tokens) + '|' if tokens else ''
+
+
+def overview_for(socket):
+    if topology is not None and Path(socket).is_absolute():
+        for server in topology.load():
+            if server['socket'] == socket:
+                return {(row['window'], row['pane']): row for row in server['panes']}
+    return None
 
 
 def alert_root():
@@ -217,13 +475,22 @@ def attention(socket, result):
         doc = json.loads(raw)
         if not 0 <= time.time() - doc['time'] <= 15:
             return ''
-        windows = {token.split(':')[0] for token in result.split('|') if token}
+        tokens = result.strip('|').split('|')
+        windows = {token.partition(':')[0] for token in tokens if token}
+        # Window-only snapshots predate harness identities and cannot safely
+        # attribute an old Codex alert to a newly foreground Pi/Claude pane.
+        windows.difference_update(token.partition(':')[0] for token in tokens
+                                  if token.endswith((':pi', ':claude')))
         alerted = {window for window in doc['windows'] if isinstance(window,str) and window in windows}
         questions = {window for window in doc.get('questions',[]) if isinstance(window,str) and window in windows}
         types = doc.get('alert_types',{})
         if not isinstance(types,dict):return ''
+        finished = {window for window in alerted - questions if types.get(window) == 'finished'}
+        ready = doc.get('plan_ready', [])
         return (''.join(window+':attention|' for window in sorted(alerted))
-                + ''.join(window+':finished|' for window in sorted(alerted-questions) if types.get(window)=='finished')
+                + ''.join(window+':finished|' for window in sorted(finished))
+                + ''.join(window+':plan_ready|' for window in sorted(finished)
+                          if isinstance(ready, list) and window in ready)
                 + ''.join(window+':question|' for window in sorted(questions)))
     except (OSError, ValueError, KeyError, TypeError):
         return ''
@@ -232,11 +499,12 @@ def attention(socket, result):
 def status(socket, proc_root=Path('/proc')):
     try:
         deadline = time.monotonic() + TIMEOUT
-        panes = inventory(socket, deadline)
+        panes = inventory(socket, deadline, VIEW_INVENTORY)
         records = processes(proc_root, deadline)
-        result = render(panes, records)
+        overview = overview_for(socket) if panes else None
+        result = render(panes, records, socket=socket, deadline=deadline, overview=overview)
         remaining(deadline)
-        if result:
+        if result and overview is None:
             result += attention(socket, result)
         if has_client(records, proc_root, deadline):
             result = (result or '|') + 'codex-client|'

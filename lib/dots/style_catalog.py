@@ -60,7 +60,8 @@ def fields(role, app):
     if app == 'wttr':
         return ('fg',) if role in ('daylight.sunrise','daylight.sunset') else ()
     if app == 'tmux':
-        from tmux_controls import ROLES
+        from tmux_controls import ROLES,FOREGROUNDS
+        if role in FOREGROUNDS:return ('fg',)
         if role=='git':return ('bg',)
         if role in ROLES or role=='session':return ('fg','bg',*ATTRIBUTES)
         if role in ('daylight.day','daylight.night','battery.critical','battery.low','battery.normal','battery.charging','battery.unknown'):return ('fg',)
@@ -111,6 +112,11 @@ def supported(group, name):
 
 
 def constraints(group,name):
+    if group=='icons' and split(name)[1].startswith('harness.'):
+        from harness_indicators import PRESETS
+        values=[*PRESETS.get(name.rsplit('.',1)[-1],()),'off']
+        return dict(type='string',presets=values,examples=values,
+                    syntax='Choose a harness glyph or enter literal text. Off, none, null or empty hides only the icon.')
     if group=='icons' and split(name)[1].startswith('progress.bar.'):
         part=name.rsplit('.',1)[-1]
         examples={'filled':['━','─','═','█','#','='], 'empty':['-','░','·',' '],
@@ -133,10 +139,11 @@ def known_keys(group, styles, *, app=None):
         return key in shared or key.startswith(shared_prefixes) or app == 'codex' and key == 'navigation.codex'
 
     result=set(styles.values[group])
-    from tmux_controls import ROLES,ICONS
+    from tmux_controls import ROLES,ICONS,FOREGROUNDS
     if group=='icons':result.update('apps.tmux.'+key for key in ICONS)
     else:
         result.update('apps.tmux.'+role+'.'+field for role in ROLES for field in ('fg','bg',*ATTRIBUTES))
+        result.update('apps.tmux.'+role+'.fg' for role in FOREGROUNDS)
         result.add('apps.tmux.git.bg')
     if group=='icons':bases=icon_roles()
     else:
@@ -149,7 +156,7 @@ def known_keys(group, styles, *, app=None):
                {'pkgs.'+name for name in PKGS}|
                {'menu.'+name for name in ('icon','label','description','shortcut','state')})
         declared = {key.rsplit('.',1)[0] for key in styles.values['colors'] if not key.startswith('apps.')}
-        roles = {role for role in roles if role not in ROLES or role in declared or role in TMUX}
+        roles = {role for role in roles if role not in ROLES | FOREGROUNDS or role in declared or role in TMUX}
         bases = {role + '.' + field for role in roles
                  for consumer in (APPS if app is None or shared_with_app(role) else (app,))
                  for field in fields(role, consumer)}

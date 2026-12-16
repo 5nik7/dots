@@ -119,9 +119,15 @@ class Fallbacks:
             if 'codex' not in self._native:
                 from config_codex import Native
                 self._native['codex']=Native(self.styles.root,self.styles.selected)
-            native=self._native['codex'];source=native.resolve(key)['source']
+            native=self._native['codex']
+            resolved=native.resolve(key)
+            source=resolved['source']
             kind,group,field=split(key)
-            annotation=source+(' · termux.'+('finished.' if kind=='finished' else '')+GROUPS[group].FIELDS[field] if source==str(native.path) else ' (default)')
+            if resolved.get('inherited_from'):kind='finished'
+            table='termux' if kind=='regular' else 'termux.'+kind
+            annotation=(source+' · '+table+'.'+GROUPS[group].FIELDS[field]
+                        if source==str(native.path) else source+' (default)')
+            if resolved.get('inherited_from'):annotation+=' (inherited)'
             if field in ('fg','bg'):
                 palette=dict(colors=self.styles.palette,palette=self.styles.native_palette)
                 shade=color(value,palette,self.styles.root,'#000000' if field=='bg' else '#ffff00')
@@ -148,6 +154,26 @@ class Fallbacks:
         if key=='icons.apps.tmux.codex_usage':
             sample=icon_sample(self.styles,'apps.tmux.codex_usage',self.styles.icon('applications.codex',app='tmux'))
             return Glyph(sample.text,sample.code,'codex.icon (inherited quota icon)')
+        if len(path)==5 and (path[:4]==('icons','apps','tmux','status') or
+                (path[:3]==('apps','tmux','indicators') and path[-1]=='text')):
+            state=path[-2] if path[-1]=='text' else path[-1]
+            if state in ('thinking','plan','plan_idle','plan_ready'):
+                # Show the actual lower-row fallback. A Plan overlay may also
+                # inherit a more specific Thinking icon during a detailed action.
+                indicators=self.config.get('apps',{}).get('tmux',{}).get('indicators',{})
+                base='open' if state in ('plan_idle','plan_ready') else 'working'
+                glyph=self.styles.icon('status.'+state,None,app='tmux')
+                source='icons.tmux.status.'+state
+                if glyph is None:
+                    for name in (('attention','open') if state=='plan_ready' else (base,)):
+                        glyph=indicators.get(name,{}).get('text')
+                        source='tmux.indicators.'+name+'.text'
+                        if glyph is not None:break
+                if glyph is None:
+                    source='icons.tmux.status.'+base
+                    glyph=self.styles.icon('status.'+base,app='tmux')
+                sample=icon_sample(self.styles,'apps.tmux.status.'+state,glyph)
+                return Glyph(sample.text,sample.code,source+' (window fallback)')
         if path[:3]==('formatting','apps','tmux') and path[-1] in ('main_row','termux_row'):
             from tmux_config import row_positions
             cfg=self.config.get('formatting',{}).get('apps',{}).get('tmux',{})

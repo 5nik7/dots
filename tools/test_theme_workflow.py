@@ -667,7 +667,7 @@ assert(require("anodize").get_palette().metadata.id == "nord")
         self.assertNotIn("status-right", (active / "tmux.conf").read_text())
         palette = json.loads((active / "palette.json").read_text())["colors"]
         for option, semantic in (("bg", "background"), ("fg", "foreground"),
-                                 ("inactive-bg", "dark_background"), ("inactive-fg", "dark_foreground"), ("tab-current-fg", "orange"),
+                                 ("inactive-bg", "dark_background"), ("inactive-fg", "dark_foreground"), ("tab-current-fg", "bright_foreground"),
                                  ("current-bg", "selection_background"), ("current-fg", "bright_cyan"),
                                  ("lower-bg", "background"), ("window-bg", "dark_background"),
                                  ("window-fg", "light_foreground"), ("selected-bg", "selection_background"),
@@ -684,7 +684,8 @@ assert(require("anodize").get_palette().metadata.id == "nord")
             cfg.write_text(line + "\n")
             command = [tmux, "-S", str(socket)]
             try:
-                self.run_command(command + ["-f", "/dev/null", "new-session", "-d", "-s", "fixture", "sleep 30"])
+                # Both theme publications can each take up to the 40s fixture timeout.
+                self.run_command(command + ["-f", "/dev/null", "new-session", "-d", "-s", "fixture", "sleep 120"])
                 self.run_command(command + ["set-option", "-g", "status-right", "clock  battery"])
                 self.run_command(command + ["source-file", str(cfg)])
                 self.assertEqual(self.run_command(command + ["show-options", "-gv", "status-right"]).stdout.strip(),
@@ -710,11 +711,13 @@ assert(require("anodize").get_palette().metadata.id == "nord")
                         border = self.run_command(command + ["show-options", "-gv", "popup-border-style"]).stdout.strip()
                         self.assertEqual(border, f'fg={colors["lighter_background"]},bg={colors["background"]}')
                         for option, role in (("indicator-fg", "darker_background"), ("indicator-bg", "green"),
-                                             ("prefix-fg", "accent"), ("prefix-bg", "dark_background"),
+                                             ("prefix-fg", "darker_background"), ("prefix-bg", "accent"),
                                              ("window-selected-fg", "bright_green"), ("window-alert-fg", "bright_red"),
                                              ("window-name-current-fg", "bright_foreground"), ("window-name-inactive-fg", "dark_foreground"), ("window-name-codex-fg", "foreground"),
-                                             ("window-name-current-bg", "selection_background"), ("window-number-inactive-fg", "dark_foreground"), ("window-number-codex-fg", "magenta"),
+                                             ("window-name-current-bg", "selection_background"), ("window-number-inactive-fg", "dark_foreground"), ("window-number-codex-fg", "dark_foreground"),
                                              ("window-codex-fg", "accent"), ("window-codex-working-fg", "accent"),
+                                             ("window-codex-plan-fg", "magenta"), ("window-plan-ready-fg", "yellow"),
+                                             ("window-finished-fg", "bright_green"),
                                              ("window-alert-bg", "darker_background"), ("separator-fg", "background"),
                                              ("separator-bg", "dark_background"), ("label-separator-fg", "dark_background")):
                             value = self.run_command(command + ["show-options", "-gv", "@dots-" + option]).stdout.strip()

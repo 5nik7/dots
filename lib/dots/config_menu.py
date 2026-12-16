@@ -160,8 +160,11 @@ class Inventory:
             native=Native(self.root,self.selected,guarded=True);self.guards.update(native.guards)
             for key in native.keys():
                 result=native.resolve(key)
+                inherited=result.get('inherited_from')
                 self.rows.append(Row(key,result['value'],result['source'],str(native.original),
-                                     result['activation']+'; native TOML, no profile inheritance',result['source']==str(native.original),'codex',constraints=toast_constraints(key)))
+                                     result['activation']+'; native TOML, no profile inheritance',
+                                     not inherited and result['source']==str(native.original),'codex',
+                                     constraints=toast_constraints(key),inherited_from=inherited or ''))
         from config_completion import owner_value_spec, setting_value_spec
         from profile_config import settings as preference_settings
         definitions = {**schema(), 'files.backup': ('boolean', False, 'Back up occupied managed file destinations')}
@@ -627,11 +630,13 @@ def pick(inventory, category, frame, context):
 def input_value(row, initial, context, *, root=None, profile=None):
     spec = row.constraints or {}
     if row.owner_group=='icons' or row.key.startswith(('apps.nvim.icons.','apps.wttr.icons[')):
-        value=select('Icon', [('search','Search Nerd Fonts'),('custom','Literal text (empty hides icon)')],context)
+        presets=[(v,'Off · hide harness icon' if v=='off' else v) for v in spec.get('presets',())]
+        value=select('Icon', presets+[('search','Search Nerd Fonts'),('custom','Literal text (empty hides icon)')],context)
         if value is None:return None
         if value=='search':
             from fonts.browser import select_icon
             return select_icon(context)
+        if value!='custom':return value
         return prompt(initial,'Edit '+public_key(row.key),context,back=True)
     if row.kind=='color' or spec.get('type')=='color':
         from config_completion import value_candidates

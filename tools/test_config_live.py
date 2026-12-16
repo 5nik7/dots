@@ -159,6 +159,7 @@ class ConfigLive(unittest.TestCase):
     def test_question_and_finished_preferences_publish_with_sources(self):
         from config_cli import ControlPlan
         from config_completion import value_spec
+        from config_namespace import public_key
         old=self.generation();palette=(old/'palette.json').read_bytes()
         before=effective(self.root)
         for group,key,value in (('icons','apps.tmux.status.question','?'),
@@ -172,7 +173,7 @@ class ConfigLive(unittest.TestCase):
             self.assertIn(group+'.'+key,keys(self.root))
         for key,value in (('apps.tmux.indicators.question.text','Q'),('formatting.apps.tmux.indicators.question.before','(')):
             plan=ControlPlan(self.root,context(self.root));plan.edit(key,value);plan.apply('set')
-            self.assertTrue(value_spec(self.root,key))
+            self.assertTrue(value_spec(self.root,public_key(key)))
         result=after_save(self.root,before);self.assertEqual(result['status'],'complete')
         new=active(self.state);self.assertEqual((new/'palette.json').read_bytes(),palette)
         prefs=json.loads((new/'preferences.json').read_text())['apps']['tmux']
@@ -184,6 +185,41 @@ class ConfigLive(unittest.TestCase):
         fragment=(new/'tmux.visual.conf').read_text()
         for text in ('@dots-marker-question','@dots-window-regular-style','@dots-window-finished-style','@dots-window-codex-question','fg=#ff1234','fg=#12ff34'):
             self.assertIn(text,fragment)
+
+    def test_plan_and_thinking_controls_reach_tmux_publication(self):
+        from config_cli import ControlPlan
+        old=self.generation()
+        before=effective(self.root)
+        overrides={'indicators.thinking.fg':'#111111','indicators.plan.fg':'#222222',
+                   'windows.plan_ready.fg':'#333333','tabs.plan_ready.fg':'#444444',
+                   'session.plan_ready.icon.fg':'#555555','indicators.plan_idle.fg':'#666666'}
+        for group,fields in (('icons',{'status.thinking':'T','status.plan':'P','status.plan_idle':'I','status.plan_ready':'Y'}),
+                             ('colors',overrides)):
+            plan=StylePlan(self.root,context(self.root),group)
+            for key,value in fields.items():
+                plan.edit('apps.tmux.'+key,value)
+            plan.apply('set')
+        plan=ControlPlan(self.root,context(self.root))
+        plan.edit('apps.tmux.indicators.plan.enabled',False)
+        plan.edit('formatting.apps.tmux.indicators.plan.before','<')
+        plan.edit('apps.tmux.indicators.plan_ready.text','READY')
+        plan.apply('set')
+        self.assertEqual(after_save(self.root,before)['status'],'complete')
+        new=active(self.state)
+        self.assertEqual((new/'palette.json').read_bytes(),(old/'palette.json').read_bytes())
+        prefs=json.loads((new/'preferences.json').read_text())['apps']['tmux']
+        self.assertIs(prefs['options']['indicators']['plan']['enabled'],False)
+        self.assertEqual(prefs['icons']['status.plan_idle'],'I')
+        self.assertIs(prefs['colors']['indicators.plan_idle']['dim'],False)
+        self.assertIs(prefs['colors']['indicators.plan_idle']['bold'],False)
+        self.assertEqual(prefs['icons']['status.plan_ready'],'Y')
+        for key,value in overrides.items():
+            role=key.removesuffix('.fg').replace('windows.','window.')
+            self.assertEqual(prefs['colors'][role]['fg'],value)
+        fragment=(new/'tmux.visual.conf').read_text()
+        for token in ('@dots-marker-thinking','@dots-marker-plan','@dots-window-plan-ready-style',
+                      '@dots-marker-plan-idle','#111111','#222222','#333333','#666666',"'<'","'P'","'I'","'READY'"):
+            self.assertIn(token,fragment)
 
     def test_quota_controls_publish_reset_and_preserve_palette(self):
         from config_cli import ControlPlan

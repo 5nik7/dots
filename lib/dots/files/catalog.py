@@ -22,6 +22,7 @@ from identities import canonical, document as canonical_document, validate_cli
 
 ID = re.compile(r"^[a-z][a-z0-9_-]*$")
 PLATFORMS = {"termux", "linux", "wsl", "windows"}
+MAX_CATALOG_BYTES = 4 * 1024 * 1024
 
 
 class ResourceStyle(str):
@@ -388,17 +389,19 @@ class Presentation:
             self.emit("\n  Catalog metadata saved; no files installed.")
 
 
-def read_json(path, schemas=(1,), *, max_bytes=4 * 1024 * 1024):
-    def unique(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError(f"duplicate JSON key: {key}")
-            result[key] = value
-        return result
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def read_json(path, schemas=(1,), *, max_bytes=MAX_CATALOG_BYTES):
     if path.is_symlink() or not path.is_file() or (max_bytes is not None and path.stat().st_size > max_bytes):
         raise ValueError(f"invalid catalog file: {path}")
-    result = json.loads(path.read_text(), object_pairs_hook=unique)
+    result = json.loads(path.read_text(), object_pairs_hook=unique_json_object)
     if not isinstance(result, dict) or type(result.get("schema")) is not int or result.get("schema") not in schemas:
         raise ValueError(f"unsupported catalog schema: {path}")
     return result

@@ -652,6 +652,30 @@
         "working": {
           "text": null
         },
+        "thinking": {
+          "text": null
+        },
+        "plan": {
+          "enabled": true,
+          "text": null
+        },
+        "plan_idle": {
+          "text": null
+        },
+        "plan_ready": {
+          "text": null
+        },
+        "finished": {
+          "seconds": 2
+        },
+        "editor": {
+          "enabled": true
+        },
+        "subagents": {
+          "enabled": true,
+          "format": "none",
+          "digits": "decimal"
+        },
         "waiting": {
           "text": null
         },
@@ -783,6 +807,26 @@
           "after": "",
           "spacer": ""
         },
+        "thinking": {
+          "before": null,
+          "after": null,
+          "spacer": null
+        },
+        "plan": {
+          "before": null,
+          "after": null,
+          "spacer": null
+        },
+        "plan_idle": {
+          "before": null,
+          "after": null,
+          "spacer": null
+        },
+        "plan_ready": {
+          "before": null,
+          "after": null,
+          "spacer": null
+        },
         "waiting": {
           "before": "",
           "after": "",
@@ -850,6 +894,22 @@
         }
       },
       "indicators": {
+        "editor": {
+          "normal": {"fg": "blue"},
+          "insert": {"fg": "green"},
+          "visual": {"fg": "magenta"},
+          "replace": {"fg": "error"},
+          "command": {"fg": "orange"},
+          "terminal": {"fg": "cyan"}
+        },
+        "plan": {
+          "fg": "magenta"
+        },
+        "plan_idle": {
+          "bold": false,
+          "dim": false,
+          "fg": "magenta"
+        },
         "open": {
           "bold": false,
           "dim": false,
@@ -873,6 +933,9 @@
         "finished": {
           "fg": "bright_green"
         },
+        "plan_ready": {
+          "fg": "yellow"
+        },
         "repository": {
           "fg": "colors.ui.accent.fg"
         }
@@ -888,6 +951,9 @@
       "tabs": {
         "finished": {
           "fg": "bright_green"
+        },
+        "plan_ready": {
+          "fg": "yellow"
         }
       },
       "windows": {
@@ -902,6 +968,9 @@
         "finished": {
           "fg": "bright_green"
         },
+        "plan_ready": {
+          "fg": "yellow"
+        },
         "inactive": {
           "bg": "dark_background",
           "fg": "light_foreground"
@@ -914,6 +983,11 @@
         "fixed": "",
         "night": "󰖔",
         "unknown": ""
+      },
+      "harness": {
+        "codex": "",
+        "claude": "",
+        "pi": ""
       },
       "status": {
         "open": "",

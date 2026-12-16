@@ -1,21 +1,30 @@
 """Compile literal component preferences into owned tmux options."""
 import re
+from harness_indicators import DIGITS, HARNESSES, MODES, marker_gap, marker_text, template_parts
 
 ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','reverse':'reverse','strikethrough':'strikethrough'}
-STATES=('active','inactive','alert','finished')
+STATES=('active','inactive','alert','finished','plan_ready')
 SPANS=('number','icon','name','surround','spacer')
 ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround'}
 ROLES.update('battery.'+part for part in ('icon','text','surround','spacer'))
 ROLES.update('battery.'+state+'.'+part for state in ('critical','low','normal','charging','unknown') for part in ('icon','text'))
 for component,states,spans in (('tabs',STATES,('number','icon','surround','spacer')),
-                               ('session',STATES,SPANS),('window',('active','inactive','attention','finished'),SPANS)):
+                               ('session',STATES,SPANS),('window',('active','inactive','attention','finished','plan_ready'),SPANS)):
     ROLES.update(component+'.'+part for part in spans)
     ROLES.update(component+'.'+state+suffix for state in states for suffix in ('',*('.'+part for part in spans)))
-ROLES.update('indicators.'+name+suffix for name in ('copy','prefix','zoom','open','working','waiting','question','attention','finished') for suffix in ('','.surround','.spacer'))
+ROLES.update('indicators.'+name+suffix for name in ('copy','prefix','zoom','open','working','thinking','plan','plan_idle','waiting','question','attention','finished','plan_ready') for suffix in ('','.surround','.spacer'))
 ROLES.update('hosts.'+host for host in ('github','gitlab','bitbucket'))
 ROLES.update('codex_usage'+suffix for suffix in ('', '.good', '.medium', '.low', '.critical', '.unknown', '.icon', '.text', '.surround', '.spacer', '.git_separator'))
 ICONS={'codex_usage','clock.fixed','clock.day','clock.night','clock.unknown','session.default','window.default','status.open','status.question'}
+ICONS.update(('status.thinking','status.plan','status.plan_idle','status.plan_ready'))
 ICONS.update('battery.'+state for state in ('critical','low','normal','charging','unknown'))
+
+
+ICONS.update('harness.'+name for name in HARNESSES)
+FOREGROUNDS={'indicators.subagents', *('indicators.editor.'+mode for mode in MODES)}
+FOREGROUNDS.update('harness.'+name+'.'+state for name in HARNESSES
+                   for state in ('open','working','thinking','waiting','plan','plan_idle',
+                                 'question','attention','finished','plan_ready'))
 
 
 def literal(text):
@@ -56,14 +65,20 @@ def compile_options(root,selected,source,styles=None):
     for key in ('@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
                 '@dots-session-multi','@dots-window-name','@dots-windows-visible',
-                '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished','@dots-window-alert-style'):
+                '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
+                '@dots-window-alert','@dots-window-alert-style',
+                '@dots-window-claude','@dots-window-pi','@dots-window-blocked',
+                '@dots-window-agents','@dots-window-editor','@dots-window-editor-pid',
+                '@dots-window-editor-static',
+                '@dots-window-codex-thinking','@dots-window-codex-plan','@dots-window-codex-plan-ready'):
         options[key]=original.get(key,'')
     options['@dots-icon-status-open']=literal(styles.icon('status.open','',app='tmux'))
     options['@dots-icon-status-question']=literal(styles.icon('status.question','',app='tmux'))
+    fragments,literals={},{}
     def stored(text):
         if not text:
             return ''
-        key='@dots-config-fragment-'+str(sum(k.startswith('@dots-config-fragment-') for k in options))
+        key=fragments.setdefault(text,'@dots-config-fragment-'+str(len(fragments)))
         options[key]=text
         return '#{E:'+key+'}'
     def choice(predicate,yes,no=''):
@@ -73,7 +88,7 @@ def compile_options(root,selected,source,styles=None):
         # Commas, braces and #() in user text cannot become format syntax.
         if not text:
             return ''
-        key='@dots-config-literal-'+str(sum(k.startswith('@dots-config-literal-') for k in options))
+        key=literals.setdefault(text,'@dots-config-literal-'+str(len(literals)))
         options[key]=literal(text)
         return '#{'+key+'}'
     def state_style(role,base=''):
@@ -81,14 +96,19 @@ def compile_options(root,selected,source,styles=None):
         if role.startswith('window.') and role.split('.')[1] in SPANS:
             part=role.split('.')[1]
             variants=[style(styles,'window.'+state+'.'+part,generic) for state in ('attention','active','inactive','finished')]
-            if variants!=[generic]*4:return choice('#{E:@dots-window-codex-finished}',variants[3],choice('#{E:@dots-window-alert}',variants[0],choice('window_active',variants[1],variants[2])))
+            ready=style(styles,'window.plan_ready.'+part,variants[3])
+            if variants!=[generic]*4 or ready!=generic:
+                finished=choice('#{E:@dots-window-codex-plan-ready}',ready,variants[3]) if ready!=variants[3] else variants[3]
+                return choice('#{E:@dots-window-codex-finished}',finished,choice('#{E:@dots-window-alert}',variants[0],choice('window_active',variants[1],variants[2])))
         if role.startswith('session.') and role.split('.')[1] in SPANS:
             return style(styles,'session.active.'+role.split('.')[1],generic)
         return generic
     def span(role,text,base=''):
         if not text:
             return ''
-        selected_style=state_style(role,base)
+        selected_style=base
+        for name in (role,) if isinstance(role,str) else role:
+            selected_style=state_style(name,selected_style)
         return stored('#[default]'+selected_style+text+'#[default]'+base) if selected_style!=base else text
     def surround(component,text,state=None,base=None):
         data=fmt.get(component,{})
@@ -101,34 +121,92 @@ def compile_options(root,selected,source,styles=None):
         role=('window' if component=='windows' else component)+'.'+name
         return span(role,lit(data.get('before',''))+text+lit(data.get('after','')),base)
     def color(role,default):return tmux_color(styles,styles.style(role,app='tmux').get('fg',default))
-    def indicator(name,text,base,restore='#[default]'):
-        data=fmt.get('indicators',{}).get('attention' if name=='finished' else name,{})
-        base=style(styles,'indicators.'+name,base)
-        return (base+span('indicators.'+name+'.surround',lit(data.get('before','')),base)+text+
-                span('indicators.'+name+'.surround',lit(data.get('after','')),base)+
-                span('indicators.'+name+'.spacer',lit(data.get('spacer','')),base)+restore)
-    for state in ('open','working','waiting','question','attention'):
-        base=style(styles,'status.'+state) if state!='attention' else ''
-        base=style(styles,'icons.status.'+state,base) if state!='attention' else base
-        text=cfg.get('indicators',{}).get(state,{}).get('text')
-        glyph=lit(text) if text is not None else '#{@dots-icon-status-'+state+'}' if state!='attention' else ''
-        if state=='question':
-            options['@dots-marker-'+state]=indicator(state,glyph,'#{E:@dots-window-style}'+base,'#{E:@dots-window-style}')
+    def indicator(names,text,base,restore='#[default]',*,overlay=''):
+        if not text and names not in ('copy','prefix','zoom'):return ''
+        if isinstance(names,str):names=(names,)
+        data={}
+        for name in names:
+            formatting=fmt.get('indicators',{}).get('attention' if name=='finished' else name,{})
+            data.update((k,v) for k,v in formatting.items() if v is not None)
+            base=style(styles,'indicators.'+name,base)
+        base+=overlay
+        surrounds=['indicators.'+name+'.surround' for name in names]
+        spacers=['indicators.'+name+'.spacer' for name in names]
+        return (base+span(surrounds,lit(data.get('before','')),base)+text+
+                span(surrounds,lit(data.get('after','')),base)+
+                span(spacers,lit(data.get('spacer','')),base)+restore)
+
+    # Bind the count to the winner's snapshot. Keep arbitrary literal spans
+    # in data options so even commas, closing braces and #() stay inert.
+    settings=cfg.get('indicators',{})
+    counts=settings.get('subagents',{})
+    agents='#{E:@dots-window-agents}'
+    digits=DIGITS[counts.get('digits','decimal')]
+    replace=';'.join('s/'+str(i)+'/'+d+'/g' for i,d in enumerate(digits))
+    options['@dots-agent-digits']=agents if digits==DIGITS['decimal'] else '#{'+replace+':'+agents+'}'
+    parts=template_parts(counts.get('format','none'))
+    options['@dots-agent-count']='#{E:@dots-agent-digits}'.join(lit(part) for part in parts)
+    count_style=style(styles,'indicators.subagents')
+    icons={key:styles.icon(key,None,app='tmux') for key in ICONS|{'status.working','status.waiting'}}
+    icons={k:v for k,v in icons.items() if v is not None}
+    restore='#{E:@dots-window-style}'
+    def marker(name,*layers,suffix=None,editor=False):
+        state=layers[0]
+        if state in ('attention','finished'):
+            base='#{E:@dots-window-alert-style}'
         else:
-            options['@dots-marker-'+state]=(choice('#{E:@dots-window-alert}',
-                choice('#{E:@dots-window-codex-finished}',
-                       indicator('finished',glyph,'#{E:@dots-window-alert-style}','#{E:@dots-window-style}'),
-                       indicator('attention',glyph,'#{E:@dots-window-alert-style}','#{E:@dots-window-style}')),
-                indicator(state,glyph,base,'#{E:@dots-window-style}')) if glyph else '')
-    marker='#{?#{E:@dots-window-codex-working},#{E:@dots-marker-working},#{?#{E:@dots-window-codex-waiting},#{E:@dots-marker-waiting},#{?#{E:@dots-window-codex},#{E:@dots-marker-open},}}}'
-    # An empty configured glyph/text suppresses its formatting and the label gap.
-    for state in ('open','working','waiting','question'):
-        text=cfg.get('indicators',{}).get(state,{}).get('text')
-        if (text if text is not None else styles.icon('status.'+state,app='tmux'))=='':
-            options['@dots-marker-'+state]=''
-    if cfg.get('indicators',{}).get('attention',{}).get('text') is not None:
-        marker='#{?#{E:@dots-window-codex-attention},#{E:@dots-marker-attention},'+marker+'}'
-    options['@dots-window-marker']='#{?#{E:@dots-window-codex-question},#{E:@dots-marker-question},'+marker+'}'
+            base=style(styles,'icons.status.'+state,style(styles,'status.'+state))
+            if state=='question':base=restore+base
+        variants={}
+        for harness in HARNESSES:
+            text=marker_text(harness,layers,suffix,settings,icons)
+            overlay=''.join(style(styles,'harness.'+harness+'.'+layer) for layer in layers)
+            if editor:overlay+='#{E:@dots-editor-style}'
+            variants[harness]=(text,overlay)
+        def render(text,overlay):
+            glyph=lit(text)
+            if counts.get('enabled',True):
+                number=count_style+'#{E:@dots-agent-count}'
+                if count_style:number+=base+''.join(style(styles,'indicators.'+x) for x in layers)+overlay
+                if not glyph:
+                    return choice(agents,indicator(layers,number,base,restore,overlay=overlay))
+                glyph+=choice(agents,marker_gap(text)+number)
+            return indicator(layers,glyph,base,restore,overlay=overlay)
+        body=render(*variants['codex'])
+        for harness in ('claude','pi'):
+            if variants[harness]!=variants['codex']:
+                body=choice('#{E:@dots-window-'+harness+'}',render(*variants[harness]),body)
+        options['@dots-marker-'+name]=body
+        return '#{E:@dots-marker-'+name+'}'
+    plan='#{E:@dots-window-codex-plan}'
+    thinking='#{E:@dots-window-codex-thinking}'
+    def work_markers(wait):
+        def job(name,*layers):
+            return marker(name+'-wait' if wait else name,*layers,suffix='waiting' if wait else None)
+        return choice(plan,
+                      choice(thinking,job('plan-thinking','working','thinking','plan'),job('plan','working','plan')),
+                      choice(thinking,job('thinking','working','thinking'),job('working','working')))
+    def waiting(name,suffix):
+        return choice(plan,marker('plan-'+name,'waiting','plan',suffix=suffix),marker(name,'waiting',suffix=suffix))
+    idle=choice(plan,marker('plan-idle','open','plan_idle'),marker('open','open'))
+    other=choice('#{E:@dots-window-codex-waiting}',waiting('waiting','waiting'),
+                 choice('#{E:@dots-window-blocked}',waiting('blocked',None),idle))
+    work=choice('#{E:@dots-window-codex-waiting}',work_markers(True),work_markers(False))
+    activity=choice('#{E:@dots-window-codex-working}',work,other)
+    if settings.get('editor',{}).get('enabled',True):
+        mode='#{E:@dots-window-editor}'
+        editor=''
+        for value in MODES:
+            editor=choice('#{==:'+mode+','+value+'}',style(styles,'indicators.editor.'+value),editor)
+        options['@dots-editor-style']=editor
+        activity=choice(mode,marker('editor','open',editor=True),activity)
+    done=choice('#{E:@dots-window-codex-plan-ready}',marker('plan-ready','finished','plan_ready'),
+                marker('finished','finished'))
+    alert=choice('#{E:@dots-window-codex-finished}',done,choice('#{E:@dots-window-codex-waiting}',
+                 marker('attention-wait','attention',suffix='waiting'),marker('regular','attention')))
+    content=choice('#{E:@dots-window-codex-question}',marker('question','question',suffix='question'),
+                   choice('#{E:@dots-window-alert}',alert,activity))
+    options['@dots-window-marker']=choice('#{E:@dots-window-codex}',content)
     clock=cfg.get('clock',{});mode=clock.get('icon_mode','none');icon=''
     if mode=='fixed':icon=lit(styles.icon('clock.fixed','',app='tmux'))
     elif mode=='daylight':
@@ -152,6 +230,7 @@ def compile_options(root,selected,source,styles=None):
         # its working/Codex contrast conditions; add nullable attributes here.
         options[key]=style(styles,'window.'+state,original.get(key,''),fields=ATTRS)
     options['@dots-window-finished-style']=style(styles,'window.finished','#{E:@dots-window-regular-style}')
+    options['@dots-window-plan-ready-style']=style(styles,'window.plan_ready','#{E:@dots-window-finished-style}')
     for partname,option in (('number','@dots-window-number-style'),('name','@dots-window-name-style')):
         options[option]=state_style('window.'+partname,choice('#{E:@dots-window-alert}','#{E:@dots-window-alert-style}',original.get(option,'')))
     windowbase='#{E:@dots-window-style}'
@@ -166,7 +245,7 @@ def compile_options(root,selected,source,styles=None):
     options['@dots-window-styled-label']=label
     alertlabel='#{?#{!=:#{E:@dots-window-label},},#{E:@dots-window-styled-label},#{q/h:window_name}}'
     # Preserve the uniform attention label until a span is explicitly customized.
-    if not any(styles.style('window.'+state+'.'+part,app='tmux') or styles.style('window.'+part,app='tmux') for state in ('attention','finished') for part in SPANS) and not window_icon:
+    if not any(styles.style('window.'+state+'.'+part,app='tmux') or styles.style('window.'+part,app='tmux') for state in ('attention','finished','plan_ready') for part in SPANS) and not window_icon:
         alertlabel='#{?#{!=:#{E:@dots-window-label},},#{?#{E:@dots-window-codex-attention},#{E:@dots-window-label},#{E:@dots-window-styled-label}},#{q/h:window_name}}'
     options['@dots-window-format']=choice('#{E:@dots-windows-visible}',windowbase+choice('#{E:@dots-window-alert}',surround('windows',alertlabel,'alert'),surround('windows','#{E:@dots-window-styled-label}'))+'#[default]')
     options['window-status-separator']=state_style('window.spacer','#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]')+lit(fmt.get('windows',{}).get('separator','│'))+'#[default]'

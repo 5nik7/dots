@@ -21,13 +21,19 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import unicodedata
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'lib/dots'))
+sys.path.insert(0, str(HERE))
 import codex_attention as attention
+if (HERE / 'harness_events.py').is_file():
+    import harness_events
+else:
+    harness_events = None
 SPEC = importlib.util.spec_from_file_location('codex_status', HERE / 'codex-status.py')
 status = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(status)
@@ -42,12 +48,18 @@ TMUX_SHORT_UUID = '-'.join('[0-9a-f]' * count for count in (8, 4, 4, 4, 5)) + '[
 TMUX_IDENTITY = '(' + TMUX_UUID + '|' + TMUX_SHORT_UUID + ')'
 THREAD = ('#{?#{m/r:(^|[|] *)' + TMUX_IDENTITY + ' *$,#{pane_title}},'
           '#{s/^.*' + TMUX_IDENTITY + ' *$/\\1/:pane_title},-}')
-INVENTORY = status.INVENTORY + ' ' + THREAD + ' #{session_id} #{session_created}'
-ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01]) (' + UUID + '|' + SHORT_UUID + r'|-)(?: (\$[0-9]+) ([0-9]+))?\Z')
+INVENTORY = (status.EXTENDED_INVENTORY + ' ' + THREAD + ' #{session_id} #{session_created} #{pane_active} '
+             + status.BACKGROUND_WAIT + ' ' + status.ACTION_REQUIRED + ' ' + status.EDITOR_FIELD)
+ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01]) (?:([01]) )?(' +
+                 UUID + '|' + SHORT_UUID + r'|-)(?: (\$[0-9]+) ([0-9]+)(?: ([01]) ([01]) ([01])'
+                 r'(?: (-|[1-9][0-9]*:(?:' + status.EDITOR_MODES + r')))?)?)?\Z')
 MAX_INPUT = 262144
 MAX_EVENTS = 4096
 EXPIRE = 600  # Unmatched candidates are not replayed when a session opens later.
+AGENT_EXPIRE = 1800  # Bound stale counts if a child stops without a final callback.
+CHOOSER_GRACE = .3  # Allow the TUI to draw the picker after the completion callback.
 PREFIXES = {'choice': 'Codex needs input', 'approval': 'Codex needs approval', 'complete': 'Codex finished'}
+HARNESSES = {'codex': 'Codex', 'claude': 'Claude Code', 'pi': 'Pi'}
 ANSI = re.compile(r'\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~])')
 VIBRATIONS = []  # Finite helpers; reaped on each worker tick, never queue state.
 
@@ -60,7 +72,8 @@ def preferences(document=None):
         doc=copy.deepcopy(document)
     from codex_notifications import options
     doc['termux'] = options(doc['termux'])
-    options(doc['termux'], 'finished')  # Validate both independent schemas.
+    options(doc['termux'], 'finished')
+    options(doc['termux'], 'plan_ready')
     if doc['schema'] != 1 or doc['poll_seconds'] != 5:
         raise ValueError('unsupported preferences')
     for value in (doc['enabled'], doc['unfocused_only'], doc['clear_on_view'],
@@ -145,8 +158,12 @@ def database(read_only=False):
             CREATE TABLE IF NOT EXISTS events (
                 id TEXT PRIMARY KEY, thread TEXT, turn TEXT, request TEXT,
                 kind TEXT, created REAL, phase TEXT, message TEXT, seen INTEGER DEFAULT 0,
-                resolved INTEGER DEFAULT 0);
+                resolved INTEGER DEFAULT 0, plan_ready INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS turns (thread TEXT PRIMARY KEY, turn TEXT, stopped INTEGER);
+            CREATE TABLE IF NOT EXISTS agents (
+                parent TEXT, agent TEXT, turn TEXT, active INTEGER, updated REAL,
+                confirmed INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(parent,agent,turn));
             CREATE TABLE IF NOT EXISTS sockets (id TEXT PRIMARY KEY, path TEXT, updated REAL);
             CREATE TABLE IF NOT EXISTS panes (
                 socket TEXT, pane TEXT, window TEXT, thread TEXT, state TEXT, focused INTEGER,
@@ -155,6 +172,17 @@ def database(read_only=False):
         ''')
         db.execute('BEGIN IMMEDIATE')
         try:
+            # Serialize upgrades with event claims, retaining existing IDs and acknowledgements.
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(events)')}
+            for name, spec in (('plan_ready', 'INTEGER NOT NULL DEFAULT 0'), ('selected', 'INTEGER'),
+                               ('visited', 'INTEGER DEFAULT 0'), ('expires', 'REAL'),
+                               ('chooser_socket', 'TEXT')):
+                if name not in columns:
+                    db.execute(f'ALTER TABLE events ADD COLUMN {name} {spec}')
+            if not any(row['name'] == 'confirmed' for row in db.execute('PRAGMA table_info(agents)')):
+                # Older observations inferred starts from tool calls. Those
+                # sessions may never have loaded the matching stop hook.
+                db.execute('ALTER TABLE agents ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0')
             yield db
             db.commit()
         except BaseException:
@@ -186,6 +214,18 @@ def normalize(payload, prefs):
     if not isinstance(turn, str) or len(turn) > 160:
         return None
     event = payload.get('hook_event_name', '')
+    harness = payload.get('__harness', 'codex')
+    if harness not in HARNESSES:
+        return None
+    # A spawned child shares its parent's session ID, but owns its turn ID.
+    # Never apply its prompt, tool or lifecycle changes to the parent's turn.
+    agent = payload.get('agent_id')
+    if harness == 'codex' and (agent is not None or event in ('SubagentStart', 'SubagentStop')):
+        if (not isinstance(agent, str) or not IDENTITY.fullmatch(agent) or agent == thread or not turn
+                or event not in ('SubagentStart', 'SubagentStop', 'UserPromptSubmit', 'PreToolUse',
+                                 'PostToolUse', 'PermissionRequest')):
+            return None
+        return dict(thread=thread, turn=turn, kind='agent', agent=agent, signal=event)
     tool = payload.get('tool_name', '').split('.')[-1]
     args = payload.get('tool_input') or {}
     if not isinstance(args, dict):
@@ -194,8 +234,14 @@ def normalize(payload, prefs):
     if not isinstance(request, str) or len(request) > 256:
         return None
     kind, message = '', ''
+    plan_ready = False
     if payload.get('type') == 'agent-turn-complete' and turn:
         kind, message = 'complete', payload.get('last-assistant-message', '')
+        plan_ready = harness != 'codex' and payload.get('__plan_ready') is True
+        if plan_ready:
+            request = 'implementation-choice'
+    elif harness != 'codex' and event == 'PlanDismissed' and turn:
+        kind, request = 'dismiss', 'implementation-choice'
     elif event == 'PreToolUse' and tool in ('request_user_input', 'request_user_input_async') and request:
         kind = 'choice'
         questions = args.get('questions', [])
@@ -217,87 +263,168 @@ def normalize(payload, prefs):
     switch = {'choice': 'choices', 'approval': 'approvals', 'complete': 'completion'}.get(kind)
     if switch and not prefs['events'][switch]:
         return None
-    identity = hashlib.sha256(json.dumps([thread, turn, kind, request]).encode()).hexdigest()
+    identity = hashlib.sha256(json.dumps([thread, turn, 'complete' if kind == 'dismiss' else kind, request]).encode()).hexdigest()
+    if switch and harness != 'codex':
+        message = PREFIXES[kind].replace('Codex', HARNESSES[harness], 1)
+    elif switch:
+        message = excerpt(kind, message, prefs['termux']['excerpt_chars'])
     return dict(id=identity, thread=thread, turn=turn, kind=kind, request=request,
-                message=excerpt(kind, message, prefs['termux']['excerpt_chars']) if switch else '')
+                plan_ready=plan_ready, message=message)
 
 
 def acknowledge(db, clause, values):
     db.execute("UPDATE events SET phase='ack', message='' WHERE " + clause, values)
 
 
-def focused_at_receipt(thread):
+def receipt_state(thread):
     if os.name == 'nt':
-        return False  # No trusted native pane/thread viewing adapter is installed.
+        return None, False
     # Hooks may run in a shared daemon without TMUX_PANE. Consult only registered
     # sockets, with a combined bound, so a focus change before the next tick does
     # not turn an already-viewed event into a new notification.
     with database() as db:
-        servers = db.execute('SELECT path FROM sockets WHERE updated>? LIMIT 16', (time.time() - 15,)).fetchall()
+        servers = db.execute('SELECT id,path FROM sockets WHERE updated>? LIMIT 16', (time.time() - 15,)).fetchall()
     deadline = time.monotonic() + 1
+    selected = None
+    focused = False
     for server in servers:
         try:
+            if status.socket_key(server['path']) != server['id']:
+                continue
             rows = snapshot(server['path'], deadline, incoming_thread=thread)
-            if any(row['thread'] == thread and row['focused'] for row in rows):
-                return True
+            for row in rows:
+                if row['thread'] == thread:
+                    selected = bool(selected or row.get('selected', row['focused']))
+                    focused |= row['focused']
         except (OSError, ValueError, subprocess.SubprocessError):
             continue
-    return False
+    return selected, focused
+
+
+def focused_at_receipt(thread):
+    return receipt_state(thread)[1]
 
 
 def conservative(prefs):
     return bool(os.environ.get('TERMUX_VERSION')) and prefs['termux'].get('focus_policy', 'conservative') == 'conservative'
 
 
+def record_agent(db, event, now):
+    """Count distinct active children. Retain stops to ignore delayed duplicates."""
+    parent, agent, turn = event['thread'], event['agent'], event['turn']
+    current = db.execute('SELECT turn,stopped FROM turns WHERE thread=?', (parent,)).fetchone()
+    if current and (current['stopped'] or db.execute(
+            "SELECT 1 FROM events WHERE thread=? AND turn=? AND kind='complete'",
+            (parent, current['turn'])).fetchone()):
+        return
+    db.execute('DELETE FROM agents WHERE updated<?', (now - AGENT_EXPIRE,))
+    known = db.execute('SELECT active,updated,confirmed FROM agents WHERE parent=? AND agent=? AND turn=?',
+                       (parent, agent, turn)).fetchone()
+    signal = event['signal']
+    active = signal != 'SubagentStop'
+    if known and (not known['active'] or (active and known['confirmed'] and now - known['updated'] < 60)):
+        return
+    if signal == 'UserPromptSubmit':
+        # A previously registered child can receive a follow-up turn.
+        if not db.execute('SELECT 1 FROM agents WHERE parent=? AND agent=? AND confirmed=1',
+                          (parent, agent)).fetchone():
+            return
+    elif signal not in ('SubagentStart', 'SubagentStop'):
+        # Tools can refresh a running turn, never create one.
+        if known and known['confirmed']:
+            db.execute('UPDATE agents SET updated=? WHERE parent=? AND agent=? AND turn=?',
+                       (now, parent, agent, turn))
+        return
+    if not known and db.execute('SELECT count(*) FROM agents').fetchone()[0] >= MAX_EVENTS:
+        db.execute('DELETE FROM agents WHERE rowid=(SELECT rowid FROM agents ORDER BY active,updated LIMIT 1)')
+    if active:
+        db.execute('UPDATE agents SET active=0 WHERE parent=? AND agent=? AND turn!=?', (parent, agent, turn))
+    db.execute('INSERT OR REPLACE INTO agents (parent,agent,turn,active,updated,confirmed) VALUES (?,?,?,?,?,1)',
+               (parent, agent, turn, active, now))
+
+
 def record(payload, prefs):
     event = normalize(payload, prefs)
     if not event or not prefs['enabled']:
         return
-    viewed = (not conservative(prefs) and prefs['unfocused_only'] and event['kind'] in PREFIXES
+    selected = None
+    if event['kind'] == 'complete':
+        selected, _ = receipt_state(event['thread'])
+    viewed = (not conservative(prefs) and prefs['unfocused_only'] and event['kind'] in ('choice', 'approval')
               and focused_at_receipt(event['thread']))
     with database() as db:
-        thread, turn, kind = event['thread'], event['turn'], event['kind']
-        if os.name == 'nt':
-            # Native mode has no background delivery worker. Retire expired
-            # candidates on the next event without making inspection mutate.
-            acknowledge(db, "phase!='ack' AND created<?", (time.time() - EXPIRE,))
-        if kind == 'start':
-            current = db.execute('SELECT turn FROM turns WHERE thread=?', (thread,)).fetchone()
-            if current is None or current['turn'] != turn:
-                acknowledge(db, 'thread=?', (thread,))
-                db.execute('UPDATE events SET resolved=1 WHERE thread=?', (thread,))
-            db.execute('INSERT OR REPLACE INTO turns VALUES (?,?,0)', (thread, turn))
-        elif kind in ('end', 'interrupt'):
-            acknowledge(db, 'thread=?' + (' AND turn=?' if turn else ''), (thread, turn) if turn else (thread,))
-            db.execute('INSERT OR REPLACE INTO turns VALUES (?,?,1)', (thread, turn))
+        before = db.total_changes
+        store_event(db, event, selected, viewed)
+        changed = db.total_changes != before
+    if changed and os.name != 'nt':
+        wake_workers()
+
+
+def store_event(db, event, selected, viewed):
+    thread, turn, kind = event['thread'], event['turn'], event['kind']
+    now = time.time()
+    if kind == 'agent':
+        record_agent(db, event, now)
+        return
+    if os.name == 'nt':
+        # Native mode has no background delivery worker. Retire expired
+        # candidates on the next event without making inspection mutate.
+        acknowledge(db, "phase!='ack' AND created<?", (time.time() - EXPIRE,))
+    if kind == 'start':
+        current = db.execute('SELECT turn FROM turns WHERE thread=?', (thread,)).fetchone()
+        if current is None or current['turn'] != turn:
+            acknowledge(db, 'thread=?', (thread,))
             db.execute('UPDATE events SET resolved=1 WHERE thread=?', (thread,))
-        elif kind in ('answered', 'resolved'):
-            acknowledge(db, 'thread=? AND request=?', (thread, event['request']))
-            db.execute('UPDATE events SET resolved=1 WHERE thread=? AND request=?', (thread, event['request']))
-        else:
-            current = db.execute('SELECT * FROM turns WHERE thread=?', (thread,)).fetchone()
-            if current and (current['stopped'] or (current['turn'] and current['turn'] != turn)):
-                return  # Late notification from a superseded or interrupted turn.
-            if kind in ('choice','approval') and db.execute(
-                    "SELECT 1 FROM events WHERE thread=? AND turn=? AND kind='complete'", (thread,turn)).fetchone():
-                return  # A delayed question cannot reopen a completed turn.
-            now = time.time()
-            if kind == 'complete':
-                acknowledge(db, "thread=? AND turn=? AND kind IN ('choice','approval')", (thread, turn))
-                db.execute("UPDATE events SET resolved=1 WHERE thread=? AND turn=? AND kind IN ('choice','approval')", (thread, turn))
-            if kind == 'approval':
-                previous = db.execute("SELECT id,resolved FROM events WHERE thread=? AND turn=? AND request=? "
-                                      "AND kind='approval' ORDER BY created DESC", (thread, turn, event['request'])).fetchall()
-                if previous:
-                    event['id'] = (hashlib.sha256((event['id'] + ':' + str(len(previous))).encode()).hexdigest()
-                                   if previous[0]['resolved'] else previous[0]['id'])
-            db.execute("DELETE FROM events WHERE phase='ack' AND created<?", (now - 7 * 86400,))
-            if db.execute('SELECT count(*) FROM events').fetchone()[0] >= MAX_EVENTS:
+            db.execute('UPDATE agents SET active=0 WHERE parent=?', (thread,))
+        db.execute('INSERT OR REPLACE INTO turns VALUES (?,?,0)', (thread, turn))
+    elif kind in ('end', 'interrupt'):
+        current = db.execute('SELECT turn FROM turns WHERE thread=?', (thread,)).fetchone()
+        if turn and current and current['turn'] and current['turn'] != turn:
+            return
+        acknowledge(db, 'thread=?' + (' AND turn=?' if turn else ''), (thread, turn) if turn else (thread,))
+        db.execute('INSERT OR REPLACE INTO turns VALUES (?,?,1)', (thread, turn))
+        db.execute('UPDATE events SET resolved=1 WHERE thread=?', (thread,))
+        db.execute('UPDATE agents SET active=0 WHERE parent=?', (thread,))
+    elif kind == 'dismiss':
+        # A dismissal can overtake the asynchronous creation callback.
+        acknowledge(db, 'id=?', (event['id'],))
+        if db.execute('SELECT count(*) FROM events').fetchone()[0] < MAX_EVENTS:
+            db.execute("INSERT OR IGNORE INTO events (id,thread,turn,request,kind,created,phase,message,plan_ready) "
+                       "VALUES (:id,:thread,:turn,:request,'complete',:created,'ack','',1)", dict(event,created=now))
+    elif kind in ('answered', 'resolved'):
+        acknowledge(db, 'thread=? AND request=?', (thread, event['request']))
+        db.execute('UPDATE events SET resolved=1 WHERE thread=? AND request=?', (thread, event['request']))
+    else:
+        current = db.execute('SELECT * FROM turns WHERE thread=?', (thread,)).fetchone()
+        if current and (current['stopped'] or (current['turn'] and current['turn'] != turn)):
+            return  # Late notification from a superseded or interrupted turn.
+        if kind in ('choice','approval') and db.execute(
+                "SELECT 1 FROM events WHERE thread=? AND turn=? AND kind='complete' AND request!='implementation-choice'",
+                (thread,turn)).fetchone():
+            return  # A delayed question cannot reopen a completed turn.
+        if kind == 'complete':
+            if db.execute('SELECT 1 FROM events WHERE id=?', (event['id'],)).fetchone():
                 return
-            db.execute('INSERT OR IGNORE INTO events (id,thread,turn,request,kind,created,phase,message) '
-                       'VALUES (:id,:thread,:turn,:request,:kind,:created,:phase,:message)',
-                       dict(event, created=now, phase='ack' if viewed else 'candidate',
-                            message='' if viewed or os.name == 'nt' else event['message']))
+            if db.execute('SELECT 1 FROM agents WHERE agent=? AND updated>=?', (thread, now - AGENT_EXPIRE)).fetchone():
+                return
+            db.execute('UPDATE agents SET active=0 WHERE parent=?', (thread,))
+            if not event['plan_ready']:
+                acknowledge(db, 'thread=? AND turn=? AND plan_ready=1', (thread, turn))
+            acknowledge(db, "thread=? AND turn=? AND kind IN ('choice','approval')", (thread, turn))
+            db.execute("UPDATE events SET resolved=1 WHERE thread=? AND turn=? AND kind IN ('choice','approval')", (thread, turn))
+        if kind == 'approval':
+            previous = db.execute("SELECT id,resolved FROM events WHERE thread=? AND turn=? AND request=? "
+                                  "AND kind='approval' ORDER BY created DESC", (thread, turn, event['request'])).fetchall()
+            if previous:
+                event['id'] = (hashlib.sha256((event['id'] + ':' + str(len(previous))).encode()).hexdigest()
+                               if previous[0]['resolved'] else previous[0]['id'])
+        db.execute("DELETE FROM events WHERE phase='ack' AND created<?", (now - 7 * 86400,))
+        if db.execute('SELECT count(*) FROM events').fetchone()[0] >= MAX_EVENTS:
+            return
+        db.execute('INSERT OR IGNORE INTO events (id,thread,turn,request,kind,created,phase,message,selected,plan_ready) '
+                   'VALUES (:id,:thread,:turn,:request,:kind,:created,:phase,:message,:selected,:plan_ready)',
+                   dict(event, created=now, selected=selected, phase='ack' if viewed else 'candidate',
+                        message='' if viewed or os.name == 'nt' else event['message']))
 
 
 def bounded(command, timeout=1):
@@ -335,9 +462,14 @@ def parse_inventory(raw):
         match = ROW.fullmatch(line)
         if not match or len(rows) >= status.MAX_PANES:
             raise ValueError('invalid pane inventory')
-        window, pane, pid, working, waiting, thread, session, created = match.groups()
+        (window, pane, pid, working, waiting, thinking, thread, session, created,
+         active, background, blocked, editor) = match.groups()
+        background_wait = background == '1' and blocked != '1'
+        wait_only = waiting == '1' and not (background_wait and working == '1')
         row = dict(window=window, pane=pane, pid=int(pid), thread=thread,
-                   state='waiting' if waiting == '1' else 'working' if working == '1' else 'idle')
+                   active=active == '1', background_wait=background_wait, editor_marker=editor or '-',
+                   thinking=thinking == '1' and working == '1' and not wait_only,
+                   state='waiting' if wait_only else 'working' if working == '1' else 'idle')
         memberships = rows.get(pane, {}).get('sessions', [])
         if pane in rows and {k: v for k, v in rows[pane].items() if k != 'sessions'} != row:
             raise ValueError('conflicting pane inventory')
@@ -391,6 +523,7 @@ def resolve_threads(panes, incoming_thread=None):
     for pane in panes:
         if not SHORT_IDENTITY.fullmatch(pane['thread']):
             continue
+        pane['thread_clipped'] = True  # Recheck the same title form in the optional chooser probe.
         pane['thread'] = prefixes.get(pane['thread'][:-3], '-')
     return panes
 
@@ -400,15 +533,17 @@ def snapshot(socket, deadline=None, topology=None, incoming_thread=None):
     panes = status.inventory(socket, deadline, INVENTORY, parse_inventory)
     records = status.processes(Path('/proc'), deadline) if panes else {}
     clients = bounded(['tmux', '-S', socket, 'list-clients', '-F',
-                       '#{client_control_mode} #{client_flags} #{pane_id} #{session_id} #{client_tty}'],
+                       '#{client_control_mode} #{client_flags} #{pane_id} #{session_id} #{client_tty} #{window_id}'],
                       timeout=status.remaining(deadline)).decode('ascii').splitlines()
-    focused, attached = set(), []
+    focused, selected, attached = set(), set(), []
     for line in clients:
         parts = line.split()
         if parts and parts[0] == '1':
             continue  # Control clients can have no tty or selected pane.
-        if len(parts) != 5 or parts[0] not in ('0', '1') or not re.fullmatch('%[0-9]+', parts[2]):
+        if (len(parts) != 6 or parts[0] != '0' or not re.fullmatch('%[0-9]+', parts[2])
+                or not re.fullmatch('@[0-9]+', parts[5])):
             raise ValueError('invalid client inventory')
+        selected.add(parts[5])
         if parts[0] == '0' and 'focused' in parts[1].split(','):
             focused.add(parts[2])
         tty = parts[4].removeprefix('/dev/')
@@ -418,9 +553,19 @@ def snapshot(socket, deadline=None, topology=None, incoming_thread=None):
         focused.clear()
     if topology is not None:
         topology.update(clients=attached, tabs=[])
-    detected = [dict(row, focused=row['pane'] in focused) for row in panes
-                if status.render([(row['window'], row['pid'], row['state'])], records)]
+    candidates = [(row['window'], row['pid'], row['state'], row['pane']) for row in panes]
+    codex = {p['pane'] for p in status.foreground_panes(candidates, records, None, deadline)}
+    detected = [dict(row, harness='codex') for row in panes if row['pane'] in codex]
     resolved = resolve_threads(detected, incoming_thread)
+    if harness_events is not None:
+        external = harness_events.panes(socket, panes, records, deadline=deadline)
+        resolved.extend(p for p in external if p['pane'] not in codex)
+    for row in resolved:
+        row.update(focused=row['pane'] in focused, selected=row['window'] in selected)
+        parent = records.get(row['pid'])
+        if parent and row['harness'] == 'codex':
+            row.update(status.editor_identity(row['editor_marker'], records,
+                                              (parent['foreground'], parent['tty'])))
     status.remaining(deadline)
     return resolved
 
@@ -443,9 +588,10 @@ def termux_tabs():
         return []
 
 
-def atomic_snapshot(key, windows, now, *, alert_types=None, questions=()):
+def atomic_snapshot(key, windows, now, *, alert_types=None, questions=(), plan_ready=()):
     atomic_document(key, dict(time=now, windows=sorted(windows),
-                              alert_types=alert_types or {}, questions=sorted(questions)))
+                              alert_types=alert_types or {}, questions=sorted(questions),
+                              plan_ready=sorted(plan_ready)))
 
 
 def atomic_document(key, document):
@@ -459,14 +605,38 @@ def atomic_document(key, document):
         Path(name).unlink(missing_ok=True)
 
 
-def reconcile(db, prefs, now, deliver=True, *, typed=False):
+def notification_kind(kind, plan_ready):
+    if kind == 'complete':
+        return 'plan_ready' if plan_ready else 'finished'
+    return 'regular'
+
+
+def flash_seconds():
+    try:
+        controls = status.read_preferences().get('options', {}).get('indicators', {})
+        value = controls.get('finished', {}).get('seconds')
+        if type(value) is int and 1 <= value <= 60:
+            return value
+    except (OSError, ValueError, AttributeError, RecursionError):
+        pass
+    return 2
+
+
+def reconcile(db, prefs, now, deliver=True, *, typed=False, observed_socket=None, choosers=None,
+              observed=(), selected=(), sampled=None, deadlines=None):
     """All claims and acknowledgements serialize across server workers."""
     db.execute('DELETE FROM panes WHERE socket IN (SELECT id FROM sockets WHERE updated<?)', (now - 15,))
     db.execute('DELETE FROM sockets WHERE updated<?', (now - 15,))
     db.execute('DELETE FROM topology WHERE socket NOT IN (SELECT id FROM sockets)')
     views = list(db.execute('SELECT * FROM panes'))
     topology = {r['socket']: json.loads(r['payload']) for r in db.execute('SELECT * FROM topology')}
+    # Topology holds only the last validated sightings per socket. A second
+    # client looking at the same thread cannot dismiss someone else's picker.
+    chooser_threads = {key: set(graph.pop('choosers', ())) for key, graph in topology.items()}
     notifications = []
+    sampled = now if sampled is None else sampled
+    duration = None
+    acknowledge(db, "phase='alert' AND kind='complete' AND plan_ready=0 AND expires<=?", (now,))
     # seen=2 records a confirmed waiting request, independently of unread phase.
     # Once waiting ends, it cannot reappear during a later request in this turn.
     questions = set()
@@ -483,7 +653,8 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False):
             questions.add(request['thread'])
     for event in db.execute("SELECT * FROM events WHERE phase!='ack' ORDER BY created,id").fetchall():
         matches = [v for v in views if v['thread'] == event['thread']]
-        focused = not conservative(prefs) and any(v['focused'] for v in matches)
+        complete = event['kind'] == 'complete'
+        focused = not complete and not conservative(prefs) and any(v['focused'] for v in matches)
         waiting = any(v['state'] == 'waiting' for v in matches)
         if ((focused and (prefs['clear_on_view'] or (event['phase'] == 'candidate' and prefs['unfocused_only'])))
                 or (event['seen'] and not matches)
@@ -491,8 +662,70 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False):
                 or (event['phase'] == 'alert' and event['kind'] != 'complete' and not waiting)
                 or not prefs['enabled']):
             acknowledge(db, 'id=?', (event['id'],))
-        elif matches and event['phase'] == 'candidate' and deliver and (event['kind'] == 'complete' or waiting):
-            db.execute("UPDATE events SET phase='alert',message='',seen=max(seen,1) WHERE id=?", (event['id'],))
+            continue
+        plan_ready = bool(event['plan_ready'])
+        expires = None
+        visible = True
+        if complete:
+            # No worker may claim an event from a cached view of another socket.
+            if observed_socket is not None:
+                matches = [v for v in matches if v['socket'] == observed_socket]
+            if not matches or sampled < event['created']:
+                continue
+            here = any(v['window'] in selected for v in matches)
+            ready = [v for v in matches if v['pane'] in (choosers or ())]
+            if event['phase'] == 'alert':
+                if plan_ready:
+                    # Failed probes and another client's stale observations cannot
+                    # dismiss a chooser. Explicit acknowledgement leaves it yellow.
+                    elsewhere = next((key for key, threads in chooser_threads.items()
+                                      if key != observed_socket and event['thread'] in threads), None)
+                    owner = event['chooser_socket']
+                    owner_here = owner in (None, observed_socket) or not any(
+                        v['thread'] == event['thread'] and v['socket'] == owner for v in views)
+                    if not ready and owner_here and all(v['pane'] in observed for v in matches):
+                        if elsewhere:
+                            db.execute('UPDATE events SET chooser_socket=? WHERE id=?', (elsewhere, event['id']))
+                        else:
+                            acknowledge(db, 'id=?', (event['id'],))
+                    elif deadlines is not None and ready:
+                        deadlines.append(now + 1)
+                elif here and event['expires'] is None:
+                    acknowledge(db, 'id=?', (event['id'],))
+                continue
+            initially_selected = event['selected'] if event['selected'] is not None else here
+            visited = bool(event['visited'] or (here and not initially_selected))
+            db.execute('UPDATE events SET selected=?,visited=?,seen=1 WHERE id=?',
+                       (initially_selected, visited, event['id']))
+            if not deliver:
+                continue
+            if ready:
+                plan_ready = True
+                matches = ready
+                if deadlines is not None:
+                    deadlines.append(now + 1)
+            elif not plan_ready and choosers is not None and sampled - event['created'] < CHOOSER_GRACE:
+                if deadlines is not None:
+                    deadlines.append(event['created'] + CHOOSER_GRACE)
+                continue
+            if not plan_ready:
+                if initially_selected:
+                    if duration is None:
+                        duration = flash_seconds()
+                    expires = now + duration
+                else:
+                    visible = not visited
+        elif event['phase'] == 'candidate' and observed_socket is not None:
+            matches = [v for v in matches if v['socket'] == observed_socket and v['state'] == 'waiting']
+            if sampled < event['created']:
+                continue
+        if matches and event['phase'] == 'candidate' and deliver and (complete or waiting):
+            # A switch before first publication can consume the visual alert.
+            # Its device claim is independent and still made exactly once.
+            db.execute("UPDATE events SET phase=?,message='',seen=max(seen,1),plan_ready=?,expires=?,"
+                       "chooser_socket=? WHERE id=?",
+                       ('alert' if visible else 'ack', plan_ready, expires,
+                        observed_socket if plan_ready else None, event['id']))
             location = ''
             for match in matches:
                 graph = topology.get(match['socket'], {})
@@ -508,12 +741,16 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False):
             message = (location + ' · ' if location else '') + event['message']
             limit = prefs['termux']['excerpt_chars']
             message = message if len(message) <= limit else message[:limit - 1].rstrip() + '…'
-            notifications.append(dict(message=message,kind='finished' if event['kind']=='complete' else 'regular') if typed else message)
+            kind = notification_kind(event['kind'], plan_ready)
+            notifications.append(dict(message=message, kind=kind) if typed else message)
         elif matches:
             db.execute('UPDATE events SET seen=max(seen,1) WHERE id=?', (event['id'],))
+    counts = dict(db.execute('SELECT parent,count(DISTINCT agent) FROM agents '
+                             'WHERE confirmed=1 AND active=1 AND updated BETWEEN ? AND ? GROUP BY parent',
+                             (now - AGENT_EXPIRE, now)))
     alerted = {}
-    for row in db.execute("SELECT thread,kind FROM events WHERE phase='alert'"):
-        kind = 'finished' if row['kind'] == 'complete' else 'regular'
+    for row in db.execute("SELECT thread,kind,plan_ready FROM events WHERE phase='alert'"):
+        kind = notification_kind(row['kind'], row['plan_ready'])
         alerted[row['thread']] = attention.alert_type((alerted.get(row['thread']), kind))
     changed, servers = [], []
     for server in db.execute('SELECT * FROM sockets ORDER BY id'):
@@ -522,21 +759,29 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False):
         question_windows = {v['window'] for v in local if v['thread'] in questions and v['state']=='waiting'}
         types = {window: attention.alert_type([alerted.get(v['thread']) for v in local if v['window']==window],
                                              question=window in question_windows) for window in windows}
+        ready_windows = {window for window in windows if types[window] == 'plan_ready'}
+        types.update(dict.fromkeys(ready_windows, 'finished'))  # Compatibility with older renderers.
         path = status.alert_root() / (server['id'] + '.json')
         try:
             previous = json.loads(path.read_text())
         except (OSError, ValueError, KeyError):
             previous = {}
-        atomic_snapshot(server['id'], windows, now, alert_types=types, questions=question_windows)
+        atomic_snapshot(server['id'], windows, now, alert_types=types, questions=question_windows,
+                        plan_ready=ready_windows)
         if (set(previous.get('windows', [])) != windows or previous.get('alert_types') != types
+                or set(previous.get('plan_ready', [])) != ready_windows
                 or set(previous.get('questions', [])) != question_windows):
             changed.append(server['path'])
         graph = topology.get(server['id'])
         if graph is not None:
             for pane in graph['panes']:
                 pane['attention'] = pane['thread'] in alerted
-                pane['question'] = pane['thread'] in questions and pane['state']=='waiting'
-                pane['alert_type'] = alerted.get(pane['thread'])
+                pane['question'] = pane['thread'] in questions and (pane['state']=='waiting' or pane.get('background_wait',False))
+                if pane.get('harness','codex') == 'codex':
+                    pane['subagents'] = counts.get(pane['thread'], 0)
+                kind = alerted.get(pane['thread'])
+                pane['plan_ready'] = kind == 'plan_ready'
+                pane['alert_type'] = 'finished' if pane['plan_ready'] else kind
             servers.append(dict(graph, key=server['id'], socket=server['path'], updated=server['updated']))
     # The aggregate's per-server timestamps prevent another worker from keeping
     # stale observations alive. No excerpts are published to renderers.
@@ -579,7 +824,6 @@ def notify_device(message, prefs, *, wait=False, kind='regular'):
     """Deliver independently; Debug can wait for and report the complete pattern."""
     from codex_vibration import values, run
     from concurrent.futures import ThreadPoolExecutor
-    import threading
     from codex_notifications import options as notification_options
     options = notification_options(prefs['termux'], kind)
     if os.name=='nt' or not os.environ.get('TERMUX_VERSION'):
@@ -620,21 +864,60 @@ def notify_device(message, prefs, *, wait=False, kind='regular'):
             raise
 
 
-def tick(socket, prefs, deliver=True):
+def tick(socket, prefs, deliver=True, *, deadlines=None, schedule=None):
     reap_vibrations()
-    key, now = status.socket_key(socket), time.time()
+    key, sampled = status.socket_key(socket), time.time()
     graph = {}
-    panes = snapshot(socket, topology=graph)
+    deadline = time.monotonic() + status.TIMEOUT
+    panes = snapshot(socket, deadline, topology=graph)
+    selected = {p['window'] for p in panes if p.get('selected', False)}
+    codex = [p for p in panes if p.get('harness', 'codex') == 'codex' and not p.get('editor')]
+    enabled = bool(codex) and status.plan_enabled()
+    observed = set()
+    signals = (status.plan_signals(socket, deadline, codex, enabled=True, idle_footer=True, observed=observed)
+               if enabled else {})
+    for row in panes:
+        if row.get('harness', 'codex') != 'codex':
+            observed.add(row['pane'])
+            if row.get('plan_ready'):
+                signals[row['pane']] = 'plan_ready'
+    choosers = {pane for pane, signal in signals.items() if signal == 'plan_ready'} if enabled or observed else None
     graph['tabs'] = termux_tabs()
+    graph['choosers'] = [p['thread'] for p in panes if p['pane'] in (choosers or ())]
     graph['panes'] = [dict(pane=p['pane'], window=p['window'], thread=p['thread'],
+                           harness=p.get('harness', 'codex'), active=p.get('active', False),
+                           subagents=p.get('subagents', 0), thinking=p.get('thinking', False),
+                           background_wait=p.get('background_wait', False),
+                           plan=p.get('plan', False) or signals.get(p['pane']) in ('plan', 'plan_ready'),
                            state=p['state'], sessions=p['sessions']) for p in panes]
     with database() as db:
-        db.execute('INSERT OR REPLACE INTO sockets VALUES (?,?,?)', (key, socket, now))
+        # A slow inventory must not overwrite a newer selection hook.
+        if key != status.socket_key(socket):
+            return
+        previous = db.execute('SELECT updated FROM sockets WHERE id=?', (key,)).fetchone()
+        if previous and previous['updated'] > sampled:
+            if deadlines is not None:
+                deadlines.append(time.time() + .1)
+            return
+        db.execute('INSERT OR REPLACE INTO sockets VALUES (?,?,?)', (key, socket, sampled))
         db.execute('DELETE FROM panes WHERE socket=?', (key,))
         db.execute('INSERT OR REPLACE INTO topology VALUES (?,?)', (key, json.dumps(graph)))
         db.executemany('INSERT INTO panes VALUES (?,?,?,?,?,?)',
-                       [(key, p['pane'], p['window'], p['thread'], p['state'], int(p['focused'])) for p in panes])
-        notifications, changed = reconcile(db, prefs, now, deliver, typed=True)
+                       [(key, p['pane'], p['window'], p['thread'],
+                         'waiting' if p.get('background_wait') else p['state'], int(p['focused'])) for p in panes])
+        notifications, changed = reconcile(db, prefs, time.time(), deliver, typed=True,
+                                           observed_socket=key, choosers=choosers, observed=observed,
+                                           selected=selected, sampled=sampled, deadlines=deadlines)
+        if schedule:
+            expiry = next_expiry(db)
+    if schedule:
+        schedule(expiry)
+    refresh(changed)
+    for notification in notifications:
+        notify_device(notification['message'], prefs, kind=notification['kind'])
+
+
+def refresh(changed):
     for server in changed:
         try:
             # Request redraws only; tmux still owns client selection and scrolling.
@@ -643,8 +926,6 @@ def tick(socket, prefs, deliver=True):
                 bounded(['tmux', '-S', server, 'refresh-client', '-S', '-t', client])
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
-    for notification in notifications:
-        notify_device(notification['message'], prefs, kind=notification['kind'])
 
 
 def acknowledge_pane(socket, pane, client=None, thread=None):
@@ -658,7 +939,9 @@ def acknowledge_pane(socket, pane, client=None, thread=None):
     if not row or row['thread'] == '-' or (thread is not None and row['thread'] != thread):
         raise ValueError('Codex pane changed or thread identity unavailable')
     with database() as db:
-        acknowledge(db, 'thread=?', (row['thread'],))
+        acknowledge(db, "thread=? AND plan_ready=0 AND (kind!='complete' OR phase='alert')", (row['thread'],))
+        db.execute("UPDATE events SET visited=1, selected=0 WHERE thread=? AND phase='candidate' AND kind='complete'",
+                   (row['thread'],))
     tick(socket, preferences(), deliver=False)
 
 
@@ -692,31 +975,143 @@ def acknowledge_event(thread, event, now=None):
         return True
 
 
+def next_expiry(db):
+    return db.execute("SELECT min(expires) FROM events WHERE phase='alert' AND plan_ready=0").fetchone()[0]
+
+
+def expire_flashes(prefs):
+    """Publish only claims whose own timer elapsed. No pane scan or device calls."""
+    now = time.time()
+    with database() as db:
+        expiry = next_expiry(db)
+        if expiry is None or expiry > now:
+            return expiry
+        _, changed = reconcile(db, prefs, now, deliver=False, observed_socket='')
+        pending = next_expiry(db)
+    refresh(changed)
+    return pending
+
+
+class FlashTimer:
+    """One short-lived timer per worker, independent of polling and Android IPC."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.timer = None
+        self.closed = False
+
+    def schedule(self, expiry):
+        with self.lock:
+            if self.closed or expiry is None:
+                return
+            if self.timer is not None:
+                if self.expiry <= expiry:
+                    return
+                self.timer.cancel()
+            self.expiry = expiry
+            self.timer = threading.Timer(max(0, expiry - time.time()), self.fire)
+            self.timer.daemon = True
+            self.timer.start()
+
+    def fire(self):
+        with self.lock:
+            if self.closed or self.timer is not threading.current_thread():
+                return
+            self.timer = None
+        try:
+            installation()
+            self.schedule(expire_flashes(preferences()))
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):
+            pass  # The next ordinary worker tick also expires overdue events.
+
+    def close(self):
+        with self.lock:
+            self.closed = True
+            if self.timer is not None:
+                self.timer.cancel()
+
+
+def wake_pipe(path, flags):
+    """Use only same-user private FIFOs, including after a worker replacement."""
+    expected = path.lstat()
+    if not stat.S_ISFIFO(expected.st_mode) or expected.st_uid != os.getuid() or expected.st_mode & 0o077:
+        raise ValueError('unsafe wake pipe')
+    fd = os.open(path, flags | os.O_NONBLOCK | os.O_NOFOLLOW)
+    info = os.fstat(fd)
+    if not os.path.samestat(info, expected):
+        os.close(fd)
+        raise ValueError('unsafe wake pipe')
+    return fd
+
+
+def wake_workers():
+    """A single byte requests fresh inventory. Empty or full pipes need no retry."""
+    try:
+        root = status.alert_root()
+        private(root, True)
+        for path in root.glob('*.wake'):
+            if not re.fullmatch('[a-f0-9]{64}', path.stem):
+                continue
+            try:
+                fd = wake_pipe(path, os.O_WRONLY)
+                try:
+                    os.write(fd, b'1')
+                finally:
+                    os.close(fd)
+            except (OSError, ValueError):
+                continue
+    except (OSError, ValueError):
+        pass
+
+
+@contextlib.contextmanager
+def worker_wait(key):
+    """Fall back to ordinary polling on filesystems without FIFO support."""
+    with contextlib.ExitStack() as stack:
+        try:
+            path = status.alert_root() / (key + '.wake')
+            with contextlib.suppress(FileExistsError):
+                os.mkfifo(path, 0o600)
+            fd = wake_pipe(path, os.O_RDWR)
+            stack.callback(os.close, fd)
+            selector = stack.enter_context(selectors.DefaultSelector())
+            selector.register(fd, selectors.EVENT_READ)
+        except (OSError, ValueError):
+            yield time.sleep
+            return
+        def wait(seconds):
+            if selector.select(seconds):
+                os.read(fd, 65536)
+        yield wait
+
+
 def watch(socket):
     import fcntl  # Unix adapter; Windows imports and pure tests remain usable.
     key = status.socket_key(socket)
     with database():
         pass
     fd = os.open(status.alert_root() / (key + '.lock'), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, 'w') as lock:
+    with os.fdopen(fd, 'w') as lock, contextlib.ExitStack() as stack:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return
+        wait = stack.enter_context(worker_wait(key))
+        schedule = stack.enter_context(contextlib.closing(FlashTimer())).schedule
         while True:
             reap_vibrations()
+            deadlines = []
             try:
                 installation()
                 if status.socket_key(socket) != key:
                     return
                 prefs = preferences()
-                tick(socket, prefs)
+                tick(socket, prefs, deadlines=deadlines, schedule=schedule)
             except FileNotFoundError:
                 return
             except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error, subprocess.SubprocessError):
                 # No fabricated completion/notification; the snapshot expires.
                 pass
-            time.sleep(5)
+            wait(min(5, max(.025, min(deadlines) - time.time())) if deadlines else 5)
 
 
 def main():

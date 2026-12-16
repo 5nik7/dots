@@ -8,11 +8,53 @@ The shipped tmux configuration integrates the Dots launcher, session browser and
 
 ## Attention and status
 
-The optional [Codex attention bridge](themes.md#codex-attention-notifications) adds question/working/waiting glyphs to other Termux tab numbers, red brackets for regular alerts and green brackets for finished alerts, and a separate `[ N]` badge for alerting tmux sessions displayed by no tab. An idle completion alert shows only the bracketed tab number, such as `[1]`; it does not append the Codex icon. The shared Codex icon setting remains available to the quota widget and separate badge. Open **Prefix s → F1 → Codex alerts** to find them; **Prefix a** acknowledges the current pane. Stock Termux cannot reliably report the selected tab, so the default policy notifies conservatively until an explicit acknowledgement or resolving Codex event. Its toast and vibration are attempted once per event. The entire upper alert strip, including the separate badge and overflow, is hidden with zero or one validated Termux app tab. Pending alerts, lower-row window alerts and notification delivery are unaffected.
+Each window shows one compact indicator for a foreground Codex, Claude Code or Pi session. The shared icon is ``. Personal icons can identify each harness. A positive count beside it shows how many subagents are running for that pane. A short action such as **Planning metadata parsing** stays in Codex. Its `Thinking` state uses the same bold accent as `Working`.
+
+| State | Example with shared defaults | Marker or alert color |
+| --- | --- | --- |
+| Open, idle or Ready | `1 shell ` | Normal-weight `muted` |
+| Idle in Plan mode | `1 shell ` | Normal-weight `magenta` without dimming |
+| Working or Thinking with two subagents | `1 shell  2` | Bold `accent` |
+| Working or Thinking in Plan mode | `1 shell ` | Bold `magenta` |
+| Codex waiting for a background terminal | `1 shell  ` | `accent` |
+| Confirmed question or approval | `[1 shell  ]` | Bold `bright_red` |
+| Awaiting a decision to implement the plan | `[1 shell ]` | Bold `yellow` |
+| Other finished turn | `[1 shell ]` | Bold `bright_green` |
+
+A completion flashes green for two seconds if an interactive tmux client already has the window selected. A background completion stays green until a client selects that window. A Plan implementation prompt stays yellow until resolved, even after acknowledgement. A pending question keeps its red `` when acknowledgement clears the brackets. **Prefix a** acknowledges the current pane. **Prefix s → F1 → Harness alerts** locates a specific session and pane.
+
+The ``, `` and `` icons extend past one cell in some Nerd Fonts. Both tmux rows keep a blank cell in the icon’s style so its right edge stays visible. When a harness marker ends with one of these icons, a nonbreaking space keeps the cell in the icon’s color even after you switch windows. The same cell separates the icon from a wait symbol, question mark or subagent count. The quota widget reuses the first space of its configured gap. You can save the icons in Dots Config without trailing spaces.
+
+In a split window, a confirmed question or approval takes priority over a Plan decision, then an ordinary completion. Next come Codex prompt editing in Neovim, active Plan work, Working, Thinking, waiting, idle Plan and ordinary idle. Ties favor the active pane. The icon, suffix and count all belong to the same pane. Only a verified background terminal wait adds ``. The Neovim integration colors the Codex icon by editor mode while you edit a prompt. See the [harness icon and count settings](configuration.md#harness-icons-and-subagents).
+
+The [attention bridge](themes.md#codex-attention-notifications) also shows activity on other Termux tabs. The separate `[ N]` badge counts alerting sessions displayed by no tab. Its icon and the weekly quota widget still use the shared Codex icon. The upper strip hides all numbers, badges and overflow with at most one validated Termux app tab. Lower-row alerts and delivery continue. Stock Termux cannot reliably report which Android tab you see. The default policy attempts a toast and vibration once per event independently of the window selection that clears a green label.
+
+Codex counts require the [updated hook setup](themes.md#codex-attention-notifications) and a session that has loaded the new `SubagentStart` and `SubagentStop` hooks. Only registered children count. After a stop, stray tool events cannot restart a count.
+
+### Enable Pi and Claude Code
+
+From the Dots checkout, preview the two observers, then apply the reviewed changes.
+
+```sh
+python3 -B tools/configure_harness_notifications.py
+python3 -B tools/configure_harness_notifications.py --apply
+```
+
+The helper links `dots-pi.ts` under `${PI_CODING_AGENT_DIR:-~/.pi/agent}/extensions` and adds observer commands to `${CLAUDE_CONFIG_DIR:-~/.claude}/settings.json`. It preserves other Claude settings and hook handlers. Keep the transaction ID. Preview rollback with `python3 -B tools/configure_harness_notifications.py --undo TRANSACTION` and append `--apply` to restore the previous files. Dots checks for changes since setup before restoring.
+
+Use Pi's `/reload` or open a new session. The Pi observer requires the interactive TUI. It reads Plan flags from `@narumitw/pi-plan-mode` and running agent IDs from `@tintinweb/pi-subagents` when available. In Claude Code, review the hooks in `/hooks` and start a new interactive session. The observers require the foreground process and pane terminal to match. They pass fixed notification labels to the existing worker and leave permission decisions to the harness. Native Windows has no tmux observer.
+
+### Status rows
 
 On Termux, tmux has two status rows at the top: a bold 12-hour clock, Termux tab numbers and battery above, the current tmux session and its windows below. Termux tab numbers appear immediately after the clock when more than one tab exists, with the viewing tab highlighted. The lower row numbers sessions only when their group has more than one session. Project groups follow the session picker and use canonical project folders; different folders with the same name stay separate. Non-project sessions group by their full case-sensitive logical label, including termux and multi. Attached and detached sessions count, with numbers assigned within each group in creation order. By default only the current session appears: two Dots sessions show `1 dots` and `2 dots`, while a lone Battery session shows `battery`. Two tabs viewing the same tmux session show the same lower number. Automatic multi-project workspaces hide the entire session component, including its group number, padding and divider, while retaining their actual `multi-*` names and picker grouping. Their windows remain visible even when a singleton name matches the workspace label. A single project named `multi` still displays normally. Window numbers independently appear when that session has multiple windows. Useful names remain when numbers disappear; matching singleton window names and managed default names stay hidden. For example: ` dots `, ` dots │ shell `, or ` 1 dots │ 1 │ 2 shell `. Session labels and all windows without warnings have one space on either side; warning labels have none. A `│` separates sections, and one space joins a number to its icon/name. Numbers may change when tabs or sessions close. COPY/PREFIX/ZOOM remain on the right. Outside Termux only the tmux row appears.
 
-The current session uses bold `bright_cyan` on `selection_background`, without underlining its name, number or configured session badge. Current window names use bold `bright_foreground` on `selection_background`, with numbers in bold `bright_green` on the same background. Inactive Codex windows use bold `dark_foreground` numbers and bold, dimmed `foreground` names. Ordinary inactive numbers and names use `dark_foreground`, retaining bold digits and bold, dimmed names. Working windows show ``; explicit Waiting states and input/approval requests show ``. Icons follow the visible number/name with one space: `1 shell `, `1 shell `, or `1 ` when the name is hidden. Both icons use theme `accent` in current and inactive windows; Working is bold, while waiting is normal when inactive and bold when current. With numbers hidden, the label is `shell ` or `shell `; when the singleton window name is hidden too, its icon moves after the session name, as in ` dots  ` or ` dots  `. This session icon uses bold accent on the session background, with its space reserved before shortening the name. A hidden default session label shows only the padded icon. A foreground Codex session in an idle/Ready or unknown state shows the open `` marker in normal-weight theme `muted`, with the containing background. There is one marker per window: working takes precedence over waiting across panes, then open; explicit waiting wins over a stale Working title within the same pane. Suspended, background and exited processes do not count as open. Bell/activity/silence alerts override the whole label, including icons, with bold `bright_red` on `darker_background` and brackets, such as `[2]` or `[2 shell]`, without outer spaces. Detection uses foreground processes and the Codex terminal title, refreshing with the status bar. Dividers between sections use `background` on `dark_background`. Current Termux tab numbers use bold `bright_foreground` on `selection_background`; other tabs use bold `dark_foreground` on `dark_background`, without dimming or underlining. PREFIX uses bold `darker_background` text on theme `accent`, including its padding. COPY/ZOOM retain bold `darker_background` on green. The clock, battery and pane border retain their existing semantic roles. Both rows use Dots palette colors, with layout owned by the main configuration and colors supplied by the generated theme. A Nerd Font is needed for the icons. See [tmux theme integration](themes.md#tmux).
+The current session uses bold `bright_cyan` on `selection_background`, without underlining its name, number or configured session badge. Current window names use bold `bright_foreground` and numbers use bold `bright_green` on the same background. All themed inactive window numbers use bold `dark_foreground`. Inactive names are bold and dimmed, using `foreground` for harness windows and `dark_foreground` otherwise.
+
+The marker follows the visible label with one space, as in `1 ` or `shell  `. When a single window's label is hidden, the marker moves to the session label, as in ` dots  `. Its space is reserved before shortening the name. A hidden default session label shows only the padded marker.
+
+Foreground harness windows use their own attention state. Native tmux bells, activity and silence flags remain visible as red warnings on other windows. In the optional session list, a warning from a separate shell window can still turn the session label red.
+
+Dividers between sections use `background` on `dark_background`. Current Termux tab numbers use bold `bright_foreground` on `selection_background`. Other tabs use bold `dark_foreground` on `dark_background`, without dimming or underlining. PREFIX uses bold `darker_background` text on theme `accent`, including its padding. COPY/ZOOM retain bold `darker_background` on green. The main configuration owns the layout and the generated theme supplies colors. A Nerd Font is needed for the icons. See [tmux theme integration](themes.md#tmux).
 
 Gitmux prefixes the active pane’s branch with its remote host icon, including in multi-project sessions. The glyph uses the theme accent by default. With a GitHub remote, the Git segment reads `󰊤 main`; a local repository without a remote shows `main`. The icon uses optional `git-it` host discovery and a Nerd Font. Git and host metadata share the worktree cache. When space is tight, the branch takes priority over the host icon.
 
@@ -41,11 +83,7 @@ see [live Zsh capture](keys.md#live-zsh-bindings-from-the-tmux-shortcut).
 
 ## Component preferences
 
-Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and
-`icons.tmux` branches. Fields inherit from the selected profile, its parents
-and shared defaults. Literal surrounds and text never execute tmux or shell
-formats. Null/unset inherits; false attributes and empty icons remain explicit.
-Config details and `dots config explain KEY` show the actual owner and source. Human `dots config list icons` includes all four tmux activity keys, including inherited question/working/waiting glyphs and their source; JSON and redirected listings retain declared values.
+Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and `icons.tmux` branches. Fields inherit from the selected profile, its parents and shared defaults. Literal surrounds and text never execute tmux or shell formats. Null or unset fields inherit. False attributes and empty icons remain explicit. Config details and `dots config explain KEY` show the owner and source. The human `dots config list icons` view includes inherited activity glyphs. JSON and redirected listings retain declared values.
 
 | Component | Controls and supported spans |
 | --- | --- |
@@ -56,14 +94,26 @@ Config details and `dots config explain KEY` show the actual owner and source. H
 | Multiple sessions | `tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
 | Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
 | Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
-| Indicators | `tmux.indicators.{copy,prefix,zoom,open,working,waiting,question,attention}.text` changes displayed text. Open/working/waiting/question inherit `icons.tmux.status.{open,working,waiting,question}` when null; an empty icon/text suppresses the marker and its gap. Open defaults to `` with `colors.tmux.indicators.open.fg=muted`, `bold=false`, `dim=false` and inherited background; attention keeps its existing bracket treatment until text is supplied. Each supports base, surround and spacer styles and literal formatting. Question defaults to bold bright-red ``; priority is question > working > waiting > open. Acknowledgement clears unread brackets while a pending question remains. Finished alert styles use `colors.tmux.{windows,tabs,session,indicators}.finished`; they keep the bracket shape and bold weight, defaulting to bright green. |
+| Indicators | `tmux.indicators.STATE.text` changes literal text for `copy`, `prefix`, `zoom`, `open`, `working`, `thinking`, `plan`, `plan_idle`, `waiting`, `question`, `attention` and `plan_ready`. Use `colors.tmux.indicators.STATE` for style and `formatting.tmux.indicators.STATE` for surrounds and spacing. |
+| Harness icons | Set `icons.tmux.harness.{codex,claude,pi}`. An empty value hides the identity and keeps the suffix and count. Set per-harness state colors with `colors.tmux.harness.HARNESS.STATE`. |
+| Subagents | `tmux.indicators.subagents.enabled` toggles positive counts. `.digits` selects decimal, superscript, subscript or a supported Nerd Font numeral set. `.format` defaults to `none` for a bare number. In a template such as `a:*`, each `*` inserts the number and `'*'` prints a literal star. `colors.tmux.indicators.subagents` styles it. |
+| Completion flash | `tmux.indicators.finished.seconds` sets the selected-window duration from 1 through 60 seconds. |
+| Codex prompt editor | `tmux.indicators.editor.enabled` controls mode coloring. Set `colors.tmux.indicators.editor.MODE` for `normal`, `insert`, `visual`, `replace`, `command` or `terminal`. |
+| Activity | Set `icons.tmux.status.STATE` for `open`, `working`, `thinking`, `plan`, `plan_idle`, `waiting`, `question` or `plan_ready`. Text overrides the corresponding icon. An empty replacement hides the marker and its gap. |
+| Harness alerts | `colors.tmux.{windows,tabs,session,indicators}.finished` and the matching `.plan_ready` controls style completed turns. Plan-ready alerts inherit finished styles with a yellow label foreground by default. The [notification controls](themes.md#codex-attention-notifications) set toast and vibration separately. |
 
-Style names in the table are relative to `colors.tmux` unless stated
-otherwise. Styles support fg/bg, bold, dim, italic, underline, reverse and
-strikethrough only where consumed. Shared `colors.status.working`/`.waiting`
-and `colors.icons.status.working`/`.waiting` now reach lower-row activity markers;
-the component indicator style overrides them. Termux tab markers inherit their
-active/inactive/alert state, with explicit indicator and tab-icon overrides.
+Style names in the table are relative to `colors.tmux` unless stated otherwise. Styles support foreground, background, bold, dim, italic, underline, reverse and strikethrough where consumed. The lower-row Working and Waiting markers use shared `colors.status` and `colors.icons.status` styles before the component overrides. Tab icon overrides apply last.
+
+Thinking inherits Working. Active Plan mode applies its overrides to the current Working or Thinking marker. The lower row uses `plan_idle` for idle Plan mode, inheriting the open marker’s icon, text and spacing. A plan-ready marker inherits the attention text or existing glyph until customized. See [Codex indicator settings](configuration.md#codex-indicators-in-tmux) for individual colors and reset behavior.
+
+Set `tmux.indicators.plan.enabled` to `false` to disable Codex footer and implementation prompt checks. New Codex completions then use ordinary finished settings. Pi and Claude Code report Plan state through their observers.
+
+```sh
+dots config explain tmux.indicators.plan.enabled
+dots config set icons.tmux.status.thinking '…'
+dots config unset icons.tmux.status.thinking
+```
+
 Battery state colors are reusable
 `colors.battery.{critical,low,normal,charging,unknown}.fg` globals. A continuous battery
 background uses all four `colors.tmux.battery.{icon,text,spacer,surround}.bg`

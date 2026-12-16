@@ -90,6 +90,17 @@ class Quota(unittest.TestCase):
         out=quota.render(72,prefs,True)
         self.assertIn('##(BAD)',out);self.assertIn('72%  ~',out);self.assertIn('nobold',out);self.assertIn('fg=#abcdef',out)
 
+    def test_quota_icon_keeps_its_padding_before_style_reset(self):
+        prefs = {'icons':{'applications.codex':''}}
+        for gap,expected in ((' ',' '),('',' '),('  ','  '),(' · ',' · '),(':',' :')):
+            prefs['formatting'] = {'codex_usage':{'spacer':gap}}
+            text = quota.render(72,prefs)
+            self.assertIn(' #[default]',text)
+            self.assertEqual(re.sub(r'#\[[^]]*\]','',text),' '+expected+'72%')
+            _, parts = codex_quota.layout(72,prefs)
+            self.assertEqual(dict(parts)['spacer'],gap)
+            self.assertEqual(dict(parts)['icon'],'')
+
     def test_disabled_or_missing_provider_has_no_cache_or_worker(self):
         self.publish({'enabled':False})
         with patch.object(Cache,'schedule') as schedule:

@@ -11,15 +11,28 @@ ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','re
 COLOR=re.compile(r'(?:#[0-9a-fA-F]{6}|default|(?:bright_?)?(?:black|red|green|yellow|blue|magenta|cyan|white)|foreground|background|muted)\Z')
 
 
-@lru_cache(maxsize=1)
-def preferences():
+def read_preferences():
+    """Read a fresh snapshot, distinguishing missing defaults from invalid data."""
     base = (os.environ.get('LOCALAPPDATA') or Path.home()/'AppData/Local') if os.name == 'nt' else Path.home()/'.local/state'
     path = Path(os.environ.get('XDG_STATE_HOME') or base)/'dots/current/theme/preferences.json'
     try:
-        if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size>4*1024*1024:return {}
-        data=json.loads(path.read_text(encoding='utf-8'))
-        return data.get('apps',{}).get('tmux',{}) if data.get('schema')==1 else {}
-    except (OSError,ValueError,AttributeError):return {}
+        info = path.lstat()
+    except FileNotFoundError:
+        return {}
+    if not stat.S_ISREG(info.st_mode) or info.st_size > 4*1024*1024:
+        raise ValueError('unsafe tmux preferences')
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if data.get('schema') != 1:
+        raise ValueError('unsupported tmux preferences')
+    return data.get('apps', {}).get('tmux', {})
+
+
+@lru_cache(maxsize=1)
+def preferences():
+    try:
+        return read_preferences()
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return {}
 
 
 def plain_text(value):

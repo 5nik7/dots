@@ -40,14 +40,19 @@ class Native:
         if key not in (*KEYS,*LEGACY_KEYS,*branches):
             raise ValueError('unknown Codex alert configuration key: '+key)
         source=self.path
+        details={}
         if key in (*KEYS,*LEGACY_KEYS):
             kind,group,field=split(key);schema=GROUPS[group]
-            table=self.declared['termux'] if kind=='regular' else self.declared['termux'].get('finished',{})
+            termux=self.declared['termux']
+            table=termux if kind=='regular' else termux.get(kind,{})
+            if kind=='plan_ready' and schema.FIELDS[field] not in table and (group,field)!=('toast','fg'):
+                details['inherited_from']=f'codex.alerts.finished.{group}.{field}'
+                table=termux.get('finished',{})
             if schema.FIELDS[field] not in table:
                 source=self.root/'lib/dots'/(schema.__name__+'.py')
-                if kind=='finished' and group=='toast' and field=='fg':source=self.root/'lib/dots/codex_notifications.py'
+                if kind!='regular' and group=='toast' and field=='fg':source=self.root/'lib/dots/codex_notifications.py'
         return dict(value=lookup(self.values,parts(key)[2:]), source=str(source),
-                    declarations=[], activation=ACTIVATION,canonical_key=canonical(key))
+                    declarations=[], activation=ACTIVATION,canonical_key=canonical(key),**details)
 
 
 class NativePlan:
@@ -79,9 +84,9 @@ class NativePlan:
                     value = identity_reference(value)
         document=tomlkit.parse(self.native.text)
         table=document['termux']
-        if kind=='finished':
-            if 'finished' not in table and not reset:table['finished']=tomlkit.table()
-            table=table.get('finished',{})
+        if kind!='regular':
+            if kind not in table and not reset:table[kind]=tomlkit.table()
+            table=table.get(kind,{})
         if reset: table.pop(schema.FIELDS[field],None)
         else: table[schema.FIELDS[field]]=value
         text=tomlkit.dumps(document)

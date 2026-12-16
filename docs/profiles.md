@@ -425,7 +425,7 @@ The `apps` namespace provides overrides for `cli`, `tmux`, `yazi`, `fzf`, `gum`,
 | --- | --- | --- |
 | Dots human reports, resources, Git, Todo, menus, keys, weather detail icons and Bash utility presentation | Shared UI/status/file/Git/navigation roles; `cli` overrides | Next command invocation |
 | FZF and Gum templates | UI/status fg/bg, with their app overrides | Visual config save/refresh; existing shells follow at the next prompt |
-| tmux and Termux activity | UI/status fg/bg and working/waiting/Codex icons | Visual config save/refresh; verified tmux servers receive the owned visual fragment |
+| tmux and Termux activity | [Codex indicator styles, icons and Plan detection](configuration.md#codex-indicators-in-tmux) | Visual Config saves or refreshes update verified tmux servers |
 | Gitmux adapter | Git symbols in generated config; existing Git color roles | Published generation used by next status read |
 | Yazi generated flavor and Dots plugin | File/Git icons and UI accent; existing file/Git colors | Visual config save/refresh and the existing Yazi notification |
 | Opted-in Starship/Blastoff theme plugin | Existing Git symbol fields, shared palette | Visual config save/refresh through the literal first-party adapter |
@@ -444,7 +444,7 @@ accepts an individual icon or color field. Existing `get` scalars and get/list
 JSON keep their saved-configuration contracts; the browser’s Details view shows
 the effective values alongside saved ones.
 
-`codex.icon` is the shared Codex glyph. Use `tmux.icons.codex` to give tmux its own glyph. The working, waiting and Todo window icons have their own roles. Earlier spellings and migration examples appear in [application identities](configuration.md#application-identities).
+`codex.icon` is the shared Codex glyph. Use `tmux.icons.codex` to give tmux its own glyph. The [harness markers](configuration.md#harness-icons-and-subagents) use separate `icons.tmux.harness` preferences. Termux selects the Codex and Claude glyphs, the text Pi and superscript counts. Todo window icons have separate roles. Earlier spellings and migration examples appear in [application identities](configuration.md#application-identities).
 
 The supported-control catalog filters new edits, app choices and completion.
 Existing unused entries are retained and explain reports them as unsupported;
@@ -618,11 +618,7 @@ These settings apply on the next command invocation or popup without publishing 
 
 ### Native Codex toast configuration
 
-Codex toast appearance has a separate native binding at `codex.alerts.regular.toast`.
-The sibling `codex.alerts.regular.vibrate` group adds duration, force and count. These eight
-fields edit the checkout's `config/tmux/codex-alerts.toml` directly,
-without profile inheritance or `--defaults`; see
-[toast controls](configuration.md#codex-warning-toast).
+`codex.alerts.{regular,finished,plan_ready}.{toast,vibrate}` edits the checkout’s `config/tmux/codex-alerts.toml`. These fields have no profile overlay and reject inactive profiles and `--defaults`. Plan-ready settings inherit individual finished values except for the yellow foreground default. See [toast and vibration controls](configuration.md#codex-warning-toast). The [tmux indicator controls](configuration.md#codex-indicators-in-tmux) follow normal visual preference inheritance.
 
 ### Native weather configuration
 

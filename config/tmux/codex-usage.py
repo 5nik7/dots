@@ -2,14 +2,21 @@
 """Render the nonblocking tmux quota widget or run a reserved refresh."""
 import subprocess
 import sys
+from pathlib import Path
 
 from codex_quota import COLORS, identity, layout, observation, options_for, provider, schedule, work
 from status_styles import preferences, span, style
 from widget_cache import Cache
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
+try:
+    from harness_indicators import pad_icons
+except ImportError:
+    pad_icons = None  # A standalone copy can still display quota.
+
 
 def render(value, prefs, stale=False):
-    state, parts = layout(value, prefs, stale)
+    state, parts = layout(value, prefs, stale, pad_icon=pad_icons)
     base = style('codex_usage', '#[bold]', prefs)
     base = style('codex_usage.' + state, base + '#[fg=' + COLORS[state] + ']', prefs)
     return ''.join(span('codex_usage.' + role, text, base, prefs) for role, text in parts) + '#[default]'

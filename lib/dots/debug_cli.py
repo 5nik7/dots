@@ -27,7 +27,7 @@ def parser():
         if name=='demo':
             from debug.demo import arguments
             arguments(s)
-        if name=='alert':s.add_argument('--type',choices=('regular','finished'),default='regular')
+        if name=='alert':s.add_argument('--type',choices=('regular','finished','plan-ready'),default='regular')
         if name=='check':s.add_argument('--only',choices=('platform','profiles','commands','startup','environment'))
         if name=='path':
             s.add_argument('command',nargs='?');s.add_argument('--history',action='store_true');s.add_argument('--entry')

@@ -349,7 +349,7 @@ Windows and changes no project configuration or terminal profiles.
 
 ### Tmux session menu
 
-With the optional attention bridge running, interactive rows/previews show unread Codex counts and window/pane locations. **F1 → Codex alerts** opens a bounded overview across registered servers. Select a pane, then choose Open this pane (same server), Acknowledge this alert, or New Termux tab (Termux only, also for other servers). Actions recheck socket/session/pane identity; opening the overview does not acknowledge anything. **Prefix a** acknowledges only the invoking Codex pane. Existing `--json`, `--print`, completion and redirected output contracts are unchanged.
+With the optional attention bridge running, interactive rows/previews show unread Codex, Claude Code and Pi counts and window/pane locations. **F1 → Harness alerts** opens a bounded overview across registered servers. Select a pane, then choose Open this pane (same server), Acknowledge this alert, or New Termux tab (Termux only, also for other servers). Actions recheck socket/session/pane identity; opening the overview does not acknowledge anything. **Prefix a** acknowledges only the invoking harness pane. An implementation choice stays yellow until resolved. Existing `--json`, `--print`, completion and redirected output contracts are unchanged.
 
 `dots menu tmux sessions [--print|--json|--browse] [--query TEXT] [--client CLIENT]`
 browses projects and manages sessions. The direct executable is
@@ -768,10 +768,7 @@ Bare `debug` shows group help. No diagnostic silently activates or repairs state
 `dots debug command -a|--all NAME` shows the active shell alias or function first, then every PATH directory in order. It appends the requested executable name wherever it occurs and dims directories without a match.
 `-s|--source NAME` shows the selected alias declaration, function definition or script.
 `-e|--edit NAME` opens its known writable source file. See [examples and shell shortcuts](debug.md#short-path-listings-and-command-sources).
-`dots debug alert [--type regular|finished] [--json]` explicitly sends a labelled Codex toast and configured
-vibration on Termux. It uses regular settings by default or the selected finished settings, reports per-tool API
-outcomes and never creates an attention event. It is excluded from curated
-self-tests and the read-only Debug launcher; see [the alert test](debug.md#test-codex-alerts).
+`dots debug alert [--type regular|finished|plan-ready] [--json]` sends a real test toast and configured vibration on Termux, including with `--json`. It defaults to regular settings. Use `--type plan-ready` to test the implementation prompt. The command reports each API result without creating a Codex event. It stays outside curated self-tests and the read-only Debug launcher. See [the alert test](debug.md#test-codex-alerts).
 
 `dots debug demo [progress|spinner|pkgs|git|files|messages|help|all] [--static] [--duration SECONDS] [--loop] [--json]` previews fictional output through the real renderers and current preferences. Bare `demo` lists examples. Animation defaults to four seconds; duration accepts integers 1–60 for progress/spinner/all, with `all` sharing the total budget. Looping is limited to progress/spinner in usable terminals. Static/redirected/dumb-terminal views render immediately; JSON is versioned inert fixture data. No operation, discovery, hook, alert or settings mutation occurs. Exit statuses are 0 for completed mock views (including mock errors), 2 for invalid arguments and 130 for interruption. Debug → Output demos provides static readers and terminal handoffs for animation. Configuration assessment: reuse current presentation preferences; no separate demo settings. Installer assessment: existing checkout-linked bin/shared Python delivery covers both native frontends. Owner: `dots-debug-maintenance`. See [the gallery](debug.md#mock-output-gallery).
 
@@ -870,8 +867,7 @@ requested order, for example `dots config list icons colors apps`. Repeated name
 appear once; no names or `all` selects the complete report. Categories complete
 after each operand. Existing terminal rows show published or consumer fallback
 values with source notes, including styled FZF colors. Runtime-dependent values
-identify their owner. Human icon listings also expose supported tmux open/working/waiting
-controls with their inherited values and sources. JSON and redirected output
+identify their owner. Human icon listings also show inherited [tmux Codex markers](configuration.md#codex-indicators-in-tmux) and their sources. JSON and redirected output
 retain their declared key set and values, filtered only when categories are supplied. See
 [List categories](configuration.md#list-categories-and-fallback-values).
 
@@ -888,11 +884,9 @@ For schema-2 file compositions, `dots files edit --platform NAME` edits that bas
 
 ### Effective visual configuration
 
-`dots config get|set|unset|explain codex.alerts.{regular,finished}.toast.FIELD` and the sibling
-`codex.alerts.{regular,finished}.vibrate.FIELD` manage [toast](configuration.md#codex-warning-toast)
-and [vibration](configuration.md#codex-vibration) fields in their native TOML.
-The existing Config popup and value completion include them; no new command or
-launcher action is needed. Config saves retain journals and do not send alerts.
+`dots config get|set|unset|explain codex.alerts.{regular,finished,plan_ready}.toast.FIELD` and the sibling `vibrate.FIELD` manage [toast](configuration.md#codex-warning-toast) and [vibration](configuration.md#codex-vibration) settings in native TOML. The Config popup and completion expose the same fields. Explain identifies inherited finished values for `plan_ready`. Config saves retain journals and send no alerts.
+
+Use `dots config browse --query tmux.indicators` to edit [Codex indicators](configuration.md#codex-indicators-in-tmux), including Thinking, active and idle Plan mode and the implementation prompt. The `tmux.indicators.plan.enabled` setting controls visible-pane checks. The [harness options](configuration.md#harness-icons-and-subagents) cover icon selection, foregrounds, counts, the selected-window flash duration and editor mode colors.
 
 `dots config explain KEY [--app cli|tmux|yazi|fzf|gum|starship|gitmux|nvim|wttr]`
 reports an individual icon/color field’s effective values, sources and supported

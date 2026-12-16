@@ -156,7 +156,9 @@ class TmuxKeys(unittest.TestCase):
             if not shell:continue
             for status in (0,2,7,127,130):
                 self.tool('dots',f'printf fixture-diagnostic >&2\nexit {status}\n')
-                env=dict(self.env,PATH=str(self.base/'commands')+os.pathsep+self.env['PATH'])
+                # Keep the fixture's .zshenv from putting bin/dots ahead of the stub.
+                env=dict(self.env,ZDOTDIR=str(self.base/'commands'),
+                         PATH=str(self.base/'commands')+os.pathsep+self.env['PATH'])
                 result=subprocess.run([shell,'-c',launcher],env=env,cwd=self.home,capture_output=True,text=True,timeout=10)
                 self.assertEqual(result.returncode,0 if status==130 else status)
                 self.assertEqual(result.stderr,'fixture-diagnostic')

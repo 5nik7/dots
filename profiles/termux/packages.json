@@ -570,7 +570,7 @@
         },
         {
           "name": "flex",
-          "observed_version": "2.7.20",
+          "observed_version": "2.7.21",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -612,7 +612,7 @@
         },
         {
           "name": "fzf",
-          "observed_version": "0.75.0",
+          "observed_version": "0.76.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -731,7 +731,7 @@
         },
         {
           "name": "gojq",
-          "observed_version": "0.12.20",
+          "observed_version": "0.12.21",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -927,7 +927,7 @@
         },
         {
           "name": "jujutsu",
-          "observed_version": "0.48.0",
+          "observed_version": "0.48.0-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1396,7 +1396,7 @@
         },
         {
           "name": "mdcat",
-          "observed_version": "2.20.2",
+          "observed_version": "2.21.0-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1529,7 +1529,7 @@
         },
         {
           "name": "nim",
-          "observed_version": "2.4.2-2",
+          "observed_version": "2.4.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1585,7 +1585,7 @@
         },
         {
           "name": "onefetch",
-          "observed_version": "3.3.0",
+          "observed_version": "3.4.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2005,14 +2005,14 @@
         },
         {
           "name": "rust-nightly-docs",
-          "observed_version": "1.100.0-2026.08.24-nightly-1",
+          "observed_version": "1.100.0-2026.08.24-nightly-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "rustc-nightly",
-          "observed_version": "1.100.0-2026.08.24-nightly-1",
+          "observed_version": "1.100.0-2026.08.24-nightly-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3550,7 +3550,7 @@
         },
         {
           "name": "platformdirs",
-          "observed_version": "4.15.0",
+          "observed_version": "4.15.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3782,7 +3782,7 @@
         },
         {
           "name": "urllib3",
-          "observed_version": "2.8.0",
+          "observed_version": "2.8.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -4063,7 +4063,7 @@
         },
         {
           "name": "github.com/wailsapp/wails/v2/cmd/wails",
-          "observed_version": "v2.17.2",
+          "observed_version": "v2.17.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true

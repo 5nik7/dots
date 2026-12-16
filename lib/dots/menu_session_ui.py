@@ -9,7 +9,8 @@ from interaction import RichSelector, SelectionEvent, rich_fzf_available, termin
 from menu_tmux import read_request, request_file
 from picker_style import fit, picker_colors, styles, named_styles
 from resources import clean, cells
-from codex_attention import alert_type
+from harness_indicators import HARNESSES
+from codex_attention import alert_type, display_state, pane_alert_type
 from menu_pager import ANSI
 
 
@@ -73,6 +74,16 @@ def plural(count, noun):
     return f'{count} {noun}' + ('' if count == 1 else 's')
 
 
+def alert_code(codes, kind):
+    fallback = {'finished': 'bright_green', 'plan_ready': 'yellow'}.get(kind, 'bright_red')
+    return codes.get('alert_'+str(kind), '1;'+codes[fallback])
+
+
+def alert_name(sessions):
+    names = {p.get('harness','codex') for s in sessions for p in s.attention_panes}
+    return 'AI' if len(names) > 1 else HARNESSES[next(iter(names), 'codex')]
+
+
 def preview_text(row, ui, codes):
     muted, emphasis = codes['muted'], codes['emphasis']
     current_project = any(s.current for s in row.sessions)
@@ -95,9 +106,12 @@ def preview_text(row, ui, codes):
         current = ui.paint(' · current', '1;' + codes['bright_green']) if session.current else ''
         lines.append('  ' + name + windows + ui.paint(' · ', muted) + clients + current)
         if session.attention:
-            lines.append(ui.paint(f'  Codex: {session.attention} unread', codes.get('alert_'+str(session.alert_type),'1;' + codes['bright_green' if session.alert_type=='finished' else 'bright_red'])))
+            lines.append(ui.paint(f'  {alert_name([session])} · {session.attention} unread', alert_code(codes,session.alert_type)))
             for pane in session.attention_panes:
-                lines.append(ui.paint('    ' + pane['window'] + ' / ' + pane['pane'] + ' · ' + ('question' if pane.get('question') else pane['state']), codes.get('alert_'+str(session.alert_type),codes['bright_green' if session.alert_type=='finished' else 'bright_red'])))
+                kind = pane_alert_type(pane)
+                activity = 'plan ready' if kind == 'plan_ready' else display_state(pane)
+                lines.append(ui.paint('    ' + pane['window'] + ' / ' + pane['pane'] + ' · ' + activity + ' · ' + HARNESSES[pane.get('harness','codex')],
+                                      alert_code(codes,kind)))
     return '\n'.join(lines) + '\n'
 
 
@@ -115,6 +129,8 @@ def render(rows, ui, width):
     if preferences:
         for kind,role,color in (('regular','alert','bright_red'),('finished','finished','bright_green')):
             codes['alert_'+kind]=preferences.sgr('session.'+role,dict(fg=color,bold=True),app='tmux')
+        finished=preferences.style('session.finished',dict(bold=True),app='tmux')
+        codes['alert_plan_ready']=preferences.sgr('session.plan_ready',dict(finished,fg='yellow'),app='tmux')
     muted, emphasis = codes['muted'], codes['emphasis']
     name_width = max(8, min(26, width // 2 - 3, max((cells(clean(row.label)) for row in rows), default=8)))
     labels, previews = [], []
@@ -132,7 +148,7 @@ def render(rows, ui, width):
         count_text = detail
         alert_count = sum(s.attention for s in row.sessions)
         kind=alert_type((s.alert_type for s in row.sessions if s.attention),question=any(s.question for s in row.sessions))
-        alert_text = (' · ' + ((ui.icon('navigation.codex', '') + ' ') if ui.icons else 'Codex ') + str(alert_count)) if alert_count else ''
+        alert_text = (' · ' + ((ui.icon('navigation.codex', '') + ' ') if ui.icons and alert_name(row.sessions)=='Codex' else alert_name(row.sessions)+' ') + str(alert_count)) if alert_count else ''
         current_text = ' · ' + ((ui.icon('status.success', '') + ' ') if ui.icons else '') + 'current' if current else ''
         if current:
             detail += current_text
@@ -152,7 +168,7 @@ def render(rows, ui, width):
                 styled_detail += ui.paint(detail[marker_end:], muted)
         else:
             styled_detail = ui.paint(detail, muted)
-        labels.append(name + ui.paint(' · ', muted) + styled_detail + ui.paint(alert_text, codes.get('alert_'+str(kind),'1;' + codes['bright_green' if kind=='finished' else 'bright_red'])))
+        labels.append(name + ui.paint(' · ', muted) + styled_detail + ui.paint(alert_text,alert_code(codes,kind)))
         previews.append(preview_text(row, ui, codes))
     return labels, previews
 

@@ -9,6 +9,18 @@
     "settings": {
       "clock": {
         "auto_location": true
+      },
+      "indicators": {
+        "subagents": {
+          "digits": "superscript"
+        }
+      }
+    },
+    "icons": {
+      "harness": {
+        "codex": "",
+        "claude": "",
+        "pi": "Pi"
       }
     }
   },

@@ -20,11 +20,59 @@ PRIORITY = {'idle': 0, 'waiting': 1, 'working': 2}
 def alert_type(kinds, *, question=False):
     """One alert style per group; a pending question always retains red priority."""
     kinds = set(kinds) - {None, ''}
-    return ('regular' if question or 'regular' in kinds else 'finished') if kinds else None
+    if not kinds:
+        return None
+    if question or 'regular' in kinds:
+        return 'regular'
+    return 'plan_ready' if 'plan_ready' in kinds else 'finished'
+
+
+def pane_alert_type(pane):
+    """Older readers see Plan completions as ordinary finished attention."""
+    if not pane['attention']:
+        return None
+    if pane.get('plan_ready'):
+        return 'plan_ready'
+    return pane.get('alert_type') or 'regular'
 
 
 def display_state(value):
-    return 'question' if value.get('question') else value.get('state', 'idle')
+    if value.get('question'):
+        return 'question'
+    state = value.get('state', 'idle')
+    if state == 'working':
+        if value.get('plan'):
+            return 'plan'
+        if value.get('thinking'):
+            return 'thinking'
+    return state
+
+
+def pane_rank(pane):
+    """Choose a single indicator owner, independent of list-panes order."""
+    kind = pane_alert_type(pane)
+    state = pane['state']
+    if pane.get('question') or kind == 'regular':
+        priority = 8
+    elif kind == 'plan_ready':
+        priority = 7
+    elif kind == 'finished':
+        priority = 6
+    elif pane.get('editor'):
+        priority = 5
+    elif state != 'idle' and pane.get('plan'):
+        priority = 4
+    elif state == 'working':
+        priority = 2 if pane.get('thinking') else 3
+    else:
+        priority = int(state == 'waiting')
+    return (priority, bool(pane.get('plan')) if state == 'idle' and not priority else False,
+            bool(pane.get('active')), -int((pane.get('pane') or '%0')[1:]))
+
+
+def marker_fields(pane):
+    return {k: pane[k] for k in ('state', 'plan', 'thinking', 'question', 'harness',
+                                 'background_wait', 'subagents', 'editor') if k in pane}
 
 
 def root():
@@ -93,7 +141,12 @@ def load(now=None):
             for pane in server['panes']:
                 if (not PANE.fullmatch(pane['pane']) or not WINDOW.fullmatch(pane['window'])
                         or pane['state'] not in PRIORITY or type(pane['attention']) is not bool
-                        or type(pane.get('question',False)) is not bool
+                        or any(type(pane.get(key, False)) is not bool
+                               for key in ('question', 'thinking', 'plan', 'plan_ready', 'active', 'background_wait'))
+                        or pane.get('harness', 'codex') not in ('codex','claude','pi')
+                        or type(pane.get('subagents', 0)) is not int or not 0 <= pane.get('subagents', 0) <= 4096
+                        or (pane.get('thinking') and pane['state'] == 'idle')
+                        or (pane.get('plan_ready') and (not pane['attention'] or pane.get('alert_type') != 'finished'))
                         or pane.get('alert_type') not in (None,'regular','finished')
                         or (pane['thread'] != '-' and not THREAD.fullmatch(pane['thread']))
                         or len(pane['sessions']) > 256):
@@ -134,19 +187,20 @@ def sessions(servers):
             for identity in pane['sessions']:
                 record = groups.setdefault(identity['id'], dict(identity, socket=server['socket'],
                     key=server['key'], state='idle', panes=[], attention=0))
-                record['state'] = max(record['state'], pane['state'], key=PRIORITY.__getitem__)
                 record['panes'].append(pane)
                 record['attention'] += int(pane['attention'])
         for record in groups.values():
+            record.update(marker_fields(max(record['panes'], key=pane_rank)))
             record['question'] = any(p.get('question',False) for p in record['panes'])
-            record['alert_type'] = alert_type([p.get('alert_type') or 'regular' for p in record['panes'] if p['attention']],question=record['question'])
+            record['alert_type'] = alert_type((pane_alert_type(p) for p in record['panes']),
+                                              question=record['question'])
         result.extend(groups.values())
     return result
 
 
 def tab_states(servers, proc=Path('/proc'), *, typed=False):
     """Map attached session activity to real tabs, independent of server ancestry."""
-    tabs, undisplayed = {}, {}
+    tabs, undisplayed, winners = {}, {}, {}
     for server in servers:
         live = live_tabs(server, proc)
         for session in sessions([server]):
@@ -155,10 +209,19 @@ def tab_states(servers, proc=Path('/proc'), *, typed=False):
                 undisplayed[(server['key'], session['id'])] = session['alert_type']
             for tty in owners:
                 tab = live[tty]
-                value = tabs.setdefault((tab['pid'], tab['started'], tty), dict(state='idle', attention=False))
-                value['state'] = max(value['state'], session['state'], key=PRIORITY.__getitem__)
+                key = (tab['pid'], tab['started'], tty)
+                value = tabs.setdefault(key, dict(state='idle', attention=False))
                 value['attention'] |= bool(session['attention'])
                 if typed:
+                    owner = max(session['panes'], key=pane_rank)
+                    if key not in winners or pane_rank(owner) > pane_rank(winners[key]):
+                        winners[key] = owner
                     value['question'] = value.get('question',False) or session['question']
                     value['alert_type'] = alert_type((value.get('alert_type'),session['alert_type']),question=value['question'])
+                else:
+                    value['state'] = max(value['state'], *(p['state'] for p in session['panes']), key=PRIORITY.__getitem__)
+    for key, owner in winners.items():
+        fields = marker_fields(owner)
+        fields.pop('question', None)
+        tabs[key].update(fields)
     return tabs, (dict(count=len(undisplayed),alert_type=alert_type(undisplayed.values())) if typed else len(undisplayed))

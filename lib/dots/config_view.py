@@ -10,6 +10,10 @@ from resources import cells
 from style_config import ATTRS
 
 
+TMUX_CODEX_ICONS = frozenset('status.' + state for state in
+    ('open', 'working', 'thinking', 'plan', 'plan_idle', 'waiting', 'question', 'plan_ready'))
+
+
 ENV_REFERENCE = re.compile(
     r'\$(?:\{(?:[A-Za-z_][A-Za-z0-9_]*|APP_CONFIG:[a-z][a-z0-9-]*)\}|[A-Za-z_][A-Za-z0-9_]*)'
 )
@@ -170,8 +174,14 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
                 roles+=['session.repository']
                 if role.startswith('hosts.'):roles.append(role)
             roles+=['session.icon','session.active.icon']
-        elif role in ('status.open','status.working','status.waiting','status.question'):
-            roles=['ui.foreground',role,'icons.'+role,'indicators.'+role.split('.')[1]]
+        elif role.startswith('harness.'):
+            roles=['ui.foreground','indicators.open',role+'.open']
+            state='idle harness'
+        elif role in TMUX_CODEX_ICONS:
+            from config_list_styles import tmux_indicator_roles
+            roles=['ui.foreground',*tmux_indicator_roles(role.split('.')[1])]
+            if role in ('status.working','status.thinking','status.plan','status.plan_ready'):
+                doc['bold']=True
             state='tmux indicator'
         elif role=='git.stashed':
             # Gitmux consumes only the generated foreground token here.
@@ -207,7 +217,7 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
 
 def listed_icon(styles, key, glyph, tmux_options=None, **kwargs):
     sample = icon_sample(styles, key, glyph, tmux_options, **kwargs)
-    if key in ('apps.tmux.status.open', 'apps.tmux.status.working', 'apps.tmux.status.waiting', 'apps.tmux.status.question'):
+    if key.startswith('apps.tmux.') and key.removeprefix('apps.tmux.') in TMUX_CODEX_ICONS:
         resolved = styles.resolve('icons', key)
         if resolved['declarations']:
             source = resolved['declarations'][-1]['key']
