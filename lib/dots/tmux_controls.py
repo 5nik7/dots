@@ -6,6 +6,8 @@ ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','re
 STATES=('active','inactive','alert','finished','plan_ready')
 SPANS=('number','icon','name','surround','spacer')
 ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround'}
+HEADINGS=('project','directory')
+ROLES.update('window.'+kind+'.'+state for kind in HEADINGS for state in ('active','inactive'))
 ROLES.update('battery.'+part for part in ('icon','text','surround','spacer'))
 ROLES.update('battery.'+state+'.'+part for state in ('critical','low','normal','charging','unknown') for part in ('icon','text'))
 for component,states,spans in (('tabs',STATES,('number','icon','surround','spacer')),
@@ -22,6 +24,7 @@ ICONS.update('battery.'+state for state in ('critical','low','normal','charging'
 
 ICONS.update('harness.'+name for name in HARNESSES)
 FOREGROUNDS={'indicators.subagents', *('indicators.editor.'+mode for mode in MODES)}
+FOREGROUNDS.update(('indicators.open.active','indicators.open.inactive'))
 FOREGROUNDS.update('harness.'+name+'.'+state for name in HARNESSES
                    for state in ('open','working','thinking','waiting','plan','plan_idle',
                                  'question','attention','finished','plan_ready'))
@@ -29,6 +32,16 @@ FOREGROUNDS.update('harness.'+name+'.'+state for name in HARNESSES
 
 def literal(text):
     return str(text).replace('#','##')
+
+
+def numeral_format(value, digits, *, window=False):
+    """Translate only displayed digits, leaving numeric tmux targets intact."""
+    if digits == 'decimal':
+        return value
+    # Boxed and circled Nerd Font digits extend past one terminal cell.
+    padding = '\u00a0' if window and digits.startswith(('md-numeric-box','md-numeric-circle')) else ''
+    replace = ';'.join('s/'+str(i)+'/'+d+padding+'/g' for i,d in enumerate(DIGITS[digits]))
+    return '#{'+replace+':'+value+'}'
 
 
 def quote(text):
@@ -51,7 +64,7 @@ def style(styles,role,fallback='',fields=None):
     return fallback+('#['+','.join(result)+']' if result else '')
 
 
-def compile_options(root,selected,source,styles=None):
+def compile_options(root,selected,source,styles=None,*,native=True):
     from config_values import Controls
     from style_config import Styles
     styles=styles or Styles(root,selected)
@@ -62,9 +75,12 @@ def compile_options(root,selected,source,styles=None):
     options={}
     # These source-owned predicates also need visual-only refresh on existing
     # servers, without sourcing bindings, hooks or starting workers.
-    for key in ('@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
+    for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-snapshot','@dots-termux-numbers',
+                '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
-                '@dots-session-multi','@dots-window-name','@dots-windows-visible',
+                '@dots-grouped','@dots-group-window','@dots-group-list','@dots-main-row',
+                '@dots-session-multi','@dots-session-project','@dots-session-default-style','@dots-session-label',
+                '@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
                 '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
                 '@dots-window-alert','@dots-window-alert-style',
                 '@dots-window-claude','@dots-window-pi','@dots-window-blocked',
@@ -141,9 +157,7 @@ def compile_options(root,selected,source,styles=None):
     settings=cfg.get('indicators',{})
     counts=settings.get('subagents',{})
     agents='#{E:@dots-window-agents}'
-    digits=DIGITS[counts.get('digits','decimal')]
-    replace=';'.join('s/'+str(i)+'/'+d+'/g' for i,d in enumerate(digits))
-    options['@dots-agent-digits']=agents if digits==DIGITS['decimal'] else '#{'+replace+':'+agents+'}'
+    options['@dots-agent-digits']=numeral_format(agents,counts.get('digits','decimal'))
     parts=template_parts(counts.get('format','none'))
     options['@dots-agent-count']='#{E:@dots-agent-digits}'.join(lit(part) for part in parts)
     count_style=style(styles,'indicators.subagents')
@@ -156,6 +170,10 @@ def compile_options(root,selected,source,styles=None):
             base='#{E:@dots-window-alert-style}'
         else:
             base=style(styles,'icons.status.'+state,style(styles,'status.'+state))
+            if state=='open':
+                # An explicit shared open.fg still overrides both focus defaults.
+                base+=choice('window_active',style(styles,'indicators.open.active'),
+                             style(styles,'indicators.open.inactive'))
             if state=='question':base=restore+base
         variants={}
         for harness in HARNESSES:
@@ -231,8 +249,18 @@ def compile_options(root,selected,source,styles=None):
         options[key]=style(styles,'window.'+state,original.get(key,''),fields=ATTRS)
     options['@dots-window-finished-style']=style(styles,'window.finished','#{E:@dots-window-regular-style}')
     options['@dots-window-plan-ready-style']=style(styles,'window.plan_ready','#{E:@dots-window-finished-style}')
-    for partname,option in (('number','@dots-window-number-style'),('name','@dots-window-name-style')):
-        options[option]=state_style('window.'+partname,choice('#{E:@dots-window-alert}','#{E:@dots-window-alert-style}',original.get(option,'')))
+    for kind in HEADINGS:
+        for state in ('active','inactive'):
+            key='@dots-'+kind+'-'+state+'-style'
+            options[key]=style(styles,'window.'+kind+'.'+state,original.get(key,''))
+    digits=cfg.get('windows',{}).get('digits','decimal')
+    options['@dots-window-number']=original.get('@dots-window-number','').replace(
+        '#I',numeral_format('#{window_index}',digits,window=True))
+    # The native number span already inherits the alert style from the window.
+    # Avoid testing the same alert a second time for every number on the row.
+    options['@dots-window-number-style']=state_style('window.number',original.get('@dots-window-number-style',''))
+    options['@dots-window-name-style']=state_style('window.name',choice(
+        '#{E:@dots-window-alert}','#{E:@dots-window-alert-style}',original.get('@dots-window-name-style','')))
     windowbase='#{E:@dots-window-style}'
     options['@dots-window-styled-prefix']=original.get('@dots-window-styled-prefix','').replace('#{E:@dots-window-number-style}#{E:@dots-window-number}','#{E:@dots-window-number-style}'+part('windows','number','#{E:@dots-window-number}',windowbase))
     label=original.get('@dots-window-styled-label','').replace('#{E:@dots-window-name}#{E:@dots-window-style}',part('windows','name','#{E:@dots-window-name}',windowbase)+windowbase)
@@ -247,7 +275,39 @@ def compile_options(root,selected,source,styles=None):
     # Preserve the uniform attention label until a span is explicitly customized.
     if not any(styles.style('window.'+state+'.'+part,app='tmux') or styles.style('window.'+part,app='tmux') for state in ('attention','finished','plan_ready') for part in SPANS) and not window_icon:
         alertlabel='#{?#{!=:#{E:@dots-window-label},},#{?#{E:@dots-window-codex-attention},#{E:@dots-window-label},#{E:@dots-window-styled-label}},#{q/h:window_name}}'
-    options['@dots-window-format']=choice('#{E:@dots-windows-visible}',windowbase+choice('#{E:@dots-window-alert}',surround('windows',alertlabel,'alert'),surround('windows','#{E:@dots-window-styled-label}'))+'#[default]')
+    # Choose the outer style and surrounds together. Re-evaluating the alert
+    # predicate for each part of every window can exhaust tmux's render budget.
+    normalbase=choice('window_active','#{E:@dots-window-selected-style}','#{E:@dots-window-idle-style}')
+    normal=normalbase+surround('windows','#{E:@dots-window-styled-label}')
+    if not window_icon:
+        # Most grouped windows show only a number. Once we know this is an
+        # inactive, ordinary window, avoid expanding the harness styles and
+        # marker substitution again for the leading and trailing spaces.
+        plain=style(styles,'window.inactive',
+            '#[fg=#{E:@dots-window-inactive-fg},bg=#{E:@dots-window-inactive-bg},nobold,nounderscore,noreverse,nodim]',
+            fields=ATTRS)
+        number=state_style('window.number','#[fg=#{@dots-window-number-inactive-fg}]#[bold]')
+        number+=part('windows','number','#{E:@dots-window-number}',plain)+plain
+        simple=('#{?#{||:#{window_active},#{E:@dots-window-codex}},0,'
+                '#{&&:#{e|>:#{session_windows},1},#{==:#{E:@dots-window-name},}}}')
+        plain_number=plain+surround('windows',number,base=plain)
+        normal=choice(simple,plain_number,normal)
+        if native:
+            # The native group list has already verified its window signature.
+            # For a plain member, compare its name directly instead of walking
+            # the entire list again from inside each window's format.
+            member=('#{?#{||:#{E:@dots-window-codex},#{E:@dots-window-alert}},0,'
+                    '#{&&:#{==:#{window-status-format},#{l:#{E:@dots-window-format}}},'
+                    '#{==:#{window_name},#{E:@dots-workspace-group-name}}}}')
+            regular='#{E:window-status-format}'
+            # Reuse the ordinary number fragment, including configured spans.
+            grouped='#{?'+member+','+stored(plain_number)+'#[default],'+regular+'}'
+            options['@dots-group-window']=options['@dots-group-window'].replace(
+                regular,grouped)
+    options['@dots-window-format']=choice('#{E:@dots-windows-visible}',choice(
+        '#{E:@dots-window-alert}',
+        '#{E:@dots-window-alert-style}'+surround('windows',alertlabel,'alert'),
+        normal)+'#[default]')
     options['window-status-separator']=state_style('window.spacer','#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]')+lit(fmt.get('windows',{}).get('separator','│'))+'#[default]'
     session=cfg.get('session',{});sessionbase='#{E:@dots-session-style}'
     options['@dots-session-style']=style(styles,'session.active',style(styles,'session',original.get('@dots-session-style','')))
@@ -269,17 +329,32 @@ def compile_options(root,selected,source,styles=None):
     options['@dots-session-name']=name
     session_icon=styles.icon('session.default','',app='tmux')
     options['@dots-session-icon']=lit(session_icon) if session_icon else ''
-    text=original.get('@dots-session-text','').replace('#{E:@dots-session-number}',part('session','number','#{E:@dots-session-visible-number}',sessionbase))
+    session_number=part('session','number','#{E:@dots-session-visible-number}',sessionbase)
+    text=original.get('@dots-session-full-text','').replace('#{E:@dots-session-number}',session_number)
     badge=stored(repo_style+part('session','icon','#{E:@dots-session-icon}',repo_style)+sessionbase) if session_icon else ''
     text=text.replace('#{E:@dots-session-icon}',badge,1)
     spacer=span('session.spacer',lit(fmt.get('session',{}).get('spacer',' ')),sessionbase)
+    session_name=part('session','name','#{E:@dots-session-name}',repo_style)
     options['@dots-session-name-part']=(choice('#{!=:#{E:@dots-session-icon},}',spacer)
-        +repo_style+part('session','name','#{E:@dots-session-name}',repo_style)+sessionbase)
+        +repo_style+session_name+sessionbase)
     text=text.replace(', ,}',','+spacer+',}')
     separator=span('session.spacer','#{E:@dots-label-separator}',sessionbase) if fmt.get('session',{}).get('spacer',' ')==' ' else spacer
     text=text.replace('#{E:@dots-label-separator}',separator)
-    options['@dots-session-text']=text
-    options['status-left']=choice('#{E:@dots-session-visible}',sessionbase+surround('session','#{E:@dots-session-text}')+'#[default]#{?#{E:@dots-windows-visible},#{E:@dots-status-separator},}')
+    options['@dots-session-full-text']=text
+    # Preserve both style boundaries around an unadorned name, including
+    # suppression of the divider when clipping leaves no name at all.
+    simple_name=r'#{s/^(.+)$/#{E:@dots-session-style}\1#{E:@dots-session-style}/:#{E:@dots-session-name}}'
+    options['@dots-session-simple-text']=original.get('@dots-session-simple-text','').replace(
+        '#{E:@dots-session-name}',simple_name)
+    if (not session_icon and repo_style==sessionbase and session_name=='#{E:@dots-session-name}'
+            and session_number=='#{E:@dots-session-visible-number}'):
+        options['@dots-session-text']=original.get('@dots-session-text','').replace(
+            '#{E:@dots-session-number}',session_number)
+    else:
+        options['@dots-session-text']='#{E:@dots-session-full-text}'
+    # A custom row inserts its own separators between visible components.
+    divider='#{?#{E:@dots-windows-visible},#{E:@dots-status-separator},}' if native else ''
+    options['status-left']=choice('#{E:@dots-session-visible}',sessionbase+surround('session','#{E:@dots-session-text}')+'#[default]'+divider)
     if session.get('multiple',False):
         options['status-left']=choice('#{E:@dots-session-multi}','', '#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/session-status.py" --socket #{q:socket_path} --current #{q:session_id} --width #{q:@dots-session-width} 2>/dev/null || printf "\\n")')
     quota_sides=['main_left','main_right']
@@ -305,5 +380,19 @@ def compile_options(root,selected,source,styles=None):
     return options
 
 
-def fragment(root,selected,source,styles=None):
-    return '\n'.join('set -g '+key+' '+quote(value) for key,value in compile_options(root,selected,source,styles).items())+'\n'
+def fragment(root,selected,source,styles=None,*,native=True):
+    options=compile_options(root,selected,source,styles,native=native)
+    # A visual refresh can upgrade the old provider commands on a running
+    # server. Leave explicit snapshot overrides (including empty ones) alone.
+    legacy={
+        '@dots-codex-snapshot':'#{m:*codex-status.py*,#{@dots-codex-snapshot}}',
+        '@dots-git-snapshot':'#{m:*gitmux-status.py*--snapshot *,#{@dots-git-snapshot}}',
+        '@dots-termux-numbers':'#{m:*termux-status.py*,#{@dots-termux-numbers}}',
+    }
+    lines=[]
+    for key,value in options.items():
+        command='set -g '+key+' '+quote(value)
+        if key in legacy:
+            command="if-shell -F '"+legacy[key]+"' { "+command+" }"
+        lines.append(command)
+    return '\n'.join(lines)+'\n'

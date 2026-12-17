@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import re
 import stat
-import subprocess
 import sys
 import tempfile
 import time
@@ -314,15 +313,7 @@ def observe(worker, socket, identity, data):
                 worker.record(event, prefs)
         elif hasattr(worker, 'wake_workers'):
             worker.wake_workers()
-    # Redraw only existing attached clients. Never switch or acknowledge a pane.
-    try:
-        deadline = time.monotonic() + .25
-        clients = worker.status.query(socket, deadline, ['list-clients', '-F', '#{client_tty}'])
-        for tty in clients.decode('ascii').splitlines()[:16]:
-            if re.fullmatch(r'/dev/pts/[0-9]+', tty):
-                worker.status.query(socket, deadline, ['refresh-client', '-S', '-t', tty])
-    except (OSError, ValueError, subprocess.SubprocessError):
-        pass
+    worker.refresh([socket], timeout=.25)
 
 
 def main():

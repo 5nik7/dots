@@ -51,6 +51,8 @@ def environment(root, env=None):
     result['shell_paths'] = paths(root, env)
     result['shell_paths']['profile_shells'] = [str(Path(row['root'])/'shells') for row in profile['layers']]
     result['completion_commands'] = command_names()
+    if exports['DOTS_PLATFORM'] == 'termux':
+        result['completion_commands'].append('akg')
     return result
 
 
@@ -102,6 +104,15 @@ def complete(root, shell, words):
     if shell not in ('nu', 'xonsh', 'powershell') or len(words) < 2:
         return None
     name = re.split(r'[/\\]', words[0])[-1]
+    if name == 'akg':
+        from akg_completion import complete as provider
+        from platform_info import detect
+        if detect()['platform'] != 'termux':
+            return None
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            provider(words[1:])
+        return candidate_records((row.split('\t', 2) for row in output.getvalue().splitlines()), words[-1])
     if os.name == 'nt':
         name = name.casefold()
     name = name.removesuffix('.ps1')
@@ -176,7 +187,7 @@ def mark_editor_quoting(words, rows):
             else:
                 break
         command = words[index] if index < len(words) - 1 else ''
-    if command == 'www' or (command == 'wiki' and words[index+1:index+2] == ['show']):
+    if command in ('akg', 'www') or (command == 'wiki' and words[index+1:index+2] == ['show']):
         bare_word = r'[A-Za-z0-9_./:%=+-]+'
     elif command in ('whch', 'dots-debug-command') or (command == 'debug' and words[index+1:index+2] == ['command']):
         bare_word = r'[A-Za-z0-9_./-]+'

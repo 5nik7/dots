@@ -302,6 +302,7 @@ class Widgets(unittest.TestCase):
         # Existing publication projects typed controls without a second store.
         class Styles:
             root=ROOT;selected={};defaults={};values={'icons':{},'colors':{}}
+            def icon_names(self):return self.values['icons'].keys()
             def resolve(self,*args):return {'source':None}
         controls={'apps':{'tmux':{'clock':{'auto_location':True}},'nvim':{}}}
         self.assertTrue(snapshot({},styles=Styles(),controls=controls)['apps']['tmux']['options']['clock']['auto_location'])

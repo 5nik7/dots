@@ -244,23 +244,26 @@ def processes(proc_root, deadline):
     if not hasattr(os, 'getuid'):
         raise OSError('procfs unsupported')
     uid, records, count = os.getuid(), {}, 0
-    for directory in proc_root.iterdir():
-        remaining(deadline)
-        if not directory.name.isascii() or not directory.name.isdecimal():
-            continue
-        try:
-            if directory.stat().st_uid != uid:
+    # Use the directory entries directly. Creating Path instances per PID
+    # adds work to every inventory, including the alert worker's.
+    with os.scandir(proc_root) as entries:
+        for directory in entries:
+            remaining(deadline)
+            if not directory.name.isascii() or not directory.name.isdecimal():
                 continue
-            count += 1
-            if count > MAX_PROCESSES:
-                raise ValueError('too many processes')
-            with (directory / 'stat').open('rb') as stream:
-                record = parse_stat(stream.read(MAX_STAT + 1))
-            if record['pid'] != int(directory.name):
-                raise ValueError('process identity changed')
-            records[record['pid']] = record
-        except (FileNotFoundError, ProcessLookupError):
-            continue  # Normal exit races; all other failures clear the snapshot.
+            try:
+                if directory.stat().st_uid != uid:
+                    continue
+                count += 1
+                if count > MAX_PROCESSES:
+                    raise ValueError('too many processes')
+                with open(os.path.join(directory.path, 'stat'), 'rb') as stream:
+                    record = parse_stat(stream.read(MAX_STAT + 1))
+                if record['pid'] != int(directory.name):
+                    raise ValueError('process identity changed')
+                records[record['pid']] = record
+            except (FileNotFoundError, ProcessLookupError):
+                continue  # Normal exit races; all other failures clear the snapshot.
     remaining(deadline)
     return records
 

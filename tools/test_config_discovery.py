@@ -328,6 +328,34 @@ class Discovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Draft(inventory,inventory.find('tmux.indicators.'+key)).prepare(value)
 
+    def test_window_digits_and_focus_styles(self):
+        from config_menu import Inventory,Draft
+        from harness_indicators import DIGITS
+        inventory = Inventory(self.root,self.platform,no_refresh=True)
+        digits = inventory.find('tmux.windows.digits')
+        self.assertEqual(digits.value,'decimal')
+        self.assertTrue(set(DIGITS) <= {v for v,_ in value_candidates(self.root,'tmux.windows.digits')})
+        self.assertEqual(Draft(inventory,digits).prepare('md-numeric-box').proposed,'md-numeric-box')
+        with self.assertRaises(ValueError):
+            Draft(inventory,digits).prepare('invalid')
+        for focus,fg,bg,bold in (('active','light_foreground','selection',True),
+                                 ('inactive','dark_foreground','lighter_background',False)):
+            self.assertEqual(inventory.find('colors.tmux.indicators.open.'+focus+'.fg').value,fg)
+            for kind,color in (('project','hint'),('directory','blue')):
+                role = 'colors.tmux.windows.'+kind+'.'+focus
+                for field,expected in (('fg',color),('bg',bg),('bold',bold)):
+                    key = role+'.'+field
+                    self.assertEqual(inventory.find(key).value,expected)
+                    self.assertIn(key,{k for k,_ in key_candidates(self.root,key)})
+        for native in (False,True):
+            key = 'tmux.windows.digits'
+            info = json.loads(self.run_config('explain',key,'--json',native=native).stdout)
+            self.assertEqual(info['constraints']['choices'],list(DIGITS))
+            self.run_config('set',key,'subscript','--no-refresh','--profile',self.platform,native=native)
+            self.assertEqual(self.run_config('get',key,native=native).stdout,'subscript\n')
+            self.run_config('unset',key,'--no-refresh','--profile',self.platform,native=native)
+            self.assertEqual(self.run_config('get',key,native=native).stdout,'decimal\n')
+
     def test_tmux_compiler_literal_controls(self):
         from tmux_controls import compile_options
         data=json.loads(self.path.read_text());data['apps']={'tmux':{'indicators':{'prefix':{'text':'#(touch /tmp/escape)'}}}}

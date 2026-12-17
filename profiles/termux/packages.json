@@ -269,14 +269,14 @@
         },
         {
           "name": "chafa",
-          "observed_version": "1.18.3-1",
+          "observed_version": "1.18.3-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "chromium-host-tools",
-          "observed_version": "159.0.8154.58-1",
+          "observed_version": "159.0.8154.107",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -409,7 +409,7 @@
         },
         {
           "name": "dnsutils",
-          "observed_version": "9.20.31-1",
+          "observed_version": "9.20.32",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -493,7 +493,7 @@
         },
         {
           "name": "exiftool",
-          "observed_version": "13.68",
+          "observed_version": "13.69",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -535,7 +535,7 @@
         },
         {
           "name": "ffmpeg",
-          "observed_version": "9.1-4",
+          "observed_version": "9.1-5",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -570,7 +570,7 @@
         },
         {
           "name": "flex",
-          "observed_version": "2.7.21",
+          "observed_version": "2.7.22",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -892,7 +892,7 @@
         },
         {
           "name": "imagemagick",
-          "observed_version": "7.1.2.38",
+          "observed_version": "7.1.2.38-1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -906,7 +906,7 @@
         },
         {
           "name": "inkscape",
-          "observed_version": "1.4.4-5",
+          "observed_version": "1.4.4-6",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1165,7 +1165,7 @@
         },
         {
           "name": "librsvg",
-          "observed_version": "2.63.4",
+          "observed_version": "2.63.5",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1424,7 +1424,7 @@
         },
         {
           "name": "mise",
-          "observed_version": "2026.12.8",
+          "observed_version": "2026.12.10",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1452,7 +1452,7 @@
         },
         {
           "name": "nala",
-          "observed_version": "0.18.4",
+          "observed_version": "0.18.6",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1697,7 +1697,7 @@
         },
         {
           "name": "pcre2",
-          "observed_version": "10.49",
+          "observed_version": "10.50",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2075,7 +2075,7 @@
         },
         {
           "name": "spirv-tools",
-          "observed_version": "1.4.363.0",
+          "observed_version": "1.4.370.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2565,7 +2565,7 @@
         },
         {
           "name": "uv",
-          "observed_version": "0.13.15",
+          "observed_version": "0.13.16",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2601,7 +2601,7 @@
         },
         {
           "name": "viu",
-          "observed_version": "1.6.1",
+          "observed_version": "1.7.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2706,7 +2706,7 @@
         },
         {
           "name": "xfce4-goodies",
-          "observed_version": "4.20.0-1",
+          "observed_version": "4.20.0-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2720,7 +2720,7 @@
         },
         {
           "name": "xfce4-session",
-          "observed_version": "4.20.4-1",
+          "observed_version": "4.20.5",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2783,7 +2783,7 @@
         },
         {
           "name": "xwayland",
-          "observed_version": "24.1.15-2",
+          "observed_version": "26.1.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2853,7 +2853,7 @@
         },
         {
           "name": "zls",
-          "observed_version": "0.17.0",
+          "observed_version": "0.17.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2969,6 +2969,13 @@
           "pin": null,
           "selection": "explicit",
           "enabled": true
+        },
+        {
+          "name": "akg",
+          "observed_version": "0.6.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
         }
       ]
     },
@@ -3004,14 +3011,14 @@
         },
         {
           "name": "@openai/codex",
-          "observed_version": "0.177.4",
+          "observed_version": "0.178.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "@openai/codex-linux-arm64",
-          "observed_version": "0.177.4-linux-arm64",
+          "observed_version": "0.178.0-linux-arm64",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3060,7 +3067,7 @@
         },
         {
           "name": "context-mode",
-          "observed_version": "2.2.20",
+          "observed_version": "2.2.21",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3310,14 +3317,14 @@
         },
         {
           "name": "tuipet",
-          "observed_version": "0.6.52",
+          "observed_version": "0.6.54",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "typer",
-          "observed_version": "0.29.3",
+          "observed_version": "0.29.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3817,14 +3824,14 @@
         },
         {
           "name": "markdown-it-py",
-          "observed_version": "4.3.0",
+          "observed_version": "4.4.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "mdit-py-plugins",
-          "observed_version": "0.7.0",
+          "observed_version": "0.8.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3919,6 +3926,13 @@
           "pin": null,
           "selection": "explicit",
           "enabled": true
+        },
+        {
+          "name": "tqdm",
+          "observed_version": "4.70.2",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
         }
       ]
     },
@@ -3993,7 +4007,7 @@
         },
         {
           "name": "github.com/ipinfo/cli/ipinfo",
-          "observed_version": "v0.0.0-20261029164314-a16d8a7c23c0",
+          "observed_version": "v0.0.0-20261216152423-23390f522345",
           "pin": null,
           "selection": "explicit",
           "enabled": true

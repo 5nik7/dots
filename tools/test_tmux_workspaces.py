@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import shlex
 import shutil
@@ -59,6 +60,9 @@ class WorkspacesTest(unittest.TestCase):
         self.fx.write_theme()
         self.inner('source-file', str(self.fx.write_config()))
         self.inner('set-option', '-gw', 'automatic-rename', 'off')
+        # These workspaces contain no harnesses. Keep real workspace hooks
+        # and Git refreshes independent of scanning the host's processes.
+        self.inner('set-option', '-g', '@dots-codex-snapshot', '')
 
     def viewers(self, sessions, width=80):
         outer, _ = self.fx.server('viewers', termux=False)
@@ -101,10 +105,13 @@ class WorkspacesTest(unittest.TestCase):
         self.inner('respawn-pane', '-k', '-t', '$0:', 'sleep 300')
         self.config()
         # A deterministic asynchronous provider isolates rendering from Git I/O.
-        (self.fx.tmux_config / 'gitmux-status.py').write_text(
-            'print("󰊤|#[fg=#{@dots-gitmux-branch}]main#[default]")\n')
+        # The host icon precedes the branch, independently of the project label.
+        provider_output = ('import sys\nprint("󰊤" if "--icon" in sys.argv else '
+                           '"󰊤|#[fg=#{@dots-gitmux-branch}]main#[default]")\n')
+        (self.fx.tmux_config / 'gitmux-status.py').write_text(provider_output)
         self.inner('set-option', '-g', 'status-interval', '1')
         first = self.w.create(str(self.alpha)); second = self.w.create(str(self.beta))
+        workspace_ids = [self.w.metadata(target)['id'] for target in (first, second)]
         self.inner('rename-window', '-t', first + ':', 'alpha')
         self.inner('rename-window', '-t', second + ':', 'beta')
         for name in ('editor', 'agent', 'tools'):
@@ -128,7 +135,7 @@ class WorkspacesTest(unittest.TestCase):
                 outer('resize-window', '-t', 'view' + str(index), '-x', str(width), '-y', '24')
             for index in range(2):
                 self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                    len(rows) > 1 and f' {index + 1} ' in rows[0] and '80%' in rows[0] and 'main' in rows[1])
+                    len(rows) > 1 and f' {index + 1} ' in rows[0] and '80%' in rows[0] and '󰊤 main' in rows[1])
             for sample in range(45):
                 for index in range(2):
                     rows = frame(index)
@@ -137,12 +144,13 @@ class WorkspacesTest(unittest.TestCase):
                     if 'main' not in rows[1]:
                         self.fail(repr(rows[1])+'; '+self.inner('display-message','-p','-c',terminals[index],
                             '#{client_width}|#{E:@dots-git-snapshot}|#{E:@dots-gitmux-segment}|#{E:@dots-gitmux-width}'))
-                    self.assertTrue(rows[1].startswith(' 󰊤 ' + ('alpha', 'beta')[index] + ' '), repr(rows[1]))
-                    self.assertNotIn(self.w.metadata((first, second)[index])['id'], rows[1])
+                    self.assertTrue(rows[1].startswith(' ' + ('alpha', 'beta')[index] + ' '), repr(rows[1]))
+                    self.assertEqual(rows[1].count('󰊤 main'), 1)
+                    self.assertNotIn(workspace_ids[index], rows[1])
                 time.sleep(.04)
         # A second alpha workspace adds a group-local number only to alpha.
         duplicate = self.w.create(str(self.alpha))
-        self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith(' 1 󰊤 alpha '))
+        self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith(' 1 alpha '))
         # Both tabs view the same tmux workspace: top highlights differ, lower numbers agree.
         self.inner('switch-client', '-c', terminals[1], '-t', first)
         for index in range(2):
@@ -153,8 +161,7 @@ class WorkspacesTest(unittest.TestCase):
         observed = self.fx.home / 'slow-provider'
         replacement=provider.with_suffix('.next')
         replacement.write_text('import time\nfrom pathlib import Path\n'
-                            f'Path({str(observed)!r}).touch()\ntime.sleep(.3)\n'
-                            'print("󰊤|#[fg=#{@dots-gitmux-branch}]main#[default]")\n')
+                            f'Path({str(observed)!r}).touch()\ntime.sleep(.3)\n' + provider_output)
         # Replace the provider atomically so this phase tests a slow valid job,
         # not a transient empty Python file observed between truncate/write.
         replacement.replace(provider)
@@ -317,6 +324,132 @@ class WorkspacesTest(unittest.TestCase):
         self.assertEqual(self.w.option(main_session, '@dots-session-number'), '')
         self.assertEqual(self.w.option(linked_session, '@dots-session-number'), '')
 
+    def test_group_backfill_orders_real_indices_without_altering_identity(self):
+        # Avoid asynchronous shell startup renames during the identity checks.
+        self.inner('set-option', '-gw', 'automatic-rename', 'off')
+        session = self.w.create(str(self.alpha))
+        target = session + ':'
+        self.inner('rename-window', '-t', target, 'alpha')
+        self.inner('set-option', '-g', 'window-status-separator', '│')
+        self.inner('set-option', '-t', target, '@dots-group-window', '#I')
+        self.inner('set-option', '-t', target, '@dots-project-active-style', '*')
+        config = self.alpha / 'config'; config.mkdir()
+        for index, directory in ((2, self.alpha), (3, self.beta), (4, self.beta), (5, config)):
+            self.inner('new-window', '-d', '-t', target + str(index), '-c', str(directory), '-n', directory.name)
+        def identity():
+            return (self.w.metadata(session), self.w.name(session), self.w.option(session, '@dots-session-number'),
+                    self.inner('list-windows', '-t', session, '-F', '#I/#{window_id}/#{window_name}'))
+        def render():
+            raw = self.inner('display-message', '-p', '-t', target, '#{E:@dots-workspace-groups}')
+            return re.sub(r'#\[[^]]*\]', '', raw)
+        before = identity()
+        self.w.backfill_groups(session)
+        self.assertEqual(identity(), before)
+        self.assertEqual(render(), '* alpha │0│2│5│ beta │3│4')
+        self.inner('select-window', '-t', target + '4')
+        self.assertEqual(render(), ' alpha │0│2│5│* beta │3│4')
+        self.w.reconcile(session=session)
+        before = identity()
+        signature = self.w.option(session, '@dots-workspace-group-signature')
+        pane = self.inner('display-message', '-p', '-t', target + '2', '#{pane_id}')
+        self.cd(pane, self.beta)
+        # Both the topology signature and the set of workspace roots stayed
+        # identical. A change of group membership still needs publication.
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-signature'), signature)
+        self.assertEqual(identity(), before)
+        self.assertEqual(render(), ' alpha │0│5│* beta │2│3│4')
+        with patch.object(self.w, 'batch', wraps=self.w.batch) as batch:
+            self.w.backfill_groups(session)
+        self.assertEqual(batch.call_args.args[0], [])
+        self.inner('rename-session', '-t', session, 'manual')
+        self.w.reconcile(session=session)
+        self.assertNotIn('@dots-workspace-group', self.w.read('show-options', '-t', target))
+        self.assertEqual(self.w.name(session), 'manual')
+
+    def test_active_pane_and_distinct_outside_locations_only_change_grouping(self):
+        alias = self.fx.home / 'alias'; alias.symlink_to(self.alpha, target_is_directory=True)
+        outside = self.fx.home / 'elsewhere' / 'alpha'
+        outside.mkdir(parents=True)
+        session = self.w.create(str(self.alpha))
+        target = session + ':'
+        other = self.inner('new-window', '-d', '-P', '-F', '#{pane_id}', '-t', target + '2', '-c', str(alias))
+        split = self.inner('split-window', '-d', '-P', '-F', '#{pane_id}', '-t', other, '-c', str(outside))
+        self.w.reconcile(session=session)
+        before = self.w.metadata(session)
+        self.assertEqual(before['projects'], [str(self.alpha)])
+        self.assertEqual(self.w.option(session, '@dots-workspace-groups'), '')
+        self.inner('select-pane', '-t', split)
+        self.w.reconcile(pane=split)
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), self.fx.home.name + '/alpha')
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-1'), 'elsewhere/alpha')
+        self.assertEqual(self.inner('display-message', '-p', '-t', split, '#{E:@dots-workspace-group-name}'), 'alpha')
+        groups = self.w.option(session, '@dots-workspace-groups')
+        self.assertEqual(groups.count('@dots-project-active-style'), 1)
+        self.assertEqual(groups.count('@dots-directory-active-style'), 1)
+        # A configured project may have the same basename as a Git root.
+        # Refresh just the headings without changing the session identity.
+        with patch('tmux_workspaces.configured_projects', return_value=[outside]):
+            self.w.backfill_groups(session)
+        self.assertEqual(self.w.option(session, '@dots-workspace-groups').count('@dots-project-active-style'), 2)
+        self.w.backfill_groups(session)
+        self.assertEqual(self.w.option(session, '@dots-workspace-groups'), groups)
+        self.assertEqual(self.w.metadata(session), before)
+        signature = '#{W:#{window_index}/#{window_id}/#{pane_id}|}'
+        recorded = self.w.option(session, '@dots-workspace-group-signature')
+        self.assertEqual(self.inner('display-message', '-p', '-t', target, signature), recorded)
+        self.inner('select-pane', '-t', other)
+        self.assertNotEqual(self.inner('display-message', '-p', '-t', target, signature), recorded)
+        self.w.reconcile(pane=other)
+        self.assertNotIn('@dots-workspace-group', self.w.read('show-options', '-t', target))
+        self.assertEqual(self.w.metadata(session), before)
+
+    def test_group_literals_repair_and_failure_retention(self):
+        special = self.fx.home / "-café #{@literal},}#(touch BAD);"
+        special.mkdir()
+        session = self.w.create(str(self.fx.home))
+        target = session + ':'
+        self.w.read('new-window', '-d', '-t', target + '2', '-c', str(special).replace('#', '##'))
+        self.inner('set-option', '-t', target, '@literal', 'EXPANDED')
+        self.w.reconcile(session=session)
+        self.assertEqual(self.w.metadata(session)['projects'], [])
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-1'), special.name)
+        raw = self.inner('display-message', '-p', '-t', target, '#{E:@dots-workspace-groups}')
+        self.assertIn(special.name.replace('#', '##'), raw)
+        self.assertFalse((self.fx.home / 'BAD').exists())
+        self.inner('set-option', '-u', '-t', target, '@dots-workspace-group-label-1')
+        self.w.reconcile(session=session)
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-1'), special.name)
+        before = self.w.read('show-options', '-t', target)
+        with patch('tmux_workspaces.project_root', side_effect=ValueError('missing project')):
+            with self.assertRaises(ValueError):
+                self.w.reconcile(session=session)
+        self.assertEqual(self.w.read('show-options', '-t', target), before)
+
+    def test_group_hooks_follow_links_swaps_and_active_panes(self):
+        self.config()
+        first = self.w.create(str(self.alpha))
+        second = self.w.create(str(self.beta))
+        original = self.pane(second)
+        alternate = self.inner('split-window', '-d', '-P', '-F', '#{pane_id}', '-t', original,
+                               '-c', str(self.alpha), 'sleep 120')
+        self.wait(lambda: self.w.option(second, '@dots-workspace-project-count') == '2')
+
+        def matches(label):
+            published = self.w.option(first, '@dots-workspace-group-signature')
+            live = self.inner('display-message', '-p', '-t', first + ':',
+                              '#{W:#{window_index}/#{window_id}/#{pane_id}|}')
+            return published == live and self.w.option(first, '@dots-workspace-group-label-0') == label
+
+        self.inner('link-window', '-d', '-s', second + ':1', '-t', first + ':2')
+        self.wait(lambda: matches('alpha'))
+        self.inner('swap-window', '-d', '-s', first + ':1', '-t', first + ':2')
+        self.wait(lambda: matches('beta'))
+        self.inner('select-pane', '-t', alternate)
+        self.wait(lambda: not self.w.option(first, '@dots-workspace-groups'))
+        self.assertEqual(self.w.option(first, '@dots-workspace-project-count'), '2')
+        self.inner('select-pane', '-t', original)
+        self.wait(lambda: matches('beta'))
+
     def test_literal_names_noop_updates_and_observation_failures(self):
         root = self.repo('-café #{@literal};')
         ident = self.w.create(str(root)); suffix = self.w.metadata(ident)['id']
@@ -398,6 +531,13 @@ class WorkspacesTest(unittest.TestCase):
         self.wait(lambda: not self.w.metadata(ident)['auto'])
         self.assertEqual(self.w.option(ident, '@dots-session-number'), '')
         self.inner('kill-session', '-t', '$0')
+        # A queued unlink can arrive after the session has disappeared.
+        # Never redirect the event to a remaining session.
+        with patch.object(self.w, 'reconcile_one', side_effect=AssertionError('wrong target')):
+            self.w.reconcile(session='$0')
+        for target,adopt in (('$0',True),('invalid',False)):
+            with self.assertRaises(ValueError):
+                self.w.reconcile(session=target,adopt=adopt)
         self.wait(lambda: self.w.option(ident, '@dots-session-number') == '')
         self.assertEqual(self.w.name(ident), 'personal')
 

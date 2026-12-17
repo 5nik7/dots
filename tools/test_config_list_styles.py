@@ -69,6 +69,24 @@ class ListStyles(unittest.TestCase):
             self.assertEqual(icon.code, code)
             self.assertIn('colors.tmux.indicators.' + state + '.fg', icon.annotation)
 
+    def test_tmux_idle_previews_select_the_current_window(self):
+        from config_view import icon_sample
+        root = self.home/'state/dots/current/theme'
+        root.mkdir(parents=True)
+        (root/'palette.json').write_text(json.dumps({'colors': {
+            'dark_foreground':'#010203','light_foreground':'#040506'}}))
+        resolver = self.resolver()
+        for role in ('status.open','harness.codex','harness.claude','harness.pi'):
+            sample = icon_sample(resolver.styles,'apps.tmux.'+role,'I')
+            self.assertEqual(sample.code,'0;38;2;4;5;6')
+            self.assertIn('colors.tmux.indicators.open.active.fg',sample.annotation)
+            self.assertIn('current window',sample.annotation)
+        active = resolver.record('indicators.open',{}, {}, app='tmux')
+        self.assertEqual(active.code,'0;38;2;4;5;6')
+        self.assertIn('current window',active.annotation)
+        background = resolver.record('indicators.open.inactive',{}, {}, app='tmux')
+        self.assertEqual(background.code,'0;38;2;1;2;3')
+
     def test_tmux_reads_color_literals_and_leaves_runtime_foreground_unspecified(self):
         theme = self.home/'state/dots/current/theme'
         theme.mkdir(parents=True)

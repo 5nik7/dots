@@ -223,10 +223,12 @@ class Cache:
     def clear(self):
         self.path.unlink(missing_ok=True)
 
-def validate_names(names, manager):
+def validate_names(names, manager, *, allow_akgur=False):
     for n in names:
         pattern = (r'[a-zA-Z0-9][a-zA-Z0-9_.+/~@-]*' if manager == 'go' else
                    r'(?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9][a-zA-Z0-9_.+-]*' if manager == 'npm' else r'[a-zA-Z0-9][a-zA-Z0-9_.+:-]*')
+        if allow_akgur and manager == 'apt' and n.startswith('akgur/'):
+            pattern = r'akgur/[a-zA-Z0-9][a-zA-Z0-9_.+-]*'
         if not re.fullmatch(pattern, n):
             raise Error(f'Invalid package name: {n!r}. Use exact names, without flags, URLs or version expressions.')
         if manager == 'go' and any(p in ('.','..','') for p in n.split('/')):

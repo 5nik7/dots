@@ -233,7 +233,7 @@ _dots_fish_theme; or printf 'dots: theme artifact unavailable; run theme refresh
 if test $_dots_option_DOTS_INIT_COMPLETION = 1
     source "$DOTS/lib/dots/completion/fish"
 else
-    set -l names dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command
+    set -l names dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command akg
     if test -r "$_DOTS_STATE/themes/commands/current/names"
         while read -l name
             set -a names "$name"

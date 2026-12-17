@@ -64,7 +64,8 @@ def validate(document):
                 raise Error('invalid package record')
             name = package.get('name')
             if not isinstance(name, str): raise Error('package name must be a string')
-            if package.get('enabled', True): validate_names([name], manager)
+            if package.get('enabled', True):
+                validate_names([name], manager, allow_akgur=group['platforms'] == ['termux'])
             elif not policies.literal(name) or len(name) > 4096: raise Error('invalid disabled package identity')
             if manager == 'go' and '@' in name: raise Error('Go version belongs in pin, not name')
             normal = policies.identity(name, manager)
@@ -116,7 +117,11 @@ def merge(previous, current):
         for observed in fresh['packages']:
             package = packages.get(policies.identity(observed['name'], group['manager']))
             if package is None: group['packages'].append(observed)
-            else: package['observed_version'] = observed['observed_version']
+            else:
+                if group['manager'] == 'apt' and package['name'] != observed['name'] and package['enabled']:
+                    raise Error('Package source changed. Review '+package['name']+' and '+observed['name']+
+                                ' before updating the manifest.')
+                package['observed_version'] = observed['observed_version']
     if current.get('notices'):
         if not isinstance(result.get('notices', []), list): raise Error('manifest notices must be a list to update')
         for notice in current['notices']:
@@ -175,7 +180,9 @@ def export(args, cfg):
                             if len(values) > 1:
                                 reason = 'multiple installed records; choose the desired identity/version manually'
                                 version = ', '.join(sorted({v[0].installed_version or v[0].version for v in values}))
-                            record = dict(name=p.name, observed_version=version,
+                            name = ('akgur/'+p.name.partition(':')[0] if manager == 'apt' and p.repo == 'akgur'
+                                    and backend.termux else p.name)
+                            record = dict(name=name, observed_version=version,
                                           pin=version if args.pin_versions and manager in PINNED and not reason and version else None,
                                           selection=evidence, enabled=not bool(reason))
                             if reason: record['reason'] = reason
@@ -212,6 +219,8 @@ def prepare_group(group, cfg, *, ignore=False):
             skipped.append(dict(package=name, reason='skipped by policy')); continue
         p = installed.get(policies.identity(name, manager))
         pin = package['pin']
+        if manager == 'apt' and p and name.startswith('akgur/') != (p.repo == 'akgur'):
+            raise Error(name+': installed package has a different source. Review before restoring.')
         if p and p.details.get('disabled_reason'):
             raise Error(name+': '+p.details['disabled_reason'])
         if p and (pin is None or p.installed_version == pin or manager == 'gem' and pin in p.details.get('versions', [])): continue

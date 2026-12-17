@@ -16,6 +16,10 @@
     {
       "name": "Fzf Github",
       "url": "https://github.com/junegunn/fzf"
+    },
+    {
+      "name": "akg",
+      "url": "https://github.com/lev73748/akg"
     }
   ]
 }

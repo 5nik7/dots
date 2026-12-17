@@ -10,13 +10,16 @@ from style_config import ATTRS
 from terminal_style import display_sgr
 
 
-def tmux_indicator_roles(state):
+def tmux_indicator_roles(state, *, focus='active'):
     """Match the marker layers used by the tmux window renderer."""
     if state == 'plan_ready':
         return ('window.attention', 'window.finished', 'window.plan_ready',
                 'indicators.finished', 'indicators.plan_ready')
     base = {'thinking': 'working', 'plan': 'working', 'plan_idle': 'open'}.get(state, state)
-    roles = ('status.' + base, 'icons.status.' + base, 'indicators.' + base)
+    roles = ('status.' + base, 'icons.status.' + base)
+    if base == 'open':
+        roles += ('indicators.open.' + focus,)
+    roles += ('indicators.' + base,)
     return roles + (('indicators.' + state,) if state != base else ())
 
 
@@ -135,8 +138,11 @@ class ListStyleResolver:
                 return self.sample(fields)
         if component == 'indicators' and state in ('open', 'working', 'thinking', 'plan', 'plan_idle', 'plan_ready', 'waiting', 'question'):
             fields = {'bold': True} if state in ('working','thinking','plan','plan_ready') else {}
-            for name in tmux_indicator_roles(state):
+            focus = parts[2] if role in ('indicators.open.active','indicators.open.inactive') else 'active'
+            for name in tmux_indicator_roles(state, focus=focus):
                 fields = self.styles.style(name, fields, app='tmux')
+            if role == 'indicators.open' and 'fg' not in configured:
+                return self.sample(fields, 'current window')
             return self.sample({**fields, **configured}, 'tmux window state' if not fields and not configured else '',
                                incomplete=not fields and not configured)
         if component in ('tabs', 'session', 'window'):

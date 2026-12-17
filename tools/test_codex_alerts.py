@@ -54,6 +54,15 @@ def complete(thread=THREAD, turn='turn-1', message='Finished the work.'):
 
 
 class Portable(unittest.TestCase):
+    def test_refresh_signals_each_server_once_without_forcing_client_jobs(self):
+        with patch.object(alerts, 'bounded', side_effect=[OSError(), b'']) as run:
+            alerts.refresh(['first', 'first', 'second'])
+        self.assertEqual(run.call_count, 2)
+        for call, socket in zip(run.call_args_list, ('first', 'second')):
+            args, = call.args
+            self.assertEqual(args[:-1], ['tmux', '-S', socket, 'set-option', '-g', '@dots-status-revision'])
+            self.assertTrue(args[-1].isdecimal())
+
     def test_observational_event_shapes_and_toml_preservation(self):
         prefs = fixture_preferences()
         self.assertEqual(alerts.normalize(complete(), prefs)['kind'], 'complete')

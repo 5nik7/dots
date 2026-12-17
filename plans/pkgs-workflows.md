@@ -1,5 +1,17 @@
 # Package workflows
 
+## Termux akg frontend and completions (2026-12-16)
+
+**Implemented.** An installed akg is preferred on the active Termux APT database. Removal, scoped upgrades, holds and APT-specific flags stay on the existing pkg path. An explicitly scoped AKGUR upgrade reports the skip and exact native command. Local indexes feed package views and [direct akg completion](../docs/shell-init.md#termux-akg-completion). Termux manifests preserve the community source and refuse conflicting installed origins. See [frontend behavior](../docs/packages.md#termux-package-frontend) and the [presentation gate](README.md#presentation-gate-for-every-plan).
+
+**Configuration update.** Add the native string `pkgs.termux_frontend` with choices `auto` (default), `pkg` and `akg` for both launchers on their next invocation. Reuse package and completion appearance preferences. **Menu update.** The Config browser, package pickers and existing review menus share the new choices, source labels and transaction plan. No separate launcher is needed. Owners are `dots-pkgs-maintenance`, `dots-config` and `dots-shell-integration`.
+
+**Delivery.** Existing checkout links and shell initialization deliver this optional frontend without acquiring packages, changing Windows destinations or adding standalone installation files. No root README change is needed because initial setup and first commands are unchanged. Static Dots grammar and the manager ID remain stable. Help and doctor explain the frontend. Direct akg completion covers aliases, options, files, installed packages and cached versions.
+
+**Verification on Termux.** The isolated package run passed 154 tests with three runtime skips. Both launchers and the Python controller passed recording-manager checks, including Config selection and non-mutating previews. Package styles, reports, metadata and all 120 static pkgs completion contexts passed. Native Bash, Zsh, Fish, Nushell and Xonsh exercised direct akg completion. Private Zsh/fzf-tab terminals at 40, 80 and 120 columns verified name-only filtering, visible descriptions, active group color, Ctrl-X preview and literal insertion including `akgur/`. The first Zsh fixture exposed a read of device metadata when ZLE shadowed PREFIX. The corrected reader uses TERMUX__PREFIX during completion and repeat checks used isolated data.
+
+In 17 alternating warm pairs under concurrent load, sourcing the completion adapter took 4.10 ms in Bash and 3.78 ms in Zsh, up from 3.58 and 3.00 ms. Registration does no package lookup. PowerShell bridge records passed. Native PowerShell, desktop Linux, WSL, Windows PowerShell 5.1/7 and live package transactions remain untested.
+
 ## PKGS header for help and upgrades (2026-12-14)
 
 **Scope.** Show the supplied five lines once above package help, upgrades,

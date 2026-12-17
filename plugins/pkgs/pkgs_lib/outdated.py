@@ -141,7 +141,14 @@ def candidates(backend, installed, *, on_checked=None):
         if not all(isinstance(v, str) and v for v in (name, old, new)):
             raise Error('incomplete update metadata')
         if old != new: rows.append(dict(name=name, current=old, candidate=new))
-    if manager == 'winget':
+    if manager == 'apt' and getattr(backend, 'akg', False):
+        from . import akg_index, termux_apt
+        index = akg_index.best()
+        for p in installed:
+            newer = termux_apt.candidate(index, p.name, p)
+            if newer and akg_index.version_key(newer.version) > akg_index.version_key(current[p.name]):
+                add(newer.name, current[p.name], newer.version)
+    elif manager == 'winget':
         for package in installed:
             if package.details.get('update_available'):
                 add(package.name, package.installed_version, package.version)
@@ -215,8 +222,11 @@ def candidates(backend, installed, *, on_checked=None):
 
 
 def inspect(backend, args, cfg, *, bulk=False):
+    from . import termux_apt
+    termux = backend.name == 'apt' and backend.termux
+    akg = termux and termux_apt.catalog(backend, cfg)
     inventory = scopes.inventory(backend, owned=backend.name == 'pip' and bulk, npm_updates=backend.name == 'npm')
-    names = validate_names(args.names, backend.name)
+    names = validate_names(args.names, backend.name, allow_akgur=termux)
     selected = {policies.identity(n, backend.name) for n in names}
     identities = lambda p: {policies.identity(p.name, backend.name), p.details.get('binary', '')} | (
         {p.name.partition(':')[0]} if backend.name == 'apt' else set())
@@ -224,9 +234,19 @@ def inspect(backend, args, cfg, *, bulk=False):
     if selected - known: raise Error('Not installed in selected scope: '+', '.join(sorted(selected-known)))
     eligible, skipped = [], []
     skip = {policies.identity(n, backend.name) for n in cfg.get('policies',{}).get(backend.name,{}).get('skip',[])}
+    policy = cfg.get('policies', {}).get('apt', {})
+    scoped = termux and (selected or skip or policy.get('packages')
+                         or akg and termux_apt.scoped((p for p, _, _ in inventory), policy))
+    if scoped:
+        backend.akg = False  # The planned pkg --only-upgrade reads APT's indexes.
     for package, _, reason in inventory:
         ident = policies.identity(package.name, backend.name)
         if selected and not selected.intersection(identities(package)): continue
+        if termux and 'akgur/'+ident in names and package.repo != 'akgur':
+            raise Error('Not installed from AKGUR: '+ident)
+        if akg and package.details.get('Hold') == 'yes': reason = 'held by dpkg'
+        if scoped and package.repo == 'akgur':
+            reason = termux_apt.skipped_akgur(ident, selected)
         if ident in skip and not args.ignore_skip: reason = 'skipped by policy'
         if reason: skipped.append(dict(package=package.name, reason=reason))
         else: eligible.append(package)
@@ -241,7 +261,7 @@ def inspect(backend, args, cfg, *, bulk=False):
 
 
 def display(group, cfg):
-    from .reports import report
+    from .reports import report, skipped
     ui = report(explicit=cfg.get('_explicit_color'), fallback=cfg.get('color','auto'))
     manager = group['manager']
     title = manager+' · '+group['scope']
@@ -254,6 +274,9 @@ def display(group, cfg):
         value = row['name']+'  '+row['current']+' → '+row['candidate']
         if ui: ui.row([(row['name'],'package'),('  ','value'),(row['current']+' → '+row['candidate'],'version')],indent=4)
         else: print('    '+clean(value))
+    for row in group['skipped']:
+        if row['reason'].startswith('AKGUR '):
+            skipped(ui, row)
     if group['error']:
         if ui: ui.row([(group['error'], 'error')], indent=4)
         else: print('    '+clean(group['error']))

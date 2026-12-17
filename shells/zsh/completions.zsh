@@ -12,6 +12,21 @@ source "$DOTS/lib/dots/completion/styles.zsh"
 # Candidate text travels in quoted arguments and cannot become shell syntax.
 zstyle ':fzf-tab:complete:*:*' fzf-preview '"$DOTS/scripts/_dots-fzf-preview" --completion "$word" "${realpath:-}" "${desc:-}" "${group:-}"'
 
+if [[ ${DOTS_PLATFORM:-} == termux ]]; then
+  # fzf-tab normally accepts the current match on slash. Let users search
+  # for akgur/NAME literally and retain any configured continuous trigger.
+  zstyle -e ':fzf-tab:complete:(akg|pkgs):*' continuous-trigger '
+    zstyle -a ":fzf-tab:complete:__dots_preview_fallback__:" continuous-trigger reply ||
+      { _dots_completion_owned_context && reply=(alt-/) }'
+  # Keep the inherited Ctrl-X binding, window, frontend and colors. Pass only
+  # literal operands to the offline reader, never a command to be evaluated.
+  zstyle -e ':fzf-tab:complete:akg:*' fzf-preview '
+    if [[ ${_comps[akg]:-} == _dots ]]; then
+      reply=("python3 -B \"\$DOTS/lib/dots/akg_completion.py\" preview \"\$word\" \"\${(@Q)words[2,-2]}\"")
+    else zstyle -s ":fzf-tab:complete:__dots_preview_fallback__:" fzf-preview reply
+    fi'
+fi
+
 # Only a displayed FZF-tab menu allocates preview storage. Ordinary completion
 # and shell startup never invoke Anodize's engine. Dynamic scope carries words.
 _dots_theme_preview_fzf() {

@@ -259,6 +259,13 @@ def style_spelling(group, key):
 
 def description(key):
     key=canonical(key)
+    if key == 'apps.tmux.windows.digits':
+        return 'Numeral style for tmux window numbers'
+    if key == 'colors.apps.tmux.indicators.open.fg':
+        return 'Override the idle harness foreground in both current and inactive windows'
+    if key in ('colors.apps.tmux.indicators.open.active.fg', 'colors.apps.tmux.indicators.open.inactive.fg'):
+        state = 'current' if key.endswith('.active.fg') else 'inactive'
+        return 'Idle harness foreground in '+state+' windows when no shared override is set'
     if key == 'apps.tmux.indicators.plan.enabled':
         return 'Recognize Plan mode and implementation prompts in foreground harnesses'
     if key.startswith('apps.tmux.indicators.'):

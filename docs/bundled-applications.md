@@ -72,6 +72,8 @@ Uninstall retains source repositories and application data, including Blastoff t
 
 `dots help blastoff`, `dots help pkgs`, `dots commands`, shell completion and the generated command reference use inert metadata generated from the bundled grammars. `dots blastoff ... --help` and `dots pkgs ... --help` use the applications' own help. Dots-prefixed completion provides subcommands, flags, enumerated values and declared file operands without running applications or package managers. Standalone Bash/Zsh/Fish completion retains each application's existing local-name and package candidate behavior.
 
+On Termux APT, pkgs can use an installed [akg frontend](packages.md#termux-package-frontend). The six [direct akg completion adapters](shell-init.md#termux-akg-completion) load through Dots shell initialization and require no additional managed files.
+
 Application output retains its existing visual and data contracts. Pass application color options after `blastoff` or `pkgs`; Dots prefix presentation options style Dots-owned metadata views. No wrapper decorates JSON, generated completion code or forwarded streams.
 
 Regenerate metadata with `python3 -B tools/generate_bundled_apps.py`; use `--check` for verification. Run the [bundled integration checks](testing.md#bundled-applications). The imported standalone release checksums, packaging/install helpers and historical device reports are provenance for those releases, not proof of the Dots lifecycle. Public Dots setup does not execute those legacy helpers. Any future standalone release would need its own reviewed packaging and lifecycle work.

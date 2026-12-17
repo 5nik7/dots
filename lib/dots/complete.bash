@@ -192,7 +192,7 @@ dots_completion_children() {
 
 dots_complete() {
   local shell=${1:-} cursor=${2:-}
-  local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option
+  local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option akg_output=records
   local -x _DOTS_FZF_BOOKMARK_ICONS=0
   # Private opt-in semantic metadata. Legacy invocations remain byte-identical.
   if [[ $shell == zsh && ${3:-} == --display-types ]]; then
@@ -200,6 +200,9 @@ dots_complete() {
     shift 3
     if [[ ${1:-} == --bookmark-icons ]]; then
       _DOTS_FZF_BOOKMARK_ICONS=1
+      shift
+    elif [[ ${1:-} == --akg-groups ]]; then
+      akg_output=groups
       shift
     fi
     set -- "$shell" "$cursor" "$@"
@@ -215,6 +218,9 @@ dots_complete() {
   # Standalone wrappers share this same completion protocol.
   local command_name=${words[0]##*/}
   case $command_name in
+    akg)
+      python3 -B "$DOTS_LIB_DIR/akg_completion.py" "$akg_output" "${words[@]:1:cursor}"
+      return ;;
     whch|pth|path)
       [[ $command_name != path || $shell != fish && $shell != nu ]] || return 0
       local debug_view=path

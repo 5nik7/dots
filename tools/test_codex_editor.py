@@ -129,6 +129,10 @@ time.sleep(20)
         pane, window, pid = self.launch('codex', directory)
         marker = self.signal(pane, ':normal')
         child = int(marker.split(':')[0])
+        def revision():
+            return self.view.tmux('show-options', '-gqv', '@dots-status-revision')
+        entered = revision()
+        self.assertTrue(entered.isdecimal())
         # Inspect only these two processes started by this private fixture.
         records = {p: status.parse_stat(Path(f'/proc/{p}/stat').read_bytes()) for p in (pid, child)}
         self.assertEqual(records[child]['ppid'], pid)
@@ -136,6 +140,7 @@ time.sleep(20)
 
         def check(mode):
             self.signal(pane, f'{child}:{mode}')
+            self.assertEqual(revision(), entered)
             rows = status.inventory(self.view.socket, time.monotonic() + 1, status.VIEW_INVENTORY)
             rendered = status.render(rows, records)
             self.assertEqual(rendered, f'|{window}:idle|{window}:editing{child}|{window}:editor_{mode}|')
@@ -150,6 +155,7 @@ time.sleep(20)
             check(mode)
         self.view.tmux('send-keys', '-t', pane, 'Escape', ':qa!', 'Enter')
         self.signal(pane, '')
+        self.assertNotEqual(revision(), entered)
         pane, _, owner = self.launch('codex', directory)
         self.signal(pane, ':normal')
         self.view.tmux('set-option', '-p', '-t', pane, '@dots-codex-editor', '1:terminal')

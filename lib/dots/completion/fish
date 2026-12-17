@@ -109,6 +109,9 @@ end
 for name in dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
     complete -c $name -f -a '(__dots_complete_fish)'
 end
+if test "$DOTS_PLATFORM" = termux; and not complete -c akg | string match -q '*'
+    complete -c akg -f -a '(__dots_complete_fish)'
+end
 set -l theme_state "$HOME/.local/state"
 if set -q XDG_STATE_HOME; and test -n "$XDG_STATE_HOME"
     set theme_state "$XDG_STATE_HOME"

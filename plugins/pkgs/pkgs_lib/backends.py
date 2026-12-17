@@ -98,12 +98,17 @@ class Backend:
             self.go_rows = installed()
             return self.go_rows
         if n == 'apt':
-            text = run(['dpkg-query', '-W', '-f=${binary:Package}\t${Version}\t${db:Status-Status}\t${binary:Summary}\n'])
+            fields = '-f=${binary:Package}\t${Version}\t${db:Status-Status}\t${binary:Summary}'
+            if self.termux: fields += '\t${Akg-Source}\t${db:Status-Want}'
+            text = run(['dpkg-query', '-W', fields+'\n'])
             rows = []
             for l in text.splitlines():
-                v = l.split('\t', 3)
-                if len(v) == 4 and v[2] == 'installed':
-                    rows.append(Package(v[0], v[1], v[3], True, v[1]))
+                v = l.split('\t', 5 if self.termux else 3)
+                if len(v) >= 4 and v[2] == 'installed':
+                    pkg = Package(v[0], v[1], v[3], True, v[1])
+                    if v[4:5] == ['akgur']: pkg.repo = 'akgur'
+                    if v[5:] == ['hold']: pkg.details['Hold'] = 'yes'
+                    rows.append(pkg)
             return rows
         if n in ('pacman', 'paru', 'yay'):
             # -Q supplies stable package/version fields; empty database exits 0.
@@ -236,6 +241,16 @@ class Backend:
         if n == 'go':
             return next((row for row in self.installed() if row.name == p.name), p)
         if n == 'apt':
+            if getattr(self, 'akg', False):
+                from . import akg_index, termux_apt
+                from dataclasses import replace
+                # Picker rows already contain the cached metadata.
+                if p.repo and p.version and 'Architecture' in p.details:
+                    return p
+                if not hasattr(self, '_akg_index'): self._akg_index = akg_index.best()
+                row = termux_apt.candidate(self._akg_index, p.name, p if p.installed else None)
+                if row is None: raise Error('No metadata for '+p.name)
+                return replace(row, installed=p.installed, installed_version=p.installed_version, details=dict(row.details))
             docs = paragraphs(run(['apt-cache', 'show', '--', p.name]))
             if not docs:
                 raise Error(f'No metadata for {p.name}')

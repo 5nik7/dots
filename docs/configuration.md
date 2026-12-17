@@ -290,12 +290,13 @@ Piping or redirecting List keeps the usual plain output. Request `--tree` explic
 
 ## Codex indicators in tmux
 
-Codex shows its action description in the pane. The tmux marker stays compact. Working and Thinking share the bold accent marker by default. An ordinary wait uses accent and idle uses muted. Plan waits use magenta for both symbols. With a visible Plan mode footer, active work uses bold magenta. Idle Plan markers on the lower row use normal-weight magenta without dimming in selected and background windows. A confirmed question takes priority in bright red. When Codex asks **Implement this plan?** after completing a turn, the alert uses yellow. Other completed turns use bright green.
+Codex shows its action description in the pane. The tmux marker stays compact. Working and Thinking share the bold accent marker by default. An ordinary wait uses accent. Idle uses `light_foreground` in the selected window and `dark_foreground` in other windows. Plan waits use magenta for both symbols. With a visible Plan mode footer, active work uses bold magenta. Idle Plan markers on the lower row use normal-weight magenta without dimming in selected and background windows. A confirmed question takes priority in bright red. When Codex asks **Implement this plan?** after completing a turn, the alert uses yellow. Other completed turns use bright green.
 
 | What to change | Config key |
 | --- | --- |
 | Working color, also inherited by Thinking | `colors.tmux.indicators.working.fg` |
-| Idle color | `colors.tmux.indicators.open.fg` |
+| Selected and inactive idle colors | `colors.tmux.indicators.open.active.fg` and `colors.tmux.indicators.open.inactive.fg` |
+| Shared idle override | `colors.tmux.indicators.open.fg` overrides both focus defaults. A harness-specific `open.fg` takes precedence over it. |
 | Active Plan color | `colors.tmux.indicators.plan.fg` |
 | Idle Plan color and emphasis on the lower row | `colors.tmux.indicators.plan_idle.fg`, `.dim` and `.bold` |
 | Implementation prompt label | `colors.tmux.windows.plan_ready.fg`, `colors.tmux.tabs.plan_ready.fg`, `colors.tmux.session.plan_ready.fg` |
@@ -325,6 +326,11 @@ Codex, Claude Code and Pi share these activity colors, the three alert types and
 | `tmux.indicators.finished.seconds` | 1–60 seconds, default 2 when already selected |
 | `tmux.indicators.subagents.enabled` | Show positive counts by default |
 | `tmux.indicators.subagents.format` | `none` for bare digits, `a*`, `a:*`, `sa*`, `sa:*`, ` *` or up to 64 printable characters |
+| `tmux.windows.digits` | Window numbers use the same choices as subagent digits. Default `decimal`. |
+| `colors.tmux.windows.project.active` | Bold `hint` on `selection` for the selected [project heading](tmux.md#project-headings-and-window-numbers) |
+| `colors.tmux.windows.project.inactive` | Regular `hint` on `lighter_background` for other project headings |
+| `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected standalone directory heading |
+| `colors.tmux.windows.directory.inactive` | Regular `blue` on `lighter_background` for other standalone directory headings |
 | `tmux.indicators.subagents.digits` | `decimal`, `superscript`, `subscript`, `md-numeric`, `md-numeric-box`, `md-numeric-box-outline`, `md-numeric-box-multiple`, `md-numeric-box-multiple-outline`, `md-numeric-circle` or `md-numeric-circle-outline` |
 | `colors.tmux.indicators.subagents.fg` | Inherit the current marker color, or choose a color |
 | `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |
@@ -336,6 +342,8 @@ Each unquoted `*` inserts the count. Write `'*'` to display a literal asterisk. 
 
 ```sh
 dots config browse --query tmux.harness
+dots config set tmux.windows.digits superscript
+dots config set tmux.windows.digits decimal
 dots config set tmux.indicators.subagents.format 'sa:*'
 dots config set tmux.indicators.subagents.format none
 dots config set colors.tmux.indicators.subagents.fg cyan
@@ -500,6 +508,8 @@ If a value appears unchanged, check its effective scope and source with `explain
 Config mutations use the existing guarded transaction workflow. Preserve the reported transaction ID and use `dots files history` / `dots files undo ID` for supported recovery; undo refuses destructive restoration after drift. File mappings, native app files and published themes retain their respective ownership rules.
 
 Package output roles and their consumers are listed in [package output colors](packages.md#output-colors). They inherit profile colors and apply on the next invocation. Native `pkgs` behavior controls remain in pkgs JSON, including the default-enabled `upgrade.gem_system` self-update.
+
+`dots config set pkgs.termux_frontend pkg` keeps the original Termux frontend. Choose `akg` to require the executable for supported actions or `auto` to prefer it when installed. `dots config unset pkgs.termux_frontend` restores `auto`. Config and its Apps browser edit the same native pkgs JSON for the next invocation. See [Termux sources and scope](packages.md#termux-package-frontend).
 
 ## Application identities
 

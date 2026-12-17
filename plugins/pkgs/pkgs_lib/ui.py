@@ -1,5 +1,5 @@
 """ANSI preview, safe fzf records, file-backed filtering and URL actions."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import os
 from pathlib import Path
@@ -86,7 +86,7 @@ def render(p, backend, color='auto', preview=False, message=''):
             out.extend(' ' * len(prefix) + c(l,kind or 'value') for l in lines[1:])
     out.append(c(clean(p.name), 'title'))
     out.append(c('─' * min(width, 44), 'dim'))
-    field('Manager', backend.name, 'manager')
+    field('Manager', 'apt via akg' if getattr(backend, 'akg', False) else backend.name, 'manager')
     field('Scope', backend.scope)
     field('Status', 'Installed [i]' if p.installed else 'Not installed', 'good' if p.installed else 'dim')
     version_role = 'preview.version' if preview else 'version'
@@ -143,7 +143,7 @@ def opener(url):
     raise Error('No supported URL opener found (termux-open-url, termux-open, open, wslview, xdg-open, gio).')
 
 
-def row(p, index, paint, *, show_installed_marker):
+def row(p, index, paint, *, show_installed_marker, show_source=False):
     fields = [paint(clean(p.name), 'title')]
     markers = ''
     if show_installed_marker and p.installed:
@@ -152,6 +152,8 @@ def row(p, index, paint, *, show_installed_marker):
         markers += paint('[e]', 'warn')
     if markers:
         fields.append(markers)
+    if show_source or p.repo == 'akgur':
+        fields.append(paint('AKGUR' if p.repo == 'akgur' else clean(p.repo) or 'Termux', 'manager'))
     description = clean(p.description or '')
     if description:
         fields.append(paint(description, 'picker.description'))
@@ -162,6 +164,11 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
     install = command == 'install'
     if os.name == 'nt':
         return native_pick(rows, backend, cfg, query, install=install, installed_only=installed_only)
+    if installed_only and install and backend.name == 'apt' and backend.termux:
+        from .termux_apt import catalog
+        if catalog(backend, cfg):
+            rows = [replace(p, name='akgur/'+p.name.partition(':')[0]) if p.repo == 'akgur' else p
+                    for p in rows]
     fzf = which('fzf')
     if not fzf:
         raise Error('fzf is required for the picker. Install fzf or add ~/.fzf/bin to PATH.')
@@ -177,10 +184,12 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
     with tempfile.TemporaryDirectory(prefix='pkgs-') as tmp:
         root = Path(tmp)
         state = {'backend': backend.name, 'global': backend.global_scope, 'cfg': cfg,
+                 'akg': getattr(backend, 'akg', False),
                  'packages': [asdict(p) for p in rows]}
         atomic(root / 'state.json', json.dumps(state))
         paint = colorizer(cfg['color'], preview=True)
-        records = [row(p, i, paint, show_installed_marker=command != 'uninstall') for i, p in enumerate(rows)]
+        records = [row(p, i, paint, show_installed_marker=command != 'uninstall', show_source=state['akg'])
+                   for i, p in enumerate(rows)]
         atomic(root / 'all', '\n'.join(records) + '\n')
         hidden_rows = [record for record, p in zip(records, rows) if not p.installed]
         atomic(root / 'hide', '\n'.join(hidden_rows) + ('\n' if hidden_rows else ''))
@@ -195,7 +204,7 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
                  'tab:toggle+down', 'shift-tab:toggle+up']
         action = 'insert names' if completion else 'accept'
         header = '\n'.join((
-            paint(backend.name, 'manager') + ' · ' + backend.scope,
+            paint('apt via akg' if state['akg'] else backend.name, 'manager') + ' · ' + backend.scope,
             paint('Alt-I show/hide installed · Tab select · Ctrl-X preview · Alt-O URL', 'picker.muted'),
             paint(f'Enter {action} · Esc cancel · [e] cached; highlight for current evidence', 'picker.muted'),
         ))
@@ -289,6 +298,9 @@ def session(action, ident=None):
     index = int(ident)
     p = Package(**data['packages'][index])
     backend = Backend(data['backend'], data['global'])
+    if data.get('akg'):
+        backend.akg = True
+        backend.cache_key += '|akg'
     detail_file = root / ('detail-' + str(index) + '.json')
     message_file = root / ('message-' + str(index))
     message = message_file.read_text() if message_file.exists() else ''

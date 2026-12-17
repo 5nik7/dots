@@ -69,6 +69,24 @@ class Views(unittest.TestCase):
         state.update(question=True)
         self.check(self.tabs(state,prefs),'[2 W ]','#ff0000',width=40)
 
+    def test_session_list_project_focus_and_alert_priority(self):
+        rows = [('$1','first','alpha','1','',json.dumps(dict(auto=True,projects=['/alpha']))),
+                ('$2','second','beta','2','',json.dumps(dict(auto=True,projects=['/beta'])))]
+        prefs = dict(colors={'window.project.active':dict(fg='#aabbcc',bg='#654321',bold=True),
+                             'window.project.inactive':dict(fg='#aabbcc',bg='#445566',bold=False)})
+        for selected in ('$1', '$2'):
+            cells = topology.styled_cells(sessions.render(rows,selected,80,prefs))
+            plain = ''.join(char for char,_ in cells)
+            for identity,_,name,*_ in rows:
+                active = identity == selected
+                first = plain.index(name)
+                for _,style in cells[first:first+len(name)]:
+                    self.assertEqual(style['fg'], '#aabbcc')
+                    self.assertEqual(style['bg'], '#654321' if active else '#445566')
+                    self.assertEqual(style['bold'], active)
+            self.check(sessions.render(rows,selected,80,prefs,{'$2':'plan_ready'}),
+                       '[2 beta]', 'yellow', width=80)
+
     def test_plan_ready_whole_labels_hidden_sessions_and_overflow(self):
         prefs = dict(colors={role+'.plan_ready':dict(fg='#ddcc00') for role in ('tabs','session')})
         state = dict(state='idle', attention=True, alert_type='plan_ready')
@@ -321,7 +339,7 @@ class Terminal(unittest.TestCase):
                         capture('[1 agent]','[1 agent]',red)
                         self.assertEqual(flags(),'0 1')
                         self.snapshot('idle')
-                        capture(' 1 agent  ','',(136,136,136))
+                        capture(' 1 agent  ','',(119,136,153))
                         self.assertEqual(flags(),'0 1')
                         self.snapshot(*tokens)
                         label = '[1 agent '+glyph+']'
@@ -393,7 +411,7 @@ class Terminal(unittest.TestCase):
                 outer('resize-window','-t','view','-x',str(width),'-y','24')
                 self.inner('rename-window','fixture')
                 self.snapshot('working','thinking')
-                hidden = 'fixtur ' if width == 40 else 'fixture '
+                hidden = 'fixt │ ' if width == 40 else 'fixture │ '
                 capture(hidden,(171,205,239))
                 self.snapshot('working','thinking','plan')
                 row = capture(hidden,(221,102,204))
@@ -403,13 +421,13 @@ class Terminal(unittest.TestCase):
                 self.assertEqual(self.fx.colors_at(row,'',1)['fg'],(85,255,255))
                 self.assertTrue(self.fx.bold_at(row,'',1))
                 self.assertFalse(self.fx.dim_at(row,'',1))
-                self.assertEqual(self.fx.colors_at(row,'')['bg'],self.fx.colors_at(row,'fixtur')['bg'])
+                self.assertEqual(self.fx.colors_at(row,'')['bg'],self.fx.colors_at(row,'fixt')['bg'])
                 self.inner('rename-window','agent')
                 self.snapshot('working','plan')
                 row = capture('agent ',(221,102,204))
                 self.assertEqual(self.fx.colors_at(row,'agent')['fg'],(255,238,221))
                 self.snapshot('idle')
-                capture('agent ',(136,136,136),bold=False)
+                capture('agent ',(204,221,238),bold=False)
                 self.snapshot('waiting','plan')
                 capture('agent  ',(221,102,204),'')
                 self.snapshot('idle','plan')

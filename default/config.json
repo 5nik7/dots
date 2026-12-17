@@ -639,6 +639,9 @@
         "repository_color": false,
         "multiple": false
       },
+      "windows": {
+        "digits": "decimal"
+      },
       "indicators": {
         "copy": {
           "text": "C"
@@ -913,7 +916,12 @@
         "open": {
           "bold": false,
           "dim": false,
-          "fg": "muted"
+          "active": {
+            "fg": "light_foreground"
+          },
+          "inactive": {
+            "fg": "dark_foreground"
+          }
         },
         "question": {
           "bold": true,
@@ -957,6 +965,30 @@
         }
       },
       "windows": {
+        "directory": {
+          "active": {
+            "fg": "blue",
+            "bg": "selection",
+            "bold": true
+          },
+          "inactive": {
+            "fg": "blue",
+            "bg": "lighter_background",
+            "bold": false
+          }
+        },
+        "project": {
+          "active": {
+            "fg": "hint",
+            "bg": "selection",
+            "bold": true
+          },
+          "inactive": {
+            "fg": "hint",
+            "bg": "lighter_background",
+            "bold": false
+          }
+        },
         "active": {
           "bg": "selection_background",
           "fg": "bright_green"

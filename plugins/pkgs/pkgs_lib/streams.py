@@ -12,6 +12,13 @@ from .common import clean
 
 ESCAPES = re.compile(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-_])')
 APT_SCRIPT_WARNING = 'WARNING: apt does not have a stable CLI interface. Use with caution in scripts.'
+AKG_URL = re.compile(r'\bhttps?://\S+', re.I)
+
+
+def akg_message(text):
+    """Keep repository diagnostics useful without printing credentials or query strings."""
+    return AKG_URL.sub(lambda m: '<URL>:' if m[0].endswith(':') else '<URL>', text)
+
 
 # Only recognizable manager output can end the pause for a direct sudo command.
 # sudo/PAM may emit notices or retry authentication before starting the manager.
@@ -33,12 +40,14 @@ def styled(cfg, stream):
 
 
 class Formatter:
-    def __init__(self, stream, cfg, observer=None, *, resume_progress=None):
+    def __init__(self, stream, cfg, observer=None, *, resume_progress=None, program=None):
         self.stream, self.pending = stream, ''
         self.observer = observer
         self.resume_progress = resume_progress
         self.after_cr = False
         self.manager = cfg.get('_manager')
+        self.akg = self.manager == 'apt' and program == 'akg'
+        self.truncated = False
         self.decoder = codecs.getincrementaldecoder('utf-8')('replace')
         self.ui = None
         if styled(cfg, stream):
@@ -57,9 +66,16 @@ class Formatter:
         if self.observer is not None:
             self.observer.line(text, ending, self.stream)
             return
+        if self.akg:
+            text = akg_message(text)
         role = ('error' if re.search(r'^(?:E:|ERR\b|error\b|fatal\b|failed\b)', text, re.I) else
                 'warning' if re.search(r'^(?:W:|warn|skip)', text, re.I) else
                 'success' if re.search(r'^(?:success|complete|installed\b|up.to.date)', text, re.I) else 'value')
+        if self.akg:
+            if text.lstrip().startswith('fail '): role = 'warning'
+            elif text.lstrip().startswith('ok '): role = 'success'
+            elif text.startswith('akg: updating '): role = 'identity'
+            elif text == 'akg: all repositories failed': role = 'error'
         markers = {'apt': r'^(?:Get:|Hit:|Unpacking |Setting up )', 'pacman': r'^(?:::|\(\d+/\d+\))',
                    'paru': r'^(?:::|\(\d+/\d+\))', 'yay': r'^(?:::|\(\d+/\d+\))',
                    'npm': r'^(?:added |changed |removed |npm )', 'pip': r'^(?:Collecting |Downloading |Installing |Requirement )',
@@ -76,6 +92,12 @@ class Formatter:
 
     def feed(self, chunk, final=False):
         decoded = self.decoder.decode(chunk, final=final)
+        if self.truncated:
+            # Never print an unrecognizable URL suffix after a long akg line.
+            end = re.search(r'[\r\n]', decoded)
+            if not end: return
+            decoded = decoded[end.end():]
+            self.truncated = False
         if decoded:
             if self.after_cr and decoded.startswith('\n'): decoded = decoded[1:]
             self.after_cr = False
@@ -95,10 +117,15 @@ class Formatter:
     def flush_partial(self, final=False):
         # Do not emit an incomplete terminal escape sequence.
         if not final and self.manager in (None, 'auto', 'apt') and APT_SCRIPT_WARNING.startswith(self.pending): return
-        if self.observer is not None and not final and len(self.pending) <= 8192:
+        if self.akg and not final and len(self.pending) > 8192:
+            self.truncated = True
+            self.emit(self.pending[:8192] + '…', '\n')
+            self.pending = ''
+            return
+        if (self.observer is not None or self.akg) and not final and len(self.pending) <= 8192:
             from .upgrade_output import PROMPT
-            self.observer.partial(self.pending)
-            if not PROMPT.search(self.pending): return
+            if self.observer is not None: self.observer.partial(self.pending)
+            if not PROMPT.search(akg_message(self.pending) if self.akg else self.pending): return
         if self.pending and '\x1b' not in ESCAPES.sub('', self.pending):
             self.emit(self.pending, '\n' if self.observer is not None and (final or len(self.pending)>8192) else '')
             self.pending = ''
@@ -210,7 +237,7 @@ def run(command, cfg, *, unattended=False, env=None, data=False):
         workers = [threading.Thread(target=pump, args=(i, pipe), daemon=True)
                    for i, pipe in enumerate((proc.stdout, proc.stderr))]
         for worker in workers: worker.start()
-        formatters = [Formatter(stream, cfg, observer, resume_progress=resume_progress)
+        formatters = [Formatter(stream, cfg, observer, resume_progress=resume_progress, program=program)
                       for stream in (stdout, sys.stderr)]
         finished = 0
         while finished < 2:

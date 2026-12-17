@@ -48,13 +48,14 @@ class Layout(unittest.TestCase):
                 tmux('set', '-g', '@dots-session-icon', 'G')
                 tmux('set', '-g', '@dots-session-number', '0')
                 for field, width, expected in (
-                    ('marker', 'marker-width', '3'), ('icon', 'name-width', '11'),
+                    ('marker', 'marker-width', '5'), ('icon', 'name-width', '9'),
                 ):
                     trace = tmux('display-message', '-vp', '#{E:@dots-session-' + width + '}')
                     self.assertEqual(trace.splitlines()[-1], expected)
                     self.assertEqual(trace.count("format '@dots-session-" + field + "' found:"), 1)
                 icon = tmux('display-message', '-vp', '#{E:@dots-remote-icon}')
-                self.assertNotIn("format '@dots-git-snapshot' found:", icon)
+                self.assertEqual(icon.count("format '@dots-git-snapshot' found:"), 1)
+                self.assertNotIn("format '@dots-gitmux' found:", icon)
                 tmux('set', '-g', 'status-right', '')
                 client_width = int(tmux('display-message', '-p', '#{?client_width,#{client_width},80}'))
                 for quota, reserved in (('#[bold]Q 10#[default]', 6), ('', 0)):
@@ -73,6 +74,75 @@ class Layout(unittest.TestCase):
         tmux('set', '-g', 'status-right', '')
         tmux('set', '-g', '@dots-codex-usage', '#[bold]Q 10#[default]')
         self.assertEqual(int(tmux('display-message', '-p', '#{E:@dots-gitmux-space}')), client_width - 14)
+
+    def test_refresh_upgrades_legacy_jobs_and_keeps_overridden_snapshots(self):
+        tmux, _ = self.server('legacy-providers')
+        tmux('source-file', str(self.write_config(workspace_hooks=False)))
+        def read(key):
+            return tmux('show-options', '-gqv', '@dots-' + key)
+        inventory, git = read('codex-snapshot'), read('git-snapshot')
+        revision = 'DOTS_STATUS_REVISION=#{q:@dots-status-revision} '
+        tabs = read('termux-numbers')
+        self.assertIn(revision, tabs)
+        tmux('set', '-g', '@dots-termux-numbers', tabs.replace(revision, ''))
+        tmux('set', '-g', '@dots-codex-snapshot', read('codex-job').replace(revision, ''))
+        tmux('set', '-gu', '@dots-codex-job')
+        tmux('set', '-g', '@dots-git-snapshot', git.replace('--row ', '--snapshot '))
+        self.publish(tmux)
+        self.assertIn('codex-status.py', read('codex-job'))
+        self.assertIn(revision, read('codex-job'))
+        self.assertEqual(read('termux-numbers'), tabs)
+        self.assertEqual(read('codex-snapshot'), inventory)
+        self.assertEqual(read('git-snapshot'), git)
+        tmux('set', '-g', '@dots-codex-snapshot', '')
+        tmux('set', '-g', '@dots-git-snapshot', 'HOST|main')
+        self.publish(tmux)
+        self.assertEqual(read('codex-snapshot'), '')
+        self.assertEqual(read('git-snapshot'), 'HOST|main')
+
+    def test_simple_session_label_preserves_styles_and_width_on_refresh(self):
+        tmux, _ = self.server('simple-label')
+        tmux('source-file', str(self.write_config(workspace_hooks=False)))
+        for published in (False, True):
+            if published:
+                for suffix in ('text', 'simple-text', 'full-text'):
+                    tmux('set', '-g', '@dots-session-' + suffix, 'stale ' + suffix)
+                self.publish(tmux)
+            tmux('set', '-g', '@dots-session-icon', '')
+            tmux('set', '-g', '@dots-session-number', '')
+            tmux('set', '-g', '@dots-session-marker', '#[bold]M#[default]')
+            for width, expected in ((16, 'fixture │ M'), (4, 'M')):
+                with self.subTest(published=published, width=width):
+                    tmux('set', '-g', '@dots-session-width', str(width))
+                    trace = tmux('display-message', '-vp', '#{E:@dots-session-text}')
+                    text = trace.splitlines()[-1]
+                    self.assertEqual(text, tmux('display-message', '-p', '#{E:@dots-session-full-text}'))
+                    self.assertEqual(re.sub(r'#\[[^]]*\]', '', text), expected)
+                    self.assertLessEqual(trace.count("format '@dots-session-marker' found:"), 4)
+            tmux('set', '-g', '@dots-session-width', '16')
+            tmux('set', '-g', '@dots-session-number', '0')
+            text = tmux('display-message', '-p', '#{E:@dots-session-text}')
+            self.assertEqual(text, tmux('display-message', '-p', '#{E:@dots-session-full-text}'))
+            self.assertEqual(re.sub(r'#\[[^]]*\]', '', text), '0 fixture │ M')
+
+    def test_plain_group_members_reuse_validated_signature_on_refresh(self):
+        tmux, _ = self.server('group-label')
+        tmux('source-file', str(self.write_config(workspace_hooks=False)))
+        window = tmux('new-window', '-dP', '-F', '#{window_id}', '-n', 'project', 'sleep 90')
+        signature = tmux('display-message', '-p', '#{W:#{window_index}/#{window_id}/#{pane_id}|}')
+        for key, value in (('auto', '1'), ('group-name', 'project'), ('groups', '1'),
+                           ('group-signature', signature)):
+            tmux('set', '-g', '@dots-workspace-' + key, value)
+        tmux('set', '-g', '@dots-group-window', 'stale')
+        self.publish(tmux)
+        tmux('set', '-g', '@dots-codex-snapshot', '')
+        trace = tmux('display-message', '-t', window, '-vp', '#{E:@dots-group-window}')
+        expected = tmux('display-message', '-t', window, '-p',
+                        '#[range=window|#{window_index}]#{E:window-status-format}#[norange list=on default]')
+        self.assertEqual(trace.splitlines()[-1], expected)
+        self.assertNotIn("format '@dots-workspace-group-signature' found:", trace)
+        tmux('set', '-w', '-t', window, 'window-status-format', 'CUSTOM')
+        self.assertIn('CUSTOM', tmux('display-message', '-t', window, '-p', '#{E:@dots-group-window}'))
 
     def test_defaults_reorder_reset_and_invalid_components(self):
         tmux,_=self.server('placement')
@@ -136,6 +206,15 @@ class Layout(unittest.TestCase):
         text=tmux('display-message','-p','#{E:status-left}')
         self.assertNotIn('HOST',text);self.assertIn('multi',text)
         self.assertEqual(tmux('display-message','-p','#{E:@dots-windows-visible}'),'0')
+        # Custom component order owns exactly one divider, both when the
+        # marker is borrowed and when the window has its own visible name.
+        tmux('set-option','-g','@dots-session-number','')
+        tmux('set-option','-g','@dots-git-snapshot','')
+        tmux('set-option','-g','@dots-remote-icon','')
+        for name,expected in (('multi',' multi │  '),('config',' config  │ multi ')):
+            tmux('rename-window',name)
+            row=tmux('display-message','-p','#{E:status-format[1]}')
+            self.assertEqual(re.sub(r'#\[[^]]*\]','',row),expected)
         for count in ('0','', '2'):
             tmux('set-option','-g','@dots-workspace-project-count',count)
             tmux('set-option','-g','@dots-workspace-auto','0')
@@ -258,10 +337,12 @@ class GeneratedStatus(fixtures.TmuxStatus):
                 outer('resize-window','-t','view','-x',str(width),'-y','24')
                 for selected in (':0',pane):
                     inner('select-window','-t',selected)
-                    rows=self.await_screen(outer,'view',lambda rows:'agent ' in rows[1])
+                    fg=(204,221,238) if selected==pane else (119,136,153)
+                    rows=self.await_screen(outer,'view',lambda rows:'agent ' in self.plain(rows[1])
+                        and self.colors_at(rows[1],'')['fg']==fg,styled=True)
                     row=rows[1]
                     self.assertEqual(self.plain(row).count(''),1)
-                    self.assertEqual(self.colors_at(row,'')['fg'],(136,136,136))
+                    self.assertEqual(self.colors_at(row,'')['fg'],fg)
                     self.assertEqual(self.colors_at(row,'')['bg'],self.colors_at(row,'agent')['bg'])
                     self.assertFalse(self.bold_at(row,''));self.assertFalse(self.dim_at(row,''))
                 inner('set-option','-w','-t',pane,'@dots-window-alert','1')
@@ -302,7 +383,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
             for width in (40,80,120):
                 for name in ('view','view2'):outer('resize-window','-t',name,'-x',str(width),'-y','24')
                 for tokens,glyph,color,alert in (
-                    (('idle',),'',(136,136,136),False),
+                    (('idle',),'',(119,136,153),False),
                     (('working',),'',(171,205,239),False),
                     (('waiting',),' ',(171,205,239),False),
                     (('working','waiting','question'),' ',(255,85,85),False),

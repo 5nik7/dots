@@ -151,7 +151,9 @@ class ConfigLive(unittest.TestCase):
         after_save(self.root,before)
         prefs=json.loads((active(self.state)/'preferences.json').read_text())['apps']['tmux']
         self.assertEqual(prefs['icons']['status.open'],'')
-        self.assertEqual(prefs['colors']['indicators.open']['fg'],'#aabbcc')
+        self.assertNotIn('fg',prefs['colors']['indicators.open'])
+        for focus in ('active','inactive'):
+            self.assertEqual(prefs['colors']['indicators.open.'+focus]['fg'],'#aabbcc')
         self.assertFalse(prefs['colors']['indicators.open']['bold'])
         self.assertFalse(prefs['colors']['indicators.open']['dim'])
         self.assertEqual((active(self.state)/'palette.json').read_bytes(),palette)
@@ -319,7 +321,8 @@ class ConfigLive(unittest.TestCase):
                 tmux('source-file',str(new/artifact))
                 self.assertEqual(rendered(),'')
         from config_values import Controls
-        labels={k:v['text'] for k,v in Controls(self.root).values['apps']['tmux']['indicators'].items()}
+        indicators=Controls(self.root).values['apps']['tmux']['indicators']
+        labels={k:indicators[k]['text'] for k in ('copy','prefix','zoom')}
         tmux('copy-mode','-t','fixture:0')
         text=rendered()
         self.assertIn(' '+labels['copy']+' ',text)

@@ -60,6 +60,8 @@ def help_report(parser, argv, stream=None):
     for example in examples.splitlines(): help_ui.text(example.strip(), 'syntax', indent=2)
     help_ui.emit()
     help_ui.text('Install, upgrade and refresh run without an extra confirmation flag.', indent=2)
+    help_ui.text('Termux APT prefers akg when installed. Set pkgs.termux_frontend to pkg to opt out.', indent=2)
+    help_ui.text('Use akgur/NAME for a community package. AKGUR packages can run install scripts.', indent=2)
     help_ui.text('Install, uninstall and upgrade show brief results; --raw shows full manager output.', indent=2)
     help_ui.text('Pip upgrades continue after package failures; global npm scripts need separate approval.', indent=2)
     help_ui.text('FZF: Tab select, Ctrl-X preview, Alt-I show/hide installed, Alt-O homepage.', indent=2)
@@ -114,12 +116,28 @@ def packages(ui, rows, backend, *, installed=False):
             ui.row([(item.description, 'muted')], indent=4)
 
 
+def skipped(ui, row, *, stream=None):
+    """Give a suggested command its own line so it can be copied intact."""
+    text = row['package']+': '+row['reason']
+    if not ui:
+        print('  Skipped '+text, file=stream or sys.stdout)
+    elif row['reason'].startswith('AKGUR '):
+        reason, _, command = text.partition('. Use ')
+        ui.field('Skipped', reason, 'warning')
+        if command: ui.text(command, 'identity')
+    else:
+        ui.field('Skipped', text, 'warning')
+
+
 def doctor(ui, data):
     ui.heading('pkgs doctor')
     for key in ('version', 'environment', 'default_manager', 'configured_manager'):
         role = ('manager' if key in ('default_manager', 'configured_manager') and data[key] in MANAGERS else
                 'warning' if key == 'default_manager' and data[key] not in MANAGERS else 'value')
         ui.field(label(key), data[key], role)
+    if 'termux_frontend' in data:
+        frontend = data['termux_frontend']
+        ui.field('Termux frontend', frontend, 'manager' if frontend in ('apt', 'pkg', 'akg') else 'warning')
     ui.gap()
     ui.heading('Runtime and paths')
     for key in ('python', 'launcher', 'pkgs_on_path', 'cwd', 'virtual_env'):

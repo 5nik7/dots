@@ -208,6 +208,21 @@ Forward subprocess or formatter input bytes without styling.
 .TP
 .B \-\-ignore-skip
 Explicitly override direct-target exclusions in native policy.
+.SH TERMUX APT
+The termux_frontend setting defaults to auto, which prefers an executable
+akg for install, refresh and unrestricted upgrades. Select pkg with
+.B dots config set pkgs.termux_frontend pkg
+or select akg to require it for supported operations.
+Use pkgs doctor to inspect the selection. The manager ID remains apt.
+Named and filtered upgrades and removals stay on pkg.
+Scoped upgrades skip AKGUR packages and report their names.
+.PP
+Use pkgs install akgur/NAME to select a community package.
+Authorized installs and upgrades pass \-y and may run package scripts.
+Set AKG_NO_AKGUR=1 to exclude the community catalog.
+Termux apt manifests preserve the akgur/ qualifier.
+Use pkgs refresh to update the selected frontend's local indexes.
+Direct akg completions load through Dots shell initialization.
 .SH PACKAGE POLICIES
 Native pkgs/config.json owns upgrade.managers (auto or ordered manager list),
 output (auto/styled/raw), and policies. Per-manager policies support skip,

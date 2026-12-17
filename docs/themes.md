@@ -68,7 +68,11 @@ Termux tab numbers and their entire Codex alert strip, including undisplayed-ses
 | Other Termux tab numbers | `dark_background` | Bold `dark_foreground`, no dimming or underline |
 | Lower tmux row on Termux | `background` | `foreground` |
 | Inactive window numbers, including Codex | Existing inactive background | Bold `dark_foreground` |
-| Open or idle Codex marker | Containing background | Normal `muted`, `` |
+| Selected project heading | `selection` | Bold `hint` |
+| Other project headings | `lighter_background` | Regular `hint` |
+| Selected standalone directory heading | `selection` | Bold `blue` |
+| Other standalone directory headings | `lighter_background` | Regular `blue` |
+| Open or idle harness marker | Containing background | Normal `light_foreground` when selected, `dark_foreground` otherwise |
 | Idle in Plan mode on the lower row | Containing background | Normal-weight `magenta` without dimming, `` |
 | Working or Thinking marker | Containing background | Bold `accent`, `` |
 | Working or Thinking in Plan mode | Containing background | Bold `magenta`, `` |
@@ -77,14 +81,14 @@ Termux tab numbers and their entire Codex alert strip, including undisplayed-ses
 | Current window name | `selection_background` | Bold `bright_foreground` |
 | Inactive Codex window name | Existing inactive background | Bold, dimmed `foreground` |
 | Ordinary inactive window name | Existing inactive background | Bold, dimmed `dark_foreground` |
-| Current session, including its number when shown | `selection_background` | Bold `bright_cyan`, no underline |
+| Current non-project session, including its number when shown | `selection_background` | Bold `bright_cyan`, no underline |
 | Bell, activity or silence warning on a non-Codex window | `darker_background` | Bold `bright_red`, no underline or reverse video |
 | Divider between sections `│` | `dark_background` | Normal `background` |
 | Number/name space | Containing section’s background | Plain spacer |
 
 Generated number/name separators are single spaces. Session sections and both current and inactive windows retain one outer padding space on both sides; alerted windows omit it. Adjacent windows render as `│ 1  │ 2  │`, or `│ 1 editor  │ 2 shell  │` with names. Selecting a window preserves its padding. The session number, configured badge and name use the session style without underlining. Current window names switch to bold `bright_foreground` on `selection_background`; inactive names use bold, dimmed `foreground` for Codex and `dark_foreground` otherwise. Dimming ends with the name span. After each name, number/marker styling is restored for padding and closing warning brackets. Literal punctuation and whitespace inside names stay unchanged. Section-boundary `│` bars use `background` on `dark_background` without bold, underline, dim or reverse attributes.
 
-Alerts surround the complete window label with square brackets and no outer padding, as in ` dots │[2 shell]`. Codex attention keeps the interior spaces bold in the alert color. Native tmux alerts retain their separator styling and independent acknowledgement. An alert makes a hidden singleton window visible. Otherwise its marker moves to the session label. The active pane border uses `selection`. Missing published colors use terminal fallbacks, including magenta inactive Codex digits until the theme loads.
+Alerts surround the complete window label with square brackets and no outer padding, as in ` dots │[2 shell]`. Codex attention keeps the interior spaces bold in the alert color. Native tmux alerts retain their separator styling and independent acknowledgement. An alert makes a hidden singleton window visible. Otherwise a divider separates the session label and its marker, as in ` dots │  `. See [project headings and window numbers](tmux.md#project-headings-and-window-numbers). The active pane border uses `selection`. Missing published colors use terminal fallbacks, including magenta inactive Codex digits until the theme loads.
 
 ### Codex activity markers
 
@@ -96,7 +100,7 @@ Short descriptions such as **Planning metadata parsing** stay in Codex. The mark
 
 Only foreground Codex panes qualify for these optional checks. Dots recognizes the footer in the last three rows of the pane. Idle Codex can leave blank rows below the footer, so Dots also recognizes it three rows below the visible input cursor. Tmux returns only numeric positions and match flags. If the footer is hidden, unfamiliar or unavailable, the ordinary activity style remains. Setting `tmux.indicators.plan.enabled` to `false` disables both footer and implementation prompt checks.
 
-Window labels share one asynchronous inventory job on the five-second status interval. The one-second budget includes a bounded optional Plan check. Failure of the main tmux or procfs inventory clears the markers. The same job checks a bounded command-line prefix for local Codex clients to decide whether to show the weekly quota. Only the client-presence flag leaves that check. Rendering reads the bridge's expiring snapshot for still-detected windows and writes no state. Termux, Linux and WSL support these local procfs checks. Native Windows has no tmux consumer.
+Each attached client uses one asynchronous inventory job for its window labels and quota check on the five-second status interval. An attention change also refreshes that inventory and the Termux tab strip. The one-second budget includes a bounded optional Plan check. Failure of the main tmux or procfs inventory clears the markers. The same job checks a bounded command-line prefix for local Codex clients to decide whether to show the weekly quota. Only the client-presence flag leaves that check. Rendering reads the bridge's expiring snapshot for still-detected windows and writes no state. Termux, Linux and WSL support these local procfs checks. Native Windows has no tmux consumer.
 
 ### Codex attention notifications
 
@@ -173,7 +177,7 @@ The editable [gitmux configuration](../config/gitmux/gitmux.conf) shows branch/d
 
 The existing generated tmux include supplies semantic options, with terminal-color fallbacks in the main config. YAML styles reference these options directly, including resolved [Git foreground overrides](file-colors.md#git-styles). Palette refreshes do not rewrite gitmux layout. Font attributes are fixed by the editable YAML rather than inherited from Git role attributes. `reset` foregrounds become tmux `default`, and resets prevent style leakage. No separate theme connector or generated gitmux file is needed.
 
-The Gitmux adapter retains validated status and host metadata independently, with a three-second background deadline and 16 KiB/64 KiB output caps. It preserves configured styles, rejects controls and escapes literal Git names. The internal snapshot remains `icon|gitmux-output`, split at the first delimiter; the original one-directory interface remains a bounded synchronous Gitmux-only read. See [retention, invalidation and width rules](tmux.md#retained-widget-readings). Gitmux owns status/count interpretation and no network request is added.
+The Gitmux adapter retains validated status and host metadata independently, with a three-second background deadline and 16 KiB/64 KiB output caps. It preserves configured styles, rejects controls and escapes literal Git names. The status row reads the styled host and Git fields in one job. Its private `--row` format escapes tildes and pipes in the host field so the first pipe always separates it from the branch. The `--snapshot` interface still returns the original `icon|gitmux-output`. The one-directory interface remains a bounded synchronous Gitmux-only read. See [retention, invalidation and width rules](tmux.md#retained-widget-readings). Gitmux owns status/count interpretation and no network request is added.
 
 ## Local theme plugins
 

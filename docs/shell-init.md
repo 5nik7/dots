@@ -223,6 +223,14 @@ Interactive personal Bash/Zsh/Fish startup registers Androidots-local completion
 
 These fixed-path additions neither scan/generate completions nor create directories, execute Android APIs, or install packages. Other platforms and noninteractive startup do not add them. Generic `dots init` hooks retain their integration-only contract. `termux-geo completion --all --install` explicitly creates its files at these locations; see [installation and shell activation](https://github.com/5nik7/androidots/blob/66bbe8bfd7a8a5c4fc7e69a837d79cd0cc256a6b/docs/termux-geo.md#shell-completions). Existing other-command completions remain in place.
 
+## Termux akg completion
+
+A new Termux shell initialized by Dots provides completion for the direct `akg` command in Bash, Zsh, Fish, Nushell, Xonsh and PowerShell. This works independently of the [pkgs frontend setting](packages.md#termux-package-frontend). No extra completion install is needed. Try Tab after `akg install `, `akg install akgur/`, `akg install NAME=`, `akg files ` or `akg pack `.
+
+Suggestions follow akg 0.6 commands, aliases and option values. Package and version suggestions read local indexes and dpkg status only. `AKG_NO_AKGUR` excludes community candidates. Run `akg update` yourself to refresh the catalog. Tab never invokes akg or downloads data.
+
+With Dots Zsh and fzf-tab, use `<` and `>` to switch groups and **Ctrl-X** for a local package preview. Descriptions are visible while filtering matches the inserted name. Picking a community package inserts the `akgur/` qualifier. You can type the slash directly in the picker. For Dots-provided `akg` and `pkgs` completions, **Alt-/** continues completion unless you configured your own trigger. The existing fzf-tab frontend and appearance settings stay in effect.
+
 ## Installed startup and first use
 
 The installer copies one interactive rc for each applicable shell. Bash’s login file forwards to the same rc and sources a user’s login profile. Dots keeps the standalone `~/.profile` for callers that source its common helpers and `~/.zshenv` for noninteractive Zsh. With the Dots login profile, an interactive Bash login loads those helpers once.

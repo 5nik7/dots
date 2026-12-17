@@ -12,7 +12,7 @@ Each window shows one compact indicator for a foreground Codex, Claude Code or P
 
 | State | Example with shared defaults | Marker or alert color |
 | --- | --- | --- |
-| Open, idle or Ready | `1 shell ` | Normal-weight `muted` |
+| Open, idle or Ready | `1 shell ` | Normal-weight `light_foreground` in the selected window and `dark_foreground` elsewhere |
 | Idle in Plan mode | `1 shell ` | Normal-weight `magenta` without dimming |
 | Working or Thinking with two subagents | `1 shell  2` | Bold `accent` |
 | Working or Thinking in Plan mode | `1 shell ` | Bold `magenta` |
@@ -46,11 +46,26 @@ Use Pi's `/reload` or open a new session. The Pi observer requires the interacti
 
 ### Status rows
 
-On Termux, tmux has two status rows at the top: a bold 12-hour clock, Termux tab numbers and battery above, the current tmux session and its windows below. Termux tab numbers appear immediately after the clock when more than one tab exists, with the viewing tab highlighted. The lower row numbers sessions only when their group has more than one session. Project groups follow the session picker and use canonical project folders; different folders with the same name stay separate. Non-project sessions group by their full case-sensitive logical label, including termux and multi. Attached and detached sessions count, with numbers assigned within each group in creation order. By default only the current session appears: two Dots sessions show `1 dots` and `2 dots`, while a lone Battery session shows `battery`. Two tabs viewing the same tmux session show the same lower number. Automatic multi-project workspaces hide the entire session component, including its group number, padding and divider, while retaining their actual `multi-*` names and picker grouping. Their windows remain visible even when a singleton name matches the workspace label. A single project named `multi` still displays normally. Window numbers independently appear when that session has multiple windows. Useful names remain when numbers disappear; matching singleton window names and managed default names stay hidden. For example: ` dots `, ` dots │ shell `, or ` 1 dots │ 1 │ 2 shell `. Session labels and all windows without warnings have one space on either side; warning labels have none. A `│` separates sections, and one space joins a number to its icon/name. Numbers may change when tabs or sessions close. COPY/PREFIX/ZOOM remain on the right. Outside Termux only the tmux row appears.
+On Termux the upper row shows the clock, Termux tab numbers when there are multiple tabs, and the battery. The lower row shows tmux sessions and windows. Outside Termux only the tmux row appears. COPY, PRFX and ZOOM stay on the right.
 
-The current session uses bold `bright_cyan` on `selection_background`, without underlining its name, number or configured session badge. Current window names use bold `bright_foreground` and numbers use bold `bright_green` on the same background. All themed inactive window numbers use bold `dark_foreground`. Inactive names are bold and dimmed, using `foreground` for harness windows and `dark_foreground` otherwise.
+### Project headings and window numbers
 
-The marker follows the visible label with one space, as in `1 ` or `shell  `. When a single window's label is hidden, the marker moves to the session label, as in ` dots  `. Its space is reserved before shortening the name. A hidden default session label shows only the padded marker.
+In an automatic workspace, each project appears once. When windows belong to different projects or standalone folders, the row groups them by location. Tap a heading to select its lowest-numbered window or tap a number to go straight to that window.
+
+```text
+ dots │ 1 │ 2  │ 5 config │ codex-termux │ 3 │ 4
+```
+
+Here `5 config` is a window in the `config` folder of `dots`. Its real tmux number is still 5. Groups appear in order of their first window, and numbers within each group increase from left to right. Shortcuts and next/previous window commands keep tmux’s own order. Tmux can still renumber windows after one closes.
+
+- The selected pane determines a split window’s group. A Git worktree or configured project includes its subdirectories. Outside projects, each distinct directory gets its own heading, even when none of the windows belong to a project.
+- Aliases for the same folder share a group. Different folders with the same name include enough parent directories to tell them apart. Renamed windows and useful subdirectory names stay visible.
+- Project headings use `hint`. Standalone directory headings use `blue`. The selected heading is bold on `selection`, including when only one project is open. Other headings use regular weight on `lighter_background`. Alerts bracket the affected window and leave its heading unchanged.
+- A single window needs no number. When its name matches the project, the marker follows a divider, as in ` dots │  `. With a distinct name the row reads ` dots │ config  `. Without a marker or a distinct name, only ` dots ` remains. A hidden default label leaves the marker alone. Dots reserves marker and divider space before shortening long names.
+
+Only the current session appears by default. Its number appears when several sessions share the same canonical project or exact logical label. Attached and detached sessions count in creation order. Two tabs viewing the same session share a number. Automatic multi-project sessions keep their `multi-*` identity and picker grouping. The grouped row replaces the session badge. Manually named and unmanaged sessions keep the ordinary window list. A single project named `multi` still displays normally.
+
+Window numbers are independent of session numbers. Current names use bold `bright_foreground` and numbers use bold `bright_green` on `selection_background`. Themed inactive numbers use bold `dark_foreground`. Inactive names are bold and dimmed, using `foreground` for harness windows and `dark_foreground` otherwise. Other session labels retain bold `bright_cyan` on `selection_background`.
 
 Foreground harness windows use their own attention state. Native tmux bells, activity and silence flags remain visible as red warnings on other windows. In the optional session list, a warning from a separate shell window can still turn the session label red.
 
@@ -92,6 +107,9 @@ Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and `icons.tmux` branches.
 | Battery (Termux) | `tmux.battery.critical`/`.low` are nullable percentage thresholds; null inherits the battery tool. When both are set, critical must be lower. `charging_style` is false by default. Icons use `icons.tmux.battery.{critical,low,normal,charging,unknown}`; absent icons inherit the provider. Icon/text colors and attributes are separate, including state overrides. Formatting provides surrounds, spacer and percentage slot width. The default `after` surround is empty and percentage `width` is 3; a two-digit percentage has only the reserved stale-marker space after `%`, followed by the existing outside margin. `100%` expands naturally without truncation. |
 | Sessions | `tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The existing `repository_icon` switch controls the automatic host icon beside the Git branch. `icons.tmux.session.default` sets an independent session badge, including an empty badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.tmux`. |
 | Multiple sessions | `tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
+| Window numbers | `tmux.windows.digits` defaults to `decimal` and accepts the [same ten styles as subagent counts](configuration.md#harness-icons-and-subagents). It changes only window numbers. Boxed and circled digits reserve a blank cell for glyph overhang. |
+| Project headings | `colors.tmux.windows.project.active` and `.inactive` control the foreground, background and attributes. |
+| Standalone directory headings | `colors.tmux.windows.directory.active` and `.inactive` control the foreground, background and attributes independently of project headings. |
 | Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
 | Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
 | Indicators | `tmux.indicators.STATE.text` changes literal text for `copy`, `prefix`, `zoom`, `open`, `working`, `thinking`, `plan`, `plan_idle`, `waiting`, `question`, `attention` and `plan_ready`. Use `colors.tmux.indicators.STATE` for style and `formatting.tmux.indicators.STATE` for surrounds and spacing. |
@@ -158,6 +176,8 @@ does not activate WSL or a tmux server. Native desktop Linux/WSL and Windows
 terminal acceptance is separate from the isolated Termux checks.
 
 ## Retained widget readings
+
+Each attached client shares one harness scan across the lower row’s window markers and quota check. One Git read supplies the host icon and branch together. An alert change requests a fresh inventory and Termux tab strip without forcing every pending widget to restart. While a provider is still running, the row can keep showing its last result. A completed check can still clear a marker, for example when an agent exits.
 
 Clock, battery and Git status read private snapshots immediately and schedule bounded one-shot workers when due. There is no daemon. Refresh failures preserve recent successful data; malformed provider text never reaches tmux. The top row budgets tabs after the clock and battery, including configured padding. Git occupies reserved space after the window list and before mode indicators, with a smaller budget when those indicators are visible.
 

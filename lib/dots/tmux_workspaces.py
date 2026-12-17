@@ -38,6 +38,52 @@ def display_name(root):
     return ''.join('?' if unicodedata.category(c).startswith('C') else c for c in name)
 
 
+def group_labels(locations):
+    """Use just enough of each canonical path to distinguish equal basenames."""
+    paths = {path: path.parts for path in locations}
+    for path, parts in paths.items():
+        for depth in range(1, len(parts) + 1):
+            if not any(other != path and tail[-depth:] == parts[-depth:]
+                       for other, tail in paths.items()):
+                break
+        label = str(Path(*parts[-depth:]))
+        yield ''.join('?' if unicodedata.category(c).startswith('C') else c for c in label)
+
+
+def group_options(projects, windows):
+    """Build session-local display data. Only numeric IDs enter executable formats."""
+    groups = {}
+    signature = []
+    for index, window, pane, location in sorted(windows):
+        groups.setdefault(location, []).append((index, window))
+        signature.append(f'{index}/{window}/{pane}|')
+    if len(groups) < 2:
+        return {}
+    separator = '#{E:window-status-separator}'
+    formats, names = [], []
+    options = {}
+    roots = set(projects)
+    for number, (location, label) in enumerate(zip(groups, group_labels(groups))):
+        members = groups[location]
+        kind = 'project' if str(location) in roots else 'directory'
+        title = PREFIX + 'group-label-' + str(number)
+        base = PREFIX + 'group-base-' + str(number)
+        options[title] = label
+        options[base] = label.rsplit('/', 1)[-1] or '/'
+        ids = '|'.join(window for _, window in members)
+        match = '#{m:*|#{window_id}|*,|' + ids + '|}'
+        names.append('#{?' + match + ',#{' + base + '},}')
+        formats.append(
+            '#[range=window|' + str(members[0][0]) + ']'
+            '#{?' + match + ',#{E:@dots-' + kind + '-active-style},#{E:@dots-' + kind + '-inactive-style}}'
+            ' #{q/h:' + title + '} #[norange default]'
+            '#{W:#{?' + match + ',' + separator + '#{E:@dots-group-window},}}')
+    options[PREFIX + 'group-name'] = ''.join(names)
+    options[PREFIX + 'groups'] = separator.join(formats)
+    options[PREFIX + 'group-signature'] = ''.join(signature)
+    return options
+
+
 def name_prefix(label):
     return re.sub(r'[.:\x00-\x1f\x7f]', '-', label).strip() or 'project'
 
@@ -199,7 +245,7 @@ class Workspaces:
             raise ValueError('invalid workspace repository metadata')
         return data
 
-    def store(self, session, data, label=None, rename=None):
+    def store(self, session, data, label=None, rename=None, group_changes=()):
         commands = [['set-option', '-t', session + ':', PREFIX + 'data', json.dumps(data, ensure_ascii=True)],
                     ['set-option', '-t', session + ':', PREFIX + 'auto', '1' if data['auto'] else '0'],
                     ['set-option', '-t', session + ':', PREFIX + 'project-count', str(len(data['projects']))],
@@ -208,6 +254,7 @@ class Workspaces:
         commands.extend(['set-option','-t',session+':',PREFIX+'repository-'+key,repository.get(key,'')] for key in ('name','host'))
         if label is not None:
             commands.append(['set-option', '-t', session + ':', PREFIX + 'label', label])
+        commands.extend(group_changes)
         if rename is not None:
             commands.append(['rename-session', '-t', session, '--', rename.replace('#', '##')])
         self.batch(commands)
@@ -247,6 +294,67 @@ class Workspaces:
         except (ValueError, OSError, subprocess.SubprocessError):
             print('dots: session numbers retained after an incomplete group inventory', file=sys.stderr)
 
+    def observe(self, session, configured):
+        """All live panes determine identity. Only the active pane places a window."""
+        panes = self.read('list-panes', '-s', '-t', session, '-F',
+                          '#{window_index}\t#{window_id}\t#{pane_id}\t#{pane_active}\t#{pane_dead}')
+        projects = set()
+        locations = {}
+        windows = []
+        for row in panes.splitlines():
+            if not re.fullmatch(r'[0-9]+\t@[0-9]+\t%[0-9]+\t[01]\t[01]', row):
+                raise ValueError('invalid pane inventory')
+            index, window, pane, active, dead = row.split('\t')
+            if dead == '1':
+                continue
+            directory = self.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
+            if directory not in locations:
+                root = project_root(directory, configured, timeout=self.remaining(1))
+                if root is not None:
+                    projects.add(str(root))
+                locations[directory] = root or Path(directory).resolve()
+            if active == '1':
+                windows.append((int(index), window, pane, locations[directory]))
+        return sorted(projects), windows
+
+    def group_changes(self, session, desired):
+        """Diff only owned, session-local options. Keep unchanged prompts write-free."""
+        target = session + ':'
+        listed = self.read('show-options', '-q', '-t', target)
+        keys = re.findall(r'^@dots-workspace-group(?:s|-name|-signature|-(?:label|base)-[0-9]+) ',
+                          listed, re.MULTILINE)
+        current = {}
+        if keys:
+            keys = [key.rstrip() for key in keys]
+            # Values contain no control characters. Read raw strings rather than
+            # trying to decode the quoting used in the option listing.
+            fields = '\t'.join('#{' + key + '}' for key in keys)
+            raw = self.read('display-message', '-p', '-t', target, fields).removesuffix('\n')
+            current = dict(zip(keys, raw.split('\t')))
+        changes = [['set-option', '-qu', '-t', target, key] for key in current if key not in desired]
+        changes.extend(['set-option', '-t', target, key, value]
+                       for key, value in desired.items() if current.get(key) != value)
+        return changes
+
+    def backfill_groups(self, session=None):
+        """Refresh display metadata alone, without adopting, renaming or renumbering."""
+        with self.locked(), self.bounded(15):
+            sessions = self.sessions()
+            if session is not None and session not in sessions:
+                raise ValueError('workspace session is unavailable')
+            configured = configured_projects()
+            commands = []
+            for target in [session] if session else sessions:
+                data = self.metadata(target)
+                if data is None:
+                    continue
+                desired = {}
+                if data['auto'] and data['expected'] == self.name(target):
+                    projects, windows = self.observe(target, configured)
+                    desired = group_options(projects, windows)
+                commands.extend(self.group_changes(target, desired))
+            self.batch(commands)
+
     def reconcile_one(self, session, configured):
         data = self.metadata(session)
         if data is None:
@@ -256,28 +364,15 @@ class Workspaces:
         if renamed:
             data['auto'] = False
             data['expected'] = actual
-            self.store(session, data)
-        panes = self.read('list-panes', '-s', '-t', session, '-F', '#{pane_id}\t#{pane_dead}').splitlines()
-        projects = set()
-        directories = set()
-        for row in panes:
-            pane, dead = row.split('\t')
-            if not re.fullmatch(r'%[0-9]+', pane) or dead not in ('0', '1'):
-                raise ValueError('invalid pane inventory')
-            if dead == '0':
-                directories.add(self.read('display-message', '-p', '-t', pane,
-                                          '#{pane_current_path}').removesuffix('\n'))
-        for directory in directories:
-            root = project_root(directory, configured, timeout=self.remaining(1))
-            if root is not None:
-                projects.add(str(root))
-        projects = sorted(projects)
+        projects, windows = self.observe(session, configured)
+        changes = self.group_changes(session, group_options(projects, windows) if data['auto'] else {})
         label = '' if not projects else display_name(projects[0]) if len(projects) == 1 else 'multi'
         expected = name_prefix(label or 'termux') + '-' + data['id'] if data['auto'] else actual
-        if (projects == data.get('projects') and 'repository' in data and expected == actual
+        if (not renamed and projects == data.get('projects') and 'repository' in data and expected == actual
                 and self.option(session, PREFIX + 'label') == label
                 and self.option(session, PREFIX + 'project-count') == str(len(projects))):
-            return renamed
+            self.batch(changes)
+            return False
         # A collision with an unrelated manual name must never merge workspaces.
         if expected != actual and any(self.name(other) == expected for other in self.sessions() if other != session):
             raise ValueError('workspace name is occupied by another session')
@@ -294,14 +389,19 @@ class Workspaces:
                 repository['host']=host.split('.')[0] if host in ('github.com','gitlab.com','bitbucket.org') else ''
             except (OSError,subprocess.SubprocessError):pass
         data.update(projects=projects, expected=expected,repository=repository)
-        self.store(session, data, label, expected if expected != actual else None)
+        self.store(session, data, label, expected if expected != actual else None, changes)
         return True
 
     def reconcile(self, pane=None, adopt=False, session=None):
         with self.locked(), self.bounded(15 if adopt else 3):
             sessions = self.sessions()
-            if session is not None and (not SESSION.fullmatch(session) or session not in sessions):
-                raise ValueError('workspace session is unavailable')
+            if session is not None:
+                if not SESSION.fullmatch(session) or (adopt and session not in sessions):
+                    raise ValueError('workspace session is unavailable')
+                # window-unlinked also fires for the last link of a closing
+                # session. Its queued hook must not open a pager on a survivor.
+                if session not in sessions:
+                    return
             if adopt:
                 for target in ([session] if session else sessions):
                     if self.metadata(target) is None and self.option(target, '@dots-termux-default') == '1':
@@ -358,7 +458,7 @@ class Workspaces:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Internal tmux workspace event adapter')
-    parser.add_argument('action', choices=('reconcile', 'numbers', 'create', 'adopt'))
+    parser.add_argument('action', choices=('reconcile', 'numbers', 'groups', 'create', 'adopt'))
     parser.add_argument('--socket')
     parser.add_argument('--pane')
     parser.add_argument('--session')
@@ -369,6 +469,8 @@ def main(argv=None):
         if args.action == 'numbers':
             with server.locked(), server.bounded(15):
                 server.renumber()
+        elif args.action == 'groups':
+            server.backfill_groups(args.session)
         elif args.action in ('reconcile', 'adopt'):
             server.reconcile(args.pane, args.action == 'adopt', args.session)
         else:

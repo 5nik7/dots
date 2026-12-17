@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import test_tmux_status as status
 import test_themes as themes
@@ -103,6 +103,20 @@ class GitmuxAdapter(unittest.TestCase):
         for text in ('bad\x1b[31m', 'bad\rline', 'bad\nline', 'bad\x7f', 'bad\x85'):
             with self.subTest(text=repr(text)), self.assertRaises(ValueError):
                 literal(text)
+
+    def test_row_reads_once_and_preserves_the_branch_on_host_errors(self):
+        row = runpy.run_path(str(ROOT / 'config/tmux/gitmux-status.py'))['display_row']
+        branch = '#[fg=#{@dots-gitmux-branch}]main|~p##{@bad}#[default]'
+        cached = Mock(return_value='󰊤|' + branch)
+        with patch.dict(row.__globals__, cached_status=cached), patch('status_styles.preferences') as prefs:
+            prefs.return_value = {'icons': {'hosts.github': 'G|~p~s#{@bad}'}}
+            self.assertEqual(row('repo'), 'G~p~sp~ss##{@bad}|' + branch)
+            cached.assert_called_once_with('repo')
+            prefs.side_effect = ValueError('invalid preferences')
+            self.assertEqual(row('repo'), '|' + branch)
+            cached.return_value = '|'
+            self.assertEqual(row('elsewhere'), '|')
+            self.assertEqual(prefs.call_count, 2)
 
 
 @unittest.skipUnless(GITMUX and status.TMUX and shutil.which('git'), 'gitmux, tmux and Git required')
@@ -309,6 +323,29 @@ class Gitmux(unittest.TestCase):
         self.inner('source-file', str(self.fixture.tmux_config / 'tmux.conf'))
         self.row = 0
         self.await_row(lambda row: 'dots' in row and '󰊤 main|literal' in row and row.count('󰊤') == 1)
+
+    def test_single_tmux_job_preserves_styled_host_and_literal_git_fields(self):
+        provider = self.fixture.tools / 'git-it'
+        provider.write_text('#!' + sys.executable + '\nprint(\'{"remote":"origin","icon":"󰊤"}\')\n')
+        provider.chmod(0o700)
+        icon = 'G|~p~s#{@bad}#(touch X)'
+        prefs = {'icons': {'hosts.github': icon}, 'colors': {'hosts.github': {'fg': '#123456'}},
+                 'options': {'session': {'repository_color': True}}}
+        path = Path(self.env['XDG_STATE_HOME']) / 'dots/current/theme/preferences.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'schema': 1, 'apps': {'tmux': prefs}}))
+        self.git('branch', '-m', 'main|#{@bad}')
+        self.view(workspace_hooks=False)
+        self.inner('set-option', '-g', '@bad', 'EXPANDED')
+        self.assertIn('--row', self.inner('show-option', '-gqv', '@dots-git-snapshot'))
+        self.assertNotIn('#(', self.inner('show-option', '-gqv', '@dots-remote-icon'))
+        row = self.await_row(lambda row: icon + ' main|#{@bad}' in row)
+        self.assertEqual(self.fixture.colors_at(row, icon)['fg'], (18, 52, 86))
+        self.assertEqual(self.fixture.colors_at(row, 'main')['fg'], (187, 0, 187))
+        self.inner('set-option', '-g', '@dots-remote-icon', '')
+        self.await_row(lambda row: 'main|#{@bad}' in row and 'G|' not in row)
+        self.assertFalse((self.fixture.home / 'X').exists())
+        self.assertFalse((self.repo / 'X').exists())
 
     def test_inline_colors_widths_and_empty_labels(self):
         self.view(workspace_hooks=False)

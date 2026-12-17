@@ -18,6 +18,12 @@ ERROR = re.compile(r'^(?:npm (?:error|ERR!)\s*|E:\s*|dpkg(?:-deb)?:\s*(?:fatal )
 WARNING = re.compile(r'^(?:npm (?:warn|WARN)\s*|W:\s*|warning\b[: ]*|warn\b[: ]*)', re.I)
 APT_DEPENDENCY = re.compile(r'^[a-z0-9][a-z0-9.+-]*(?::[a-z0-9-]+)?\s*:\s+'
                             r'(?:Depends|Pre-?Depends|Breaks|Conflicts):\s+\S')
+AKG_STEP = re.compile(r'\[(\d{1,9})/(\d{1,9})\]\s+(Unpack|Configure|Trigger|Remove|Purge)'
+                      r'\s+([a-zA-Z0-9][a-zA-Z0-9+.:_~-]*)')
+AKG_PHASES = {'Unpack': 'Unpacking', 'Configure': 'Configuring', 'Trigger': 'Running triggers',
+              'Remove': 'Removing', 'Purge': 'Purging'}
+AKG_SCRIPTS = 'These akgur packages run scripts on install or removal:'
+AKG_SCRIPT_ROW = re.compile(r'[\w+.:~-]+ \((?:preinst|postinst|prerm|postrm)(?:, (?:preinst|postinst|prerm|postrm))*\)')
 STAGES = {'install': 'Installing', 'upgrade': 'Upgrading', 'uninstall': 'Removing'}
 NPM_NOTICES = re.compile(r'^npm warn (?:using --force Recommended protections disabled\.|'
                         r'install-scripts \.npmrc allow-scripts setting is being ignored because '
@@ -164,6 +170,8 @@ class Output:
         self.count_pacman = False
         self.apt_program = ''
         self.apt_phase = ''
+        self.akg = False
+        self.result_manager = manager
         self.apt_dependency = ''
         self.apt_extra_dependencies = 0
 
@@ -204,6 +212,8 @@ class Output:
         if argv and argv[0].rsplit('/', 1)[-1] == 'sudo':
             argv = argv[2:] if argv[1:2] in (['-n'], ['--non-interactive']) else argv[1:]
         program = re.split(r'[/\\]', argv[0])[-1] if argv else ''
+        self.akg = self.manager == 'apt' and program == 'akg'
+        if self.akg: self.result_manager = 'apt via akg'
         counted = self.command_work is not None and self.action == 'upgrade'
         self.apt_program = (program if self.manager == 'apt' and self.action == 'upgrade'
                             and program in ('apt', 'apt-get', 'pkg') else '')
@@ -287,6 +297,50 @@ class Output:
             self.last_activity = time.monotonic()
             self.tick()
 
+    def akg_stage(self, text):
+        """akg emits a one-based step as each operation starts on captured stderr."""
+        step = AKG_STEP.fullmatch(text)
+        if step:
+            index, total = int(step[1]), int(step[2])
+            if not 1 <= index <= total: return False
+            self.stage, self.package = AKG_PHASES[step[3]], step[4]
+            self.native_done, self.native_total = index - 1, total
+            if self.command_work is not None and self.action == 'upgrade' and step[3] in ('Unpack', 'Configure'):
+                # Leave command completion to the runner, including any triggers.
+                done = self.native_done + (total if step[3] == 'Configure' else 0)
+                self.command_work.credit(done, 2 * total + 1)
+            return True
+        if text.startswith('akg: updating '):
+            self.stage = 'Updating repositories'
+        elif text.startswith('Need to download '):
+            self.stage = 'Downloading'
+        elif re.fullmatch(r'\d+ package\(s\):', text):
+            self.stage = 'Preparing packages'
+        else: return False
+        self.package = ''
+        self.native_done, self.native_total = 0, 0
+        return True
+
+    def akg_line(self, text, ending):
+        """Preserve source and script notices even on successful unattended runs."""
+        text = streams.akg_message(text)
+        if ending and self.akg_stage(text):
+            self.tick()
+            return ''
+        if text.startswith('fail '):
+            # A single failed index can still mean a successful native command.
+            return 'W: Repository refresh failed: ' + text[5:]
+        if text.startswith('akg: ') and 'and in akgur: using ' in text:
+            return 'W: ' + text[5:]
+        if text == AKG_SCRIPTS or AKG_SCRIPT_ROW.fullmatch(text) or text.endswith('  (unused dependency/dependent)'):
+            from .workflows import pause
+            with pause():
+                ui = renderer(self.cfg, sys.stderr)
+                if ui: ui.text(text, 'warning')
+                else: print(text, file=sys.stderr, flush=True)
+            return ''
+        return text
+
     def npm_stage(self, text):
         """Summarize native events without displaying URLs or script commands."""
         if self.manager != 'npm': return False
@@ -355,7 +409,8 @@ class Output:
                 label += 'Downloading '+amount(self.transferred)+'/'+amount(self.total)
             else: label += 'Downloaded '+amount(self.transferred)
         else: label += self.stage
-        spans = [(self.manager, self.styles['manager']), (label, self.styles['progress'])]
+        spans = [(self.result_manager if self.akg else self.manager, self.styles['manager']),
+                 (label, self.styles['progress'])]
         if self.package: spans += [(' · ', self.styles['progress']), (self.package, self.package_style)]
         if self.stage == 'Downloading' and self.total:
             completed, total = min(self.transferred, self.total), self.total
@@ -402,6 +457,9 @@ class Output:
         if not text: return
         self.last_activity = time.monotonic()
         self.partial_seen = ''
+        if self.akg:
+            text = self.akg_line(text, ending)
+            if not text: return
         if self.pending and self.pending.observe(text): return
         if ending and self.apt_packages and self.command_work is not None:
             self.apt_packages.observe(text, self.command_work)
@@ -439,7 +497,9 @@ class Output:
             if not self.apt_dependency: self.apt_dependency = text
             elif self.apt_dependency != text: self.apt_extra_dependencies += 1
             return
-        if not self.tail or self.tail[-1] != text: self.tail.append(text)
+        # Don't repeat akg's index warnings or successful probes as failure context.
+        if not self.akg or not (WARNING.match(text) or text.startswith('ok ')):
+            if not self.tail or self.tail[-1] != text: self.tail.append(text)
         event = self.pip_stage(text) or self.npm_stage(text) or self.native_stage(text)
         if event: self.tick()
         error, warning = ERROR.match(text), WARNING.match(text)
@@ -461,7 +521,7 @@ class Output:
                 elif self.command_active: self.command_extra += 1
                 else: self.extra += 1
         elif self.progress is not None and not event:
-            if self.manager in ('pip', 'npm', 'go', 'winget') or self.apt_phase in ('mirrors', 'repositories'):
+            if self.akg or self.manager in ('pip', 'npm', 'go', 'winget') or self.apt_phase in ('mirrors', 'repositories'):
                 self.tick(); return
             self.package = ''
             self.stage = ('Removing' if self.action == 'uninstall' else
@@ -477,9 +537,9 @@ class Output:
         ui = renderer(self.cfg, sys.stdout)
         if ui:
             role = 'error' if rc else 'muted' if unchanged else 'success'
-            ui.ui.detail_spans(self.manager, [(status, ui.styles[role]), (suffix, ui.styles['skipped'])],
+            ui.ui.detail_spans(self.result_manager, [(status, ui.styles[role]), (suffix, ui.styles['skipped'])],
                                label_width=11, label_code=ui.styles['manager'])
-        else: print('  '+self.manager+': '+status+suffix)
+        else: print('  '+self.result_manager+': '+status+suffix)
         sys.stdout.flush()
         if not rc and not unchanged and self.action in ('install', 'uninstall'):
             packages(self.cfg, 'Installed' if self.action == 'install' else 'Removed', names)

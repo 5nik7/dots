@@ -142,7 +142,7 @@ class ConfigList(unittest.TestCase):
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
         self.assertEqual(raw,original)
         icons=icon_tree({'open':'','working':'','waiting':''},styles,('apps','tmux','status'))
-        self.assertIn('colors.tmux.indicators.open.fg',icons['open'].annotation)
+        self.assertIn('colors.tmux.indicators.open.active.fg',icons['open'].annotation)
         self.assertIn('inherited from icons.status.waiting',icons['waiting'].annotation)
         for native in (False,True):
             for state,glyph in (('open',''),('question',''),('working',''),('waiting','')):

@@ -8,7 +8,7 @@ through your chosen manager. Human-readable, colorized output is the default;
 use `--json` for supported structured reports.
 
 pkgs uses a Bash launcher and a Python standard-library core, with no pip
-dependencies. The command is **`pkgs`**; Termux's `pkg` remains its native frontend.
+dependencies. On Termux APT it prefers installed `akg` by default.
 
 [Quick start](#quick-start) · [Installation](#installation) ·
 [Commands](#commands) · [Picker](#picker-and-preview) ·
@@ -26,7 +26,7 @@ requires preview, FZF selection and confirmation for eligible disabled pip sourc
 installs. `cleanup --dry-run`/`--json` inspect only; `--yes` cannot bypass review.
 See [package workflows](../../docs/packages.md) for scopes, queries and recipes.
 
-Termux APT bulk upgrades use `pkg --check-mirror upgrade --fix-missing -y`, combining forced mirror checking, index refresh and upgrade in one native invocation. Compact output summarizes mirror/repository progress; `--raw` retains details. Missing archives can remain held back. Termux pacman keeps its own pkg upgrade flags; named targets and replacement recipes retain their existing behavior. Forced mirror probes can add time and do not select mirrors by download speed.
+See [Termux package frontend](../../docs/packages.md#termux-package-frontend) for scope and source rules. `dots config set pkgs.termux_frontend pkg` opts out. With akg selected, refresh, installs and unrestricted upgrades use akg. Community packages can run scripts. To choose a community candidate use `pkgs install akgur/NAME`. To exclude that catalog set `AKG_NO_AKGUR=1`. Named and filtered upgrades and removals use pkg. Automatic bulk upgrades on the pkg path keep `pkg --check-mirror upgrade --fix-missing -y`. Native errors retain their status.
 
 When an APT upgrade fails on an unmet dependency, the compact result shows the package and its
 required dependency alongside APT's repair hint when available.
@@ -305,7 +305,7 @@ database.** Detecting a source-built executable never makes it a removal target.
 
 | Manager | Inventory/search | Scope and transactions |
 |---|---|---|
-| APT | Local apt-cache + dpkg status | System; sudo when non-root outside Termux |
+| APT | Local apt-cache or Termux akg indexes and dpkg status | System, sudo when non-root outside Termux |
 | pacman | Local synchronized database | System; sudo when non-root outside Termux |
 | paru / yay | Repo catalog; queried AUR search | Helper handles privileges |
 | DNF 4/5 | Cached repoquery + rpm | System; sudo when non-root outside Termux |
@@ -317,8 +317,8 @@ database.** Detecting a source-built executable never makes it a removal target.
 | go | Installed binary build metadata | GOBIN/first GOPATH bin; install/upgrade, no registry search or removal |
 
 Termux is detected before Linux distribution detection. Its configured package
-backend, official setup helper, and database paths are checked. The backend
-reads metadata; `pkg` performs supported transactions. No sudo is added in
+backend, official setup helper, and database paths are checked. The selected frontend
+uses the matching repository metadata and shared installed state. No sudo is added in
 Termux. Pacman-backed pkg gets `--noconfirm`, not APT's `-y`, when requested.
 Termux's native pkg removal can remove dependencies; read the transaction
 summary produced by your installed backend.

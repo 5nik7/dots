@@ -175,14 +175,15 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
                 if role.startswith('hosts.'):roles.append(role)
             roles+=['session.icon','session.active.icon']
         elif role.startswith('harness.'):
-            roles=['ui.foreground','indicators.open',role+'.open']
-            state='idle harness'
+            from config_list_styles import tmux_indicator_roles
+            roles=['ui.foreground',*tmux_indicator_roles('open'),role+'.open']
+            state='idle harness, current window'
         elif role in TMUX_CODEX_ICONS:
             from config_list_styles import tmux_indicator_roles
             roles=['ui.foreground',*tmux_indicator_roles(role.split('.')[1])]
             if role in ('status.working','status.thinking','status.plan','status.plan_ready'):
                 doc['bold']=True
-            state='tmux indicator'
+            state='current window' if role=='status.open' else 'tmux indicator'
         elif role=='git.stashed':
             # Gitmux consumes only the generated foreground token here.
             color=styles.style('ui.muted',app='tmux').get('fg','muted')

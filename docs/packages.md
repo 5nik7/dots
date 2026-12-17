@@ -59,7 +59,36 @@ Bare `upgrade` authorizes supported user-wide updates without another pkgs promp
 
 Explicit `--manager` restricts the operation; named operands retain selected scope. Explicit npm defaults to the current project unless `--global` is used; explicit pip uses pkgs' interpreter and gem uses its active environment. The configured `upgrade.managers` list restricts automatic selection. System operations precede language operations, preserving order within each group.
 
-On Termux, `pkg` remains the native frontend for the backend selected by `TERMUX_APP_PACKAGE_MANAGER` and the official setup helper. Automatic APT upgrades use `pkg --check-mirror upgrade --fix-missing -y`: pkg checks the configured mirror group, selects an available mirror, refreshes indexes, then performs its native full upgrade. There is no additional standalone update pass. Forced checks can add time and do not benchmark the fastest mirror. `TERMUX_PKG_NO_MIRROR_SELECT` retains its native meaning. A bulk selection conflicting with pkg's active backend is refused before invocation.
+### Termux package frontend
+
+`pkgs` and `dots pkgs` use the active Termux package database. With APT, the default `auto` prefers an executable [akg](https://github.com/lev73748/akg) on PATH and falls back to `pkg` when absent. `pkgs doctor` shows the frontend. The manager stays `apt` in commands, policies, JSON and manifests. Pacman, Linux, WSL and Windows keep their existing routes.
+
+```sh
+dots config get pkgs.termux_frontend
+dots config set pkgs.termux_frontend pkg
+dots config unset pkgs.termux_frontend
+pkgs up --manager apt --dry-run
+```
+
+Set `akg` to require it for supported operations. A missing required executable produces an error. The next invocation reads the setting. Neither setting installs a package manager. A failed transaction is never retried through another frontend.
+
+| Operation with akg selected | Native behavior |
+| --- | --- |
+| `pkgs refresh` | `akg update` refreshes akg's own indexes |
+| `pkgs install NAME` | `akg install -y NAME` |
+| Unrestricted APT upgrade | `akg upgrade -y` includes its own refresh |
+| Named or policy-filtered upgrade | `pkg install --only-upgrade` with the eligible names |
+| Uninstall | `pkg uninstall` with the normal approval step |
+
+The split protects the requested scope. [akg's upgrade](https://github.com/lev73748/akg/blob/main/src/main.rs) ignores names and its removal command also removes unused dependencies. Active dpkg holds and APT-specific recipe flags keep affected transactions on the APT path. Explicit replacements own their own commands. A scoped upgrade skips installed AKGUR packages and reports them. For a named target it suggests `akg install akgur/NAME` so you can review it separately.
+
+**Community packages can run scripts.** Native akg includes AKGUR. An authorized install or upgrade passes `-y`, which also accepts [akg's script prompt](https://github.com/lev73748/akg/blob/main/src/install.rs#L892-L915). Set `AKG_NO_AKGUR=1` in the environment to exclude that catalog. A bare name normally prefers Termux. Pickers show the repository and qualify community entries as `akgur/NAME`. Use `pkgs install akgur/NAME` to choose one explicitly. Dots checks the local record and refuses conflicting installed origins or two sources for the same target. Use the bare dpkg name for removal.
+
+Search, info, unrestricted `upls` and [akg completion](shell-init.md#termux-akg-completion) use local metadata under `$PREFIX/var/lib/akg`. Run `pkgs refresh` with akg selected to populate missing indexes. Scoped upgrade listings use APT's own upgradable list. Dry-run prints the commands without invoking akg. Installed versions and origins come from dpkg. A Termux APT export keeps `akgur/NAME` through restore. Review conflicting origins before updating a manifest or restoring it. Exact ordinary pins use APT. An AKGUR pin must match the local candidate and cannot require a downgrade.
+
+### Termux pkg mirror checks
+
+When the frontend is `pkg`, automatic APT upgrades use `pkg --check-mirror upgrade --fix-missing -y`. The active database comes from `TERMUX_APP_PACKAGE_MANAGER`, the official helper or local database evidence. A conflicting bulk choice is refused. The native command checks the configured mirror group, selects an available mirror, refreshes indexes and runs its full upgrade. Forced checks can add time and do not benchmark the fastest mirror. `TERMUX_PKG_NO_MIRROR_SELECT` retains its native meaning.
 
 `--fix-missing` allows unavailable archives to be held back; it does not repair missing repository files or guarantee that dependency resolution succeeds. Native errors retain their status. This applies to bare `up` and unnamed `up --manager apt`, including automatic policy-selected targets. When policies split native commands, only the first forces mirror checking. Named upgrades, hooks and replacement recipes retain their existing behavior. Native flags can be overridden through existing recipe flags, for example `--no-fix-missing`. If pkg is absent, the existing direct APT fallback receives `--fix-missing` without claiming mirror selection. Linux/WSL APT is unchanged. Termux pacman retains `pkg upgrade --noconfirm`, without APT-only flags or a standalone database refresh.
 
@@ -159,11 +188,12 @@ Development builds, replaced modules, source builds, renamed binaries and duplic
 
 ## Configuration and recipes
 
-Package behavior uses native `${XDG_CONFIG_HOME:-~/.config}/pkgs/config.json` is authoritative. Windows uses `%APPDATA%/pkgs/config.json` unless XDG_CONFIG_HOME is set. Changes take effect on the next invocation; the existing `commands` executable-identity map is unchanged.
+Package behavior comes from `${XDG_CONFIG_HOME:-~/.config}/pkgs/config.json`. Windows uses `%APPDATA%/pkgs/config.json` unless XDG_CONFIG_HOME is set. Changes take effect on the next invocation. The existing `commands` executable-identity map is unchanged.
 
 ```json
 {
   "upgrade": {"managers": "auto", "gem_system": true},
+  "termux_frontend": "auto",
   "output": "auto",
   "policies": {
     "npm": {
@@ -191,6 +221,7 @@ Skips match exact identities (Python names normalize case and `-_.`). Direct ins
 
 ```sh
 dots config get pkgs.output
+dots config set pkgs.termux_frontend auto
 dots config set pkgs.upgrade.gem_system false
 dots config set pkgs.output styled
 dots config set pkgs.upgrade.managers '["apt","npm","go"]'

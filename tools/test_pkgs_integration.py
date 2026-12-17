@@ -112,8 +112,19 @@ else:raise SystemExit(9)
 
     def fake_termux_apt(self):
         calls = self.home/'pkg-calls.jsonl'
+        # Never let frontend discovery reach an installed akg (or another
+        # host package manager) through a fallback PATH entry.
+        prefix = self.home/'usr'
+        tools = prefix/'bin'
+        tools.mkdir(parents=True)
+        for tool in ('env', 'bash', 'sh', 'python3', 'readlink', 'tmux', 'stty', 'tput', 'sleep', 'cat', 'tty'):
+            executable = shutil.which(tool)
+            if executable: (tools/tool).symlink_to(executable)
+        for key in ('AKG_ROOT', 'AKG_ARCH', 'AKG_NO_AKGUR', 'AKG_AKGUR_URL', 'DPKG_ADMINDIR', 'DPKG_ROOT'):
+            self.env.pop(key, None)
         self.env.update(TERMUX_VERSION='fixture', TERMUX_APP_PACKAGE_MANAGER='apt',
-                        PREFIX=str(self.home/'prefix'), TEST_PKG_CALLS=str(calls),
+                        PATH=os.pathsep.join(map(str, (self.repo/'bin', tools))),
+                        PREFIX=str(prefix), TERMUX__PREFIX=str(prefix), TEST_PKG_CALLS=str(calls),
                         DOTS_MENU_CAPTURE='1', TERMUX_PKG_NO_MIRROR_SELECT='')
         config = Path(self.env['XDG_CONFIG_HOME'])/'pkgs/config.json'
         config.parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +151,41 @@ else: raise SystemExit('unexpected manager invocation')
         for name in ('pkg','apt','apt-cache','dpkg-query'):
             path=self.repo/'bin'/name;path.write_text(script);path.chmod(0o755)
         return calls
+
+    @unittest.skipIf(os.name=='nt','Termux frontend fixture')
+    def test_akg_frontend_on_all_surfaces(self):
+        calls = self.fake_termux_apt()
+        self.config_fixture()
+        self.env.update(DOTS_PROFILE='termux', COLUMNS='80')
+        prefix = Path(self.env['PREFIX'])
+        status = prefix/'var/lib/dpkg/status'
+        status.parent.mkdir(parents=True)
+        status.write_text('Package: git\nStatus: install ok installed\nVersion: 1\n')
+        index = prefix/'var/lib/akg/lists/test_Packages'
+        index.parent.mkdir(parents=True)
+        index.write_text('Package: git\nVersion: 2\nDescription: Test package\n')
+        akg = self.repo/'bin/akg'
+        akg.write_text('#!'+sys.executable+'\n'+"""import json,os,sys
+with open(os.environ['TEST_PKG_CALLS'],'a') as f: f.write(json.dumps(sys.argv[1:])+'\\n')
+print('akg: updating 1 repositories, arch aarch64',file=sys.stderr)
+print('native fixture bytes')
+""")
+        akg.chmod(0o755)
+        for words, expected in ((['up'], b'akg upgrade -y'), (['in','git'], b'akg install -y git'),
+                                (['refresh'], b'akg update'), (['up','git'], b'pkg install --only-upgrade -y git')):
+            for command in self.surfaces('pkgs', [*words, '--dry-run']):
+                self.assertIn(expected, self.call(command)[0])
+        self.assertFalse(calls.exists())
+        for command in self.surfaces('pkgs',['in','git']):
+            out, err, _ = self.call(command)
+            self.assertIn(b'apt via akg', out)
+            self.assertNotIn(b'Proceed?', out+err)
+        self.assertEqual([json.loads(row) for row in calls.read_text().splitlines()],
+                         [['install','-y','git']]*3)
+        config = self.repo/'bin/dots'
+        self.call([config,'config','set','pkgs.termux_frontend','pkg','--json'])
+        for command in self.surfaces('pkgs',['up','--dry-run']):
+            self.assertIn(b'pkg --check-mirror upgrade --fix-missing -y',self.call(command)[0])
 
     @unittest.skipIf(os.name=='nt','Termux pkg fixture; Windows retains its native managers')
     def test_termux_bulk_upgrade_aliases_and_mirror_output_on_all_surfaces(self):

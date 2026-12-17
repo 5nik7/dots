@@ -128,6 +128,21 @@ def display_icon(value, prefs):
     return color + text + '#[default]' if color else text
 
 
+def display_row(directory):
+    """Read host and branch together. Keep the first pipe as a stable boundary."""
+    icon, _, branch = cached_status(directory).partition('|')
+    if icon:
+        try:
+            from status_styles import preferences
+            icon = display_icon(icon, preferences())
+        except (ImportError, OSError, ValueError, TypeError, AttributeError):
+            # An unavailable optional host style must not hide a valid branch.
+            icon = ''
+    # @dots-remote-icon reverses these after removing the branch. Git text
+    # already has literal hashes and may itself contain pipes or tildes.
+    return icon.replace('~', '~s').replace('|', '~p') + '|' + branch
+
+
 def status(directory, snapshot=False):
     output = collect(directory, snapshot)
     try:
@@ -221,6 +236,8 @@ if __name__ == '__main__':
     try:
         if len(sys.argv)==4 and sys.argv[1]=='--_worker':
             cached_status(sys.argv[3],sys.argv[2])
+        elif len(sys.argv) == 3 and sys.argv[1] == '--row':
+            print(display_row(sys.argv[2]))
         elif len(sys.argv) == 3 and sys.argv[1] == '--snapshot':
             print(cached_status(sys.argv[2]))
         elif len(sys.argv) == 3 and sys.argv[1] == '--icon':
@@ -231,4 +248,4 @@ if __name__ == '__main__':
     except (OSError, ValueError, subprocess.TimeoutExpired):
         # Only a successful directory inspection can confirm a non-repository.
         # An inaccessible/replaced HEAD must not make the status vanish.
-        print('|#[fg=#{@dots-gitmux-muted}] ?#[default]' if sys.argv[1:2]==['--snapshot'] else '')
+        print('|#[fg=#{@dots-gitmux-muted}] ?#[default]' if sys.argv[1:2] in (['--snapshot'], ['--row']) else '')

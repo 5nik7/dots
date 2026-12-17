@@ -8,7 +8,7 @@ import sys
 from .common import Error, Cache, budget, validate_names
 from .catalog import invalidate_evidence
 from .detect import SYSTEM, available
-from . import policies, scopes, streams
+from . import policies, scopes, streams, termux_apt
 
 
 # Invoking these commands (or accepting an install selection) authorizes execution.
@@ -78,7 +78,8 @@ def pause(*, fresh_line=False):
 
 
 def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, preparation=None):
-    names = validate_names(names, backend.name)
+    termux = backend.name == 'apt' and backend.termux
+    names = validate_names(names, backend.name, allow_akgur=termux and action in ('install','upgrade'))
     explicit = bool(names)
     skipped = []
     policy = cfg.get('policies', {}).get(backend.name, {})
@@ -89,15 +90,23 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
                              cfg.get('upgrade', {}).get('gem_system', True) and
                              'replace' not in policy.get('upgrade', {}))
     with budget(45), progress('Preparing '+action+' · '+backend.name, cfg):
+        if termux:
+            termux_apt.prepare(backend, action, names, cfg, policy)
+            if (action == 'install' and not backend.akg and 'replace' not in policy.get(action, {})
+                    and any(n.startswith('akgur/') for n in names)):
+                raise Error('AKGUR packages require the akg frontend on Termux.')
         if action == 'uninstall':
             installed = {policies.identity(p.name, backend.name) for p in backend.installed()}
             missing = [n for n in names if policies.identity(n, backend.name) not in installed and not
                        (backend.name == 'apt' and any(i.partition(':')[0] == n for i in installed))]
             if missing: raise Error('Not installed in selected scope: '+', '.join(missing))
         elif action == 'upgrade' and (not names or backend.name == 'go'):
-            expand = backend.name not in SYSTEM or bool(policy.get('skip') or policy.get('packages'))
+            expand = (backend.name not in SYSTEM or bool(policy.get('skip') or policy.get('packages'))
+                      or termux and backend.akg and termux_apt.scoped(backend.akg_state.values(), policy))
             if expand:
                 rows = scopes.inventory(backend, owned=backend.name == 'pip' and bulk, npm_updates=npm_updates)
+                if termux:
+                    backend.akg_state = {p.name.partition(':')[0]: p for p, _, _ in rows}
                 if preparation: preparation.credit(1, 3)
                 if backend.name == 'go': backend.go_rows = [p for p, _, _ in rows]
                 if backend.name == 'go' and names:
@@ -114,6 +123,10 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
             names, blocked = policies.selected(cfg, backend.name, names, override=override, explicit=explicit)
             skipped += [dict(package=n, reason='skipped by policy') for n in blocked]
             if blocked and not names and not backend.update_system: return Plan(backend, action, skipped=skipped)
+        if termux and action == 'upgrade' and names and 'replace' not in policy.get(action, {}):
+            names, excluded = termux_apt.split_upgrade(backend, names, policy, explicit=explicit)
+            skipped.extend(excluded)
+            if not names: return Plan(backend, action, skipped=skipped)
         if npm_updates:
             # Installing an already-current global package replaces its files and
             # invalidates completed-script receipts. Recipes own their semantics.
@@ -150,12 +163,14 @@ def plan(backend, action, names, cfg, *, yes=False, override=False, bulk=False, 
 
 def display(plan, cfg, *, stream=None):
     stream = stream or sys.stdout
-    from .reports import report
+    from .reports import report, skipped
     ui = report(explicit=cfg.get('_explicit_color'), fallback=cfg.get('color','auto'), stream=stream)
     title = plan.action.upper()+' · '+plan.backend.name+' · '+plan.backend.scope
     if ui:
         ui.heading(plan.action.capitalize()+' packages' if plan.action != 'refresh' else 'Refresh repositories')
         ui.field('Manager', plan.backend.name, 'manager')
+        if any(argv[0] == 'akg' for argv in plan.commands):
+            ui.field('Frontend', 'akg', 'manager')
         ui.field('Scope', plan.backend.scope)
     else: print(title, file=stream)
     for command in plan.commands:
@@ -166,9 +181,7 @@ def display(plan, cfg, *, stream=None):
             else: ui.field('Command', shlex.join(command), 'identity')
         else: print('  '+shlex.join(command), file=stream)
     for item in plan.skipped:
-        text = item['package']+': '+item['reason']
-        if ui: ui.field('Skipped', text, 'warning')
-        else: print('  Skipped '+text, file=stream)
+        skipped(ui, item, stream=stream)
     if plan.error:
         if ui: ui.field('Failed', plan.error, 'error')
         else: print('  Failed: '+plan.error, file=stream)
@@ -203,6 +216,10 @@ def apply(plan, cfg, *, data=False):
             for index, command in enumerate(plan.commands):
                 with commands.step(plan.backend.name+' · '+plan.action, index) as work:
                     if hasattr(plan.backend,'revalidate'): plan.backend.revalidate()
+                    if getattr(plan.backend, 'akg', False) and command[:2] == ['akg', 'install']:
+                        # A before-hook can refresh or remove a reviewed index.
+                        termux_apt.check_community(plan.backend, [n.partition('=')[0] for n in command[2:]
+                                                                if n.startswith('akgur/')])
                     if output: output.command_work = work
                     bundler_check = output and isinstance(command, policies.RubyGemsSelfUpdate) and plan.backend.termux
                     if bundler_check: output.begin_bundler_validation()
@@ -371,6 +388,10 @@ def apply_compact(item, cfg, *, prepare=None, manager=None, review=None):
             output.partial_result = bool(rc and item.completed)
             with pause(fresh_line=True):
                 output.result(rc, skipped=len(item.skipped), unchanged=not item.commands, names=item.names)
+                for row in item.skipped:
+                    if row['reason'].startswith('AKGUR '):
+                        from .reports import report, skipped
+                        skipped(report(explicit=cfg.get('_explicit_color'), fallback=cfg.get('color','auto')), row)
     return rc
 
 

@@ -469,7 +469,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
 
     @unittest.skipUnless(TMUX, 'native tmux unavailable')
     def test_native_layout_reload_theme_and_platform_gate(self):
-        config = self.write_config()
+        # Repeated visual reloads here have no workspace to reconcile.
+        config = self.write_config(workspace_hooks=False)
         (self.tmux_config / 'dots-theme.conf').write_text(
             'set -g status-right "OLD_LAYOUT"\nset -g status-left "OLD_LEFT"\n'
             'set -g window-status-current-style underscore\n')

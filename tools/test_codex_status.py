@@ -288,7 +288,7 @@ class Native(unittest.TestCase):
             marker = '' if not marker or marker == 'blocked' else marker
             self.inner('select-pane', '-t', pane, '-T', title)
             label = '1 agent ' + marker
-            style = (136, 136, 136) if idle else accent
+            style = dark_foreground if idle else accent
             row = self.color(label, number_color, ' 0 shell │ ' + label + ' ', marker_color=(marker, style),
                              styled_check=lambda r: self.fixture.bold_at(r, marker) == bold)
             self.assertTrue(self.fixture.bold_at(row, label))
@@ -437,7 +437,7 @@ class Native(unittest.TestCase):
                     self.color('[' + label + ']', red, '[' + label + ']')
                     self.inner('set-option', '-uw', '-t', pane, '@dots-window-alert')
             self.inner('select-pane', '-t', pane, '-T', 'project | Ready | cwd')
-            row = self.color('', (136, 136, 136), '  ')
+            row = self.color('', (204, 221, 238), '  ')
             self.assertFalse(self.fixture.bold_at(row, ''))
         # A hidden singleton lends the idle marker to the session section.
         self.inner('rename-window', '-t', pane, 'agent')
@@ -454,7 +454,7 @@ class Native(unittest.TestCase):
         self.inner('set-option', '-t', 'fixture', '@dots-workspace-label', 'dots')
         self.inner('set-option', '-t', 'fixture', '@dots-workspace-project-count', '1')
         self.view()
-        accent, cyan, red = (171, 205, 239), (85, 255, 255), (255, 85, 85)
+        accent, hint, red = (171, 205, 239), (170, 187, 204), (255, 85, 85)
         for termux in (True, False):
             if not termux:
                 self.inner('set-environment', '-gu', 'TERMUX_VERSION')
@@ -467,24 +467,29 @@ class Native(unittest.TestCase):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
                 for title, marker in (('Working', ''), ('Waiting | Working', ' ')):
                     self.inner('select-pane', '-t', pane, '-T', title)
-                    row = self.color('dots', cyan, ' dots ' + marker + ' ', marker_color=(marker, accent))
+                    narrow_wait = termux and width == 40 and '' in marker
+                    name = 'do' if narrow_wait else 'dots'
+                    row = self.color(name, hint, ' ' + name + ' │ ' + marker + ' ', marker_color=(marker, accent))
+                    self.assertEqual(self.fixture.colors_at(row, '│'), {'fg': (17, 34, 51), 'bg': (34, 51, 68)})
+                    self.assertFalse(self.fixture.bold_at(row, '│'))
                     self.assertEqual(self.fixture.plain(row).count(marker), 1)
-                    self.assertEqual(self.fixture.colors_at(row, marker), {'fg': accent, 'bg': (85, 102, 119)})
+                    self.assertEqual(self.fixture.colors_at(row, marker), {'fg': accent, 'bg': (101, 67, 33)})
                     self.assertTrue(self.fixture.bold_at(row, marker))
                     self.assertFalse(self.fixture.dim_at(row, marker))
                     self.assertFalse(self.fixture.underline_at(row, marker))
                     # The trailing padding restores the session's foreground.
-                    self.assertEqual(self.fixture.colors_at(row, marker, len(marker)), {'fg': cyan, 'bg': (85, 102, 119)})
+                    self.assertEqual(self.fixture.colors_at(row, marker, len(marker)), {'fg': hint, 'bg': (101, 67, 33)})
                     self.inner('set-option', '-t', 'fixture', '@dots-session-number', '2')
                     long_name = 'project-界-' * 10
                     self.inner('set-option', '-t', 'fixture', '@dots-workspace-label', long_name)
                     self.inner('rename-window', '-t', pane, long_name)
-                    row = self.color('2 pr', cyan, check=lambda plain: plain.rstrip().endswith(' ' + marker))
+                    prefix = '2 │' if narrow_wait else '2 pr'
+                    row = self.color(prefix, hint, check=lambda plain: plain.rstrip().endswith(' │ ' + marker))
                     label = self.fixture.plain(row).rstrip() + ' '
-                    self.assertTrue(label.startswith(' 2 pr'), label)
+                    self.assertTrue(label.startswith(' ' + prefix), label)
                     self.assertTrue(label.endswith(' ' + marker + ' '), label)
                     self.assertEqual(label.count(marker), 1)
-                    self.assertNotIn('│', label)
+                    self.assertEqual(label.count('│'), 1)
                     self.inner('set-option', '-g', '@fixture-label', label)
                     cells = int(self.inner('display-message', '-p', '#{w:@fixture-label}'))
                     self.assertLessEqual(cells, min(width // 4, 30) if termux else 31)
@@ -492,35 +497,35 @@ class Native(unittest.TestCase):
                     self.inner('set-option', '-t', 'fixture', '@dots-workspace-label', 'dots')
                     self.inner('rename-window', '-t', pane, 'dots')
             self.inner('rename-window', '-t', pane, 'editor')
-            self.color('dots', cyan, ' dots │ editor   ')
+            self.color('dots', hint, ' dots │ editor   ')
             self.inner('rename-window', '-t', pane, 'dots')
             self.inner('set-option', '-w', '-t', pane, '@dots-window-alert', '1')
             self.color('[ ]', red, ' dots │[ ]')
             self.inner('set-option', '-uw', '-t', pane, '@dots-window-alert')
-            self.color('dots', cyan, ' dots   ')
+            self.color('dots', hint, ' dots │   ')
             self.inner('set-option', '-g', '@dots-git-snapshot', '󰊤|branch')
-            self.color('dots', cyan, check=lambda plain: plain.startswith(' dots   ') and plain.rstrip().endswith('󰊤 branch') and '│' not in plain)
+            self.color('dots', hint, check=lambda plain: plain.startswith(' dots │   ') and plain.rstrip().endswith('󰊤 branch') and plain.count('│') == 1)
             self.inner('set-option', '-g', '@dots-git-snapshot', '󰊤|')
             self.inner('select-pane', '-t', pane, '-T', 'Ready')
-            row = self.color('dots', cyan, ' dots  ', marker_color=('', (136, 136, 136)))
-            self.assertEqual(self.fixture.colors_at(row, ''), {'fg': (136, 136, 136), 'bg': (85, 102, 119)})
+            row = self.color('dots', hint, ' dots │  ', marker_color=('', (204, 221, 238)))
+            self.assertEqual(self.fixture.colors_at(row, ''), {'fg': (204, 221, 238), 'bg': (101, 67, 33)})
             self.assertFalse(self.fixture.bold_at(row, ''))
         self.inner('select-pane', '-t', pane, '-T', 'Waiting')
         other = self.inner('split-window', '-t', pane, '-P', '-F', '#{pane_id}', self.command('session-other'))
         self.pid('session-other')
         self.inner('select-pane', '-t', other, '-T', 'Working')
-        self.color('dots', cyan, ' dots  ')
+        self.color('dots', hint, ' dots │  ')
         self.inner('kill-pane', '-t', other)
-        self.color('dots', cyan, ' dots   ')
+        self.color('dots', hint, ' dots │   ')
         helper = self.fixture.tmux_config / 'codex-status.py'
         saved = helper.read_bytes()
         helper.unlink()
-        self.color('dots', cyan, ' dots ')
+        self.color('dots', hint, ' dots ')
         helper.write_bytes(saved)
-        self.color('dots', cyan, ' dots   ')
+        self.color('dots', hint, ' dots │   ')
         self.inner('set-option', '-w', '-t', pane, 'remain-on-exit', 'on')
         os.kill(pid, signal.SIGTERM)
-        self.color('dots', cyan, ' dots ')
+        self.color('dots', hint, ' dots ')
 
     def test_any_pane_aggregation_foreground_stop_exit_and_dead_panes(self):
         number_color, dark_foreground = (119, 136, 153), (119, 136, 153)

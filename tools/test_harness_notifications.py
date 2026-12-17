@@ -123,8 +123,8 @@ class Observers(unittest.TestCase):
         self.assertEqual(events.panes(self.socket, rows, records), [])
         self.assertFalse(events.attention.root().exists())
         fake = Mock()
-        fake.status.query.return_value = b''
         events.observe(fake, self.socket, owner, data)
+        fake.refresh.assert_called_once_with([self.socket], timeout=.25)
         row, = events.panes(self.socket, rows, records)
         self.assertEqual(row['thread'], owner['thread'])
         self.assertEqual(row['sessions'], rows[0]['sessions'])

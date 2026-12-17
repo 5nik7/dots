@@ -77,6 +77,10 @@ def _main(argv=None):
         if argv and argv[0] == '__session':
             return session(*argv[1:])
         if argv and argv[0] == '__complete':
+            # Zsh reserves PREFIX during completion. Restore it only in this
+            # completion subprocess, before querying the active database.
+            if not os.environ.get('PREFIX') and os.environ.get('TERMUX__PREFIX'):
+                os.environ['PREFIX'] = os.environ['TERMUX__PREFIX']
             split = argv.index('--') if '--' in argv else len(argv)
             fuzzy = '--pick' in argv[:split]
             display_types = '--display-types' in argv[:split] and not fuzzy
@@ -184,6 +188,12 @@ def _main(argv=None):
                     'command_shadowed': bool(which('pkgs') and Path(which('pkgs')).resolve() not in {(ROOT / 'pkgs').resolve(), (ROOT.parent.parent / 'bin/pkgs').resolve()}),
                     'cwd': str(Path.cwd()), 'virtual_env': os.environ.get('VIRTUAL_ENV', 'none'),
                     'completions': [] if os.name == 'nt' else [manage(s, 'status') for s in ('bash', 'zsh', 'fish')]}
+            if not args.json and detected == 'apt' and termux():
+                from .termux_apt import selected
+                try:
+                    data['termux_frontend'] = 'akg' if selected(Backend('apt'), cfg) else 'pkg' if which('pkg') else 'apt'
+                except Error as error:
+                    data['termux_frontend'] = str(error)
             if os.name == 'nt':
                 from .winget import bridge
                 try: data['winget_module'] = bridge('capabilities')['module']
@@ -219,13 +229,19 @@ def _main(argv=None):
         if backend.name == 'go' and command in ('uninstall','refresh','search'):
             raise Error('Go supports installed inventory, info, install and upgrade; no registry search or removal')
         if command == 'info':
-            names = validate_names(args.names, backend.name)
+            from .termux_apt import catalog
+            akg = backend.name == 'apt' and catalog(backend, cfg)
+            names = validate_names(args.names, backend.name, allow_akgur=akg)
             with budget(45), phase('Reading installed packages'):
                 installed = {key(p.name, backend.name): p for p in backend.installed()}
             rows = []
             metadata_failed = False
             for n in names:
                 package = installed.get(key(n, backend.name), Package(n))
+                if akg and n.startswith('akgur/'):
+                    origin = installed.get(n.removeprefix('akgur/'))
+                    if origin and origin.repo == 'akgur':
+                        package.installed, package.installed_version = True, origin.installed_version
                 package, notice = enrich(package, backend, cfg)
                 if notice:
                     package.details['Notice'] = notice

@@ -122,6 +122,8 @@ def _complete(words, cfg, fuzzy=False, *, display_types=False):
             backend = make(name, scope)
             rows = Cache(backend.cache_key).load(None) or []
             if installed_only: rows = [p for p in rows if p.installed]
+        elif name == 'apt' and backend.termux and not fuzzy and not installed_only:
+            rows = inventory(backend, cfg, offline=True, completion_prefix=current)
         else:
             rows = inventory(backend, cfg, installed_only=installed_only, offline=True)
         rows = [p for p in rows if p.name not in used]

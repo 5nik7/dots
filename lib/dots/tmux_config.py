@@ -42,7 +42,7 @@ def layout(root,selected,styles=None):
     if not native:
         right=upper.split('#[default nobold align=right]',1)[1].removesuffix('#[pop-default]')
         components=dict(session='#{E:status-left}',indicators='#{E:status-right}',
-            windows='#{?#{E:@dots-windows-visible},#[list=on]#{W:#[range=window|#{window_index}]#{E:window-status-format}#[norange],#[list=focus range=window|#{window_index}]#{E:window-status-current-format}#[norange list=on]}#[nolist],}',
+            windows='#{?#{E:@dots-grouped},#{E:@dots-group-list},#{?#{E:@dots-windows-visible},#[list=on]#{W:#{E:@dots-group-window}#{?loop_last_flag,,#{E:window-status-separator}}}#[nolist],}}',
             git='#{E:@dots-gitmux-content}',
             codex_usage='#{E:@dots-codex-usage}',
             clock='#{E:@dots-config-clock}' if termux else '',
@@ -88,4 +88,4 @@ def layout(root,selected,styles=None):
     # Existing servers can apply the fragment without sourcing hooks/key bindings.
     result.append("if-shell -F '#{&&:#{!=:#{@dots-tmux-row},},#{||:#{!=:#{@dots-config-platform},termux},#{!=:#{TERMUX_VERSION},}}}' { set -gF status '#{@dots-config-status}' ; set -gF status-position '#{@dots-config-position}' ; set -gF status-format[0] '#{@dots-config-row0}' ; set -gF status-format[1] '#{@dots-config-row1}' }")
     from tmux_controls import fragment
-    return fragment(root,selected,source.read_text(),styles)+'\n'.join(result)+'\n'
+    return fragment(root,selected,source.read_text(),styles,native=native)+'\n'.join(result)+'\n'

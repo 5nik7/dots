@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import os
+import re
 import signal
 from pathlib import Path
 import subprocess
@@ -30,6 +31,18 @@ PKGS_HEADER = (
 )
 
 
+def screen_text(text, width=None):
+    """Decode the progress renderer's descending absolute cursor columns."""
+    def addressed(match):
+        cells = [(int(x), char) for x, char in re.findall(r'\x1b\[(\d+)G(.)', match[0])]
+        if width is not None and any(x < 1 or x > width for x, _ in cells):
+            raise AssertionError('Progress cursor outside terminal width')
+        return ''.join(char for _, char in sorted(cells))
+    text = re.sub(r'\x1b\[[0-9;]*m', '', text)
+    text = re.sub(r'\x1b[78]', '\n', text)  # Save/restore delimit independent frames.
+    return streams.ESCAPES.sub('', re.sub(r'(?:\x1b\[\d+G.)+', addressed, text))
+
+
 class Workflows(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='pkgs-workflows-')
@@ -42,6 +55,9 @@ class Workflows(unittest.TestCase):
                         DOTS_COLOR='never', DOTS_ICONS='never', TERM='dumb', VIRTUAL_ENV='',
                         PATH=str(self.bin), TEST_DB=str(self.home/'db.json'), TEST_CALLS=str(self.home/'calls.jsonl'),
                         TERMUX_VERSION='', TERMUX_APP_PACKAGE_MANAGER='', BUNDLE_GEMFILE='')
+        self.env['TERMUX__PREFIX'] = self.env['PREFIX']
+        for key in ('AKG_ROOT', 'AKG_ARCH', 'AKG_NO_AKGUR', 'AKG_AKGUR_URL', 'DPKG_ADMINDIR', 'DPKG_ROOT'):
+            self.env.pop(key, None)
         self.patcher = patch.dict(os.environ, self.env, clear=True); self.patcher.start()
         self.addCleanup(self.patcher.stop)
         self.cfg = config()
@@ -335,10 +351,11 @@ else:sys.exit(99)
         out,err=Terminal(),Terminal()
         def slow_inventory(*args,**kwargs):
             time.sleep(.65)
-            self.assertIn('Exporting npm',err.getvalue())
-            self.assertIn('1/1',err.getvalue())
-            self.assertNotIn('manager 1/1',err.getvalue())
-            self.assertIn('0%',err.getvalue())
+            progress = screen_text(err.getvalue())
+            self.assertIn('Exporting npm',progress)
+            self.assertIn('1/1',progress)
+            self.assertNotIn('manager 1/1',progress)
+            self.assertIn('0%',progress)
             self.assertEqual(out.getvalue(),'')
             return [(Package('hello','1'),'explicit','')]
         with patch.dict(os.environ, TERM='xterm', DOTS_PROGRESS='both'), \

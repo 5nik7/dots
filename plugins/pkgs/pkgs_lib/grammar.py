@@ -50,6 +50,8 @@ Examples:
   pkgs xup
 
 Install, upgrade and refresh run without an extra confirmation flag.
+Termux APT prefers akg when installed. Set pkgs.termux_frontend to pkg to opt out.
+Use akgur/NAME for a community package. AKGUR packages can run install scripts.
 Install, uninstall and upgrade show brief results; --raw shows full manager output.
 Pip upgrades continue after package failures; global npm scripts need separate approval.
 FZF: Tab select, Ctrl-X preview, Alt-I show/hide installed, Alt-O homepage.

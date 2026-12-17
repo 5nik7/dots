@@ -28,25 +28,29 @@ def render(rows,current,width,prefs=None,attention=None):
     for row in rows:
         identity,name,label,number,alerts,data=row
         if not re.fullmatch(r'\$[0-9]+',identity):continue
+        try:metadata=json.loads(data)
+        except (ValueError,TypeError):metadata={}
+        if not isinstance(metadata,dict):metadata={}
+        projects=metadata.get('projects',[])
+        automatic=isinstance(projects,list) and metadata.get('auto') is True
+        if automatic and len(projects)>1:
+            if identity==current:return ''
+            continue
         kind='regular' if alerts else attention.get(identity)
         state=('alert' if kind=='regular' else kind) if kind else 'active' if identity==current else 'inactive'
         selected_fmt=dict(fmt,**fmt.get('alert',{})) if kind else fmt
         if kind:selected_fmt=dict(selected_fmt,before='[',after=']')
-        base=style('session','#[default]',prefs)
+        base='#[default]'
+        if automatic and len(projects)==1 and not kind:
+            base=style('window.project.'+state,base,prefs)
+        base=style('session',base,prefs)
         base=alert_style(kind,base) if kind else style('session.'+state,base,prefs)
         def session_span(part,text,parent=base):
             parent=style('session.'+part,parent,prefs)
             if state=='plan_ready':
                 parent=style('session.finished.'+part,parent,prefs)
             return span('session.'+state+'.'+part,text,parent,prefs)
-        try:metadata=json.loads(data)
-        except (ValueError,TypeError):metadata={}
-        projects=metadata.get('projects',[]) if isinstance(metadata,dict) else []
-        multiple=isinstance(projects,list) and len(projects)>1 and metadata.get('auto') is True
-        if multiple:
-            if identity==current:return ''
-            continue
-        repository=metadata.get('repository',{}) if isinstance(metadata,dict) else {}
+        repository=metadata.get('repository',{})
         if not isinstance(repository,dict):repository={}
         if not isinstance(projects,list) or len(projects)!=1:repository={}
         host=repository.get('host','')

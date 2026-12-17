@@ -730,7 +730,9 @@ from the controlling terminal and manages cached credentials under the user's
 sudo policy. A detached process invokes sudo with `-n`. Termux uses its native
 package frontend.
 
-Termux automatic APT upgrades let `pkg --check-mirror` select from the user's configured mirrors and refresh indexes as part of the native upgrade; pkg owns any resulting repository-file changes and its mirror-selection opt-out remains effective. A conflicting bulk backend is refused before invoking pkg. The default `--fix-missing` may leave unavailable archives held back, with native status and verified version changes remaining authoritative. These native package/mirror effects have no Dots filesystem rollback. Named upgrades and replacement recipes retain their prior behavior; see [upgrade scope](packages.md#upgrade-and-scope).
+The [Termux APT frontend](packages.md#termux-package-frontend) can run akg with `-y` for authorized installs and unrestricted upgrades. This includes community AKGUR packages and their install scripts unless `AKG_NO_AKGUR` is set. Explicit AKGUR installs require an eligible cached record. Dots refuses conflicting installed sources, alternate package roots and unsafe qualified targets. Native akg owns package verification and dependency resolution. Dry-run never calls akg, including its native dry-run, which can refresh indexes. The wrapper never retries failed akg operations with pkg. Named or filtered upgrades stay scoped to pkg and report skipped AKGUR targets. Removals preserve the existing approval and pkg path.
+
+On the pkg path, `pkg --check-mirror` can select a configured mirror and change repository files during automatic APT upgrades. Its opt-out remains effective. `--fix-missing` can leave archives held back. A conflicting bulk backend is refused. Native status and observed installed versions govern the result. Package and mirror effects are outside Dots filesystem rollback.
 
 Compact uninstall output shows manager, scope and targets before the existing
 removal confirmation; installed-only guards and native prompts remain active.

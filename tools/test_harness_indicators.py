@@ -94,10 +94,11 @@ class Markers(unittest.TestCase):
         self.snapshot(*states)
         return self.inner('display-message','-p','#{E:@dots-window-marker}')
 
-    def configure(self, template='none', digits='superscript', codex=''):
+    def configure(self, template='none', digits='superscript', codex='', *, window_digits='decimal'):
         path = self.fx.repo/'default/config.json'
         data = json.loads(path.read_text())
         data['tmux']['settings']['indicators']['subagents'].update(format=template,digits=digits)
+        data['tmux']['settings']['windows']['digits']=window_digits
         data['tmux']['icons']['harness'].update(codex=codex,claude='',pi='Pi')
         path.write_text(json.dumps(data))
         self.publish()
@@ -148,9 +149,10 @@ class Markers(unittest.TestCase):
         outer = views.Terminal.attach_view(self)
         for width in (40,66,80,120):
             outer('resize-window','-t','view','-x',str(width),'-y','24')
-            for tokens,fg in ((('idle',),(136,136,136)), (('idle','plan'),(221,102,204))):
+            for tokens in (('idle',), ('idle','plan')):
                 self.snapshot(*tokens)
                 for target,inactive in ((self.window,False),(shell,True)):
+                    fg = (221,102,204) if 'plan' in tokens else (119,136,153) if inactive else (204,221,238)
                     self.inner('select-window','-t',target)
                     self.inner('refresh-client','-S')
                     rows = self.fx.await_screen(outer,'view',lambda rows: len(rows)>1
@@ -159,6 +161,63 @@ class Markers(unittest.TestCase):
                         and self.fx.colors_at(rows[1],'')['fg'] == fg,styled=True)
                     # Inspect the attached client's output, including style escapes.
                     self.assertIn('\u00a0',rows[1])
+
+    def test_idle_focus_and_overrides(self):
+        self.configure()
+        shell = self.inner('new-window','-d','-P','-F','#{window_id}','-n','shell','sleep 120')
+        def check(active,inactive,pi=None):
+            for target,fg in ((self.window,active),(shell,inactive)):
+                self.inner('select-window','-t',target)
+                for harness in ('codex','claude','pi'):
+                    self.snapshot('idle',harness,'agents3')
+                    marker = self.inner('display-message','-p','-t',self.window,'#{E:@dots-window-marker}')
+                    self.assertTrue(plain(marker).endswith('³'))
+                    self.assertEqual({s['fg'] for _,s in styled_cells(marker)},
+                                     {pi if harness=='pi' and pi else fg})
+        check('#ccddee','#778899')
+        profile = self.fx.repo/'profiles/termux/colors.toml'
+        profile.write_text('[apps.tmux.indicators.open.active]\nfg="#992233"\n'
+                           '[apps.tmux.indicators.open.inactive]\nfg="#123456"\n'
+                           '[apps.tmux.harness.pi.open]\nfg="#aa1133"\n')
+        self.publish()
+        check('#992233','#123456','#aa1133')
+        with profile.open('a') as stream:
+            stream.write('[apps.tmux.indicators.open]\nfg="#443322"\n')
+        self.publish()
+        check('#443322','#443322','#aa1133')
+
+    def test_project_heading_overrides_merge_by_field(self):
+        profile = self.fx.repo/'profiles/termux/colors.toml'
+        profile.write_text('[apps.tmux.windows.project.active]\nfg="#123456"\nbold=false\n'
+                           '[apps.tmux.windows.project.inactive]\nbg="#778899"\nbold=true\n')
+        self.publish()
+        for state,fg,bg,bold in (('active','#123456','#654321',False),
+                                 ('inactive','#aabbcc','#778899',True)):
+            text = self.inner('display-message','-p','#{E:@dots-project-'+state+'-style}X')
+            _, style = styled_cells(text)[0]
+            self.assertEqual((style['fg'],style['bg'],style['bold']),(fg,bg,bold))
+
+    def test_window_digits_preserve_targets_alerts_and_subagent_style(self):
+        def render(window,fmt):
+            return self.inner('display-message','-p','-t',window,fmt)
+        self.configure()
+        self.assertEqual(render(self.window,'#{E:@dots-window-number}'),'')
+        self.inner('set-option','-g','renumber-windows','off')
+        first = self.window
+        self.window = self.inner('new-window','-d','-t',':1002','-P','-F','#{window_id}',
+                                 '-n','fixture','sleep 120')
+        for name,glyphs in DIGITS.items():
+            with self.subTest(style=name):
+                self.configure(window_digits=name)
+                pad = '' if name in ('decimal','superscript','subscript','md-numeric') else '\u00a0'
+                shown = ''.join(glyphs[i]+pad for i in (1,0,0,2))
+                self.assertEqual(render(first,'#{E:@dots-window-number}'),glyphs[0]+pad)
+                self.assertEqual(render(self.window,'#I #{E:@dots-window-number}'),'1002 '+shown)
+                for flags in (('working',),('idle','attention','finished')):
+                    self.snapshot(*flags,'agents3')
+                    label = plain(render(self.window,'#{E:@dots-window-format}'))
+                    body = shown+' \u00a0³'
+                    self.assertEqual(label,'['+body+']' if 'attention' in flags else ' '+body+' ')
 
     def test_attached_label_padding_and_count_at_narrow_widths(self):
         self.configure('*')

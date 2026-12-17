@@ -1,4 +1,5 @@
 import os
+from dataclasses import replace
 import json
 import time
 from pathlib import Path
@@ -12,15 +13,23 @@ def key(name, manager):
     return re.sub(r'[-_.]+', '-', name).lower() if manager in ('pip', 'uv-tool') else name
 
 
-def inventory(backend, cfg, query='', installed_only=False, offline=False, refresh=False):
+def inventory(backend, cfg, query='', installed_only=False, offline=False, refresh=False, completion_prefix=None):
+    from .termux_apt import catalog
+    akg = backend.name == 'apt' and not installed_only and catalog(backend, cfg)
     with phase('Reading installed packages'):
         installed = backend.installed()  # Never use stale installed state.
     if installed_only:
         return sorted(installed, key=lambda p: p.name.lower())
-    cache = Cache(backend.cache_key)
-    with phase('Reading catalog cache'):
-        cached = cache.load(None if offline else cfg['cache_seconds'])
-    if backend.remote_inventory:
+    if not akg:
+        cache = Cache(backend.cache_key)
+        with phase('Reading catalog cache'):
+            cached = cache.load(None if offline else cfg['cache_seconds'])
+    if akg:
+        # akg's own repository cache is authoritative, including after a
+        # direct akg update. Never copy it into the APT search cache.
+        from . import akg_index
+        rows = akg_index.available(summary=completion_prefix is not None, prefix=completion_prefix or '')
+    elif backend.remote_inventory:
         rows = cached or []
         if query and not offline:
             with phase('Searching package source'):
@@ -48,6 +57,9 @@ def inventory(backend, cfg, query='', installed_only=False, offline=False, refre
         available.setdefault(key(p.name, backend.name), p)
     for p in installed:
         k = key(p.name, backend.name)
+        if akg and p.repo == 'akgur':
+            k = 'akgur/'+p.name.partition(':')[0]
+            p = replace(p, name=k)
         # dpkg native architectures often print as name:arch; retain other architectures.
         base = p.name.partition(':')[0]
         if backend.name == 'apt' and k not in available and base in available:
@@ -128,7 +140,7 @@ def external(p, backend, cfg, owners=None, cache=None):
     if cached is not None:
         p.external = cached
         return p
-    base = p.name.partition(':')[0]
+    base = p.name.removeprefix('akgur/').partition(':')[0]
     mapped = base in cfg['commands']
     commands = cfg['commands'].get(base, [base])
     evidence, checked = [], []

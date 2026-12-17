@@ -917,13 +917,14 @@ def tick(socket, prefs, deliver=True, *, deadlines=None, schedule=None):
         notify_device(notification['message'], prefs, kind=notification['kind'])
 
 
-def refresh(changed):
-    for server in changed:
+def refresh(changed, timeout=1):
+    # A forced refresh restarts every #() on every format expansion, even
+    # pending reads of the same job. Setting one option schedules a redraw
+    # for attached clients. Only the inventory and tab jobs use the revision.
+    for server in dict.fromkeys(changed):
         try:
-            # Request redraws only; tmux still owns client selection and scrolling.
-            clients = bounded(['tmux', '-S', server, 'list-clients', '-F', '#{client_name}']).decode().splitlines()
-            for client in clients[:64]:
-                bounded(['tmux', '-S', server, 'refresh-client', '-S', '-t', client])
+            bounded(['tmux', '-S', server, 'set-option', '-g', '@dots-status-revision',
+                     str(time.monotonic_ns())], timeout=timeout)
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
 

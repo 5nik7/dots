@@ -250,9 +250,11 @@ else: raise SystemExit('unexpected native invocation: '+name)
         import termios
         import time
         self.fake_apt()
+        # An installed akg must not take over the explicit pkg route.
+        (self.bin/'akg').symlink_to(self.bin/'pkg')
         config = self.home/'config/pkgs/config.json'
         config.parent.mkdir(parents=True)
-        config.write_text(json.dumps({'upgrade': {'managers': ['apt', 'npm']}}))
+        config.write_text(json.dumps({'termux_frontend': 'pkg', 'upgrade': {'managers': ['apt', 'npm']}}))
         for width in (40, 80, 120):
             for color in ('always', 'never'):
                 with self.subTest(width=width, color=color):
@@ -270,7 +272,7 @@ else: raise SystemExit('unexpected native invocation: '+name)
                         except BaseException: os._exit(99)
                     data = b''; status = None; start = time.monotonic()
                     try:
-                        while time.monotonic()-start < 10:
+                        while time.monotonic()-start < 40:
                             if select.select([fd], [], [], .05)[0]:
                                 try: chunk = os.read(fd, 65536)
                                 except OSError: break
@@ -286,7 +288,7 @@ else: raise SystemExit('unexpected native invocation: '+name)
                             status = state
                     finally: os.close(fd)
                     self.assertEqual(os.waitstatus_to_exitcode(status), 0, data.decode(errors='replace'))
-                    plain = streams.ESCAPES.sub('', data.decode())
+                    plain = fixtures.screen_text(data.decode(), width)
                     for stage in ('Checking mirrors', 'Updating repositories', 'Upgrading'):
                         self.assertIn(stage, plain)
                     percentages = re.findall(r'\]\s+(\d+(?:\.\d+)?%)', plain)

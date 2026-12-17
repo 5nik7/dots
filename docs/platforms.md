@@ -4,7 +4,7 @@ The file catalog resolves `${PROFILE}` against the declaring profile and `${THEM
 
 ## Termux package frontend
 
-Termux package operations use `pkg` with the active APT/pacman backend resolved from `TERMUX_APP_PACKAGE_MANAGER` and the official helper. Automatic APT upgrades force one mirror check and allow missing downloads to be held back; pacman keeps its native synchronized upgrade without APT flags. A conflicting bulk selection is refused before invoking pkg. Linux/WSL APT and Windows package routes/destinations are unchanged. See [package workflows](packages.md#upgrade-and-scope). Isolated Termux fixtures cover routing and output; live mirror rotation/package upgrades and native Linux/WSL/Windows acceptance are separate checks.
+Termux resolves APT or pacman from `TERMUX_APP_PACKAGE_MANAGER`, the official helper and local database evidence. Only active Termux APT can select installed `akg`. The [frontend setting](packages.md#termux-package-frontend) defaults to automatic detection. The pkg path retains its APT mirror check and pacman flags. Direct [akg completion](shell-init.md#termux-akg-completion) is scoped to Termux shell initialization. Linux, WSL and native Windows package behavior and destinations are unchanged. Live upgrades and native Linux, WSL and Windows acceptance remain separate checks.
 
 ## Cleanup support
 

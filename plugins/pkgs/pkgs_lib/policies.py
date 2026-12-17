@@ -4,7 +4,8 @@ import re
 from .common import Error
 from .grammar import MANAGERS
 
-DEFAULTS = {'upgrade': {'managers': 'auto', 'gem_system': True}, 'output': 'auto', 'policies': {}}
+DEFAULTS = {'upgrade': {'managers': 'auto', 'gem_system': True}, 'output': 'auto', 'policies': {},
+            'termux_frontend': 'auto'}
 ACTIONS = ('install', 'upgrade')
 
 
@@ -15,6 +16,7 @@ class RubyGemsSelfUpdate(list):
 
 
 def identity(name, manager):
+    if manager == 'apt': return name.removeprefix('akgur/')
     if manager == 'winget': return name.casefold()
     if manager == 'go': return name.partition('@')[0]
     return re.sub(r'[-_.]+', '-', name).lower() if manager in ('pip', 'uv-tool') else name
@@ -50,6 +52,8 @@ def recipe(value, package=False):
 
 
 def validate(cfg):
+    if cfg.setdefault('termux_frontend', DEFAULTS['termux_frontend']) not in ('auto', 'akg', 'pkg'):
+        raise Error('termux_frontend must be auto, akg or pkg')
     cfg.setdefault('upgrade', copy.deepcopy(DEFAULTS['upgrade']))
     cfg.setdefault('output', 'auto')
     cfg.setdefault('policies', {})
@@ -178,6 +182,9 @@ def commands(backend, action, names, cfg, yes=False):
                         excluded = list(dict.fromkeys(getattr(backend,'skipped_targets',[]) + specific))
                         command = backend.transaction(action, [], yes)
                         if excluded: command = add_flags(command, ['--ignore', ','.join(excluded)])
+                    elif getattr(backend, 'akg', False):
+                        from .termux_apt import transaction
+                        command = transaction(backend, action, targets, yes, flags)
                     else: command = backend.transaction(action, targets, yes)
                     # Force one mirror selection across native recipe groups. Custom
                     # hooks/replacements retain their own argv and mirror policy.
