@@ -101,3 +101,5 @@ bin-release/
 __pycache__/
 *.pyc
 *.pyo
+/.codex-attachments
+/media/wallpaper-studies
