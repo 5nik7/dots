@@ -10,7 +10,7 @@ import sys
 import tempfile
 import textwrap
 import urllib.parse
-from .common import ROOT, Package, Error, clean, atomic, which, budget, phase, diagnostics, diagnostic, run
+from .common import AKG_LABEL, ROOT, Package, Error, clean, atomic, which, budget, phase, diagnostics, diagnostic, run
 from .backends import Backend
 from .catalog import external, EvidenceCache
 from .fzf import invocation, PROTOCOL
@@ -62,6 +62,12 @@ def picker_colors(mode, *, preview):
     return ['--color=preview-border:' + border] if border else []
 
 
+def manager_label(backend, paint):
+    if not getattr(backend, 'akg', False):
+        return paint(backend.name, 'manager')
+    return ''.join(paint(text, role) if role else text for text, role in AKG_LABEL)
+
+
 def render(p, backend, color='auto', preview=False, message=''):
     try:
         width = max(16, min(120, int(os.environ.get('FZF_PREVIEW_COLUMNS', '80')) - 2))
@@ -77,7 +83,12 @@ def render(p, backend, color='auto', preview=False, message=''):
     def field(label, value, kind=None):
         if value in ('', None): return
         prefix = label + ': '
-        if len(prefix) + 12 >= width:
+        stacked = len(prefix) + 12 >= width
+        if kind == 'manager' and getattr(backend, 'akg', False):
+            # Keep the two styled parts together, even in a stacked preview.
+            lead = c(label + ':', 'label') + '\n  ' if stacked else c(prefix, 'label')
+            out.append(lead + manager_label(backend, c))
+        elif stacked:
             out.append(c(label + ':', 'label'))
             wrap(value, '  ')
         else:
@@ -86,7 +97,7 @@ def render(p, backend, color='auto', preview=False, message=''):
             out.extend(' ' * len(prefix) + c(l,kind or 'value') for l in lines[1:])
     out.append(c(clean(p.name), 'title'))
     out.append(c('─' * min(width, 44), 'dim'))
-    field('Manager', 'apt via akg' if getattr(backend, 'akg', False) else backend.name, 'manager')
+    field('Manager', backend.name, 'manager')
     field('Scope', backend.scope)
     field('Status', 'Installed [i]' if p.installed else 'Not installed', 'good' if p.installed else 'dim')
     version_role = 'preview.version' if preview else 'version'
@@ -204,7 +215,7 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
                  'tab:toggle+down', 'shift-tab:toggle+up']
         action = 'insert names' if completion else 'accept'
         header = '\n'.join((
-            paint('apt via akg' if state['akg'] else backend.name, 'manager') + ' · ' + backend.scope,
+            manager_label(backend, paint) + ' · ' + backend.scope,
             paint('Alt-I show/hide installed · Tab select · Ctrl-X preview · Alt-O URL', 'picker.muted'),
             paint(f'Enter {action} · Esc cancel · [e] cached; highlight for current evidence', 'picker.muted'),
         ))

@@ -188,14 +188,34 @@ class Markers(unittest.TestCase):
 
     def test_project_heading_overrides_merge_by_field(self):
         profile = self.fx.repo/'profiles/termux/colors.toml'
-        profile.write_text('[apps.tmux.windows.project.active]\nfg="#123456"\nbold=false\n'
-                           '[apps.tmux.windows.project.inactive]\nbg="#778899"\nbold=true\n')
-        self.publish()
-        for state,fg,bg,bold in (('active','#123456','#654321',False),
-                                 ('inactive','#aabbcc','#778899',True)):
+        def check(state,fg,bg,bold):
             text = self.inner('display-message','-p','#{E:@dots-project-'+state+'-style}X')
             _, style = styled_cells(text)[0]
             self.assertEqual((style['fg'],style['bg'],style['bold']),(fg,bg,bold))
+        self.publish()
+        check('active','#aabbcc','#654321',True)
+        check('inactive','#888888','#223344',False)
+        check('parent','#aabbcc','#445566',False)
+        profile.write_text('[apps.tmux.windows.project.active]\nfg="#123456"\nbold=false\n'
+                           '[apps.tmux.windows.project.inactive]\nbg="#778899"\nbold=true\n')
+        self.publish()
+        check('active','#123456','#654321',False)
+        check('inactive','#888888','#778899',True)
+        check('parent','#123456','#445566',False)
+        with profile.open('a') as stream:
+            stream.write('[apps.tmux.windows.project.parent]\nfg="#abcdef"\nbold=true\n')
+        self.publish()
+        check('active','#123456','#654321',False)
+        check('parent','#abcdef','#445566',True)
+
+    def test_window_order_publication_and_reset(self):
+        path = self.fx.repo/'profiles/termux/profile.json'
+        original = json.loads(path.read_text())
+        for order in ('hierarchy','manual','hierarchy'):
+            data = dict(original,apps={'tmux':{'windows':{'order':'manual'}}}) if order=='manual' else original
+            path.write_text(json.dumps(data))
+            self.publish()
+            self.assertEqual(self.inner('show-options','-gqv','@dots-window-order'),order)
 
     def test_window_digits_preserve_targets_alerts_and_subagent_style(self):
         def render(window,fmt):

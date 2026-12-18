@@ -175,9 +175,9 @@ class PackageStyles(unittest.TestCase):
                 preview = ui.render(package, Backend('npm'), 'always', preview=True)
                 self.assertIn('\x1b[0;39mdemo\x1b[0m', preview)
 
-    def picker_view(self, prefs, mode, *, completion=False, no_color=False):
+    def picker_view(self, prefs, mode, *, completion=False, no_color=False, backend=None):
         package = Package('example')
-        backend = SimpleNamespace(name='npm', scope='global', global_scope=True)
+        backend = backend or SimpleNamespace(name='npm', scope='global', global_scope=True)
         inherited = '--color=prompt:#abcdef,preview-border:#112233'
         env = dict(self.env, FZF_DEFAULT_OPTS=inherited, TERM='xterm', DOTS_COLOR=mode)
         if no_color:
@@ -196,6 +196,40 @@ class PackageStyles(unittest.TestCase):
         header = next(arg.removeprefix('--header=') for arg in args if arg.startswith('--header='))
         colors = [arg for arg in args if arg.startswith('--color=')]
         return header.splitlines(), preview, colors
+
+    @unittest.skipIf(os.name == 'nt', 'Termux package frontend')
+    def test_akg_manager_and_muted_database_label(self):
+        backend = SimpleNamespace(name='apt', akg=True, scope='Termux', global_scope=False)
+        profile = self.path.parent / 'colors.toml'
+        profile.write_text('[pkgs.colors.manager]\nfg="#123456"\n')
+        prefs = Styles(self.root, selected={'layers': [{'root': str(profile.parent)}]},
+                       palette={'muted': '#654321'})
+        manager, muted = '0;1;38;2;18;52;86', '0;38;2;101;67;33'
+        styled = f'\x1b[{manager}makg\x1b[0m \x1b[{muted}m(apt)\x1b[0m'
+        for mode in ('always', 'never'):
+            label = styled if mode == 'always' else 'akg (apt)'
+            header, preview, _ = self.picker_view(prefs, mode, backend=backend)
+            self.assertEqual(header[0], label+' · Termux')
+            self.assertIn(label, preview)
+            for width in (40, 80, 120):
+                env = dict(self.env, DOTS_COLOR=mode, TERM='xterm', COLUMNS=str(width),
+                           FZF_PREVIEW_COLUMNS='20')
+                with self.subTest(width=width, mode=mode), patch.dict(os.environ, env, clear=True), \
+                     patch.object(style_config, 'current', return_value=prefs):
+                    self.assertIn('\n  '+label, ui.render(Package('example'), backend, mode))
+                    meter = Progress('')
+                    summary = upgrade_output.Output('apt', {'color': mode}, meter)
+                    summary.begin(['akg', 'upgrade', '-y'])
+                    self.assertEqual(meter.state[0][:3], (('akg', manager), (' ', None), ('(apt)', muted)))
+                    summary.begin(['after-hook'])
+                    out = Terminal()
+                    with contextlib.redirect_stdout(out):
+                        summary.result(0)
+                    first = out.getvalue().splitlines()[0]
+                    self.assertIn(label, first)
+                    plain = streams.ESCAPES.sub('', first)
+                    self.assertEqual(plain.strip(), 'akg (apt)   complete')
+                    if mode == 'never': self.assertEqual(first, plain)
 
     @unittest.skipIf(os.name == 'nt', 'Native package selection does not use FZF')
     def test_picker_hints_and_preview_border_follow_the_theme(self):

@@ -395,6 +395,41 @@ class ConfigLive(unittest.TestCase):
             value=subprocess.check_output([shutil.which('tmux'),'-S',server['socket'],'show-options','-gqv','@dots-icon-navigation-codex'],env=self.env,text=True).strip()
             self.assertEqual(value,'FIX' if n<2 else '')
 
+    @unittest.skipUnless(shutil.which('tmux'), 'tmux unavailable')
+    def test_window_order_change_reconciles_without_reloading_hooks(self):
+        import config_refresh
+        from tmux_workspaces import Workspaces
+        from codex_attention import socket_key
+        from menu_sessions import Server
+        self.generation()
+        refresh(self.root)
+        self.reload.stop()
+        socket=str(self.home/'order.sock')
+        command=[shutil.which('tmux'),'-S',socket]
+        env=dict(self.env,SHELL=shutil.which('bash'))
+        def run(*args):
+            return subprocess.check_output(command+list(args),env=env,text=True).strip()
+        z,a=self.home/'z',self.home/'a'
+        z.mkdir()
+        a.mkdir()
+        run('-f','/dev/null','new-session','-d','-c',str(z),'sleep 90')
+        self.addCleanup(lambda:subprocess.run(command+['kill-server'],env=env,capture_output=True))
+        run('set-option','-g','@dots-window-order','manual')
+        run('new-window','-d','-c',str(a),'sleep 90')
+        workspace=Workspaces(socket=socket)
+        workspace.register('$0')
+        workspace.backfill_groups()
+        def listing():
+            return run('list-windows','-F','#{window_id}/#{pane_id}/#{window_active}').splitlines()
+        before=listing()
+        hooks=run('show-hooks','-g')
+        server=Server(workspace.executable,socket,workspace.pid)
+        with patch('config_refresh.tmux_servers',return_value=([(server,socket_key(socket))],[])):
+            results=config_refresh.reload_consumers(self.root,context(self.root),self.state,active(self.state),['tmux'])
+        self.assertEqual(results[0]['status'],'notified')
+        self.assertEqual(listing(),before[::-1])
+        self.assertEqual(run('show-hooks','-g'),hooks)
+
     def test_cli_explain_refresh_flags_and_no_refresh(self):
         run=lambda *args,**kw: fixtures.ProfileConfig.run_config(self,*args,**kw)
         before=digest(self.state)

@@ -61,7 +61,7 @@ Explicit `--manager` restricts the operation; named operands retain selected sco
 
 ### Termux package frontend
 
-`pkgs` and `dots pkgs` use the active Termux package database. With APT, the default `auto` prefers an executable [akg](https://github.com/lev73748/akg) on PATH and falls back to `pkg` when absent. `pkgs doctor` shows the frontend. The manager stays `apt` in commands, policies, JSON and manifests. Pacman, Linux, WSL and Windows keep their existing routes.
+`pkgs` and `dots pkgs` use the active Termux package database. With APT, the default `auto` prefers an executable [akg](https://github.com/lev73748/akg) on PATH and falls back to `pkg` when absent. `pkgs doctor` shows the frontend. The picker header, package details, live progress and compact results show `akg (apt)` when using akg. The manager stays `apt` in commands, policies, JSON and manifests. Pacman, Linux, WSL and Windows keep their existing routes.
 
 ```sh
 dots config get pkgs.termux_frontend
@@ -251,6 +251,8 @@ Dots-owned package views use `colors.pkgs` through the Config browser and profil
 background (`bg`) and shared text attributes. Unset/reset inherits; defaults,
 parent profiles and the selected profile resolve field by field. Changes apply on
 the next invocation or popup without publishing a theme.
+
+In the Termux label `akg (apt)`, `akg` keeps the manager color and `(apt)` uses the theme’s muted foreground through `colors.pkgs.muted`.
 
 | Roles | Consumer |
 | --- | --- |

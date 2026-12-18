@@ -141,6 +141,13 @@ class Layout(unittest.TestCase):
                         '#[range=window|#{window_index}]#{E:window-status-format}#[norange list=on default]')
         self.assertEqual(trace.splitlines()[-1], expected)
         self.assertNotIn("format '@dots-workspace-group-signature' found:", trace)
+        index = tmux('display-message', '-t', window, '-p', '#{window_index}')
+        tmux('set', '-g', '@dots-workspace-group-inline-' + index, 'project')
+        tmux('set', '-g', '@dots-workspace-group-style-' + index, '#{E:@dots-project-inactive-style}')
+        trace = tmux('display-message', '-t', window, '-vp', '#{E:@dots-group-window}')
+        self.assertNotIn("format '@dots-workspace-group-signature' found:", trace)
+        self.assertEqual(trace.splitlines()[-1], tmux('display-message', '-t', window, '-p',
+                         '#[range=window|#{window_index}]#{E:window-status-format}#[norange list=on default]'))
         tmux('set', '-w', '-t', window, 'window-status-format', 'CUSTOM')
         self.assertIn('CUSTOM', tmux('display-message', '-t', window, '-p', '#{E:@dots-group-window}'))
 

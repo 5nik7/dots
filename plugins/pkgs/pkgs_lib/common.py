@@ -15,6 +15,12 @@ import time
 from dataclasses import dataclass, field, asdict
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# Shared by the standalone picker and Dots reports. The picker role uses the
+# theme's muted foreground, while plain "muted" defaults to dim text.
+AKG_LABEL = (('akg', 'manager'), (' ', None), ('(apt)', 'picker.muted'))
+
+
 class Error(Exception):
     pass
 

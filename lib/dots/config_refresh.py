@@ -235,8 +235,14 @@ def reload_consumers(root, selected, state, generation, changed):
             try:
                 server.verify()
                 if socket_key(server.socket)!=key: raise ValueError('server identity changed')
+                previous=server.read('show-options','-gqv','@dots-window-order')
                 result=subprocess.run(server.command('source-file',str(generation/'tmux.visual.conf')),capture_output=True,timeout=5)
                 if result.returncode: raise ValueError('tmux refresh failed')
+                if server.read('show-options','-gqv','@dots-window-order')!=previous:
+                    from tmux_workspaces import Workspaces
+                    workspace=Workspaces(socket=server.socket)
+                    if workspace.pid!=server.pid: raise ValueError('tmux server changed')
+                    workspace.backfill_groups()
                 results.append(dict(app='tmux',target=server.socket,status='notified'))
             except (OSError,ValueError,subprocess.TimeoutExpired): results.append(dict(app='tmux',target=server.socket,status='failed'))
     if 'yazi' in changed:

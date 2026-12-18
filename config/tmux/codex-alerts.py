@@ -309,6 +309,27 @@ def conservative(prefs):
     return bool(os.environ.get('TERMUX_VERSION')) and prefs['termux'].get('focus_policy', 'conservative') == 'conservative'
 
 
+def turn_millis(turn):
+    """Return the creation timestamp only for canonical UUIDv7 turn IDs."""
+    if not isinstance(turn, str) or not IDENTITY.fullmatch(turn) or turn[14] != '7' or turn[19] not in '89ab':
+        return None
+    return int(turn[:8] + turn[9:13], 16)
+
+
+def newer_child_turn(db, parent, agent, current, turn, now):
+    # Codex can reuse a stopped child without a second start or prompt hook.
+    # Require an observed parent and compare timestamps, never UUID random bits.
+    started = turn_millis(turn)
+    parent_start = turn_millis(current['turn']) if current else None
+    if (started is None or parent_start is None or started <= parent_start
+            or not 0 <= int(now * 1000) - started < AGENT_EXPIRE * 1000):
+        return False
+    history = db.execute('SELECT turn FROM agents WHERE parent=? AND agent=? AND confirmed=1',
+                         (parent, agent))
+    previous = max((ms for (key,) in history if (ms := turn_millis(key)) is not None), default=None)
+    return previous is not None and started > previous
+
+
 def record_agent(db, event, now):
     """Count distinct active children. Retain stops to ignore delayed duplicates."""
     parent, agent, turn = event['thread'], event['agent'], event['turn']
@@ -317,7 +338,9 @@ def record_agent(db, event, now):
             "SELECT 1 FROM events WHERE thread=? AND turn=? AND kind='complete'",
             (parent, current['turn'])).fetchone()):
         return
-    db.execute('DELETE FROM agents WHERE updated<?', (now - AGENT_EXPIRE,))
+    # The activity timeout must not erase a child's registration or stopped
+    # turn IDs. The existing row cap evicts the oldest inactive entries first.
+    db.execute('UPDATE agents SET active=0 WHERE active=1 AND updated<?', (now - AGENT_EXPIRE,))
     known = db.execute('SELECT active,updated,confirmed FROM agents WHERE parent=? AND agent=? AND turn=?',
                        (parent, agent, turn)).fetchone()
     signal = event['signal']
@@ -330,11 +353,13 @@ def record_agent(db, event, now):
                           (parent, agent)).fetchone():
             return
     elif signal not in ('SubagentStart', 'SubagentStop'):
-        # Tools can refresh a running turn, never create one.
-        if known and known['confirmed']:
-            db.execute('UPDATE agents SET updated=? WHERE parent=? AND agent=? AND turn=?',
-                       (now, parent, agent, turn))
-        return
+        if known:
+            if known['confirmed']:
+                db.execute('UPDATE agents SET updated=? WHERE parent=? AND agent=? AND turn=?',
+                           (now, parent, agent, turn))
+            return
+        if signal != 'PostToolUse' or not newer_child_turn(db, parent, agent, current, turn, now):
+            return
     if not known and db.execute('SELECT count(*) FROM agents').fetchone()[0] >= MAX_EVENTS:
         db.execute('DELETE FROM agents WHERE rowid=(SELECT rowid FROM agents ORDER BY active,updated LIMIT 1)')
     if active:

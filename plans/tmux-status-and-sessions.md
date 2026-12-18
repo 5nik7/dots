@@ -1,5 +1,23 @@
 # Tmux battery status and named sessions
 
+## Codex follow-up counts (2026-12-17)
+
+**Implemented on Termux.** Codex 0.178.0 emitted `SubagentStart` for a new child. Reused children sent `PostToolUse` and `SubagentStop` for a new turn without a start or prompt. The observer recognizes a fresh, strictly newer UUIDv7 turn for the same registered child and active parent. It retains bounded child registration separately from the 30-minute activity timeout. Opaque and stopped turns cannot be reopened by a late tool event. The observer uses the existing hooks and stores no prompts or tool arguments.
+
+**Verification.** Two isolated tests reproduced missing counts before the fix. A live follow-up then reached the existing worker, appeared as a superscript beside the question marker in the selected single window and cleared on stop. A tool-free reply can still finish without an observable start. Hook definitions, trust, worker, application sessions and queued alerts required no replacement.
+
+**Delivery.** Reuse the existing hook definitions, Config count settings, rendering and menu actions. This fixes private lifecycle handling without a new command, installer or README change. Bash and PowerShell share the event code. Native Windows has no tmux worker. Use private queue and tmux fixtures. Keep native Linux, WSL and Windows acceptance separate.
+
+## Directory hierarchy and native window order (2026-12-17)
+
+**Implemented.** The selected live pane places each window in the [directory hierarchy](../docs/tmux.md#project-headings-and-window-numbers). Automatic workspaces sort actual indices while preserving focus and the relative order of windows in the same directory. Manual order preserves separate runs. Repeated locations and parents have headings. Singleton leaves keep inline labels. The direct parent of a Git submodule inherits the selected project foreground. Session identity, picker membership and the upper tab strip remain independent.
+
+**Config and delivery.** The existing Config browser and completions include `tmux.windows.order` and `colors.tmux.windows.project.parent`. Inactive directory and project names default to regular muted text on the dark background. The existing Alt+Shift move bindings respect directory boundaries in hierarchy order. The workspace adapter and theme connector already ship with Dots, so commands, menus, popup actions, installation and README navigation do not change. Bash and PowerShell share preferences. Native Linux, WSL and Windows Config acceptance remains separate. Native Windows has no tmux renderer.
+
+**Verification.** Private Termux clients covered 40, 80 and 120 columns, native indices, independent links, active pane changes, real Git submodule membership, mouse and keyboard targets, native alert deferral and retry, stale observations and manual order. Delayed providers retained a complete row through eight notifications. With fixed providers, 20 separate directories took about 20 ms per grouped expansion after reusing the validated inventory, down from 57 ms before that optimization. A transient partial row in the forced flat comparison did not recur on repeat. Android display timing still requires visual confirmation.
+
+**Active on Termux.** Catppuccin Mocha refresh transaction `f79befad274f4ee69c34c5f4d122e430` updated 22 live options, two move bindings and two workspace hook slots after private apply and rollback checks. The live lower row showed `dots │ 1  │ 2 │ config │ 3 │ 4`. All four pane processes, selection, palette, alert worker and unrelated settings were retained. The previous generation, native order and inverse settings are recorded under `~/.local/state/dots/tmux-recovery/hierarchy-ib9cB5iT`. The local Wiki was rebuilt and checked.
+
 ## Lower row refresh performance (2026-12-16)
 
 **Implemented.** One job per client reads the foreground harness inventory for all windows and the quota gate. One Git read returns the styled host and branch together. Plain grouped numbers reuse the verified window list, and an unnumbered session label can clip its name without repeatedly expanding the marker. The alert worker and harness observers signal changes through a numeric server option. Only the inventory and Termux tabs consume it. Neovim signals draft entry and exit, then relies on the pane option for mode changes. Read-only status collection, per-client widths, mouse targets, alert delivery and expiration rules are unchanged.

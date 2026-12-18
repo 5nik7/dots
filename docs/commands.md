@@ -794,7 +794,7 @@ dependents for one package, `pkgs upls` and automatic global `pkgs up` use the
 wanted version for the directly installed package in the selected scope.
 See [package upgrades](packages.md#upgrade-and-scope).
 
-On Termux APT, `pkgs` and `dots pkgs` prefer installed `akg` for installs, refresh and unrestricted upgrades. `dots config set pkgs.termux_frontend pkg` opts out. Named and filtered upgrades and removals use the existing `pkg` path. `pkgs install akgur/NAME` selects an AKGUR candidate explicitly. Community packages can run scripts. See [frontend selection and sources](packages.md#termux-package-frontend) and [direct akg completion](shell-init.md#termux-akg-completion). Automatic pkg APT upgrades use `pkg --check-mirror upgrade --fix-missing -y` with one forced check per plan. Termux pacman keeps `pkg upgrade --noconfirm`.
+On Termux APT, `pkgs` and `dots pkgs` prefer installed `akg` for installs, refresh and unrestricted upgrades. Package views show `akg (apt)` when using this frontend. `dots config set pkgs.termux_frontend pkg` opts out. Named and filtered upgrades and removals use the existing `pkg` path. `pkgs install akgur/NAME` selects an AKGUR candidate explicitly. Community packages can run scripts. See [frontend selection and sources](packages.md#termux-package-frontend) and [direct akg completion](shell-init.md#termux-akg-completion). Automatic pkg APT upgrades use `pkg --check-mirror upgrade --fix-missing -y` with one forced check per plan. Termux pacman keeps `pkg upgrade --noconfirm`.
 
 Go upgrades query latest module versions and run `go install PACKAGE@latest` only
 for newer eligible tools. Current/newer installed versions are left alone; the

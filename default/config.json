@@ -640,7 +640,8 @@
         "multiple": false
       },
       "windows": {
-        "digits": "decimal"
+        "digits": "decimal",
+        "order": "hierarchy"
       },
       "indicators": {
         "copy": {
@@ -972,8 +973,8 @@
             "bold": true
           },
           "inactive": {
-            "fg": "blue",
-            "bg": "lighter_background",
+            "fg": "muted",
+            "bg": "dark_background",
             "bold": false
           }
         },
@@ -984,7 +985,11 @@
             "bold": true
           },
           "inactive": {
-            "fg": "hint",
+            "fg": "muted",
+            "bg": "dark_background",
+            "bold": false
+          },
+          "parent": {
             "bg": "lighter_background",
             "bold": false
           }

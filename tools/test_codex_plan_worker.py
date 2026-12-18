@@ -266,6 +266,84 @@ class Worker(unittest.TestCase):
         self.assertEqual(count(), 0)
         self.assertNotIn('private child', (attention.root() / 'overview.json').read_text())
 
+    def test_agent_registration_outlives_idle_count_and_does_not_reopen_old_turn(self):
+        def child(signal, turn):
+            alerts.record(queue.event(signal) | dict(agent_id=queue.OTHER, turn_id=turn), self.prefs)
+            self.tick()
+            return attention.load()[0]['panes'][0]['subagents']
+
+        alerts.record(queue.event('UserPromptSubmit'), self.prefs)
+        self.assertEqual(child('SubagentStart', 'first'), 1)
+        self.assertEqual(child('SubagentStop', 'first'), 0)
+        self.clock.return_value += alerts.AGENT_EXPIRE + 10
+        self.assertEqual(child('PostToolUse', 'first'), 0)
+        self.assertEqual(child('UserPromptSubmit', 'first'), 0)
+        self.assertEqual(child('UserPromptSubmit', 'follow-up'), 1)
+        self.clock.return_value += alerts.AGENT_EXPIRE + 10
+        self.assertEqual(child('PostToolUse', 'follow-up'), 0)
+        self.assertEqual(child('UserPromptSubmit', 'new'), 1)
+
+    def test_child_history_evicts_oldest_inactive_turn_before_active_agent(self):
+        alerts.record(queue.event('UserPromptSubmit'), self.prefs)
+        other = queue.OTHER[:-1] + '3'
+        with patch.object(alerts, 'MAX_EVENTS', 2):
+            for signal, agent, turn in (
+                    ('SubagentStart', queue.OTHER, 'running'),
+                    ('SubagentStart', other, 'first'),
+                    ('SubagentStop', other, 'first'),
+                    ('UserPromptSubmit', other, 'second')):
+                alerts.record(queue.event(signal) | dict(agent_id=agent, turn_id=turn), self.prefs)
+                self.clock.return_value += 1
+            with alerts.database() as db:
+                history = db.execute('SELECT turn, active FROM agents ORDER BY turn').fetchall()
+            self.assertEqual([tuple(row) for row in history], [('running', 1), ('second', 1)])
+        self.tick()
+        self.assertEqual(attention.load()[0]['panes'][0]['subagents'], 2)
+
+    def test_codex_tool_only_followup_requires_a_new_confirmed_child_turn(self):
+        # On Codex 0.178 a reused child can emit PostToolUse and SubagentStop
+        # without SubagentStart or UserPromptSubmit. The IDs are UUIDv7.
+        def turn(offset):
+            stamp = f'{int(1000 * (self.clock.return_value + offset)):012x}'
+            return stamp[:8] + '-' + stamp[8:] + '-7000-8000-000000000000'
+
+        def child(signal, child_turn, agent=queue.OTHER):
+            alerts.record(queue.event(signal) | dict(agent_id=agent, turn_id=child_turn), self.prefs)
+            self.tick(advance=.01)
+            return attention.load()[0]['panes'][0]['subagents']
+
+        parent, initial = turn(-10), turn(-8)
+        alerts.record(queue.event('UserPromptSubmit') | dict(turn_id=parent), self.prefs)
+        self.assertEqual(child('SubagentStart', 'turn-older-format'), 1)
+        self.assertEqual(child('SubagentStop', 'turn-older-format'), 0)
+        self.assertEqual(child('SubagentStart', initial), 1)
+        self.assertEqual(child('SubagentStop', initial), 0)
+        self.clock.return_value += 2
+        follow = turn(-1)
+        self.assertEqual(child('PostToolUse', follow, queue.OTHER[:-1] + '3'), 0)
+        self.assertEqual(child('PostToolUse', turn(-14)), 0)
+        self.assertEqual(child('PostToolUse', initial), 0)
+        self.assertEqual(child('PostToolUse', initial[:-1] + '1'), 0)
+        self.assertEqual(child('PostToolUse', turn(12)), 0)
+        self.assertEqual(child('PostToolUse', 'unknown'), 0)
+        self.assertEqual(child('PermissionRequest', follow), 0)
+        self.assertEqual(child('PostToolUse', follow), 1)
+        self.assertEqual(child('PostToolUse', follow), 1)
+        self.assertEqual(child('SubagentStop', initial), 1)
+        self.assertEqual(child('SubagentStop', follow), 0)
+        self.assertEqual(child('PostToolUse', follow), 0)
+        self.assertEqual(child('PostToolUse', turn(-1.5)), 0)
+        self.clock.return_value += alerts.AGENT_EXPIRE + 50
+        self.assertEqual(child('PostToolUse', turn(-alerts.AGENT_EXPIRE - 1)), 0)
+        self.assertEqual(child('PostToolUse', turn(-1)), 1)
+        parent = turn(0)
+        alerts.record(queue.event('UserPromptSubmit') | dict(turn_id=parent), self.prefs)
+        self.assertEqual(child('PostToolUse', turn(-.5)), 0)
+        self.clock.return_value += 2
+        alerts.record(queue.complete(turn=parent), self.prefs)
+        self.assertEqual(child('PostToolUse', turn(-1)), 0)
+        self.assertEqual(len(self.phases()), 1)
+
     def test_control_clients_are_excluded_and_another_pane_in_same_window_counts(self):
         row = f'@2 %2 123 1 1 1 {queue.THREAD} $1 10 0 1 0\n'.encode()
         parsed = alerts.parse_inventory(row)[0]

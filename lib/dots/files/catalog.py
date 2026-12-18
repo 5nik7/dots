@@ -164,8 +164,9 @@ class Presentation:
         self._spans(spans)
 
     def detail_spans(self, label, spans, *, label_width=None, label_gap=None, indent=None, label_code='94', guides=None):
-        """Align a field, optionally inside first-line and continuation tree guides."""
-        label = self.clean(label)
+        """Align a plain or multi-style field label, optionally inside tree guides."""
+        parts = label if isinstance(label, list) else None
+        label = ''.join(self.clean(text) for text, _ in parts) if parts is not None else self.clean(label)
         label_width=self.formatting.get('label_width',10) if label_width is None else label_width
         label_gap=self.formatting.get('label_gap',1) if label_gap is None else label_gap
         indent = self.detail_indent if indent is None else indent
@@ -179,12 +180,15 @@ class Presentation:
             label_width = width(label_width,self.width,indent=indent+guide_width,gap=label_gap)
             if ((label_width and resource_cells(label)>label_width) or
                     resource_cells(label)+indent+label_gap>available-8):
-                self._spans([(label,label_code)],self.indentation(indent),**options)
+                self._spans(parts or [(label,label_code)],self.indentation(indent),**options)
                 if guides:
                     options['guides'] = (guides[1], guides[1])
                 self._spans(spans,' '*(indent+label_width+label_gap),**options)
             else:
                 prefix=self.indentation(indent)+pad(label,label_width,self.formatting.get('alignment','left'))+' '*label_gap
+                if parts and label:
+                    left, _, right = prefix.partition(label)
+                    prefix = [(left, None), *parts, (right, None)]
                 self._spans(spans,prefix,label_code,**options)
             return
         padding=max(0,label_width-resource_cells(label));align=self.formatting.get('alignment','left')

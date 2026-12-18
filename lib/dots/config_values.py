@@ -147,6 +147,8 @@ def style(value):
 
 
 def enum_choices(path):
+    if path == ('apps', 'tmux', 'windows', 'order'):
+        return ('hierarchy', 'manual')
     if path in (('apps','tmux','indicators','subagents','digits'), ('apps','tmux','windows','digits')):
         from harness_indicators import DIGITS
         return tuple(DIGITS)

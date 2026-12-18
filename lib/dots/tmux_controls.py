@@ -8,6 +8,7 @@ SPANS=('number','icon','name','surround','spacer')
 ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround'}
 HEADINGS=('project','directory')
 ROLES.update('window.'+kind+'.'+state for kind in HEADINGS for state in ('active','inactive'))
+ROLES.add('window.project.parent')
 ROLES.update('battery.'+part for part in ('icon','text','surround','spacer'))
 ROLES.update('battery.'+state+'.'+part for state in ('critical','low','normal','charging','unknown') for part in ('icon','text'))
 for component,states,spans in (('tabs',STATES,('number','icon','surround','spacer')),
@@ -79,6 +80,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
                 '@dots-grouped','@dots-group-window','@dots-group-list','@dots-main-row',
+                '@dots-solo','@dots-session-location','@dots-session-display-name',
+                '@dots-location-default','@dots-inline-label','@dots-window-location-style',
                 '@dots-session-multi','@dots-session-project','@dots-session-default-style','@dots-session-label',
                 '@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
                 '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
@@ -253,6 +256,10 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         for state in ('active','inactive'):
             key='@dots-'+kind+'-'+state+'-style'
             options[key]=style(styles,'window.'+kind+'.'+state,original.get(key,''))
+    # A parent inherits only the foreground of the focused project.
+    parent=style(styles,'window.project.active',original.get('@dots-project-parent-style',''),fields=('fg',))
+    options['@dots-project-parent-style']=style(styles,'window.project.parent',parent)
+    options['@dots-window-order']='manual' if cfg.get('windows',{}).get('order')=='manual' else 'hierarchy'
     digits=cfg.get('windows',{}).get('digits','decimal')
     options['@dots-window-number']=original.get('@dots-window-number','').replace(
         '#I',numeral_format('#{window_index}',digits,window=True))
@@ -293,15 +300,19 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         plain_number=plain+surround('windows',number,base=plain)
         normal=choice(simple,plain_number,normal)
         if native:
-            # The native group list has already verified its window signature.
-            # For a plain member, compare its name directly instead of walking
-            # the entire list again from inside each window's format.
+            # The outer native list already validated every index and pane.
+            # Render inactive leaves here too, without rechecking that list
+            # for the name, its style and the marker's leading space.
             member=('#{?#{||:#{E:@dots-window-codex},#{E:@dots-window-alert}},0,'
                     '#{&&:#{==:#{window-status-format},#{l:#{E:@dots-window-format}}},'
-                    '#{==:#{window_name},#{E:@dots-workspace-group-name}}}}')
+                    '#{E:@dots-location-default}}}')
             regular='#{E:window-status-format}'
-            # Reuse the ordinary number fragment, including configured spans.
-            grouped='#{?'+member+','+stored(plain_number)+'#[default],'+regular+'}'
+            gap=span('window.spacer','#{E:@dots-label-separator}',plain) if fmt.get('windows',{}).get('spacer',' ')==' ' else spacer
+            location='#{E:##{E:@dots-workspace-group-style-#{window_index}#}}'
+            leaf=gap+'#{E:@dots-window-name-style}'+location+part('windows','name','#{E:@dots-inline-label}',plain)+plain
+            options['@dots-group-inline-window']=plain+surround('windows',number+leaf,base=plain)
+            grouped=('#{?'+member+',#{?#{==:#{E:@dots-inline-label},},'+stored(plain_number)
+                     +',#{E:@dots-group-inline-window}}#[default],'+regular+'}')
             options['@dots-group-window']=options['@dots-group-window'].replace(
                 regular,grouped)
     options['@dots-window-format']=choice('#{E:@dots-windows-visible}',choice(

@@ -1,5 +1,11 @@
 # Package workflows
 
+## Termux akg label (2026-12-17)
+
+**Implemented by the `dots-pkgs-maintenance` owner.** Both launchers show `akg (apt)` in package details, progress and compact results. **Menu update.** The existing picker header and preview use the same label. **No configuration integration change needed.** The manager and muted styles already supply both colors. This display change leaves the `apt` ID, JSON, raw output, metadata, aliases and completions intact. It requires no setup, Windows destination or root README changes.
+
+**Verification on Termux.** Isolated fixtures checked the theme colors and plain alignment at 40, 80 and 120 columns, narrow previews, and both launchers with recording executables. The label is specific to Termux APT. Native Windows and PowerShell rendering remain untested here.
+
 ## Termux akg frontend and completions (2026-12-16)
 
 **Implemented.** An installed akg is preferred on the active Termux APT database. Removal, scoped upgrades, holds and APT-specific flags stay on the existing pkg path. An explicitly scoped AKGUR upgrade reports the skip and exact native command. Local indexes feed package views and [direct akg completion](../docs/shell-init.md#termux-akg-completion). Termux manifests preserve the community source and refuse conflicting installed origins. See [frontend behavior](../docs/packages.md#termux-package-frontend) and the [presentation gate](README.md#presentation-gate-for-every-plan).

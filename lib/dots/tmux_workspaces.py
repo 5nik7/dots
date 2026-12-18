@@ -6,6 +6,7 @@ Observation is separate from reconciliation; status rendering never mutates.
 from contextlib import contextmanager
 import argparse
 import hashlib
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import uuid
 
 
 PREFIX = '@dots-workspace-'
+TERMUX_ROOT = Path('/data/data/com.termux')
 IDENTITY = re.compile(r'(?:[0-9]+-[0-9]+|[0-9a-f]{12})\Z')
 SESSION = re.compile(r'\$[0-9]+\Z')
 
@@ -40,47 +42,113 @@ def display_name(root):
 
 def group_labels(locations):
     """Use just enough of each canonical path to distinguish equal basenames."""
-    paths = {path: path.parts for path in locations}
+    paths = {path: (*path.parts[:-1], 'termux') if path == TERMUX_ROOT else path.parts
+             for path in locations}
     for path, parts in paths.items():
         for depth in range(1, len(parts) + 1):
             if not any(other != path and tail[-depth:] == parts[-depth:]
                        for other, tail in paths.items()):
                 break
-        label = str(Path(*parts[-depth:]))
+        label = 'termux' if path == TERMUX_ROOT else str(Path(*parts[-depth:]))
         yield ''.join('?' if unicodedata.category(c).startswith('C') else c for c in label)
 
 
-def group_options(projects, windows):
-    """Build session-local display data. Only numeric IDs enter executable formats."""
-    groups = {}
-    signature = []
-    for index, window, pane, location in sorted(windows):
-        groups.setdefault(location, []).append((index, window))
-        signature.append(f'{index}/{window}/{pane}|')
-    if len(groups) < 2:
+def group_options(windows, roots, parents):
+    """Build one native window loop. Paths live in literal data options only."""
+    if not windows:
         return {}
-    separator = '#{E:window-status-separator}'
-    formats, names = [], []
+    windows = sorted(windows)
+    if len(windows) == 1:
+        _, _, pane, cwd = windows[0]
+        root = roots[cwd]
+        return {PREFIX + 'solo-pane': pane,
+                PREFIX + 'solo-label': next(group_labels([root or cwd])),
+                PREFIX + 'solo-base': display_name(cwd),
+                PREFIX + 'solo-kind': 'project' if root else 'directory',
+                PREFIX + 'solo-child': '1' if root and root != cwd else '0'}
+
+    # Keep a manual or temporarily unsortable session in native order. Start a
+    # fresh run when the same project or directory occurs again after a gap.
+    members = {}
+    children = {}
+    ordinary_parents = set()
+    for _, window, _, cwd in windows:
+        root = roots[cwd]
+        ordinary_parents.update(path for path in cwd.parents if path in roots and roots[path] == root)
+        if root:
+            if root != cwd:
+                members.setdefault(root, []).append(window)
+            if root in parents:
+                children.setdefault(parents[root], []).append(window)
+        members.setdefault(cwd, []).append(window)
+
     options = {}
-    roots = set(projects)
-    for number, (location, label) in enumerate(zip(groups, group_labels(groups))):
-        members = groups[location]
-        kind = 'project' if str(location) in roots else 'directory'
-        title = PREFIX + 'group-label-' + str(number)
-        base = PREFIX + 'group-base-' + str(number)
-        options[title] = label
-        options[base] = label.rsplit('/', 1)[-1] or '/'
-        ids = '|'.join(window for _, window in members)
-        match = '#{m:*|#{window_id}|*,|' + ids + '|}'
-        names.append('#{?' + match + ',#{' + base + '},}')
-        formats.append(
-            '#[range=window|' + str(members[0][0]) + ']'
-            '#{?' + match + ',#{E:@dots-' + kind + '-active-style},#{E:@dots-' + kind + '-inactive-style}}'
-            ' #{q/h:' + title + '} #[norange default]'
-            '#{W:#{?' + match + ',' + separator + '#{E:@dots-group-window},}}')
-    options[PREFIX + 'group-name'] = ''.join(names)
-    options[PREFIX + 'groups'] = separator.join(formats)
-    options[PREFIX + 'group-signature'] = ''.join(signature)
+    titles = {}
+    for i, (path, label) in enumerate(zip(members, group_labels(members))):
+        key = PREFIX + 'group-label-' + str(i)
+        options[key] = label
+        titles[path] = '#{q/h:' + key + '}'
+
+    def selected(ids):
+        # Inside W: the ordinary window_id identifies the member being drawn.
+        # Use the active branch of a nested loop only for shared headings.
+        return '#{m:*|#{W:,#{window_id}}|*,|' + '|'.join(ids) + '|}'
+
+    def style(path):
+        kind = 'project' if roots.get(path, path) == path else 'directory'
+        active = 'window_active' if len(members[path]) == 1 else selected(members[path])
+        inactive = '#{E:@dots-' + kind + '-inactive-style}'
+        if path in children and kind == 'project':
+            inactive = '#{?' + selected(children[path]) + ',#{E:@dots-project-parent-style},' + inactive + '}'
+        return '#{?' + active + ',#{E:@dots-' + kind + '-active-style},' + inactive + '}'
+
+    # A single project retains its session number even when several of
+    # its subdirectories also have headings.
+    locations = {roots[cwd] or cwd for _, _, _, cwd in windows}
+    separator = '#{E:window-status-separator}'
+
+    def heading(path, index):
+        number = ''
+        if len(locations) == 1 and index == windows[0][0] and path in locations:
+            number = ('#{?#{&&:#{e|<:#{@dots-workspace-project-count},2},'
+                      '#{!=:#{E:@dots-session-visible-number},}},#{E:@dots-session-visible-number} ,}')
+        return ('#[range=window|' + str(index) + ']' + style(path) + ' ' + number + titles[path]
+                + ' #[norange default]' + separator)
+
+    # Group keys are numeric and scoped to this session. The outer signature
+    # protects against stale indices after a link, close or active pane change.
+    for root, block in groupby(windows, lambda row: roots[row[3]]):
+        rows = list(block)
+        first = rows[0][0]
+        project_heading = root and any(row[3] != root for row in rows)
+        if project_heading:
+            options[PREFIX + 'group-before-' + str(first)] = heading(root, first)
+        for cwd, run in groupby(rows, lambda row: row[3]):
+            same = list(run)
+            start = same[0][0]
+            key = PREFIX + 'group-before-' + str(start)
+            for index, _, _, _ in same:
+                options[PREFIX + 'group-base-' + str(index)] = display_name(cwd)
+            if project_heading and cwd == root:
+                continue
+            header = heading(cwd, start)
+            if len(same) > 1 or cwd in ordinary_parents:
+                options[key] = options.get(key, '') + header
+            else:
+                # A custom window name needs its own place next to the location.
+                options[key] = options.get(key, '') + '#{?#{E:@dots-location-default},,' + header + '}'
+                options[PREFIX + 'group-inline-' + str(start)] = titles[cwd]
+                options[PREFIX + 'group-style-' + str(start)] = style(cwd)
+    # Restrict the two manual swap keys to neighbours at the same location.
+    # The signature also protects these keys while a pane move is pending.
+    for direction, delta in (('left', -1), ('right', 1)):
+        allowed = [window for i, (_, window, _, cwd) in enumerate(windows)
+                   if cwd == windows[(i + delta) % len(windows)][3]]
+        options[PREFIX + 'group-' + direction] = '|' + '|'.join(allowed) + '|'
+    options[PREFIX + 'group-signature'] = ''.join(f'{i}/{w}/{p}|' for i, w, p, _ in windows)
+    options[PREFIX + 'group-name'] = '#{E:##{@dots-workspace-group-base-#{window_index}#}}'
+    options[PREFIX + 'groups'] = ('#{W:#{E:##{E:@dots-workspace-group-before-#{window_index}#}}'
+                                  '#{E:@dots-group-window}#{?loop_last_flag,,#{E:window-status-separator}}}')
     return options
 
 
@@ -108,7 +176,7 @@ def configured_projects(config=None):
     return tuple(root.resolve() for root in roots if root.is_dir())
 
 
-def project_root(directory, configured=None, timeout=1):
+def project_root(directory, configured=None, timeout=1, *, parents=None):
     """Deepest explicit project or Git worktree root; never scan directories."""
     path = Path(directory).resolve()
     if not path.is_dir():
@@ -119,12 +187,22 @@ def project_root(directory, configured=None, timeout=1):
     if git:
         env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
         env.update(GIT_OPTIONAL_LOCKS='0', GIT_TERMINAL_PROMPT='0', LC_ALL='C')
-        result = subprocess.run([git, '-C', str(path), 'rev-parse', '--show-toplevel'],
+        command = [git, '-C', str(path), 'rev-parse', '--show-toplevel']
+        if parents is not None:
+            command.append('--show-superproject-working-tree')
+        result = subprocess.run(command,
                                 env=env, capture_output=True, text=True, timeout=timeout)
         if result.returncode == 0:
-            root = Path(result.stdout.removesuffix('\n')).resolve()
+            lines = result.stdout.removesuffix('\n').split('\n')
+            if len(lines) > (2 if parents is not None else 1) or not all(Path(x).is_absolute() for x in lines):
+                raise ValueError('invalid workspace Git root')
+            root = Path(lines[0]).resolve()
             if root.is_dir() and (root == path or root in path.parents):
                 candidates.append(root)
+                if len(lines) == 2:
+                    parent = Path(lines[1]).resolve()
+                    if parent in root.parents:
+                        parents[root] = parent
         elif not result.stderr.startswith('fatal: not a git repository'):
             raise ValueError('workspace Git root could not be observed')
     elif any((parent / '.git').exists() for parent in (path, *path.parents)):
@@ -299,7 +377,7 @@ class Workspaces:
         panes = self.read('list-panes', '-s', '-t', session, '-F',
                           '#{window_index}\t#{window_id}\t#{pane_id}\t#{pane_active}\t#{pane_dead}')
         projects = set()
-        locations = {}
+        roots, parents = {}, {}
         windows = []
         for row in panes.splitlines():
             if not re.fullmatch(r'[0-9]+\t@[0-9]+\t%[0-9]+\t[01]\t[01]', row):
@@ -308,20 +386,48 @@ class Workspaces:
             if dead == '1':
                 continue
             directory = self.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
-            if directory not in locations:
-                root = project_root(directory, configured, timeout=self.remaining(1))
+            if not Path(directory).is_absolute():
+                raise ValueError('workspace pane directory is unavailable')
+            cwd = Path(directory).resolve()
+            if cwd not in roots:
+                root = project_root(cwd, configured, timeout=self.remaining(1), parents=parents)
                 if root is not None:
                     projects.add(str(root))
-                locations[directory] = root or Path(directory).resolve()
+                roots[cwd] = root
             if active == '1':
-                windows.append((int(index), window, pane, locations[directory]))
-        return sorted(projects), windows
+                windows.append((int(index), window, pane, cwd))
+        return sorted(projects), windows, roots, parents
+
+    def arrange(self, session, observation):
+        """Order the live links before publishing labels for their final slots."""
+        from tmux_window_order import reorder
+        _, windows, roots, parents = observation
+        order = self.read('display-message', '-p', '-t', session + ':', '#{@dots-window-order}').strip()
+        if not order:
+            return []  # An older or unmanaged renderer has no hierarchy support.
+        ordered = order == 'hierarchy' and len(windows) > 1 and reorder(self, session, windows)
+        if ordered:
+            # Re-read the native indices. A stale or incomplete permutation must
+            # never be used as the source of click targets or session labels.
+            by_id = {(window, pane): cwd for _, window, pane, cwd in windows}
+            current = self.read('list-windows', '-t', session, '-F',
+                                '#{window_index} #{window_id} #{pane_id}')
+            rows = [row.split() for row in current.splitlines()]
+            if len(rows) != len(windows) or any(len(row) != 3 or not row[0].isdecimal()
+                    or tuple(row[1:]) not in by_id for row in rows):
+                raise ValueError('workspace changed during ordering')
+            windows = [(int(i), w, p, by_id[w, p]) for i, w, p in rows]
+        desired = group_options(windows, roots, parents)
+        if ordered is None:
+            desired[PREFIX + 'order-pending'] = '1'
+        return self.group_changes(session, desired)
 
     def group_changes(self, session, desired):
         """Diff only owned, session-local options. Keep unchanged prompts write-free."""
         target = session + ':'
         listed = self.read('show-options', '-q', '-t', target)
-        keys = re.findall(r'^@dots-workspace-group(?:s|-name|-signature|-(?:label|base)-[0-9]+) ',
+        keys = re.findall(r'^@dots-workspace-(?:order-pending|solo-(?:pane|label|base|child|kind)|'
+                          r'group(?:s|-name|-signature|-left|-right|-(?:label|base|before|inline|style)-[0-9]+)) ',
                           listed, re.MULTILINE)
         current = {}
         if keys:
@@ -337,7 +443,7 @@ class Workspaces:
         return changes
 
     def backfill_groups(self, session=None):
-        """Refresh display metadata alone, without adopting, renaming or renumbering."""
+        """Refresh window order and labels without changing session identity."""
         with self.locked(), self.bounded(15):
             sessions = self.sessions()
             if session is not None and session not in sessions:
@@ -348,11 +454,10 @@ class Workspaces:
                 data = self.metadata(target)
                 if data is None:
                     continue
-                desired = {}
                 if data['auto'] and data['expected'] == self.name(target):
-                    projects, windows = self.observe(target, configured)
-                    desired = group_options(projects, windows)
-                commands.extend(self.group_changes(target, desired))
+                    commands.extend(self.arrange(target, self.observe(target, configured)))
+                else:
+                    commands.extend(self.group_changes(target, {}))
             self.batch(commands)
 
     def reconcile_one(self, session, configured):
@@ -364,18 +469,18 @@ class Workspaces:
         if renamed:
             data['auto'] = False
             data['expected'] = actual
-        projects, windows = self.observe(session, configured)
-        changes = self.group_changes(session, group_options(projects, windows) if data['auto'] else {})
+        observation = self.observe(session, configured)
+        projects = observation[0]
         label = '' if not projects else display_name(projects[0]) if len(projects) == 1 else 'multi'
         expected = name_prefix(label or 'termux') + '-' + data['id'] if data['auto'] else actual
+        if expected != actual and any(self.name(other) == expected for other in self.sessions() if other != session):
+            raise ValueError('workspace name is occupied by another session')
+        changes = self.arrange(session, observation) if data['auto'] else self.group_changes(session, {})
         if (not renamed and projects == data.get('projects') and 'repository' in data and expected == actual
                 and self.option(session, PREFIX + 'label') == label
                 and self.option(session, PREFIX + 'project-count') == str(len(projects))):
             self.batch(changes)
             return False
-        # A collision with an unrelated manual name must never merge workspaces.
-        if expected != actual and any(self.name(other) == expected for other in self.sessions() if other != session):
-            raise ValueError('workspace name is occupied by another session')
         repository={}
         if len(projects)==1:
             repository['name']=display_name(projects[0])

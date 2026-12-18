@@ -35,7 +35,8 @@ class AkgOutput(unittest.TestCase):
             self.assertEqual((summary.stage, summary.package), (expected, 'libfoo++'))
             self.assertEqual(meter.update_spans.call_args.args[1:], (1, 2))
         self.assertNotIn('secret', repr(meter.update_spans.call_args_list))
-        self.assertIn('apt via akg', repr(meter.update_spans.call_args_list))
+        self.assertEqual(meter.update_spans.call_args.args[0][:3],
+                         [('akg', summary.styles['manager']), (' ', None), ('(apt)', summary.styles['picker.muted'])])
         self.assertEqual(target.getvalue(), '')
         formatter.feed(b'Continue? [Y/n] ')
         formatter.flush_partial()
@@ -56,7 +57,7 @@ class AkgOutput(unittest.TestCase):
             summary.line('  widget (preinst, postinst)', '\n', out)
             self.assertIn('widget (preinst, postinst)', err.getvalue())
             summary.result(0, names=['akgur/widget'])
-        self.assertIn('apt via akg', out.getvalue())
+        self.assertIn('akg (apt)', out.getvalue())
         self.assertIn('complete', out.getvalue())
         self.assertIn('Repository refresh failed', err.getvalue())
         self.assertIn('akgur: timeout', err.getvalue())
@@ -106,7 +107,7 @@ else:
             with patch.dict(os.environ, DOTS_MENU_CAPTURE='1', COLUMNS=str(width)):
                 result = self.invoke('up', '--manager', 'apt')
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('apt via akg', result.stdout)
+                self.assertIn('akg (apt)', result.stdout)
                 self.assertIn('complete', result.stdout)
                 self.assertIn('network failure', result.stderr)
                 self.assertNotIn('private.invalid', result.stdout + result.stderr)

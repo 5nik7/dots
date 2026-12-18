@@ -7,6 +7,7 @@ import time
 from urllib.parse import unquote, urlsplit
 
 from . import streams
+from .common import AKG_LABEL
 
 
 PROMPT = re.compile(r'(?:(?:password|passphrase)(?: for [^\r\n]*)?\s*:\s*$|\[[yn]/[yn]\]|\[default=[^\]]+\]\s*\?\s*$|'
@@ -171,7 +172,7 @@ class Output:
         self.apt_program = ''
         self.apt_phase = ''
         self.akg = False
-        self.result_manager = manager
+        self.akg_label = None
         self.apt_dependency = ''
         self.apt_extra_dependencies = 0
 
@@ -213,7 +214,8 @@ class Output:
             argv = argv[2:] if argv[1:2] in (['-n'], ['--non-interactive']) else argv[1:]
         program = re.split(r'[/\\]', argv[0])[-1] if argv else ''
         self.akg = self.manager == 'apt' and program == 'akg'
-        if self.akg: self.result_manager = 'apt via akg'
+        if self.akg:
+            self.akg_label = [(text, self.styles[role] if role else None) for text, role in AKG_LABEL]
         counted = self.command_work is not None and self.action == 'upgrade'
         self.apt_program = (program if self.manager == 'apt' and self.action == 'upgrade'
                             and program in ('apt', 'apt-get', 'pkg') else '')
@@ -409,8 +411,8 @@ class Output:
                 label += 'Downloading '+amount(self.transferred)+'/'+amount(self.total)
             else: label += 'Downloaded '+amount(self.transferred)
         else: label += self.stage
-        spans = [(self.result_manager if self.akg else self.manager, self.styles['manager']),
-                 (label, self.styles['progress'])]
+        spans = list(self.akg_label) if self.akg else [(self.manager, self.styles['manager'])]
+        spans.append((label, self.styles['progress']))
         if self.package: spans += [(' · ', self.styles['progress']), (self.package, self.package_style)]
         if self.stage == 'Downloading' and self.total:
             completed, total = min(self.transferred, self.total), self.total
@@ -537,9 +539,11 @@ class Output:
         ui = renderer(self.cfg, sys.stdout)
         if ui:
             role = 'error' if rc else 'muted' if unchanged else 'success'
-            ui.ui.detail_spans(self.result_manager, [(status, ui.styles[role]), (suffix, ui.styles['skipped'])],
+            ui.ui.detail_spans(self.akg_label or self.manager, [(status, ui.styles[role]), (suffix, ui.styles['skipped'])],
                                label_width=11, label_code=ui.styles['manager'])
-        else: print('  '+self.result_manager+': '+status+suffix)
+        else:
+            label = ''.join(text for text, _ in self.akg_label) if self.akg_label else self.manager
+            print('  '+label+': '+status+suffix)
         sys.stdout.flush()
         if not rc and not unchanged and self.action in ('install', 'uninstall'):
             packages(self.cfg, 'Installed' if self.action == 'install' else 'Removed', names)

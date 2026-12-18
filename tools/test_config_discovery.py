@@ -339,11 +339,11 @@ class Discovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             Draft(inventory,digits).prepare('invalid')
         for focus,fg,bg,bold in (('active','light_foreground','selection',True),
-                                 ('inactive','dark_foreground','lighter_background',False)):
+                                 ('inactive','dark_foreground','dark_background',False)):
             self.assertEqual(inventory.find('colors.tmux.indicators.open.'+focus+'.fg').value,fg)
             for kind,color in (('project','hint'),('directory','blue')):
                 role = 'colors.tmux.windows.'+kind+'.'+focus
-                for field,expected in (('fg',color),('bg',bg),('bold',bold)):
+                for field,expected in (('fg',color if focus=='active' else 'muted'),('bg',bg),('bold',bold)):
                     key = role+'.'+field
                     self.assertEqual(inventory.find(key).value,expected)
                     self.assertIn(key,{k for k,_ in key_candidates(self.root,key)})
@@ -355,6 +355,31 @@ class Discovery(unittest.TestCase):
             self.assertEqual(self.run_config('get',key,native=native).stdout,'subscript\n')
             self.run_config('unset',key,'--no-refresh','--profile',self.platform,native=native)
             self.assertEqual(self.run_config('get',key,native=native).stdout,'decimal\n')
+
+    def test_window_order_and_parent_style(self):
+        from config_menu import Inventory,Draft
+        inventory = Inventory(self.root,self.platform,no_refresh=True)
+        key = 'tmux.windows.order'
+        order = inventory.find(key)
+        self.assertEqual(order.value,'hierarchy')
+        self.assertIn(key,{k for k,_ in key_candidates(self.root,key)})
+        self.assertEqual({v for v,_ in value_candidates(self.root,key)},{'hierarchy','manual'})
+        self.assertEqual(Draft(inventory,order).prepare('manual').proposed,'manual')
+        with self.assertRaises(ValueError):
+            Draft(inventory,order).prepare('alphabetical')
+        parent = 'colors.tmux.windows.project.parent.'
+        for field,expected in (('fg',None),('bg','lighter_background'),('bold',False)):
+            self.assertEqual(inventory.find(parent+field).value,expected)
+            self.assertIn(parent+field,{k for k,_ in key_candidates(self.root,parent+field)})
+        self.assertEqual(Draft(inventory,inventory.find(parent+'fg')).prepare('#123456').proposed,'#123456')
+        self.assertIsNone(inventory.find('colors.tmux.windows.directory.parent.fg'))
+        for native in (False,True):
+            info = json.loads(self.run_config('explain',key,'--json',native=native).stdout)
+            self.assertEqual(info['constraints']['choices'],['hierarchy','manual'])
+            self.run_config('set',key,'manual','--no-refresh',native=native)
+            self.assertEqual(self.run_config('get',key,native=native).stdout,'manual\n')
+            self.run_config('unset',key,'--no-refresh',native=native)
+            self.assertEqual(self.run_config('get',key,native=native).stdout,'hierarchy\n')
 
     def test_tmux_compiler_literal_controls(self):
         from tmux_controls import compile_options

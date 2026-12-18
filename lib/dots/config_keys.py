@@ -261,6 +261,10 @@ def description(key):
     key=canonical(key)
     if key == 'apps.tmux.windows.digits':
         return 'Numeral style for tmux window numbers'
+    if key == 'apps.tmux.windows.order':
+        return 'Order windows by directory hierarchy or keep their manual tmux order'
+    if key == 'colors.apps.tmux.windows.project.parent.fg':
+        return 'Parent project foreground when a submodule is selected. Inherits the active project foreground'
     if key == 'colors.apps.tmux.indicators.open.fg':
         return 'Override the idle harness foreground in both current and inactive windows'
     if key in ('colors.apps.tmux.indicators.open.active.fg', 'colors.apps.tmux.indicators.open.inactive.fg'):

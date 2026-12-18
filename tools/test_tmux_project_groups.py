@@ -6,12 +6,22 @@ from pathlib import Path
 import re
 import shutil
 import statistics
+import subprocess
 import time
 import unittest
 from unittest.mock import patch
 
 import test_config_layout as layout
 import test_tmux_workspaces as workspaces
+import tmux_workspaces
+
+
+BLUE = (0, 0, 255)
+HINT = (170, 187, 204)
+MUTED = (136, 136, 136)
+SELECTION = (101, 67, 33)
+DARK_BACKGROUND = (34, 51, 68)
+LIGHTER_BACKGROUND = (68, 85, 102)
 
 
 @unittest.skipUnless(workspaces.TMUX and workspaces.BASH and shutil.which('git'),
@@ -95,8 +105,15 @@ class ProjectGroups(unittest.TestCase):
         self.add(session, 4, self.codex)
         self.add(session, 5, config)
         before = self.inventory(session)
+        selected = self.display(session, '#{window_id}')
         self.w.reconcile(session=session)
-        self.assertEqual(self.inventory(session), before)
+        slots = before.splitlines()
+        # Sorting exchanges complete windows while leaving the selected ID and
+        # equal-directory order intact. All original panes and PIDs survive.
+        self.assertEqual(self.inventory(session).splitlines(), [
+            f'{index}/' + slots[old].split('/', 1)[1]
+            for index, old in enumerate((2, 3, 0, 1, 4), 1)])
+        self.assertEqual(self.display(session, '#{window_id}'), selected)
         return session
 
     def inventory(self, session):
@@ -117,12 +134,195 @@ class ProjectGroups(unittest.TestCase):
                     and (not selected or self.fx.colors_at(rows[1], selected)['fg'] == (85, 255, 85)))
         return self.fx.await_screen(outer, viewer, settled, styled=True)[1]
 
+    def heading(self, row, name, *, active=False, fg=None, bg=None):
+        self.assertEqual(self.fx.bold_at(row, name), active, name)
+        self.assertFalse(self.fx.dim_at(row, name), name)
+        self.assertEqual(self.fx.colors_at(row, name), {
+            'fg': fg or (HINT if active else MUTED),
+            'bg': bg or (SELECTION if active else DARK_BACKGROUND)}, name)
+
     def headers(self, row, active):
         for name in ('dots', 'codex-termux'):
-            self.assertEqual(self.fx.bold_at(row, name), active == name)
-            self.assertFalse(self.fx.dim_at(row, name))
-            self.assertEqual(self.fx.colors_at(row, name), {
-                'fg': (170, 187, 204), 'bg': (101, 67, 33) if active == name else (68, 85, 102)})
+            self.heading(row, name, active=active == name)
+
+    def test_default_home_and_duplicate_windows_without_a_project(self):
+        home = self.fx.home / 'home'
+        home.mkdir()
+        session = self.w.create(str(home), identity='12-34', origin='12-34')
+        self.inner('set-option', '-w', '-t', session + ':1', 'automatic-rename', 'on')
+        self.agent = self.display(session, '#{window_id}')
+        outer, _ = self.viewers([session], width=40)
+        self.heading(self.row(outer, ' home', 'home'), 'home', active=True, fg=BLUE)
+        self.publish()
+        self.snapshot('idle')
+        # The 40-column badge owns ten cells, including the padded icon.
+        self.heading(self.row(outer, ' hom │ ', 'hom'), 'hom', active=True, fg=BLUE)
+        outer('resize-window', '-t', 'view0', '-x', '80', '-y', '24')
+        row = self.row(outer, ' home │ ', 'home')
+        self.heading(row, 'home', active=True, fg=BLUE)
+        self.assertEqual(self.fx.colors_at(row, '')['fg'], (204, 221, 238))
+        self.inner('set-option', '-g', '@dots-codex-snapshot', '')
+        self.add(session, 2, home)
+        self.w.reconcile(session=session)
+        row = self.row(outer, ' home │ 1 │ 2', 'home', selected='1')
+        self.heading(row, 'home', active=True, fg=BLUE)
+        self.assertEqual(self.w.metadata(session)['projects'], [])
+        self.assertEqual(self.w.metadata(session)['origin'], '12-34')
+
+    def test_home_and_hidden_directory_order_with_inline_leaves(self):
+        home = self.fx.home / 'home'
+        dots = self.repo('home/dots')
+        config = home / '.config'
+        config.mkdir()
+        session = self.create(dots)
+        self.add(session, 2, config)
+        self.w.reconcile(session=session)
+        outer, _ = self.viewers([session], width=80)
+        row = self.row(outer, ' 1 .config │ 2 dots', 'dots', selected='2')
+        self.heading(row, '.config')
+        self.heading(row, 'dots', active=True)
+        self.inner('select-window', '-t', session + ':1')
+        row = self.row(outer, ' 1 .config │ 2 dots', '.config', selected='1')
+        self.heading(row, '.config', active=True, fg=BLUE)
+        self.heading(row, 'dots')
+        self.add(session, 3, home)
+        self.add(session, 4, config)
+        self.w.reconcile(session=session)
+        self.publish()
+        expected = ' home │ 1 │ .config │ 2 │ 3 │ 4 dots'
+        row = self.row(outer, expected, '.config', selected='2')
+        self.heading(row, 'home')
+        self.heading(row, '.config', active=True, fg=BLUE)
+        self.heading(row, 'dots')
+        self.inner('select-window', '-t', session + ':1')
+        row = self.row(outer, expected, 'home', selected='1')
+        self.heading(row, 'home', active=True, fg=BLUE)
+        self.heading(row, '.config')
+
+    def test_open_superproject_highlight_requires_a_real_gitlink(self):
+        package = self.fx.home / 'com.termux'
+        self.enterContext(patch.object(tmux_workspaces, 'TERMUX_ROOT', package))
+        home = package / 'files/home'
+        dots = self.repo('com.termux/files/home/dots')
+        config = dots / 'config'
+        nvim = self.repo('com.termux/files/home/dots/config/nvim')
+        session = self.create(package)
+        for index, path in enumerate((nvim, dots, home, config, dots), 2):
+            self.add(session, index, path)
+        self.w.reconcile(session=session)
+        outer, _ = self.viewers([session], width=120)
+        expected = ' termux │ 1 │ 2 home │ dots │ 3 │ 4 │ 5 config │ 6 nvim'
+        row = self.row(outer, expected, 'termux', selected='1')
+        self.heading(row, 'termux', active=True, fg=BLUE)
+        self.heading(row, 'home')
+        self.inner('select-window', '-t', session + ':6')
+        row = self.row(outer, expected, 'nvim', selected='6')
+        self.heading(row, 'nvim', active=True)
+        self.heading(row, 'dots')
+        # A nested repository becomes a submodule only once its parent tracks
+        # the gitlink. Both repositories are local to this test.
+        def git(root, *args):
+            return subprocess.check_output(['git', '-C', str(root), *args],
+                                           env=self.fx.env, text=True).strip()
+        git(nvim, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+            'commit', '-q', '--allow-empty', '-m', 'Fixture')
+        git(dots, 'update-index', '--add', '--cacheinfo',
+            '160000,' + git(nvim, 'rev-parse', 'HEAD') + ',config/nvim')
+        self.assertEqual(git(nvim, 'rev-parse', '--show-superproject-working-tree'), str(dots.resolve()))
+        self.w.reconcile(session=session)
+        for generated in (False, True):
+            if generated:
+                self.publish()
+            self.inner('select-window', '-t', session + ':2')
+            row = self.row(outer, expected, 'home', selected='2')
+            self.heading(row, 'home', active=True, fg=BLUE)
+            self.heading(row, 'termux')
+            self.heading(row, 'dots')
+            self.inner('select-window', '-t', session + ':6')
+            row = self.row(outer, expected, 'nvim', selected='6')
+            self.heading(row, 'nvim', active=True)
+            self.heading(row, 'dots', fg=HINT, bg=LIGHTER_BACKGROUND)
+            for name in ('config', 'home', 'termux'):
+                self.heading(row, name)
+
+    def test_single_and_repeated_project_subdirectory(self):
+        project = self.repo('dots')
+        config = project / 'config'
+        config.mkdir()
+        session = self.create(config)
+        self.publish()
+        outer, _ = self.viewers([session], width=40)
+        row = self.row(outer, ' dots │ config', 'config')
+        self.heading(row, 'dots', active=True)
+        self.heading(row, 'config', active=True, fg=BLUE)
+        self.add(session, 2, project)
+        self.add(session, 3, config)
+        self.w.reconcile(session=session)
+        expected = ' dots │ 1 │ config │ 2 │ 3'
+        row = self.row(outer, expected, 'config', selected='2')
+        self.heading(row, 'dots', active=True)
+        self.heading(row, 'config', active=True, fg=BLUE)
+        self.inner('select-window', '-t', session + ':1')
+        row = self.row(outer, expected, 'dots', selected='1')
+        self.heading(row, 'config')
+        # Session numbers still distinguish duplicate project sessions.
+        # A second subdirectory heading must not repeat the session number.
+        self.inner('set-option', '-t', session, '@dots-session-number', '7')
+        self.row(outer, ' 7 dots │ 1 │ config │ 2 │ 3', 'dots', selected='1')
+
+    def test_manual_order_keeps_separate_runs_and_native_indices(self):
+        self.inner('set-option', '-g', '@dots-window-order', 'manual')
+        project, other = self.repo('dots'), self.repo('codex-termux')
+        session = self.create(project)
+        for index, directory in enumerate((project, other, project, project), 2):
+            self.add(session, index, directory)
+        before = self.inventory(session)
+        self.w.reconcile(session=session)
+        self.assertEqual(self.inventory(session), before)
+        outer, _ = self.viewers([session], width=80)
+        self.row(outer, ' dots │ 1 │ 2 │ 3 codex-termux │ dots │ 4 │ 5', selected='1')
+
+    def test_move_keys_stay_in_the_same_directory_until_manual_order(self):
+        home = self.fx.home / 'home'
+        project = self.repo('home/.config')
+        archive = home / 'archive'
+        archive.mkdir()
+        session = self.create(home)
+        first = self.display(session, '#{window_id}')
+        self.add(session, 2, archive)
+        self.add(session, 3, project)
+        self.w.reconcile(session=session)
+        outer, _ = self.viewers([session])
+        # The ordinary child still gives home a heading across a project boundary.
+        row = self.row(outer, ' home │ 1 │ 2 .config │ 3 archive', 'home', selected='1')
+        self.heading(row, 'home', active=True, fg=BLUE)
+        second = self.add(session, 4, home)
+        self.w.reconcile(session=session)
+        self.row(outer, ' home │ 1 │ 2 │ 3 .config │ 4 archive', selected='1')
+        # A second key confirms the client processed even a blocked move.
+        self.inner('bind-key', '-n', 'F12', 'set-option', '-g', '@fixture-moved', 'done')
+
+        def move(direction, index):
+            self.inner('set-option', '-g', '@fixture-moved', 'pending')
+            outer('send-keys', '-t', 'view0', 'M-S-' + direction, 'F12')
+            self.wait(lambda: self.display(session, '#{@fixture-moved}') == 'done')
+            self.assertEqual(self.display(session, '#{window_index}/#{window_id}'), f'{index}/{first}')
+
+        before = self.inventory(session)
+        move('Left', 1)  # No wrap to archive.
+        self.assertEqual(self.inventory(session), before)
+        move('Right', 2)
+        self.w.reconcile(session=session)
+        swapped = self.inventory(session)
+        self.assertTrue(swapped.startswith(f'1/{second}/'))
+        move('Right', 2)  # No crossing into .config.
+        self.assertEqual(self.inventory(session), swapped)
+        move('Left', 1)
+        self.assertEqual(self.inventory(session), before)
+        self.inner('set-option', '-g', '@dots-window-order', 'manual')
+        move('Left', 4)
+        self.w.reconcile(session=session)
+        self.row(outer, ' 1 archive │ home │ 2 │ 3 .config │ home │ 4', selected='4')
 
     def test_native_generated_and_custom_rows_select_real_windows(self):
         session = self.example()
@@ -135,7 +335,7 @@ class ProjectGroups(unittest.TestCase):
                     self.publish(custom=variant == 'custom')
                 glyph = '' if variant == 'native' else '\u00a0'
                 digits = '₁₂₃₄₅' if variant == 'custom' else '12345'
-                expected = (' dots │ 1 │ 2 ' + glyph + ' │ 5 config │ codex-termux │ 3 │ 4'
+                expected = (' codex-termux │ 1 │ 2 │ dots │ 3 │ 4 ' + glyph + ' │ 5 config'
                             ).translate(str.maketrans('12345', digits))
                 for width in (56, 66, 80, 120):
                     outer('resize-window', '-t', 'view0', '-x', str(width), '-y', '24')
@@ -145,9 +345,9 @@ class ProjectGroups(unittest.TestCase):
                     self.headers(row, 'dots')
                     self.assertEqual(self.fx.colors_at(row, glyph)['fg'], (119, 136, 153))
                     self.assertIn(glyph, row)
-                for needle, target, active in (('codex-termux', 3, 'codex-termux'),
-                                               ('config', 5, 'dots'), (digits[1], 2, 'dots'),
-                                               ('dots', 1, 'dots')):
+                for needle, target, active in (('codex-termux', 1, 'codex-termux'),
+                                               ('config', 5, 'dots'), (digits[3], 4, 'dots'),
+                                               ('dots', 3, 'dots')):
                     # Feed real SGR clicks to the nested tmux client, far enough
                     # apart to avoid double-click actions on adjacent targets.
                     time.sleep(.4)
@@ -156,7 +356,8 @@ class ProjectGroups(unittest.TestCase):
                     self.wait(lambda: self.display(session, '#{window_index}') == str(target))
                     row = self.row(outer, expected, active, selected=digits[target-1])
                     self.headers(row, active)
-                    if target == 2:
+                    self.heading(row, 'config', active=target == 5, fg=BLUE if target == 5 else MUTED)
+                    if target == 4:
                         self.assertEqual(self.fx.colors_at(row, glyph)['fg'], (204, 221, 238))
                 self.assertEqual(self.inventory(session), before)
 
@@ -164,25 +365,26 @@ class ProjectGroups(unittest.TestCase):
         session = self.example()
         self.publish()
         outer, _ = self.viewers([session], width=56)
-        tail = '│ 5 config │ codex-termux │ 3 │ 4'
+        head = ' codex-termux │ 1 │ 2 │ dots │ 3 │'
+        tail = '│ 5 config'
         for states, label, color in (
-                (('idle','attention','finished'), '[2 \u00a0]', (85,255,85)),
-                (('idle','attention','finished','plan_ready'), '[2 \u00a0]', (255,255,0)),
-                (('question','attention'), '[2  ]', (255,85,85))):
+                (('idle','attention','finished'), '[4 \u00a0]', (85,255,85)),
+                (('idle','attention','finished','plan_ready'), '[4 \u00a0]', (255,255,0)),
+                (('question','attention'), '[4  ]', (255,85,85))):
             self.snapshot(*states)
-            expected = ' dots │ 1 │' + label + tail
+            expected = head + label + tail
             row = self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1
                 and self.fx.plain(rows[1]).rstrip() == expected
                 and self.fx.colors_at(rows[1], '[')['fg'] == color, styled=True)[1]
             self.headers(row, 'dots')
-            for cell in ('[', '2', '', ']'):
+            for cell in ('[', '4', '', ']'):
                 self.assertEqual(self.fx.colors_at(row, cell)['fg'], color)
         self.snapshot('working', 'plan', 'waiting', 'agents3')
-        row = self.row(outer, ' dots │ 1 │ 2   ³ ' + tail)
+        row = self.row(outer, head + ' 4   ³ ' + tail)
         for cell in ('', '', '³'):
             self.assertEqual(self.fx.colors_at(row, cell)['fg'], (221, 102, 204))
         outer('resize-window', '-t', 'view0', '-x', '40', '-y', '24')
-        for index, label, overflow in ((4, ' 4', '<'), (2, ' 2   ³', '>')):
+        for index, label, overflow in ((5, ' 5 config', '<'), (1, ' 1 ', '>')):
             self.inner('select-window', '-t', f'{session}:{index}')
             self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and overflow in rows[1]
                 and label in rows[1] and len(rows[1]) <= 40)
@@ -190,28 +392,28 @@ class ProjectGroups(unittest.TestCase):
     def test_linked_window_uses_each_sessions_index_and_active_pane(self):
         first = self.example()
         second = self.create(self.codex)
-        self.inner('link-window', '-d', '-s', first + ':2', '-t', second + ':4')
-        self.inner('rename-window', '-t', first + ':2', 'editor')
+        self.inner('link-window', '-d', '-s', self.agent, '-t', second + ':4')
+        self.inner('rename-window', '-t', self.agent, 'editor')
         self.w.reconcile(session=first)
         self.snapshot('working')
         outer, _ = self.viewers([first, second])
-        self.row(outer, ' dots │ 1 │ 2 editor  │ 5 config │ codex-termux │ 3 │ 4', 'dots')
-        self.row(outer, ' codex-termux │ 1 │ dots │ 4 editor ', 'codex-termux', 'view1')
-        previous = self.inner('display-message', '-p', '-t', first + ':2', '#{pane_id}')
-        other = self.inner('split-window', '-d', '-P', '-F', '#{pane_id}', '-t', first + ':2',
+        self.row(outer, ' codex-termux │ 1 │ 2 │ dots │ 3 │ 4 editor  │ 5 config', 'dots')
+        self.row(outer, ' 1 codex-termux │ dots │ 4 editor ', 'codex-termux', 'view1')
+        previous = self.inner('display-message', '-p', '-t', self.agent, '#{pane_id}')
+        other = self.inner('split-window', '-d', '-P', '-F', '#{pane_id}', '-t', self.agent,
                            '-c', str(self.codex), 'sleep 180')
         self.inner('select-pane', '-t', other)
         # The selected pane changed before the event handler could refresh
         # either session. No window may disappear or inherit a stale heading.
         for session in (first, second):
             self.assertEqual(self.display(session, '#{E:@dots-grouped}'), '0')
-        self.row(outer, ' 1 dots │ 2 editor  │ 3 codex-termux │ 4 codex-termux │ 5 config')
+        self.row(outer, ' 1 codex-termux │ 2 codex-termux │ 3 dots │ 4 editor  │ 5 config')
         self.w.reconcile(pane=other)
-        self.row(outer, ' dots │ 1 │ 5 config │ codex-termux │ 2 editor  │ 3 │ 4', 'dots')
-        self.assertEqual(self.display(second, '#{E:@dots-grouped}'), '0')
+        self.row(outer, ' codex-termux │ 1 │ 2 │ 3 editor  │ dots │ 4 │ 5 config', 'dots')
+        self.row(outer, ' codex-termux │ 1 │ 4 editor ', 'codex-termux', 'view1')
         self.inner('select-pane', '-t', previous)
         self.w.reconcile(pane=previous)
-        self.row(outer, ' codex-termux │ 1 │ dots │ 4 editor ', 'codex-termux', 'view1')
+        self.row(outer, ' 1 codex-termux │ dots │ 4 editor ', 'codex-termux', 'view1')
 
     def test_directory_and_project_heading_colors_follow_selection(self):
         project = self.repo('dots')
@@ -224,23 +426,21 @@ class ProjectGroups(unittest.TestCase):
         self.add(session, 3, subfolder)
         self.w.reconcile(session=session)
         outer, _ = self.viewers([session], width=40)
-        expected = ' dots │ 1 │ 3 config │ notes │ 2'
+        expected = ' dots │ 1 │ 2 config │ 3 notes'
 
         def check(active_fg, inactive_fg):
-            for index, active in (('3', 'dots'), ('2', 'notes')):
+            for index, active in (('2', 'dots'), ('3', 'notes')):
                 self.inner('select-window', '-t', session + ':' + index)
                 row = self.row(outer, expected, active, selected=index)
-                for name, fg in (('dots', (170, 187, 204)),
-                                 ('notes', active_fg if active == 'notes' else inactive_fg)):
-                    self.assertEqual(self.fx.bold_at(row, name), active == name)
-                    self.assertFalse(self.fx.dim_at(row, name))
-                    self.assertEqual(self.fx.colors_at(row, name), {
-                        'fg': fg, 'bg': (101, 67, 33) if active == name else (68, 85, 102)})
+                self.heading(row, 'dots', active=active == 'dots')
+                self.heading(row, 'config', active=index == '2',
+                             fg=active_fg if index == '2' else inactive_fg)
+                self.heading(row, 'notes', active=index == '3',
+                             fg=active_fg if index == '3' else inactive_fg)
 
-        blue = (0, 0, 255)
-        check(blue, blue)
+        check(BLUE, MUTED)
         self.publish()
-        check(blue, blue)
+        check(BLUE, MUTED)
         with (self.fx.repo / 'profiles/termux/colors.toml').open('a') as profile:
             profile.write('\n[apps.tmux.windows.directory.active]\nfg="#12ab34"\n'
                           '[apps.tmux.windows.directory.inactive]\nfg="#456789"\n')
@@ -251,24 +451,32 @@ class ProjectGroups(unittest.TestCase):
         self.publish()
         left = self.fx.home / 'left/app'
         right = self.fx.home / 'right/app'
+        alias = self.fx.home / 'alias/app'
+        alias.parent.mkdir()
+        # The punctuation sorts ahead of "." in a plain lexical comparison.
+        hidden = self.fx.home / '.hidden'
+        ordinary = self.fx.home / '!first'
         unusual = self.fx.home / 'café #{@literal},}#[bold]'
-        for path in (left, right, unusual):
+        for path in (left, right, hidden, ordinary, unusual):
             path.mkdir(parents=True)
+        alias.symlink_to(left, target_is_directory=True)
         session = self.create(left)
         self.add(session, 2, right)
-        self.add(session, 3, left)
+        self.add(session, 3, alias)
         self.add(session, 4, unusual)
+        self.add(session, 5, ordinary)
+        self.add(session, 6, hidden)
         self.inner('rename-window', '-t', session + ':4', 'review')
         self.inner('set-option', '-g', '@literal', 'EXPANDED')
         self.w.reconcile(session=session)
         self.assertEqual(self.w.metadata(session)['projects'], [])
         outer, _ = self.viewers([session], width=120)
-        expected = ' left/app │ 1 │ 3 │ right/app │ 2 │ ' + unusual.name + ' │ 4 review'
+        expected = ' 1 .hidden │ 2 !first │ ' + unusual.name + ' │ 3 review │ left/app │ 4 │ 5 │ 6 right/app'
         row = self.row(outer, expected, 'left/app')
         self.assertNotIn('EXPANDED', row)
-        self.assertFalse(self.fx.bold_at(row, 'café'))
-        for name in ('left/app', 'right/app', 'café'):
-            self.assertEqual(self.fx.colors_at(row, name)['fg'], (0, 0, 255))
+        self.heading(row, 'left/app', active=True, fg=BLUE)
+        self.heading(row, 'right/app')
+        self.heading(row, 'café')
 
     def test_one_status_job_supplies_all_grouped_windows_and_quota(self):
         session = self.example()
@@ -342,7 +550,7 @@ class ProjectGroups(unittest.TestCase):
         self.snapshot('working', 'agents2')
         # A plain number has the same exact styles, including the surrounding
         # spaces, as the full window label. Compare both before measuring.
-        for index in (3, 4):
+        for index in (1, 2):
             def expand(fmt):
                 return self.inner('display-message', '-p', '-t', f'{session}:{index}', fmt)
             self.assertEqual(expand('#{E:@dots-window-format}'),

@@ -178,7 +178,7 @@ print('native fixture bytes')
         self.assertFalse(calls.exists())
         for command in self.surfaces('pkgs',['in','git']):
             out, err, _ = self.call(command)
-            self.assertIn(b'apt via akg', out)
+            self.assertIn(b'akg (apt)', out)
             self.assertNotIn(b'Proceed?', out+err)
         self.assertEqual([json.loads(row) for row in calls.read_text().splitlines()],
                          [['install','-y','git']]*3)

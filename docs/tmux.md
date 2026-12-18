@@ -29,7 +29,9 @@ In a split window, a confirmed question or approval takes priority over a Plan d
 
 The [attention bridge](themes.md#codex-attention-notifications) also shows activity on other Termux tabs. The separate `[ N]` badge counts alerting sessions displayed by no tab. Its icon and the weekly quota widget still use the shared Codex icon. The upper strip hides all numbers, badges and overflow with at most one validated Termux app tab. Lower-row alerts and delivery continue. Stock Termux cannot reliably report which Android tab you see. The default policy attempts a toast and vibration once per event independently of the window selection that clears a green label.
 
-Codex counts require the [updated hook setup](themes.md#codex-attention-notifications) and a session that has loaded the new `SubagentStart` and `SubagentStop` hooks. Only registered children count. After a stop, stray tool events cannot restart a count.
+Codex counts require the [hook setup](themes.md#codex-attention-notifications) and a session that has loaded the subagent hooks. The number counts distinct subagents currently working. When Codex reuses an idle subagent, it can skip the start and prompt hooks. In that case the count returns after the child’s first completed tool call with a verifiably newer turn ID. A reply without a tool call can finish before any activity is visible. Sending a message alone does not increment the count.
+
+The count clears when the child stops, the parent finishes or the child has had no signal for 30 minutes. Dots remembers recent subagent IDs separately, so a longer pause between assignments does not by itself prevent a new count.
 
 ### Enable Pi and Claude Code
 
@@ -50,22 +52,24 @@ On Termux the upper row shows the clock, Termux tab numbers when there are multi
 
 ### Project headings and window numbers
 
-In an automatic workspace, each project appears once. When windows belong to different projects or standalone folders, the row groups them by location. Tap a heading to select its lowest-numbered window or tap a number to go straight to that window.
+In automatic workspaces the lower row follows the selected pane’s directory in each window. Dots sorts the **actual tmux windows** from parent to child. Within each directory, hidden names come first, then other names. Both sets use alphabetical order, with projects and ordinary directories together. Changing directory or selecting another pane can change the window number. The same window and pane stay selected. Alt+number, Prefix+number, next and previous follow the row.
+
+For example, opening two windows in `home` gives `home │ 1 │ 2`. A single leaf keeps its name beside its number. A directory gets a heading when several windows share it or when it has ordinary child windows. Projects start their own groups. Each heading selects the first window in its group.
 
 ```text
- dots │ 1 │ 2  │ 5 config │ codex-termux │ 3 │ 4
+1 .config │ 2 dots
+home │ 1 │ .config │ 2 │ 3 │ 4 dots
+termux │ 1 │ 2 home │ dots │ 3 │ 4 │ 5 config │ 6 nvim
+dots │ 1 │ 2 │ 3 │ config │ 4 │ 5
 ```
 
-Here `5 config` is a window in the `config` folder of `dots`. Its real tmux number is still 5. Groups appear in order of their first window, and numbers within each group increase from left to right. Shortcuts and next/previous window commands keep tmux’s own order. Tmux can still renumber windows after one closes.
+- A single window shows `home`, `dots` or `dots │ config`. An indicator by itself follows a divider, as in `dots │ `. Dots reserves space for it before shortening the name.
+- Aliases share their resolved directory. Equal basenames get enough parent names to distinguish them. The Termux app directory `/data/data/com.termux` reads `termux`. Custom window names stay visible.
+- The selected directory is bold blue on `selection`. The selected project is bold `hint` on `selection`, including while you work in a subdirectory. In `dots │ 3 │ 4 │ 5 config`, selecting 5 highlights both `dots` and `config`.
+- Inactive names use regular `muted` on `dark_background`. When you select a Git submodule, its open direct Git parent uses the active project foreground at regular weight on `lighter_background`. An ordinary ancestor or a separate nested repository gets no special treatment. Alert brackets and colors take priority on the affected window.
+- Windows in the same directory keep their relative order. **Alt+Shift+Left/Right** moves a window within that directory. Set `tmux.windows.order` to `manual` in Dots Config to keep your own order across directories. Separate runs of the same location then get their own labels. Set it back to `hierarchy` to sort again. A native bell, activity or silence flag can postpone a move until the alert clears.
 
-- The selected pane determines a split window’s group. A Git worktree or configured project includes its subdirectories. Outside projects, each distinct directory gets its own heading, even when none of the windows belong to a project.
-- Aliases for the same folder share a group. Different folders with the same name include enough parent directories to tell them apart. Renamed windows and useful subdirectory names stay visible.
-- Project headings use `hint`. Standalone directory headings use `blue`. The selected heading is bold on `selection`, including when only one project is open. Other headings use regular weight on `lighter_background`. Alerts bracket the affected window and leave its heading unchanged.
-- A single window needs no number. When its name matches the project, the marker follows a divider, as in ` dots │  `. With a distinct name the row reads ` dots │ config  `. Without a marker or a distinct name, only ` dots ` remains. A hidden default label leaves the marker alone. Dots reserves marker and divider space before shortening long names.
-
-Only the current session appears by default. Its number appears when several sessions share the same canonical project or exact logical label. Attached and detached sessions count in creation order. Two tabs viewing the same session share a number. Automatic multi-project sessions keep their `multi-*` identity and picker grouping. The grouped row replaces the session badge. Manually named and unmanaged sessions keep the ordinary window list. A single project named `multi` still displays normally.
-
-Window numbers are independent of session numbers. Current names use bold `bright_foreground` and numbers use bold `bright_green` on `selection_background`. Themed inactive numbers use bold `dark_foreground`. Inactive names are bold and dimmed, using `foreground` for harness windows and `dark_foreground` otherwise. Other session labels retain bold `bright_cyan` on `selection_background`.
+Window numbers are independent of session numbers. Sessions sharing a project or exact logical label are numbered in creation order, including detached sessions. Two tabs viewing one session share that number. Automatic multi-project sessions keep their `multi-*` identity and picker grouping. Manually named and unmanaged sessions keep the ordinary list. Current numbers use bold `bright_green` on `selection_background` and inactive numbers use bold `dark_foreground`. Custom window names retain their window styles.
 
 Foreground harness windows use their own attention state. Native tmux bells, activity and silence flags remain visible as red warnings on other windows. In the optional session list, a warning from a separate shell window can still turn the session label red.
 
@@ -107,9 +111,10 @@ Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and `icons.tmux` branches.
 | Battery (Termux) | `tmux.battery.critical`/`.low` are nullable percentage thresholds; null inherits the battery tool. When both are set, critical must be lower. `charging_style` is false by default. Icons use `icons.tmux.battery.{critical,low,normal,charging,unknown}`; absent icons inherit the provider. Icon/text colors and attributes are separate, including state overrides. Formatting provides surrounds, spacer and percentage slot width. The default `after` surround is empty and percentage `width` is 3; a two-digit percentage has only the reserved stale-marker space after `%`, followed by the existing outside margin. `100%` expands naturally without truncation. |
 | Sessions | `tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The existing `repository_icon` switch controls the automatic host icon beside the Git branch. `icons.tmux.session.default` sets an independent session badge, including an empty badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.tmux`. |
 | Multiple sessions | `tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
+| Window order | `tmux.windows.order` defaults to `hierarchy`. Choose `manual` to retain the current order. |
 | Window numbers | `tmux.windows.digits` defaults to `decimal` and accepts the [same ten styles as subagent counts](configuration.md#harness-icons-and-subagents). It changes only window numbers. Boxed and circled digits reserve a blank cell for glyph overhang. |
-| Project headings | `colors.tmux.windows.project.active` and `.inactive` control the foreground, background and attributes. |
-| Standalone directory headings | `colors.tmux.windows.directory.active` and `.inactive` control the foreground, background and attributes independently of project headings. |
+| Project headings | `colors.tmux.windows.project.active` and `.inactive` control the foreground, background and attributes. `.parent` styles the direct parent of a selected Git submodule. |
+| Directory labels | `colors.tmux.windows.directory.active` and `.inactive` control the foreground, background and attributes for directories including project subdirectories. |
 | Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
 | Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
 | Indicators | `tmux.indicators.STATE.text` changes literal text for `copy`, `prefix`, `zoom`, `open`, `working`, `thinking`, `plan`, `plan_idle`, `waiting`, `question`, `attention` and `plan_ready`. Use `colors.tmux.indicators.STATE` for style and `formatting.tmux.indicators.STATE` for surrounds and spacing. |

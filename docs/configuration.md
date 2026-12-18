@@ -326,11 +326,13 @@ Codex, Claude Code and Pi share these activity colors, the three alert types and
 | `tmux.indicators.finished.seconds` | 1–60 seconds, default 2 when already selected |
 | `tmux.indicators.subagents.enabled` | Show positive counts by default |
 | `tmux.indicators.subagents.format` | `none` for bare digits, `a*`, `a:*`, `sa*`, `sa:*`, ` *` or up to 64 printable characters |
+| `tmux.windows.order` | `hierarchy` sorts real windows by the selected pane’s directory. `manual` keeps your order. |
 | `tmux.windows.digits` | Window numbers use the same choices as subagent digits. Default `decimal`. |
 | `colors.tmux.windows.project.active` | Bold `hint` on `selection` for the selected [project heading](tmux.md#project-headings-and-window-numbers) |
-| `colors.tmux.windows.project.inactive` | Regular `hint` on `lighter_background` for other project headings |
-| `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected standalone directory heading |
-| `colors.tmux.windows.directory.inactive` | Regular `blue` on `lighter_background` for other standalone directory headings |
+| `colors.tmux.windows.project.inactive` | Regular `muted` on `dark_background` for inactive projects |
+| `colors.tmux.windows.project.parent` | The active project foreground at regular weight on `lighter_background` for the direct parent of a selected Git submodule |
+| `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected directory, including a project subdirectory |
+| `colors.tmux.windows.directory.inactive` | Regular `muted` on `dark_background` for other directories, including ordinary parents |
 | `tmux.indicators.subagents.digits` | `decimal`, `superscript`, `subscript`, `md-numeric`, `md-numeric-box`, `md-numeric-box-outline`, `md-numeric-box-multiple`, `md-numeric-box-multiple-outline`, `md-numeric-circle` or `md-numeric-circle-outline` |
 | `colors.tmux.indicators.subagents.fg` | Inherit the current marker color, or choose a color |
 | `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |

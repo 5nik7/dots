@@ -29,6 +29,7 @@ class WorkspacesTest(unittest.TestCase):
         self.inner, self.base = self.fx.server('workspaces')
         self.inner('set-option', '-g', 'default-shell', BASH)
         self.inner('set-option', '-g', 'default-command', shlex.join([BASH, '--noprofile', '--norc']))
+        self.inner('set-option', '-g', '@dots-window-order', 'hierarchy')
         self.w = Workspaces(socket=self.base[-1])
         self.alpha = self.repo('alpha')
         self.beta = self.repo('beta')
@@ -332,32 +333,35 @@ class WorkspacesTest(unittest.TestCase):
         self.inner('rename-window', '-t', target, 'alpha')
         self.inner('set-option', '-g', 'window-status-separator', '│')
         self.inner('set-option', '-t', target, '@dots-group-window', '#I')
+        self.inner('set-option', '-t', target, '@dots-location-default', '1')
         self.inner('set-option', '-t', target, '@dots-project-active-style', '*')
         config = self.alpha / 'config'; config.mkdir()
         for index, directory in ((2, self.alpha), (3, self.beta), (4, self.beta), (5, config)):
             self.inner('new-window', '-d', '-t', target + str(index), '-c', str(directory), '-n', directory.name)
         def identity():
             return (self.w.metadata(session), self.w.name(session), self.w.option(session, '@dots-session-number'),
-                    self.inner('list-windows', '-t', session, '-F', '#I/#{window_id}/#{window_name}'))
+                    sorted(self.inner('list-windows', '-t', session, '-F', '#{window_id}/#{window_name}').splitlines()))
         def render():
             raw = self.inner('display-message', '-p', '-t', target, '#{E:@dots-workspace-groups}')
             return re.sub(r'#\[[^]]*\]', '', raw)
         before = identity()
         self.w.backfill_groups(session)
         self.assertEqual(identity(), before)
-        self.assertEqual(render(), '* alpha │0│2│5│ beta │3│4')
+        self.assertEqual(self.inner('list-windows', '-t', session, '-F', '#I/#{window_name}').splitlines(),
+                         ['0/alpha', '2/alpha', '3/config', '4/beta', '5/beta'])
+        self.assertEqual(render(), '* alpha │0│2│3│ beta │4│5')
         self.inner('select-window', '-t', target + '4')
-        self.assertEqual(render(), ' alpha │0│2│5│* beta │3│4')
+        self.assertEqual(render(), ' alpha │0│2│3│* beta │4│5')
         self.w.reconcile(session=session)
         before = identity()
         signature = self.w.option(session, '@dots-workspace-group-signature')
-        pane = self.inner('display-message', '-p', '-t', target + '2', '#{pane_id}')
+        pane = self.inner('display-message', '-p', '-t', target + '3', '#{pane_id}')
         self.cd(pane, self.beta)
         # Both the topology signature and the set of workspace roots stayed
         # identical. A change of group membership still needs publication.
         self.assertEqual(self.w.option(session, '@dots-workspace-group-signature'), signature)
         self.assertEqual(identity(), before)
-        self.assertEqual(render(), ' alpha │0│5│* beta │2│3│4')
+        self.assertEqual(render(), ' alpha │0│2│* beta │3│4│5')
         with patch.object(self.w, 'batch', wraps=self.w.batch) as batch:
             self.w.backfill_groups(session)
         self.assertEqual(batch.call_args.args[0], [])
@@ -377,22 +381,25 @@ class WorkspacesTest(unittest.TestCase):
         self.w.reconcile(session=session)
         before = self.w.metadata(session)
         self.assertEqual(before['projects'], [str(self.alpha)])
-        self.assertEqual(self.w.option(session, '@dots-workspace-groups'), '')
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), 'alpha')
+        self.assertFalse(self.w.option(session, '@dots-workspace-group-label-1'))
         self.inner('select-pane', '-t', split)
         self.w.reconcile(pane=split)
         self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), self.fx.home.name + '/alpha')
         self.assertEqual(self.w.option(session, '@dots-workspace-group-label-1'), 'elsewhere/alpha')
         self.assertEqual(self.inner('display-message', '-p', '-t', split, '#{E:@dots-workspace-group-name}'), 'alpha')
-        groups = self.w.option(session, '@dots-workspace-groups')
+        def inline_styles():
+            return ''.join(self.w.option(session, '@dots-workspace-group-style-' + index) for index in ('0', '2'))
+        groups = inline_styles()
         self.assertEqual(groups.count('@dots-project-active-style'), 1)
         self.assertEqual(groups.count('@dots-directory-active-style'), 1)
         # A configured project may have the same basename as a Git root.
         # Refresh just the headings without changing the session identity.
         with patch('tmux_workspaces.configured_projects', return_value=[outside]):
             self.w.backfill_groups(session)
-        self.assertEqual(self.w.option(session, '@dots-workspace-groups').count('@dots-project-active-style'), 2)
+        self.assertEqual(inline_styles().count('@dots-project-active-style'), 2)
         self.w.backfill_groups(session)
-        self.assertEqual(self.w.option(session, '@dots-workspace-groups'), groups)
+        self.assertEqual(inline_styles(), groups)
         self.assertEqual(self.w.metadata(session), before)
         signature = '#{W:#{window_index}/#{window_id}/#{pane_id}|}'
         recorded = self.w.option(session, '@dots-workspace-group-signature')
@@ -400,7 +407,9 @@ class WorkspacesTest(unittest.TestCase):
         self.inner('select-pane', '-t', other)
         self.assertNotEqual(self.inner('display-message', '-p', '-t', target, signature), recorded)
         self.w.reconcile(pane=other)
-        self.assertNotIn('@dots-workspace-group', self.w.read('show-options', '-t', target))
+        self.assertFalse(inline_styles())
+        self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), 'alpha')
+        self.assertFalse(self.w.option(session, '@dots-workspace-group-label-1'))
         self.assertEqual(self.w.metadata(session), before)
 
     def test_group_literals_repair_and_failure_retention(self):
@@ -442,13 +451,17 @@ class WorkspacesTest(unittest.TestCase):
 
         self.inner('link-window', '-d', '-s', second + ':1', '-t', first + ':2')
         self.wait(lambda: matches('alpha'))
+        self.inner('set-option', '-t', first, '@dots-window-order', 'manual')
         self.inner('swap-window', '-d', '-s', first + ':1', '-t', first + ':2')
         self.wait(lambda: matches('beta'))
         self.inner('select-pane', '-t', alternate)
-        self.wait(lambda: not self.w.option(first, '@dots-workspace-groups'))
+        self.wait(lambda: matches('alpha') and not self.w.option(first, '@dots-workspace-group-label-1'))
         self.assertEqual(self.w.option(first, '@dots-workspace-project-count'), '2')
         self.inner('select-pane', '-t', original)
         self.wait(lambda: matches('beta'))
+        self.inner('set-option', '-u', '-t', first, '@dots-window-order')
+        self.w.backfill_groups(first)
+        self.assertTrue(matches('alpha'))
 
     def test_literal_names_noop_updates_and_observation_failures(self):
         root = self.repo('-café #{@literal};')
