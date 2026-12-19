@@ -1,5 +1,13 @@
 # Tmux battery status and named sessions
 
+## Workspace events during command progress
+
+**Implemented on Termux.** On tmux 3.8a, a Dots floating progress reader triggered the same split and exit hooks as an ordinary pane. The reader could disappear between listing pane IDs and reading its directory. The workspace worker returned status 2 and tmux opened an output pager in the command pane. Workspace and picker project discovery now exclude progress readers and read ordinary pane IDs and directories in one call. The hook and explicit error handling are unchanged. The next event loads the corrected Python adapter without a tmux reload.
+
+**Verification.** A private two-window session reproduced the failure with the real progress renderer. After the fix, 12 open and close cycles produced 24 successful hooks, unchanged workspace metadata and no pane in pager mode. The regression test closes the reader immediately after enumeration. A user float still contributes a second project. Directory names containing tabs and newlines round-trip without changing the inventory. With one Git directory and a warmup, nine alternating samples per side reduced median workspace observation from 47 to 35 ms for one pane and 110 to 37 ms for six. The [presentation gate](../docs/presentation.md#acceptance-gate) covers existing status and progress rendering in isolated terminals.
+
+The shared tmux adapter serves Termux, Linux and WSL. Native Windows PowerShell has no tmux consumer. Keep Bash and PowerShell command behavior, installer inputs, Config and menu controls, completion and README setup unchanged because the correction is internal to workspace observation. Native Linux and WSL verification remains separate.
+
 ## Codex follow-up counts (2026-12-17)
 
 **Implemented on Termux.** Codex 0.178.0 emitted `SubagentStart` for a new child. Reused children sent `PostToolUse` and `SubagentStop` for a new turn without a start or prompt. The observer recognizes a fresh, strictly newer UUIDv7 turn for the same registered child and active parent. It retains bounded child registration separately from the 30-minute activity timeout. Opaque and stopped turns cannot be reopened by a late tool event. The observer uses the existing hooks and stores no prompts or tool arguments.

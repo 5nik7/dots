@@ -2976,6 +2976,34 @@
           "pin": null,
           "selection": "explicit",
           "enabled": true
+        },
+        {
+          "name": "akgur/netfetch",
+          "observed_version": "0.1.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "akgur/passgen",
+          "observed_version": "0.1.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "akgur/python-orjson",
+          "observed_version": "3.13.0",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
+        },
+        {
+          "name": "akgur/test-package-akgur",
+          "observed_version": "1.0.2",
+          "pin": null,
+          "selection": "explicit",
+          "enabled": true
         }
       ]
     },

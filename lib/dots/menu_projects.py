@@ -4,7 +4,6 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import re
 
 
 @dataclass(frozen=True)
@@ -101,12 +100,9 @@ def associate(server, session, projects):
     project = matching(start, projects)
     if project:
         return project
-    panes = server.read('list-panes', '-s', '-t', session.id, '-F', '#{pane_id}').splitlines()
+    from tmux_workspaces import project_panes
     candidates = set()
-    for pane in panes:
-        if not re.fullmatch(r'%[0-9]+', pane):
-            raise ValueError('invalid tmux pane inventory')
-        path = server.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
+    for *_, path in project_panes(server, session.id):
         project = matching(path, projects)
         if project:
             candidates.add(project)

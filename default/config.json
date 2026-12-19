@@ -678,7 +678,7 @@
         "subagents": {
           "enabled": true,
           "format": "none",
-          "digits": "decimal"
+          "digits": "md-numeric"
         },
         "waiting": {
           "text": null
@@ -899,12 +899,24 @@
       },
       "indicators": {
         "editor": {
-          "normal": {"fg": "blue"},
-          "insert": {"fg": "green"},
-          "visual": {"fg": "magenta"},
-          "replace": {"fg": "error"},
-          "command": {"fg": "orange"},
-          "terminal": {"fg": "cyan"}
+          "normal": {
+            "fg": "blue"
+          },
+          "insert": {
+            "fg": "green"
+          },
+          "visual": {
+            "fg": "magenta"
+          },
+          "replace": {
+            "fg": "error"
+          },
+          "command": {
+            "fg": "orange"
+          },
+          "terminal": {
+            "fg": "cyan"
+          }
         },
         "plan": {
           "fg": "magenta"

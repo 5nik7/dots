@@ -120,8 +120,8 @@ class Projects(MenuFixture):
         a = projects.Project(self.base / 'a', 'a'); b = projects.Project(self.base / 'b', 'b')
         s = sessions.Session('$1', 'renamed', 1, 0, False, 12)
         for replies, expected in [([str(a.root)+'\n'], a), (['',str(b.root / 'sub')+'\n'], b),
-                                  (['','','%1\n%2\n',str(a.root),str(b.root)], None),
-                                  (['','','%1\n%2\n',str(a.root),str(a.root / 'sub')], a)]:
+                                  (['','',f'0\t@0\t%1\t1\t0\t{a.root}\n0\t@0\t%2\t0\t0\t{b.root}\n'], None),
+                                  (['','',f'0\t@0\t%1\t1\t0\t{a.root}\n0\t@0\t%2\t0\t0\t{a.root}/sub\n'], a)]:
             self.assertEqual(projects.associate(Mock(read=Mock(side_effect=['', '', *replies])), s, (a,b)), expected)
 
     def test_active_inactive_generic_order_and_counts(self):

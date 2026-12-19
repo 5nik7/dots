@@ -7,6 +7,7 @@ import re
 import runpy
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -527,6 +528,57 @@ class WorkspacesTest(unittest.TestCase):
         self.w.reconcile(session=first)
         self.assertTrue(self.w.name(first).startswith('termux-'))
         self.assertTrue(self.w.name(second).startswith('beta-'))
+
+    def test_progress_reader_is_not_a_workspace_pane(self):
+        if not any(line.startswith('new-pane ') and '-X x-position' in line
+                   for line in self.inner('list-commands').splitlines()):
+            self.skipTest('tmux has no floating panes')
+        session = self.w.create(str(self.alpha))
+        owner = self.pane(session)
+        options = ('-d', '-B', 'none', '-P', '-F', '#{pane_id}', '-t', owner,
+                   '-x', '40', '-y', '2', '-X', '0', '-Y', '5', '-c', str(self.beta))
+        # Hold the actual progress reader in a different project until observed.
+        address = str(self.fx.root/'dots-progress-fixture')
+        with socket.socket(socket.AF_UNIX) as listener:
+            listener.settimeout(5)
+            listener.bind(address)
+            listener.listen()
+            reader = self.inner('new-pane', *options, sys.executable, '-I', '-S', '-B',
+                                str(self.fx.repo/'lib/dots/tmux_progress.py'), 'read', address, TMUX)
+            with listener.accept()[0] as peer:
+                peer.settimeout(5)
+                with peer.makefile('rb') as ack:
+                    self.assertEqual(ack.readline(80).decode().split()[0], reader)
+                self.assertEqual(self.w.observe(session, [])[0], [str(self.alpha)])
+
+                # Reproduce an exit between list-panes and the former path lookup.
+                read = self.w.read
+                def close_after_inventory(command, *args):
+                    result = read(command, *args)
+                    if command == 'list-panes':
+                        peer.close()
+                        self.wait(lambda: reader not in self.inner('list-panes', '-a', '-F', '#{pane_id}').splitlines())
+                    return result
+
+                with patch.object(self.w, 'read', side_effect=close_after_inventory):
+                    self.w.reconcile(session=session)
+                self.assertEqual(peer.fileno(), -1)
+                self.assertEqual(self.w.metadata(session)['projects'], [str(self.alpha)])
+        # User floats contribute projects, even when detached and only two rows high.
+        self.inner('new-pane', *options, 'sleep', '60')
+        with patch.object(self.w, 'read', wraps=self.w.read) as read:
+            projects = self.w.observe(session, [])[0]
+        self.assertEqual(projects, sorted([str(self.alpha), str(self.beta)]))
+        self.assertEqual([call.args[0] for call in read.call_args_list], ['list-panes'])
+
+    def test_pane_paths_cannot_inject_inventory_rows(self):
+        directory = self.alpha/'tab\tand\n0\t@11\t%9\t1\t0\t'
+        directory.mkdir()
+        session = self.w.create(str(self.alpha))
+        self.inner('new-window', '-d', '-t', session, '-c', str(directory), 'sleep 60')
+        projects, windows, _, _ = self.w.observe(session, [])
+        self.assertEqual(projects, [str(self.alpha)])
+        self.assertEqual([row[-1] for row in windows], [self.alpha, directory])
 
     def test_closure_hooks_manual_rename_and_numbering(self):
         self.config()

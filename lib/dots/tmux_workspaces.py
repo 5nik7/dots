@@ -156,6 +156,29 @@ def name_prefix(label):
     return re.sub(r'[.:\x00-\x1f\x7f]', '-', label).strip() or 'project'
 
 
+def project_panes(server, session):
+    """Read IDs and working directories together, before short-lived panes exit."""
+    # Match only the floating reader launched by tmux_progress.FloatingProgress.
+    # Keep user floats, including on servers without pane_floating_flag.
+    reader = '#{m:* -I -S -B */tmux_progress.py* read *dots-progress-*,#{pane_start_command}}'
+    skip = '#{?pane_dead,1,#{?pane_floating_flag,' + reader + ',0}}'
+    # A literal newline in a path must not create an extra inventory record.
+    # Only unusual paths need a separate, unframed query by exact pane ID.
+    path = '#{?#{m/r:[[:cntrl:]],#{pane_current_path}},-,#{pane_current_path}}'
+    rows = server.read('list-panes', '-s', '-t', session, '-F',
+                       '#{window_index}\t#{window_id}\t#{pane_id}\t#{pane_active}\t' + skip + '\t' + path)
+    for row in rows.removesuffix('\n').split('\n'):
+        match = re.fullmatch(r'([0-9]+)\t(@[0-9]+)\t(%[0-9]+)\t([01])\t([01])\t(.*)', row)
+        if not match:
+            raise ValueError('invalid pane inventory')
+        index, window, pane, active, ignored, directory = match.groups()
+        if ignored == '1':
+            continue
+        if directory == '-':
+            directory = server.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
+        yield int(index), window, pane, active == '1', directory
+
+
 def configured_projects(config=None):
     roots = [Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2])]
     config = Path(config) if config is not None else config_path('projects.json')
@@ -373,19 +396,11 @@ class Workspaces:
             print('dots: session numbers retained after an incomplete group inventory', file=sys.stderr)
 
     def observe(self, session, configured):
-        """All live panes determine identity. Only the active pane places a window."""
-        panes = self.read('list-panes', '-s', '-t', session, '-F',
-                          '#{window_index}\t#{window_id}\t#{pane_id}\t#{pane_active}\t#{pane_dead}')
+        """Only the active project pane places a window."""
         projects = set()
         roots, parents = {}, {}
         windows = []
-        for row in panes.splitlines():
-            if not re.fullmatch(r'[0-9]+\t@[0-9]+\t%[0-9]+\t[01]\t[01]', row):
-                raise ValueError('invalid pane inventory')
-            index, window, pane, active, dead = row.split('\t')
-            if dead == '1':
-                continue
-            directory = self.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
+        for index, window, pane, active, directory in project_panes(self, session):
             if not Path(directory).is_absolute():
                 raise ValueError('workspace pane directory is unavailable')
             cwd = Path(directory).resolve()
@@ -394,8 +409,8 @@ class Workspaces:
                 if root is not None:
                     projects.add(str(root))
                 roots[cwd] = root
-            if active == '1':
-                windows.append((int(index), window, pane, cwd))
+            if active:
+                windows.append((index, window, pane, cwd))
         return sorted(projects), windows, roots, parents
 
     def arrange(self, session, observation):
