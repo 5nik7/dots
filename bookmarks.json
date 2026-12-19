@@ -20,6 +20,14 @@
     {
       "name": "akg",
       "url": "https://github.com/lev73748/akg"
+    },
+    {
+      "name": "wttr.in Github",
+      "url": "https://github.com/chubin/wttr.in"
+    },
+    {
+      "name": "wttr.in",
+      "url": "https://wttr.in"
     }
   ]
 }
