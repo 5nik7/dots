@@ -76,7 +76,8 @@ source "$DOTS/shells/shared/aliases.sh"
     def test_nu_selection_pipelines_and_legacy_path(self):
         definitions = self.home/'user commands.nu'
         definitions.write_text('def probe-cmd [] { echo "chosen function" }\ndef other [] { echo "sibling" }')
-        setup = ('source ' + json.dumps(str(self.repo/'lib/dots/shell/debug-command.nu')) +
+        setup = ('$env.dots_options = {DOTS_INIT_ALIASES: "1"}; source ' + json.dumps(str(self.repo/'lib/dots/shell/debug-command.nu')) +
+                 '; source ' + json.dumps(str(self.repo/'lib/dots/shell/aliases.nu')) +
                  '; source ' + json.dumps(str(definitions)) + '; ')
         result = self.invoke('nu', setup + '''{
             hits: (whch probe-cmd | lines),
@@ -126,7 +127,8 @@ source "$DOTS/shells/shared/aliases.sh"
         editor.write_text('#!' + shutil.which('sh') + '\nprintf "%s\\n" "$@"\n')
         editor.chmod(0o700)
         self.env['VISUAL'] = 'fixture-editor'
-        setup = ('source ' + json.dumps(str(self.repo/'lib/dots/shell/debug-command.nu')) +
+        setup = ('$env.dots_options = {DOTS_INIT_ALIASES: "1"}; source ' + json.dumps(str(self.repo/'lib/dots/shell/debug-command.nu')) +
+                 '; source ' + json.dumps(str(self.repo/'lib/dots/shell/aliases.nu')) +
                  '; source ' + json.dumps(str(definitions)) + '; alias "probe/slash" = ^touch invoked; ')
         record = json.loads(self.invoke('nu', setup + '''{
             hits: (whch probe-cmd | lines), direct: (dots debug command --all probe-cmd | lines),
@@ -141,7 +143,10 @@ source "$DOTS/shells/shared/aliases.sh"
         self.invoke('nu', setup + 'whch -e "probe/slash"', warning='No source file is available for alias probe/slash')
         self.env.update(DOTS_INIT_COMPLETION='1', DOTS_INIT_THEME='0')
         init = 'source ' + json.dumps(str(self.repo/'lib/dots/shell/init.nu')) + '; '
-        rows = json.loads(self.invoke('nu', init + 'alias probe-visible = ^touch invoked; '
+        alias = 'alias probe-visible = ^touch invoked; '
+        self.assertEqual(self.invoke('nu', init + alias + 'whch probe-visible | lines | first',
+                                     interactive=True).strip(), 'probe-visible (shell alias)')
+        rows = json.loads(self.invoke('nu', init + alias +
             'alias "probe-two words" = ^touch invoked; '
             'do $env.config.completions.external.completer [dots debug command --all probe-] | to json --raw',
             interactive=True))

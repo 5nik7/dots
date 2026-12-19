@@ -100,7 +100,7 @@ if has mise && [[ -z ${_DOTS_TOOL_READY[mise]:-} ]] &&
 fi
 _dots_tool_completions
 has ipinfo && complete -o default -C "${commands[ipinfo]}" ipinfo
-if has starship && [[ -z ${_DOTS_TOOL_READY[starship]:-} ]] &&
+if [[ ${_dots_custom_prompt:-0} == 0 && -z ${_DOTS_TOOL_READY[starship]:-} ]] && has starship &&
     _dots_zsh_generated starship init zsh && eval "$REPLY"; then
   _DOTS_TOOL_READY[starship]=1
 fi

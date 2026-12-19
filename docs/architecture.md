@@ -155,11 +155,11 @@ bypass that renderer. See [shell environment](shell-environment.md).
 
 `bin/lib/common.sh` owns shared sourceable Bash/Zsh utility, logging, formatting, spinner and color-array helpers. Loading only defines helpers; startup no longer allocates the legacy 256-color arrays. The former `bin/colors.env` and its startup-created named globals are removed. Human helpers obtain styles lazily from the renderer; caller-owned variables remain untouched. Path operations, case conversion and quiet checks use builtins; human messages lazily reuse `lib/dots/ui.bash`, with a plain fallback for standalone copies. Optional eza formatting is confined to explicitly requested filename/icon helpers. See [shell utilities](shell-utils.md).
 
-PowerShell personal startup uses `profile.ps1` (with the installer-compatible host entry), `init.ps1` and a guarded `interactive.ps1`. Helper definitions live separately from explicitly dot-sourced optional integrations; the shared native adapter remains responsible for settings, paths, published colors and prompt refresh. See [PowerShell startup](shell-init.md#powershell-profile).
+PowerShell enters through `shells/powershell/profile.ps1`. The native backend loads settings and completion, then loads shared helpers for interactive use. The tracked profile-local file can select tools and set a prompt before automatic activation. Private overrides run last. See [PowerShell startup](shell-init.md#powershell-profile).
 
 ## Existing Zsh Configuration
 
-`shells/zsh/zshrc` resolves its own file through symlinks and sources the adjacent `init.zsh` directly; `interactive.zsh` owns startup order; `keys.zsh` owns personal ZLE preferences, plugin-aware bindings and cursor/history-search hooks; its `core/`, `integrations/`, and `platforms/` modules separate shared setup, tool activation, and execution-environment detection. Existing public module entry points remain available. Generated shell data belongs in user cache directories, not the repository. See the [Zsh guide](../shells/zsh/README.md).
+`shells/zsh/zshrc` resolves the linked rc and starts `lib/dots/shell/startup.bash`. The compiler reads `interactive.zsh` for ordering. Personal preferences live in `options.zsh`, `keys.zsh`, `completions.zsh` and `plugins.zsh`. The shell backend owns platform detection, generated caches, compinit and tool activation. See the [Zsh guide](../shells/zsh/README.md).
 
 ## Local Development Worktree Tooling
 
@@ -302,7 +302,9 @@ The bundled Pywal adapter delegates template export to `wal` using the validated
 
 ## Shared interactive shells
 
-`shells/shared/` owns portable public environment settings, platform detection, runtime paths, FZF settings and user-facing functions/aliases for Bash and Zsh. `bin/lib/common.sh` remains the script utility library. Native startup routing, completion engines, ZLE/Readline hooks and tool activation remain in shell adapters; old function/alias files delegate to the shared resources. Zsh private/platform modules remain native. See [shared shells](shared-shells.md) for precedence, compatibility, prompt refresh and supported integrations.
+`shells/shared/` owns the shared Bash and Zsh session settings, FZF configuration and personal aliases and functions. Both interactive entries reference these sources directly. `bin/lib/common.sh` resolves `shellmod` requests to the same files or to backend modules under `lib/dots/shell/`. See [shared shells](shared-shells.md).
+
+Nushell and Xonsh use the shared profile settings reader and literal environment parser. Linked and standalone Nushell startup use one ordered list from `native_completion.py`. The first environment hook makes native declarations available before the first command. The separate `shells/nushell/environment.nu` entry is also used by previously generated standalone launchers.
 
 ## Unified theme command ownership
 
@@ -344,7 +346,7 @@ registry. Theme publication produces the data-only `file-styles.tsv` projection
 from resolved rules. The Bash UI loads its resource adapter only on first use;
 Python Presentation creates a lazy resolver. Help and data routes need no style
 snapshot or classifier process. Native PowerShell help/bootstrap uses `ui.ps1`;
-POSIX bootstrap dependency errors use `bootstrap-ui.sh` before Python is available.
+the self-contained POSIX installer sends prerequisite diagnostics to stderr before Python is available.
 These adapters own presentation only; installation and transaction logic remain
 in their existing owners.
 
@@ -559,7 +561,7 @@ their ownership. Completion-list preferences do not change the input theme.
 
 ## Startup entries and Config views
 
-Standalone startup entries live under `shells/bootstrap`. The native acquisition helpers live in `lib/dots/shell/bootstrap`. Setup copies them and the entries with the managed-file transaction engine. Both `dots init --bootstrap` frontends compose their standalone output from those same sources. Shared environment, tool paths and native hook preparation belong to the shell backend. The checkout’s shell defaults and profile-specific native hooks supply the user’s configuration.
+Standalone startup entries live under `shells/bootstrap`. The native acquisition helpers live in `lib/dots/shell/bootstrap`. Setup links the canonical rc files in `shells/<shell>` directly. `files/setup_shells.py` migrates previous standalone copies, retains their uninstall baselines, and warms derived caches after publication. `files/setup_dependencies.py` resolves reviewed native packages. `files/setup_download.py` verifies supported release payloads before `setup_stages.py` hands them to the normal managed-file transaction. Both `dots init --bootstrap` frontends compose their standalone output from those same sources. Shared environment, tool paths and native hook preparation belong to the shell backend. The checkout’s shell defaults and profile-specific native hooks supply the user’s configuration.
 
 `config_namespace.py` projects application and type paths onto existing preference, style, environment and file owners. The shell FZF preview renderer reads ordered bindings on demand. Markdown and font previews reuse the Wiki and Fonts implementations. See [Config views and previews](configuration.md#browse-by-app-or-by-type).
 

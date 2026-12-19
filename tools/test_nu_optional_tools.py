@@ -44,6 +44,22 @@ def run_probe(env, home, argv, command, after_cd=False):
 
 @unittest.skipUnless(os.name != 'nt' and shutil.which('nu'), 'native Nu PTY unavailable')
 class OptionalTools(unittest.TestCase):
+    def test_reload_keeps_later_prompt_hooks(self):
+        with interactive_fixture(ROOT, 'nu', installed=False) as (env, home, argv, _):
+            session = Session(env, home, argv=argv)
+            try:
+                wait_for_output(session, b'\x1b]133;B', timeout=20)
+                session.send("rl; $env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt "
+                             "| append {|| $env.RELOAD_PROBE = true })\r")
+                output = wait_for_output(session, b'\x1b]133;B', timeout=20)
+                self.assertNotIn(b'Error:', output)
+                session.send("hide-env -i RELOAD_PROBE\r")
+                wait_for_output(session, b'\x1b]133;B')
+                session.send("print ('RETAINED_' + ($env.RELOAD_PROBE? | default false | into string))\r")
+                wait_for_output(session, b'RETAINED_true')
+            finally:
+                session.close()
+
     def test_emitted_integration_runs_no_optional_generator(self):
         with interactive_fixture(ROOT, 'nu', installed=False) as (env, home, argv, _):
             directory = Path(env['PATH'])
@@ -60,10 +76,19 @@ class OptionalTools(unittest.TestCase):
             self.assertEqual(data['bin'], str(Path(env['DOTS'])/'bin'))
             self.assertFalse((home/'generator-ran').exists())
 
-    def test_default_keeps_user_jumps_without_provider_processes(self):
+    def test_personal_shortcuts_follow_both_settings(self):
+        for enabled, commands in [('1', '1'), ('0', '1'), ('1', '0')]:
+            with self.subTest(enabled=enabled, commands=commands), interactive_fixture(ROOT, 'nu', installed=False) as (env, home, argv, _):
+                env.update(DOTS_INIT_ALIASES=enabled, DOTS_INIT_COMMANDS=commands)
+                data, _ = run_probe(env, home, argv, """[dots .d .ds pth whch rl .ln] | each {|name|
+                    (which $name | is-not-empty)
+                } | save ($nu.home-dir | path join result.json)""".replace('\n',' '))
+                self.assertEqual(data, [True] + [enabled == '1']*5 + [enabled == commands == '1'])
+
+    def test_default_keeps_user_jumps(self):
         with interactive_fixture(ROOT, 'nu', installed=True) as (env, home, argv, _):
             commands = Path(env['PATH'])
-            for name in (*GENERATORS, 'direnv'):
+            for name in ('zoxide',):
                 install_command(commands/name, 'from pathlib import Path\n'
                                 f'Path({str(home/"generator-ran")!r}).touch()\n')
             for profile in ('linux','termux'):
@@ -82,7 +107,7 @@ class OptionalTools(unittest.TestCase):
                                 f'Path({str(home/name)!r}).touch()\nsys.exit(1)\n')
             self.assertEqual(prepare(['atuin','zoxide'], env), dict(loaded=[], hooks=[]))
             self.assertTrue((home/'zoxide').exists())
-            self.assertFalse((home/'atuin').exists())
+            self.assertTrue((home/'atuin').exists())
 
     def test_bindings_native_commands_prompt_path_and_direnv(self):
         for installed in (True, False):
@@ -136,7 +161,7 @@ class OptionalTools(unittest.TestCase):
                 self.assertNotIn(b'Error:', output)
                 self.assertNotIn(b'Welcome to ', output)
                 self.assertEqual((result['z'], result['mise'], result['tv']), ('jump', 'managed', 'television'))
-                self.assertEqual(result['atuin'], installed)
+                self.assertTrue(result['atuin'])
                 self.assertEqual(result['prompt'], 'retained ' if installed else 'generated ')
                 self.assertEqual(result['marked'], '' if installed else 'nu')
                 self.assertIn('fzf_files', result['bind'])
@@ -145,7 +170,7 @@ class OptionalTools(unittest.TestCase):
                 self.assertEqual((result['pwd'], result['gone'], result['pending']), (home.name, True, 0))
                 self.assertEqual([path for path in result['path'] if path in ('missing-tool-bin', str(shims), str(profile_bin))],
                                  [str(shims), str(profile_bin)])
-                skipped = 'starship' if installed else 'atuin'
+                skipped = 'starship' if installed else None
                 self.assertCountEqual((home/'calls').read_text().splitlines(),
                                       [tool for tool in GENERATORS if tool != skipped])
 

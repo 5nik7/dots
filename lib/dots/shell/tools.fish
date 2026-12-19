@@ -1,6 +1,12 @@
 # Run native generators once in the interactive shell. A profile may already
 # have installed a tool, a prompt, or its own key bindings.
 set -l tool mode key
+set -l personal 0
+if test "$argv[1]" = --personal
+    set personal 1
+    set argv all
+    set -q dots_shell_tools; and set argv $dots_shell_tools
+end
 if contains -- all $argv
     set argv zoxide direnv mise atuin tv starship
 end
@@ -12,7 +18,9 @@ for tool in $argv
     switch $tool
         case zoxide
             functions -q __zoxide_hook; and continue
-            contains -- --no-cmd $argv; and set -a arguments --no-cmd
+            if contains -- --no-cmd $argv; or functions -q z; or functions -q zi; or command -q z; or command -q zi
+                set -a arguments --no-cmd
+            end
         case direnv
             functions -q __direnv_export_eval; and continue
             set arguments hook fish
@@ -56,4 +64,26 @@ for tool in $argv
         eval $binding
     end
     test $result -ne 0; or set -ga _dots_fish_tools $tool
+end
+
+if test $personal = 1
+    # Check the final personal PATH without resolving symlink or relative spellings.
+    set -l _dots_path_entries
+    set -l _dots_path_keys
+    set -l entry
+    for entry in $PATH
+        test -n "$entry"; and test -d "$entry"; or continue
+        set -l key "$entry"
+        if string match -q '*/' -- "$entry"
+            # The named capture strips trailing slashes and keeps the root slash.
+            string match -qr '(?s)^(?<key>.*?[^/]|/)/*\z' -- "$entry"
+        end
+        contains -- "$key" $_dots_path_keys; and continue
+        set -a _dots_path_keys "$key"
+        set -a _dots_path_entries "$entry"
+    end
+    if test (count $_dots_path_entries) -ne (count $PATH)
+        set -gx PATH $_dots_path_entries
+    end
+    return 0
 end

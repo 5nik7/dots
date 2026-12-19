@@ -7,7 +7,9 @@ description: Maintain Dots shell initialization, settings and palette refresh ac
 
 Read [shell environment](../../../docs/shell-environment.md) and [shell initialization](../../../docs/shell-init.md).
 
-Dots integration lives in lib/dots/shell; personal prompts/plugins stay in shells. Resolve shell settings from the shared schema and literal config parser, preserving their explicit environment precedence and failed-reload atomicity. Avoid exporting defaults back into the override namespace. Keep scalar PATH variables separate from shell-specific maps.
+Keep integration and Dots shortcuts in `lib/dots/shell/`, personal preferences in `shells/`, and profile overrides in `profiles/<id>/shells/<shell>/local.<ext>`. Consolidate source chains and remove obsolete paths as callers move. Check managed rc links, previously generated hooks and native autoloading. Preserve early and late private overrides and parent-before-child order. Honor `DOTS_INIT_ALIASES` without removing personal replacements. Check opt-out and reactivation using `tools/test_shared_shells.py`, and terminal-only runtime repair and profile order using `tools/test_shell_profile_hooks.py`.
+
+Resolve shell settings from the shared schema and literal config parser, preserving their explicit environment precedence and failed-reload atomicity. Avoid exporting defaults back into the override namespace. Keep scalar PATH variables separate from shell-specific maps.
 
 Use [dots-config](../dots-config/SKILL.md) for new/changed configuration integrations and visual preference resolution; do not apply shell-setting precedence to unrelated visual layers. Command changes require configuration and menu assessments through [command maintenance](../dots-command-maintenance/SKILL.md). `dots init --setup` delegates to installation: also follow [bootstrap guidance](../../../agents/guides/bootstrap.md) and [file maintenance](../dots-files-maintenance/SKILL.md), preserving generated-code paths as read-only.
 

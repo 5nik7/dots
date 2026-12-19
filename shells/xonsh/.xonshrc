@@ -4,4 +4,39 @@ _dots_file = _dots_os.path.realpath(__file__, strict=True)
 _dots_directory = _dots_os.path.dirname(_dots_file)
 if not _dots_os.path.isfile(_dots_os.path.join(_dots_directory, '../../bin/dots')):
     raise RuntimeError('dots: Xonsh startup requires the Dots checkout layout')
-source @(_dots_os.path.join(_dots_directory, 'init.xsh'))
+$DOTS = _dots_os.path.dirname(_dots_os.path.dirname(_dots_directory))
+source @($DOTS + '/lib/dots/shell/init.xsh')
+if $XONSH_INTERACTIVE:
+    for _dots_hook_dir in _dots_profile_shells:
+        _dots_hook = _dots_os.path.join(_dots_hook_dir, 'init.xsh')
+        if _dots_os.path.isfile(_dots_hook):
+            source @(_dots_hook)
+
+    # Let Yazi choose the directory without interpolating it into a command.
+    def _y(args):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            target = _dots_os.path.join(directory, 'cwd')
+            $[yazi @(args) @('--cwd-file=' + target)]
+            if _dots_os.path.isfile(target):
+                with open(target, encoding='utf-8') as stream:
+                    cwd = stream.read()
+                if cwd and cwd != $PWD:
+                    cd @(cwd)
+
+    for name, action in {'y': _y, 'd': _y, 'q': ['exit'], 'c': ['clear'],
+                         'g': ['git'], 'gs': ['git', 'status'], '..': ['cd', '..'],
+                         '...': ['cd', '../..']}.items():
+        if name not in aliases:
+            aliases[name] = action
+
+    for name in ('xonsh/local.xsh', 'local.xsh'):
+        for directory in _dots_profile_shells:
+            hook = _dots_os.path.join(directory, name)
+            if _dots_os.path.isfile(hook):
+                source @(hook)
+
+    from shell.xonsh_tools import activate, prune_path
+    activate(__xonsh__, events)
+    prune_path(__xonsh__.env)
+    del activate, prune_path

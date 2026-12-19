@@ -518,6 +518,7 @@ class Installation:
 
     def plan_install(self, components=None, resources=None, *, defer_theme=False):
         self.review_replacements = True
+        self.shell_targets = set()
         self.components = set(DEFAULTS if components is None else components)
         if components is None and (self.platform == 'windows' or not submodule_initialized(self.root/'plugins/git-it')):
             self.components.discard('git-it')
@@ -554,7 +555,8 @@ class Installation:
                         raise ValueError('invalid native all-hosts profile destination')
                     key = os.path.normcase(target)
                     if key not in targets:
-                        selected.append(dict(template, target=target, status='available'))
+                        status = 'available' if template['status'] == 'unsupported-platform' else template['status']
+                        selected.append(dict(template, target=target, status=status))
                         targets.add(key)
         if self.resources is not None:
             missing = self.resources - {r['id'] for r in selected} - {
@@ -616,11 +618,13 @@ class Installation:
             for row in links:
                 if not row.eligible and self.resources and row.identity in self.resources:
                     self.item(row.identity, 'skipped', row.logical, reason='application destination unavailable')
-        from setup_shells import bootstrap_entry
+        from setup_shells import bootstrap_entry, retire_bootstrap, startup_file
         from setup_starship import catalog_active
         for row in selected:
+            shell_entry = startup_file(self, row)
             if row['status'] in ('unmapped', 'unsupported-platform', 'source-missing', 'source-broken-link'):
-                self.item(row['id'], 'skipped', row['target'], reason=row['status'])
+                required = row['status'].startswith('source-') and (self.resources is not None or shell_entry)
+                self.item(row['id'], 'conflict' if required else 'skipped', row['target'], reason=row['status'])
                 continue
             if row['status'] == 'conflict':
                 self.item(row['id'], 'conflict', row['target'], reason='catalog ownership conflict')
@@ -632,6 +636,8 @@ class Installation:
             if target == source or target in source.parents or source in target.parents:
                 raise ValueError('overlapping source and target: ' + str(target))
             self.guard(source)
+            if shell_entry:
+                self.shell_targets.add(str(target))
             if bootstrap_entry(self, row, source, target):
                 continue
             if catalog_active(self, row, selected, source, target):
@@ -649,6 +655,7 @@ class Installation:
             self.add(row['id'], target, link=source, directory=source.is_dir())
             if str(target) in mapped_children:
                 self.entries[str(target)]['mapped_children'] = mapped_children.pop(str(target))
+        retire_bootstrap(self)
         if mapped_children:
             raise ValueError('cannot retain connector ownership without installing its directory')
         home = Path(os.environ.get('HOME') or Path.home())
@@ -931,6 +938,30 @@ class Installation:
             verify(self.guards)
             self.prepare_theme()
 
+    def order_publication(self):
+        # Keep relative order within each group, including the rc before a
+        # migrated directory switch and cleanup after its last consumer.
+        def priority(operation):
+            path = operation['path']
+            if path in getattr(self, 'shell_targets', ()):
+                return 4
+            identity = self.entries.get(path, {}).get('id', '')
+            if identity in ('theme:selection', 'theme:active', 'theme:commands'):
+                return 1
+            if identity.startswith('theme:') or 'yazi_pair' in operation:
+                return 3
+            if 'link' in operation:
+                return 2
+            return 0
+
+        self.operations.sort(key=priority)
+        for index, operation in enumerate(self.operations):
+            entry = self.entries.get(operation['path'])
+            if entry and 'link' in operation:
+                operation['verify_link'] = True
+            if entry and entry.get('backup') == self.transaction:
+                entry['index'] = index
+
     def apply(self, action, catalogs=(), write_receipt=True, retain=True):
         with ExitStack() as stack:
             if any(e['id'].startswith('dots:blastoff:') for e in [*self.entries.values(), *self.receipt['entries'].values()]):
@@ -962,6 +993,8 @@ class Installation:
                 raise ValueError('installation plan contains conflicts')
             if not self.operations and not self.receipt_changed:
                 return {'status': 'unchanged'}
+            if action == 'install':
+                self.order_publication()
             # Compute link identity using temporary payloads in owned state only,
             # after approval. No live target is touched during preparation.
             private_directory(self.state / 'setup-staging')
@@ -1184,7 +1217,7 @@ def main(argv=None):
     if args.offline and (args.update or args.with_source):
         parser.error('--offline cannot update or acquire sources')
     if args.action != 'install' and (args.update or args.with_source or args.packages or args.fonts
-                                    or args.font_target or args.with_dependencies or args.save_choices or args.no_backup or args.offline):
+                                    or args.font_target or args.with_dependencies is not None or args.save_choices or args.no_backup or args.offline):
         parser.error('source, package, font, dependency, backup, offline and saved-choice options require install')
     if args.action == 'migrate-apps' and any((args.interactive,args.non_interactive,args.component is not None,args.resource is not None,args.no_clear,args.no_logo)):
         parser.error('wizard and component selection options require install or uninstall')
@@ -1277,6 +1310,7 @@ def process_selection(root, installation, args, cleanup):
         with phases.step('Plan '+args.action):
             if args.action == 'install':
                 installation.plan_install(args.component, args.resource, defer_theme=preparation.deferred_theme)
+                preparation.select_tools()
                 setup_wizard.save_plan(root, installation, args)
             elif args.action == 'migrate-apps':
                 from app_migration import plan
@@ -1300,8 +1334,15 @@ def process_selection(root, installation, args, cleanup):
                     ui = Presentation()
                     for row in doc['preparation']:
                         ui.detail('Preparation', row['stage'])
+                        if row.get('detail'):
+                            ui.detail('Details', row['detail'])
+                        if row['stage'] == 'dependencies':
+                            ui.detail('Manager', (row.get('manager') or 'unavailable') if row['enabled'] else 'report only')
                         for requirement in row.get('requirements', []):
-                            ui.detail('Missing', requirement['tool']+' — '+(requirement['package'] or requirement['reason']))
+                            detail = requirement['package'] or requirement['reason']
+                            if requirement.get('upstream'):
+                                detail += ' / verified release from '+requirement['upstream']+' if available'
+                            ui.detail('Required' if requirement['required'] else 'Optional', requirement['tool']+' — '+detail)
                         if row['stage'] == 'packages':
                             for group in row['manifest']['groups']:
                                 targets = [p['name']+('='+p['pin'] if p['pin'] else '') for p in group['packages'] if p['enabled']]
@@ -1332,12 +1373,15 @@ def process_selection(root, installation, args, cleanup):
                 doc.update(preparation.results)
                 try:
                     with preparation_steps.step('Prepare managed payloads'):
-                        if preparation.deferred_theme:
+                        if preparation.deferred_theme or preparation.results or preparation.payloads:
                             previous_guards = installation.guards
+                            transaction = installation.transaction
                             installation = Installation(root)
+                            installation.transaction = transaction
                             installation.no_backup = args.no_backup
                             installation.guards.update(previous_guards)
                             installation.store.observer = output
+                            preparation.theme_tools(installation)
                             installation.plan_install(args.component, args.resource)
                             setup_wizard.save_plan(root, installation, args)
                             preparation.installation = installation
@@ -1378,6 +1422,10 @@ def process_selection(root, installation, args, cleanup):
                         ui.color = ui.icons = False
                     ui.emit(ui.paint('Vivid compatibility mode', '93'))
                     ui.detail('Detail', installation.theme_notice)
+            if (args.action == 'install' and installation.shell_targets and result.get('id')
+                    and (root/'lib/dots/startup.py').is_file()):
+                from setup_shells import warm_startup
+                warm_startup(installation)
             if args.action == 'uninstall':
                 installation.prune_empty_parents()
             incomplete = any(x['status'] == 'preserved' for x in installation.items)

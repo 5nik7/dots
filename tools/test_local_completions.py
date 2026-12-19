@@ -58,12 +58,12 @@ _dots_zsh_reload_completions
         local.mkdir(parents=True)
         self.shell('zsh', r'''
 unset XDG_DATA_HOME
-source "$DOTS/shells/zsh/core/completion.zsh"
+source "$DOTS/lib/dots/shell/completion.zsh"
 [[ $fpath[1] == "$HOME/.local/share/zsh/site-functions" ]] || exit 1
 ''')
         self.shell('zsh', r'''
 before=$FPATH
-source "$DOTS/shells/zsh/core/completion.zsh"
+source "$DOTS/lib/dots/shell/completion.zsh"
 [[ $FPATH == "$before" ]]
 ''')
         self.shell('zsh', r'''
@@ -78,7 +78,7 @@ source "$DOTS/shells/zsh/zshenv"
         return r'''
 source "$DOTS/bin/lib/common.sh"
 declare -A dots_options
-source "$DOTS/shells/bash/core/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
 '''
 
     def test_bash_custom_local_android_order_and_lazy_loading(self):
@@ -94,7 +94,7 @@ DOTS_PLATFORM=termux
 BASH_COMPLETION_USER_DIR="$DOTS/profiles/termux/shells/bash:$HOME/custom space ü [1]:$HOME/custom space ü [1]"
 ''' + self.bash_setup() + r'''
 before=$BASH_COMPLETION_USER_DIR
-source "$DOTS/shells/bash/core/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
 [[ $BASH_COMPLETION_USER_DIR == "$HOME/custom space ü [1]:$XDG_DATA_HOME/bash-completion:$DOTS/profiles/termux/shells/bash" ]] || exit 1
 [[ $BASH_COMPLETION_USER_DIR == "$before" ]] || exit 2
 _dots_bash_tool_completion dots-local-probe || exit 3

@@ -4,7 +4,7 @@ Read this guide before changing checkout-local installation, update, uninstall o
 
 ## Entry Points and Ownership
 
-The root `install.sh`, `uninstall.sh`, `install.ps1` and `uninstall.ps1` scripts delegate to shared Python controllers. Standalone `bootstrap.sh` and `bootstrap.ps1` can acquire a checkout and explicitly prepare required runtimes before delegation. Installers delegate when Python is missing/old or bootstrap is requested. Existing checkouts are reused without updates. Bash and native PowerShell expose matching options and preserve machine-readable output.
+The root `install.sh`, `uninstall.sh`, `install.ps1` and `uninstall.ps1` scripts delegate to shared Python controllers. Standalone `bootstrap.sh` and `bootstrap.ps1` can acquire a checkout and explicitly prepare required runtimes before delegation. Both root installers are also standalone downloads. Keep bootstrap compatibility files synchronized. The focused runtime-only mode must never enter checkout or managed setup. Existing checkouts are reused without updates. Bash and native PowerShell expose matching options and preserve machine-readable output.
 
 Setup resolves catalog resources, previews changes and uses the file Store for installation and receipts. Theme setup prepares inactive generations and publishes them transactionally. Preserve the first-install baseline across updates, pre-existing-link nonownership and drift-aware uninstall.
 
@@ -27,7 +27,7 @@ uninstall baseline. Reviewed replacement retains later edited destinations as
 additional backups. `--no-backup` discards only the newly replaced original after
 successful commit, preserving temporary rollback and existing retained baselines.
 Selected Anodize builds use owned caches; Starship palette publication coordinates
-with Blastoff writers. The standalone shell rc can acquire a missing checkout on interactive startup. Runtime and package installation remain explicit installer operations.
+with Blastoff writers. A linked rc can offer runtime-only repair on an interactive terminal. A deleted checkout requires the root installer. Keep the explicitly generated standalone bootstrap separate.
 
 ## Verification
 

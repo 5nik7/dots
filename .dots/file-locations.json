@@ -72,6 +72,28 @@
       ]
     },
     {
+      "id": "fish",
+      "kind": "file",
+      "target": "${CONFIG}/fish/config.fish",
+      "source": "shells/fish/config.fish",
+      "platforms": [
+        "termux",
+        "linux",
+        "wsl"
+      ]
+    },
+    {
+      "id": "nushell",
+      "kind": "file",
+      "target": "${CONFIG}/nushell/config.nu",
+      "source": "shells/nushell/config.nu",
+      "platforms": [
+        "termux",
+        "linux",
+        "wsl"
+      ]
+    },
+    {
       "id": "xonshrc",
       "kind": "file",
       "target": "${HOME}/.xonshrc",
@@ -117,7 +139,7 @@
       "id": "windows-gemrc",
       "kind": "file",
       "target": "${HOME}/.gemrc",
-      "source": "ruby/gemrc.symlink",
+      "source": "config/ruby/gemrc",
       "platforms": [
         "windows"
       ],
@@ -127,7 +149,7 @@
       "id": "windows-irbrc",
       "kind": "file",
       "target": "${HOME}/.irbrc",
-      "source": "ruby/irbrc.symlink",
+      "source": "config/ruby/irbrc",
       "platforms": [
         "windows"
       ],
@@ -145,19 +167,28 @@
     },
     {
       "id": "windows-nushell",
-      "kind": "root",
-      "target": "${APP_CONFIG:nushell}",
-      "source": "shells/nushell",
+      "kind": "file",
+      "target": "${APP_CONFIG:nushell}/config.nu",
+      "source": "shells/nushell/config.nu",
       "platforms": [
         "windows"
       ],
       "exclusions": []
     },
     {
+      "id": "windows-powershell-profile",
+      "kind": "file",
+      "target": "${POWERSHELL_PROFILE}",
+      "source": "shells/powershell/profile.ps1",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
       "id": "windows-starship",
       "kind": "file",
       "target": "${HOME}/.config/starship.toml",
-      "source": "config/starship/starship.toml",
+      "source": "config/blastoff/themes/dots.toml",
       "platforms": [
         "windows"
       ],

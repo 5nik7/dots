@@ -9,7 +9,7 @@ $env.config.table = {
 def --env y [...args] {
     let tmp = (mktemp -t "yazi-cwd.XXXXXX")
     yazi ...$args --cwd-file $tmp
-    let cwd = (open $tmp)
+    let cwd = (open --raw $tmp)
     if $cwd != "" and $cwd != $env.PWD {
         cd $cwd
       }
@@ -21,7 +21,17 @@ alias d = y
 alias q = exit
 alias c = clear
 
-alias l = eza -l --group-directories-first --git-repos --git --icons --time-style relative --no-permissions --no-filesize --no-time --no-user --hyperlink --follow-symlinks --no-quotes
-alias la = eza -a -l --group-directories-first --git-repos --git --icons --time-style relative --no-permissions --no-filesize --no-time --no-user --hyperlink --follow-symlinks --no-quotes
+def --wrapped l [...args] {
+    if (which eza | is-empty) { ls ...$args; return }
+    ^eza -l --group-directories-first --git-repos --git --icons --time-style relative --no-permissions --no-filesize --no-time --no-user --hyperlink --follow-symlinks --no-quotes ...$args
+}
+
+def --wrapped la [...args] {
+    if (which eza | is-empty) { ls -a ...$args; return }
+    l -a ...$args
+}
+
+alias g = git
+alias gs = git status
 
 if not (which fzf | is-empty) { source autoload/_fzf_integration.nu }

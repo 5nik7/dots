@@ -12,7 +12,10 @@ def initialize(session, events):
     root = Path(env['DOTS'])
     env.pop('DOTRUBY', None)
     env.pop('RUBYCOMP', None)
-    document = environment(root, env.detype())
+    # Xonsh runs validators and invalidates its detyped environment even on
+    # identical assignments. Keep the existing typed value when it already fits.
+    inherited = env.detype()
+    document = environment(root, inherited)
     exports = document['exports']
     for name in document['unset']:
         env.pop(name, None)
@@ -21,7 +24,7 @@ def initialize(session, events):
     ctx.update(document['maps'])
     ctx['_dots_profile_map_names'] = list(document['maps'])
     for key, value in exports.items():
-        if key == 'PATH':
+        if key == 'PATH' or inherited.get(key) == value:
             continue
         if (key in document['generated'] or key.startswith('DOTS_') or not env.get(key)
                 or (key == 'MANPATH' and exports['DOTS_PLATFORM'] != 'windows')):
@@ -34,26 +37,33 @@ def initialize(session, events):
     for line in (root/'lib/dots/shell/paths.tsv').read_text(encoding='utf-8').splitlines():
         variable, key, relative = line.split('\t')
         path = str(root/relative)
-        if variable != '-':
+        if variable != '-' and inherited.get(variable) != path:
             env[variable] = path
         if key != '-':
             dot[key] = path
     dot.update(config=settings['path'], state=document['shell_paths']['state'])
     state = Path(dot['state'])
-    env['THEME'] = str(state/'current/theme')
-    env['THEMESCMD'] = document['shell_paths']['theme_command']
-    env['THEMESBIN'] = str(state/'themes/commands/current/bin')
-    link = [sys.executable, '-B', str(root/'lib/dots/link_cli.py')]
+    for name, path in (('THEME', str(state/'current/theme')),
+                       ('THEMESCMD', document['shell_paths']['theme_command']),
+                       ('THEMESBIN', str(state/'themes/commands/current/bin'))):
+        if inherited.get(name) != path:
+            env[name] = path
     owned = [path for path in (env['DOTBIN'], env['DOTSCRIPTS']) if Path(path).is_dir()]
     if ctx['dots_options']['DOTS_INIT_COMMANDS'] == '1':
         owned.append(env['THEMESBIN'])
-        session.aliases['.ln'] = link
-    elif session.aliases.get('.ln') == link:
+    previous_link = ctx.pop('_dots_link_alias', None)
+    if '.ln' in session.aliases and session.aliases['.ln'] is previous_link:
         del session.aliases['.ln']
-    profile = [path for path in exports['DOTS_PROFILE_PATHS'].split(os.pathsep) if path]
+    if (ctx['dots_options']['DOTS_INIT_COMMANDS'] == '1' and ctx['dots_options']['DOTS_INIT_ALIASES'] == '1'
+            and '.ln' not in session.aliases):
+        session.aliases['.ln'] = [sys.executable, '-B', str(root/'lib/dots/link_cli.py')]
+        ctx['_dots_link_alias'] = session.aliases['.ln']
+    # The shared environment already prepends the effective profile paths.
     retired = {str(root/'themes/bin'), env['THEMESBIN']}
-    inherited = [path for path in exports['PATH'].split(os.pathsep) if path not in retired]
-    env['PATH'] = list(dict.fromkeys([*owned, *profile, *inherited]))
+    paths = [path for path in exports['PATH'].split(os.pathsep) if path not in retired]
+    ordered = list(dict.fromkeys([*owned, *paths]))
+    if inherited.get('PATH') != os.pathsep.join(ordered):
+        env['PATH'] = ordered
     if env.get('XONSH_INTERACTIVE'):
         register_interactive(session, events, root, state, document['completion_commands'])
     return document['shell_paths']['profile_shells']
@@ -63,8 +73,6 @@ def register_interactive(session, events, root, state, commands):
     from less_style import apply
     from shell.xonsh_debug import register as register_debug
     from shell.runtime import palette
-    from xonsh.completers.tools import contextual_command_completer
-    from xonsh.completers.completer import add_one_completer
 
     env, ctx = session.env, session.ctx
     register_debug(session, root)
@@ -132,18 +140,32 @@ def register_interactive(session, events, root, state, commands):
         if ctx['dots_options']['DOTS_THEME_AUTO_UPDATE'] == '1':
             refresh_theme()
 
+    refresh_theme()
+    if '_dots_prompt_handler' in ctx:
+        events.on_pre_prompt.discard(ctx['_dots_prompt_handler'])
+    ctx.update(_dots_refresh_theme=refresh_theme, _dots_prompt_handler=prompt)
+    events.on_pre_prompt(prompt)
+
+    previous = ctx.pop('_dots_completer', None)
+    if previous is not None and session.completers.get('dots') is previous:
+        del session.completers['dots']
+    if ctx['dots_options']['DOTS_INIT_COMPLETION'] != '1' or 'dots' in session.completers:
+        return
+    from xonsh.completers.tools import contextual_command_completer
+    from xonsh.completers.completer import add_one_completer
+
     @contextual_command_completer
     def complete(context):
         if ctx['dots_options']['DOTS_INIT_COMPLETION'] != '1' or context.arg_index < 1:
             return None
-        names = state/'themes/commands/current/names'
-        families = names.read_text(encoding='utf-8').splitlines() if names.is_file() else ()
         command = Path(context.command).name
         if os.name == 'nt':
             command = command.casefold()
         command = command.removesuffix('.ps1')
-        if command != 'path' and command not in commands and command not in families:
-            return None
+        if command != 'path' and command not in commands:
+            names = state/'themes/commands/current/names'
+            if not names.is_file() or command not in names.read_text(encoding='utf-8').splitlines():
+                return None
         import subprocess
         words = [arg.value for arg in context.args[:context.arg_index]] + [context.prefix]
         child_env = env.detype()
@@ -170,10 +192,5 @@ def register_interactive(session, events, root, state, commands):
                                prefix_len=len(context.raw_prefix), append_closing_quote=False)
                 if row.get('quote') else row['value'] for row in (json.loads(result.stdout) or [])}
 
-    refresh_theme()
-    if '_dots_prompt_handler' in ctx:
-        events.on_pre_prompt.discard(ctx['_dots_prompt_handler'])
-    ctx.update(_dots_refresh_theme=refresh_theme, _dots_prompt_handler=prompt)
-    events.on_pre_prompt(prompt)
-    session.completers.pop('dots', None)
     add_one_completer('dots', complete, 'start')
+    ctx['_dots_completer'] = session.completers['dots']

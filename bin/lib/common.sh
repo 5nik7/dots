@@ -156,7 +156,7 @@ _dots_common_report() {
 
 _dots_common_files() {
   local _util_mode=$1 _util_verbose=0 _util_first=0 _util_found=0 _util_failure=0
-  local _util_file _util_candidate _util_shell _util_rc
+  local _util_file _util_candidate _util_shell _util_rc _util_root
   shift
   [[ ${buggin:-0} == 0 || -z ${buggin:-} ]] || _util_verbose=1
   while (($#)); do
@@ -171,7 +171,20 @@ _dots_common_files() {
   if [[ -n ${ZSH_VERSION:-} ]]; then _util_shell=zsh; else _util_shell=bash; fi
   for _util_file in "$@"; do
     _util_candidate=$_util_file
-    if [[ $_util_mode == module ]]; then _util_candidate=${DOTS:-$HOME/dots}/shells/$_util_shell/$_util_file.$_util_shell; fi
+    if [[ $_util_mode == module ]]; then
+      _util_root=${DOTS:-$HOME/dots}
+      _util_candidate=$_util_root/shells/$_util_shell/$_util_file.$_util_shell
+      # Prefer native modules. Shared modules need no per-shell wrappers.
+      if [[ ! -e $_util_candidate && ! -L $_util_candidate ]]; then
+        case $_util_file in
+          aliases|fzf|functions) _util_candidate=$_util_root/shells/shared/$_util_file.sh ;;
+          core/completion|core/cache) _util_candidate=$_util_root/lib/dots/shell/${_util_file#core/}.$_util_shell ;;
+          integrations/fzf) _util_candidate=$_util_root/shells/shared/fzf-bindings.sh ;;
+          integrations/tools) _util_candidate=$_util_root/lib/dots/shell/tools.$_util_shell ;;
+          platforms/detect) _util_candidate=$_util_root/lib/dots/shell/platform.bash ;;
+        esac
+      fi
+    fi
     if ! case $_util_mode in
       module) [[ -f $_util_candidate && -r $_util_candidate ]] ;;
       source) [[ -f $_util_candidate && -r $_util_candidate && -s $_util_candidate ]] ;;

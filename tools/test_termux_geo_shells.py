@@ -43,8 +43,8 @@ DOTS_PLATFORM=termux
 source "$DOTS/bin/lib/common.sh"
 declare -A dots_options
 BASH_COMPLETION_USER_DIR="$HOME/custom one:$HOME/custom two"
-source "$DOTS/shells/bash/core/completion.bash"
-source "$DOTS/shells/bash/core/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
 [[ $BASH_COMPLETION_USER_DIR == "$HOME/custom one:$HOME/custom two:$DOTS/profiles/termux/shells/bash" ]] || exit 1
 _dots_bash_tool_completion termux-geo || exit 2
 complete -p termux-geo || exit 3
@@ -59,7 +59,7 @@ _termux_geo
 DOTS_PLATFORM=termux
 source "$DOTS/bin/lib/common.sh"
 declare -A dots_options
-source "$DOTS/shells/bash/core/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
 [[ $BASH_COMPLETION_USER_DIR == "$XDG_DATA_HOME/bash-completion:$DOTS/profiles/termux/shells/bash" ]] || exit 1
 DOTS_PLATFORM=linux
 BASH_COMPLETION_USER_DIR="$HOME/custom"
@@ -71,14 +71,15 @@ DOTS_PLATFORM=termux
 source "$DOTS/bin/lib/common.sh"
 declare -A dots_options
 BASH_COMPLETION_USER_DIR="$HOME/custom"
-source "$DOTS/shells/bash/core/completion.bash"
+source "$DOTS/lib/dots/shell/completion.bash"
 [[ $BASH_COMPLETION_USER_DIR == "$HOME/custom" ]]
 ''', interactive=False)
 
     def test_zsh_registered_before_compinit_and_unique(self):
         self.shell('zsh', r'''
-source "$DOTS/shells/zsh/platforms/termux.zsh"
-source "$DOTS/shells/zsh/platforms/termux.zsh"
+DOTS_PLATFORM=termux
+source "$DOTS/shells/zsh/completions.zsh"
+source "$DOTS/shells/zsh/completions.zsh"
 [[ ${fpath[1]} == "$DOTS/profiles/termux/shells/zsh/completions" ]] || exit 1
 local -a matches=("${(@M)fpath:#$DOTS/profiles/termux/shells/zsh/completions}")
 (( ${#matches} == 1 )) || exit 2
@@ -113,7 +114,8 @@ not contains -- "$DOTS/profiles/termux/shells/fish/completions" $fish_complete_p
     def test_missing_androidots_does_not_register_paths(self):
         shutil.rmtree(self.repo / 'profiles/termux')
         self.shell('zsh', r'''
-source "$DOTS/shells/zsh/platforms/termux.zsh"
+DOTS_PLATFORM=termux
+source "$DOTS/shells/zsh/completions.zsh"
 [[ ${fpath[(Ie)$DOTS/profiles/termux/shells/zsh/completions]} == 0 ]]
 ''')
         self.shell('fish', r'''

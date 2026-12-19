@@ -457,7 +457,15 @@ class Namespace:
     def query_key(self, owner, query):
         """Keep the requested app- or type-first orientation in search results."""
         head = query.partition('.')[0]
-        for app, kind, tail in self.locations.get(owner, ()):
+        # File mappings may have both a current app and an inherited group.
+        # Preserve an explicit files.<group> branch when both groups match.
+        locations = self.locations.get(owner, ())
+        if head == 'files' and len(locations) > 1:
+            for app, kind, tail in locations:
+                prefix = name((kind, app))
+                if kind == head and (query == prefix or query.startswith(prefix + '[')):
+                    return name((kind, app, *tail))
+        for app, kind, tail in locations:
             if head == app:
                 return name((app, kind, *tail))
             if head == kind or (head, kind) == ('colors', 'color_groups'):

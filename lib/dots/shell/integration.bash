@@ -1,11 +1,6 @@
 # Public colors and options are shared with the sourced adapters.
 # shellcheck disable=SC2034,SC2154
 # Dots integration only. No personal aliases, plugins, prompt or tool activation.
-source "$DOTS/lib/dots/shell/config.bash"
-_dots_config_load || return
-source "$DOTS/lib/dots/shell/environment.bash"
-source "$DOTS/lib/dots/shell/platform.bash"
-_dots_shell_paths
 [[ $- == *i* ]] || return 0
 if [[ ! ${_DOTS_FZF_MANAGED+x} ]]; then
   if [[ ${FZF_DEFAULT_OPTS+x} || ${FZF_DEFAULT_OPTS_FILE+x} ]]; then _DOTS_FZF_MANAGED=0
@@ -76,12 +71,20 @@ if [[ -n ${ZSH_VERSION:-} ]]; then
   add-zsh-hook precmd _dots_shell_prompt
 else
   if [[ ${dots_options[DOTS_INIT_COMPLETION]} == 1 ]]; then source "$DOTS/lib/dots/completion/bash"; fi
-  if [[ -z ${_DOTS_SHELL_PROMPT_READY:-} ]]; then
-    # Native scalar and array prompt forms are intentionally separate.
+  # Bash 4.4+ exposes attributes directly. Keep scalar and array forms
+  # without forking declare once for every prompt callback.
+  _dots_bash_prepend_prompt() {
+    local -
+    set +u
     # shellcheck disable=SC2178,SC2128
-    if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == 'declare -a '* ]]; then
-      PROMPT_COMMAND=(_dots_shell_prompt "${PROMPT_COMMAND[@]}")
-    else PROMPT_COMMAND="_dots_shell_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"; fi
+    if [[ ${PROMPT_COMMAND@a} == *a* ]]; then
+      PROMPT_COMMAND=("$1" "${PROMPT_COMMAND[@]}")
+    else
+      PROMPT_COMMAND="$1${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+    fi
+  }
+  if [[ -z ${_DOTS_SHELL_PROMPT_READY:-} ]]; then
+    _dots_bash_prepend_prompt _dots_shell_prompt
     _DOTS_SHELL_PROMPT_READY=1
   fi
 fi

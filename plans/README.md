@@ -30,6 +30,7 @@ Everyday maintenance and focused feature work are tracked below. A proposed next
 | [System clipboard commands](clipboard-commands.md) | Shared cpy/pst platform adapters, checkout-relative scripts and native PowerShell forwarding. |
 | [Keys and Weather menu styling](keys-weather-menu-styling.md) | Implemented and locally verified: shared selector styles, configurable action icons and private Termux acceptance; native platform checks pending. |
 | [Config discovery and tmux controls](config-discovery.md) | Canonical keys, reversible migration, tmux component controls, hierarchical browsing and [application identity migration](config-discovery.md#application-identity-migration). |
+| [Installer and shell startup](installer-shells.md) | Reviewed dependencies, direct startup links, profile customization and readiness checks. |
 | [Interactive checkout installation](installer-update.md) | Complete under the approved acceptance split: selective wizard, preparation, WinGet, fonts and fixture-verified Leaf integration; real Leaf build verification is a separate blocked goal. |
 | [Bootstrap, links and backups](bootstrap-links-backups.md) | Implemented fresh acquisition, moving backups, safe links, shell precedence, all-hosts PowerShell and linked Starship themes; local evidence and named native checks are recorded. |
 | [Package workflows](pkgs-workflows.md) | Unattended upgrades, Go tools, rules, streams, editable manifests and optional package-first setup. |

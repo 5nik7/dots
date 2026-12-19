@@ -33,7 +33,7 @@ for _dots_bash_tool in zoxide direnv batpipe usage batman atuin tv mise starship
     atuin) _dots_bash_generated atuin init bash ;;
     tv) _dots_bash_generated tv init bash ;;
     mise) _dots_bash_generated mise activate bash ;;
-    starship) _dots_bash_generated starship init bash ;;
+    starship) [[ ${_dots_custom_prompt:-0} == 0 ]] && _dots_bash_generated starship init bash --print-full-init ;;
     *) false ;; # Never evaluate an earlier tool's output for an unknown entry.
   esac then
     if eval "$REPLY"; then

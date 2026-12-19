@@ -46,16 +46,17 @@ def --env _dots-direnv-init [] {
 # The early profile may select native tools. Generate only installed selections,
 # after local configuration has established PATH, and keep session code in memory.
 def _dots-tool-plan [] {
-    let request = ($env.dots_shell_tools? | default [])
+    let request = ($env.dots_shell_tools? | default [all])
     if ($request | is-empty) { return }
     let selected = if ($request | describe) == string { $request | split words } else { $request }
     let done = if $env._DOTS_NU_TOOLS?.pid? == $nu.pid { $env._DOTS_NU_TOOLS.loaded } else { [] }
     let names = [zoxide mise atuin tv starship direnv] | where {|tool|
         let wanted = ($tool not-in $done and ($tool in $selected or 'all' in $selected))
+        if $tool == 'zoxide' and (which z zi | is-not-empty) { return false }
         $wanted and ($tool != 'starship' or (_dots-default-prompts)) and (which --all $tool | where type == external | is-not-empty)
     }
     if ($names | is-empty) { return }
-    let result = (_dots-python -B ($env.DOTS | path join lib/dots/shell/nu_tools.py) ...$names)
+    let result = (_dots-python -BS ($env.DOTS | path join lib/dots/shell/nu_tools.py) ...$names)
     if $result.exit_code != 0 { return }
     let data = ($result.stdout | from json)
     {hooks: $data.hooks, loaded: ($done ++ $data.loaded)}

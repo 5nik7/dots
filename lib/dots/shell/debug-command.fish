@@ -132,25 +132,33 @@ if not _dots_fish_function_file dots >/dev/null; and not builtin functions --que
     end
 end
 
-function pth
-    set -l route "$DOTS/bin/dots-debug-path"
-    set -l dispatcher (command -s dots)
-    if test -x "$route"; and test -r "$route"; and test -f "$route"; and test -n "$dispatcher"; and test "$dispatcher" -ef "$DOTS/bin/dots"; and command -q python3
-        while read -l line
-            if string match -q '# dots:option=--short|-s|flag|*' -- "$line"
-                dots debug path -s $argv
-                return $status
-            end
-            string match -q '#*' -- "$line"; or break
-        end < "$route"
+# This adapter can also be sourced independently of the complete Dots init.
+test "$_dots_option_DOTS_INIT_ALIASES" != 0; or return 0
+# Fish reserves path for its own path manipulation builtin.
+if not functions -q pth
+    function pth
+        set -l route "$DOTS/bin/dots-debug-path"
+        set -l dispatcher (command -s dots)
+        if test -x "$route"; and test -r "$route"; and test -f "$route"; and test -n "$dispatcher"; and test "$dispatcher" -ef "$DOTS/bin/dots"; and command -q python3
+            while read -l line
+                if string match -q '# dots:option=--short|-s|flag|*' -- "$line"
+                    dots debug path -s $argv
+                    return $status
+                end
+                string match -q '#*' -- "$line"; or break
+            end < "$route"
+        end
+        printf '%s\n' $PATH
     end
-    printf '%s\n' $PATH
+    set -ga _dots_shortcuts pth
 end
-
-function whch
-    if builtin contains -- "$argv[1]" -a --all -s --source -e --edit -h --help
-        _dots_fish_debug_command debug command $argv
-    else
-        _dots_fish_debug_command debug command --all $argv
+if not functions -q whch
+    function whch
+        if builtin contains -- "$argv[1]" -a --all -s --source -e --edit -h --help
+            _dots_fish_debug_command debug command $argv
+        else
+            _dots_fish_debug_command debug command --all $argv
+        end
     end
+    set -ga _dots_shortcuts whch
 end

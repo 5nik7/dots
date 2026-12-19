@@ -96,23 +96,24 @@ class ProfileThemeLinks(unittest.TestCase):
         self.custom.write_bytes(b'old custom colors\n')
         command = [sys.executable, '-B', str(self.repo/'lib/dots/files/install.py')]
         opts = ['--component', 'files', '--component', 'themes', '--json']
-        preview = json.loads(self.run_command(command + ['install', '--dry-run', *opts]).stdout)
+        install = command + ['install', '--offline']
+        preview = json.loads(self.run_command(install + ['--dry-run', *opts]).stdout)
         self.assertEqual(preview['status'], 'preview')
         self.assertFalse(self.flavor.is_symlink())
-        self.run_command(command + ['install', '--yes', *opts])
+        self.run_command(install + ['--yes', *opts])
         self.assertEqual(self.flavor.readlink(), self.active/'yazi')
         self.assertTrue((self.flavor/'flavor.toml').is_file())
         self.assertEqual(self.custom.readlink(), self.active/'kitty.conf')
         self.assertEqual((self.active/'status').read_bytes(), b'committed\n')
         self.assertTrue(directory.is_dir())
         self.assertEqual(directory.readlink(), self.active/'yazi')
-        repeated = json.loads(self.run_command(command + ['install', '--yes', *opts]).stdout)
+        repeated = json.loads(self.run_command(install + ['--yes', *opts]).stdout)
         self.assertEqual(repeated['status'], 'unchanged', repeated['items'])
         self.run_command(command + ['uninstall', '--component', 'files', '--resource', 'theme:directory', '--yes', '--json'])
         self.assertFalse(directory.is_symlink())
         self.assertTrue(self.active.is_symlink())
         selected = ['--component', 'files', '--resource', 'theme:directory', '--yes', '--json']
-        self.run_command(command + ['install', *selected])
+        self.run_command(install + selected)
         self.assertEqual(directory.readlink(), self.active/'yazi')
         self.run_command(command + ['uninstall', '--yes', *opts])
         self.assertFalse(self.flavor.is_symlink())

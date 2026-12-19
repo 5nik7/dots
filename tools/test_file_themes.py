@@ -212,7 +212,7 @@ true
         (work / 'secondary_theme.zsh').touch()
         self.env['FAST_WORK_DIR'] = str(work)
         return '''source "$HOME/fsh-plugin/fast-syntax-highlighting.plugin.zsh"
-source "$DOTS/shells/zsh/core/cache.zsh"
+source "$DOTS/lib/dots/shell/cache.zsh"
 source "$DOTS/lib/dots/themes/shell.bash"
 '''
 
@@ -314,7 +314,7 @@ source "$DOTS/lib/dots/themes/shell.bash"
             for shell in filter(None, (old.BASH, old.ZSH)):
                 body = 'source "$DOTS/lib/dots/themes/shell.bash"\n'
                 if shell == old.ZSH:
-                    body += 'source "$DOTS/shells/zsh/core/cache.zsh"\n'
+                    body += 'source "$DOTS/lib/dots/shell/cache.zsh"\n'
                 body += 'set_theme || exit\nprintf "%s" "$LS_COLORS"'
                 self.assertEqual(self.shell(body, shell).stdout, (generation / "ls_colors").read_text().strip())
 
@@ -500,11 +500,11 @@ _dots_fsh_save "$HOME/changed.zsh" && exit 6
     def test_native_fsh_loads_after_widget_plugin(self):
         self.install_fsh()
         self.dots('theme', 'set', 'nord')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 source "$DOTS/lib/dots/themes/shell.bash"
 set_theme || exit 1
 (( ! ${+FAST_HIGHLIGHT_STYLES} )) || exit 2
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 _dots_plugin_setup() { :; }
 _dots_suggestion_plugin() { :; }
 _dots_load_plugin() {

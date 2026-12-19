@@ -26,6 +26,7 @@ Convenience does not justify an untracked overwrite.
 - Avoid mandatory subprocesses for work the core can perform directly.
 - Generate or cache shell initialization and completion data when dynamic execution would affect startup.
 - Keep optional assets and third-party payloads outside the minimum bootstrap path.
+- Simplify code during maintenance. Remove unused layers and repeated work after checking the callers. Measure the first interaction as well as startup so deferred work stays visible.
 
 Performance claims require repeatable measurements rather than impressions.
 

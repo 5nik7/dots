@@ -180,12 +180,12 @@ For non-trivial work:
 2. Inspect the current implementation, tests, plans, and Git state.
 3. Identify whether the work changes a proposed design or implemented behavior.
 4. Write or update the focused plan when scope spans multiple components or contains migration risk.
-5. Implement the smallest coherent change.
+5. Implement the change and simplify the affected code. Remove unused files, duplicate logic and unnecessary forwarding layers. Look for work that can be skipped or deferred on common paths.
 6. Run focused tests, then the broader safe suite when available.
 7. Update every affected source-of-truth document in the same change.
 8. Report behavior, verification, remaining risk, and any deferred documentation explicitly.
 
-Do not mix opportunistic cleanup with a behavioral change unless the cleanup is required for that change.
+Treat refactoring and performance as part of routine maintenance. Trace callers, generated references, managed links and native discovery before retiring a path. Update consumers together and preserve public behavior, user overrides and recovery. Measure startup and first use whenever work moves between them.
 
 ## Documentation Contract
 

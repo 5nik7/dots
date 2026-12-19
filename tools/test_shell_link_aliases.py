@@ -33,6 +33,45 @@ class LinkAliases(unittest.TestCase):
         result=self.shell(shell,self.generated(shell)+tail,interactive=shell in ('bash','zsh'))
         self.assertEqual(json.loads(result.stdout)['items'][-1]['target'],str(target))
         self.assertTrue(target.is_symlink());self.assertEqual(target.read_text(),'link me')
+    def test_fish_shortcut_switch_preserves_user_functions(self):
+        fixture.InitTests.minimal_tools(self)
+        self.shell('fish', """
+set -g dots_shell_tools
+source "$DOTS/shells/fish/config.fish"
+functions -q .d .ds rlp .ln pth whch; or exit 42
+function .d; echo mine; end
+set -gx DOTS_INIT_ALIASES 0
+source "$DOTS/shells/fish/config.fish"
+for name in .ds rlp .ln pth whch
+    functions -q $name; and exit 43
+end
+test (.d) = mine; and functions -q dots; or exit 44
+set -gx DOTS_INIT_ALIASES 1
+set -gx DOTS_INIT_COMMANDS 0
+source "$DOTS/shells/fish/config.fish"
+functions -q .ln; and exit 45
+functions -q .ds whch; or exit 46
+test (.d) = mine
+""", interactive=True)
+
+    def test_xonsh_shortcut_switch_preserves_user_aliases(self):
+        fixture.InitTests.minimal_tools(self)
+        self.shell('xonsh', """
+dots_shell_tools = []
+source @($DOTS + '/shells/xonsh/.xonshrc')
+keys = ['.d','.ds','rlp','.ln','path','pth','whch']
+assert all(k in aliases for k in keys)
+aliases['.d'] = ['mine']
+$DOTS_INIT_ALIASES = '0'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert [k for k in keys if k in aliases] == ['.d']
+assert aliases['.d'] == ['mine'] and 'dots' in aliases
+$DOTS_INIT_ALIASES = '1'
+$DOTS_INIT_COMMANDS = '0'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert aliases['.d'] == ['mine'] and 'whch' in aliases and '.ln' not in aliases
+""", interactive=True)
+
     def test_bash(self):self.check('bash')
     def test_zsh(self):self.check('zsh')
     def test_fish(self):self.check('fish')

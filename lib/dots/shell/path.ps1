@@ -7,12 +7,12 @@ function Resolve-DotsStartupPath {
     $parts = $absolute.Substring($resolved.Length).Split([IO.Path]::DirectorySeparatorChar)
     foreach ($part in $parts) {
         if (-not $part) { continue }
-        $candidate = Join-Path $resolved $part
-        $item = Get-Item -LiteralPath $candidate -Force -ErrorAction Stop
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        $candidate = [IO.Path]::Combine($resolved, $part)
+        if ([IO.File]::GetAttributes($candidate) -band [IO.FileAttributes]::ReparsePoint) {
+            $item = Get-Item -LiteralPath $candidate -Force -ErrorAction Stop
             $target = @($item.Target)[0]
             if (-not $target) { throw 'dots: unsupported PowerShell startup link' }
-            if (-not [IO.Path]::IsPathRooted($target)) { $target = Join-Path $resolved $target }
+            if (-not [IO.Path]::IsPathRooted($target)) { $target = [IO.Path]::Combine($resolved, $target) }
             $resolved = Resolve-DotsStartupPath $target ($Links + 1)
         } else { $resolved = $candidate }
     }

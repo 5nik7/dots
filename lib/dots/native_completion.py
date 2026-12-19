@@ -40,7 +40,8 @@ def environment(root, env=None):
     env = os.environ if env is None else env
     profile = resolve(root, detect(env=env))
     result = document(root, env, profile)
-    values, origins, config = settings(root, env, selected=profile)
+    result['shell_paths'] = paths(root, env)
+    values, origins, config = settings(root, env, selected=profile, shell_paths=result['shell_paths'])
     result['settings'] = dict(values=values, origins=origins, path=config)
     exports = result['exports']
     if exports['DOTS_PLATFORM'] != 'windows' and env.get('HOME'):
@@ -48,7 +49,6 @@ def environment(root, env=None):
         search = exports.get('MANPATH', env.get('MANPATH', ''))
         if manuals.is_dir() and str(manuals) not in search.split(':'):
             exports['MANPATH'] = f'{manuals}:{search}'
-    result['shell_paths'] = paths(root, env)
     result['shell_paths']['profile_shells'] = [str(Path(row['root'])/'shells') for row in profile['layers']]
     result['completion_commands'] = command_names()
     if exports['DOTS_PLATFORM'] == 'termux':
@@ -207,8 +207,16 @@ def main(args=None):
             directories = [Path(path) for path in result['shell_paths']['profile_shells']]
             early = [p/'init.nu' for p in directories if (p/'init.nu').is_file()]
             late = [p/'local.nu' for p in directories if (p/'local.nu').is_file()]
+            locals_ = [p/'nushell/local.nu' for p in directories if (p/'nushell/local.nu').is_file()]
+            aliases = []
+            settings = result['settings']['values']
+            if settings['DOTS_INIT_ALIASES'] == '1':
+                names = ['aliases.nu']
+                if settings['DOTS_INIT_COMMANDS'] == '1':
+                    names.append('link.nu')
+                aliases = [root/'lib/dots/shell'/name for name in names]
             shared = root/'shells/nushell'
-            result['startup_sources'] = list(map(str, [shared/'environment.nu', *early, shared/'interactive.nu', *late]))
+            result['startup_sources'] = list(map(str, [shared/'environment.nu', *aliases, *early, shared/'interactive.nu', *locals_, *late]))
     elif len(args) >= 4 and args[0] in ('--complete', '--complete-editor'):
         result = complete(root, args[1], args[2:])
         if args[0] == '--complete-editor':

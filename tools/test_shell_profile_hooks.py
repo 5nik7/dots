@@ -22,6 +22,97 @@ def record(shell, stage):
 
 @unittest.skipIf(os.name == 'nt', 'Native Windows hooks are exercised by test_powershell_init.py')
 class ProfileHooks(unittest.TestCase):
+    def test_bash_zsh_runtime_repair_is_interactive_and_bounded(self):
+        for shell in ('bash', 'zsh'):
+            if not executable(shell):
+                continue
+            with self.subTest(shell=shell), interactive_fixture(ROOT, shell, installed=False) as prepared:
+                env, home, argv, _ = prepared
+                commands = Path(env['PATH'].split(os.pathsep)[0])
+                python = commands/'python3'
+                runtime = python.resolve()
+                python.unlink()
+                repo = Path(env['DOTS'])
+                installer = repo/'install.sh'
+                installer.write_text(
+                    'printf "%s\\n" "$*" >> "$HOME/attempts"\n'
+                    '[ "$1" = --runtime-only ] && [ "$#" -eq 1 ] || exit 2\n'
+                    '[ -z "$DECLINE" ] || exit 130\n'
+                    'ln -s "$RUNTIME" "$COMMANDS/python3"\n')
+                (commands/'ln').symlink_to(executable('ln'))
+                env.update(RUNTIME=str(runtime), COMMANDS=str(commands))
+                attempts = home/'attempts'
+                # An interactive flag without a controlling terminal must not prompt.
+                run = subprocess.run([*argv, '-c', 'true'], env=env, cwd=home, stdin=subprocess.DEVNULL,
+                                     text=True, capture_output=True, timeout=20)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertFalse(attempts.exists())
+                # Also exclude interactive -c running under a terminal emulator.
+                session = Session(env, home, argv=[*argv, '-c', 'true'])
+                try:
+                    self.assertEqual(session.process.wait(timeout=10), 0)
+                    self.assertFalse(attempts.exists())
+                finally:
+                    session.close()
+                for decline in (True, False):
+                    session = Session(dict(env, DECLINE='yes' if decline else ''), home, argv=argv)
+                    try:
+                        if decline:
+                            session.send('source "$HOME/.' + shell + 'rc"\r')
+                        session.send('printf "READY_%s\\n" "${DOTS_PROFILE:-minimal}"\r')
+                        session.wait(b'READY_minimal' if decline else b'READY_', timeout=20)
+                        if not decline:
+                            session.send('test -n "$DOTS_PROFILE" && printf "PROFILE_%s\\n" ok\r')
+                            session.wait(b'PROFILE_ok', timeout=15)
+                        self.assertEqual(attempts.read_text().splitlines(), ['--runtime-only'] * (1 if decline else 2))
+                    finally:
+                        session.send('exit\r')
+                        session.process.wait(timeout=10)
+                        session.close()
+                # Bad preferences must use the config error path, never the installer.
+                env['DOTS_INIT_ALIASES'] = 'invalid'
+                session = Session(env, home, argv=argv)
+                try:
+                    session.wait(b'invalid override DOTS_INIT_ALIASES', timeout=10)
+                    session.send('exit\r')
+                    session.process.wait(timeout=10)
+                    self.assertEqual(attempts.read_text().splitlines(), ['--runtime-only'] * 2)
+                finally:
+                    session.close()
+
+    def test_native_profile_layers_keep_home_overrides_and_personal_prompt(self):
+        for shell in ('bash', 'zsh'):
+            if not executable(shell):
+                continue
+            with self.subTest(shell=shell), interactive_fixture(ROOT, shell, installed=False) as prepared:
+                env, home, argv, _ = prepared
+                env['PREFIX'] = env['TERMUX__PREFIX'] = str(home/'prefix')
+                env['WSL_DISTRO_NAME'] = 'profile-order-fixture'
+                for profile in ('linux', 'wsl'):
+                    directory = Path(env['DOTS'])/'profiles'/profile/'shells'
+                    (directory/shell).mkdir(parents=True)
+                    (directory/f'init.{shell}').write_text(record(shell, 'early-' + profile) + "PS1='my custom prompt'\n")
+                    (directory/shell/f'local.{shell}').write_text(record(shell, 'rc-' + profile) +
+                        f'export FROM_{profile.upper()}=active\n')
+                    (directory/f'local.{shell}').write_text(record(shell, 'late-' + profile))
+                (home/('.bash_aliases' if shell == 'bash' else '.zshrc.local')).write_text(record(shell, 'private'))
+                tools = home/'.local/bin'
+                tools.mkdir(parents=True)
+                starship = tools/'starship'
+                starship.write_text(f'#!{executable("sh")}\nprintf "%s\\n" "$*" >> "$HOME/starship.calls"\n')
+                starship.chmod(0o700)
+                checks = ('rlp >/dev/null || exit 1\n'
+                          '[[ $PS1 == "my custom prompt" ]] || exit 2\n'
+                          '[[ :$PATH: == *":$HOME/.local/bin:"* ]] || exit 3\n'
+                          '[[ $DOTS_ENV_HOOKS == *FROM_LINUX:profile-linux:1:set* ]] || exit 4\n'
+                          '[[ $DOTS_ENV_HOOKS == *FROM_WSL:profile-wsl:1:set* ]] || exit 5\n')
+                run = subprocess.run([*argv, '-c', checks], cwd=home, env=env,
+                                     capture_output=True, text=True, timeout=45)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertFalse((home/'starship.calls').exists())
+                self.assertEqual((home/'stages').read_text().splitlines(),
+                    ['early-linux', 'early-wsl', 'rc-linux', 'rc-wsl', 'private', 'late-linux', 'late-wsl'] * 2)
+
     def test_termux_login_dotnet_tools_and_warm_reload(self):
         for shell in ('bash', 'zsh'):
             if not executable(shell):
@@ -140,7 +231,6 @@ fi
                 directory = Path('profiles')/profile/'shells'
                 (repo/directory/'zsh').mkdir(parents=True)
                 defaults = repo/directory/'zsh/local.zsh'
-                shutil.copy2(ROOT/directory/'init.zsh', repo/directory/'init.zsh')
                 shutil.copy2(ROOT/directory/'zsh/local.zsh', defaults)
                 with defaults.open('a') as hook:
                     hook.write('\nprint -r -- profile >> "$HOME/stages"\n')
@@ -224,14 +314,25 @@ print -r -- "$PERL5LIB" "$PERL_LOCAL_LIB_ROOT" "$aliases[edit]"
             env['WSL_DISTRO_NAME'] = 'profile-order-fixture'
             repo = Path(env['DOTS'])
             ext = 'xsh' if shell == 'xonsh' else shell
+            family = 'nushell' if shell == 'nu' else shell
+            # Check real shared preferences from the first profile rc. No
+            # instrumentation of optional intermediate modules is required.
+            shared = record(shell, 'shared')
+            if shell == 'fish':
+                shared = 'functions -q d; and ' + shared
+            elif shell == 'xonsh':
+                shared = "if 'y' in aliases:\n    " + shared
+            elif shell == 'nu':
+                shared = "if $env.config.table.mode == 'thin' { " + shared.rstrip() + ' }\n'
+            else:
+                shared = 'alias ff >/dev/null 2>&1 && ' + shared
             for profile in ('linux', 'wsl'):
                 directory = repo/'profiles'/profile/'shells'
-                directory.mkdir(parents=True)
+                (directory/family).mkdir(parents=True)
                 for phase in ('init', 'local'):
                     (directory/f'{phase}.{ext}').write_text(record(shell, f'{phase}-{profile}'))
-            family = 'nushell' if shell == 'nu' else shell
-            with (repo/'shells'/family/f'interactive.{ext}').open('a') as body:
-                body.write('\n' + record(shell, 'shared'))
+                (directory/family/f'local.{ext}').write_text(
+                    (shared if profile == 'linux' else '') + record(shell, f'rc-{profile}'))
             first = str(home/'bin [α]') + '/'
             alias = home/'linked bin'
             Path(first).mkdir()
@@ -261,7 +362,7 @@ print -r -- "$PERL5LIB" "$PERL_LOCAL_LIB_ROOT" "$aliases[edit]"
                 session.send('python3 inspect-path.py\r')
                 wait_for_output(session, b'COMPLETE_wsl')
                 self.assertEqual((home/'stages').read_text().splitlines(),
-                                 ['init-linux', 'init-wsl', 'shared', 'local-linux', 'local-wsl'])
+                                 ['init-linux', 'init-wsl', 'shared', 'rc-linux', 'rc-wsl', 'local-linux', 'local-wsl'])
                 observed = json.loads((home/'observed-path').read_text())
                 self.assertEqual([entry for entry in observed if entry in entries],
                                  [first, 'relative-bin', str(alias), './relative-bin'])

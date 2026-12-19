@@ -2745,9 +2745,9 @@ dots debug demo all \-\-static
 .SS "dots debug alert"
 Send a test Codex toast and configured Termux vibration
 .PP
-.B "dots debug alert [\-\-type regular|finished] [\-\-json]"
+.B "dots debug alert [\-\-type regular|finished|plan\-ready] [\-\-json]"
 .TP
-.B "\-\-type regular,finished"
+.B "\-\-type regular,finished,plan\-ready"
 Alert settings to test (default regular)
 .TP
 .B "\-\-json"
@@ -3338,7 +3338,10 @@ Retain the visible screen on wizard entry
 Omit the wizard logo
 .TP
 .B "\-\-with\-dependencies"
-Offer mapped missing prerequisites before preparation
+Prepare missing prerequisites and selected shell tools (default)
+.TP
+.B "\-\-no\-dependencies"
+Report missing dependencies without installing them
 .TP
 .B "\-\-save\-choices"
 Save successful choices in the active profile
@@ -9965,6 +9968,9 @@ Print standalone missing\-checkout startup bootstrap
 .B "\-\-setup"
 Install platform configurations with retained backups
 .TP
+.B "\-\-offline"
+Refuse network preparation; use available inputs
+.TP
 .B "\-\-dry\-run"
 Preview setup without writes
 .TP
@@ -10002,7 +10008,10 @@ Retain the visible screen on wizard entry
 Omit the wizard logo
 .TP
 .B "\-\-with\-dependencies"
-Offer mapped missing prerequisites before preparation
+Prepare missing prerequisites and selected shell tools (default)
+.TP
+.B "\-\-no\-dependencies"
+Report missing dependencies without installing them
 .TP
 .B "\-\-save\-choices"
 Save successful choices in the active profile

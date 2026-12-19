@@ -72,7 +72,7 @@ if not $nu.is-interactive {
             if $python != null {
                 let resolved = (with-env {DOTS: $root, PYTHON_MANAGER_AUTOMATIC_INSTALL: 'false'} {
                     hide-env --ignore-errors PYLAUNCHER_ALLOW_INSTALL PYLAUNCHER_ALWAYS_INSTALL
-                    ^$python -B $bridge --nu-startup | complete
+                    ^$python -BS $bridge --nu-startup | complete
                 })
                 if $resolved.exit_code == 0 {
                     let data = ($resolved.stdout | from json)

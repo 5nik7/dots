@@ -33,14 +33,7 @@ def activate(session, events):
     ctx, env = session.ctx, session.env
     ready = ctx.get('_dots_xonsh_tools', ())
     search_path = os.pathsep.join(env['PATH'])
-    selected = ctx.get('dots_shell_tools')
-    if selected is None:
-        if 'zoxide' not in ready and 'z' not in session.aliases and 'zi' not in session.aliases:
-            executable = shutil.which('zoxide', path=search_path)
-            if executable and not any(shutil.which(cmd, path=search_path) for cmd in ('z', 'zi')):
-                for cmd in ('z', 'zi'):
-                    session.aliases[cmd] = _lazy_zoxide(session, executable, cmd)
-        return
+    selected = ctx.get('dots_shell_tools', ['all'])
     if isinstance(selected, str):
         selected = selected.split()
     if not selected:
@@ -52,6 +45,9 @@ def activate(session, events):
     tools.append(('direnv', ()))
     for name, args in tools:
         if name in ready or (name not in selected and 'all' not in selected):
+            continue
+        if name == 'zoxide' and any(cmd in session.aliases or shutil.which(cmd, path=search_path)
+                                    for cmd in ('z', 'zi')):
             continue
         executable = shutil.which(name, path=search_path)
         if not executable:
@@ -71,21 +67,6 @@ def activate(session, events):
             search_path = os.pathsep.join(env['PATH'])
         ready = ctx.setdefault('_dots_xonsh_tools', set())
         ready.add(name)
-
-
-def _lazy_zoxide(session, executable, name):
-    def first_jump(args):
-        previous = session.aliases[name]
-        if not _generate(executable, ('init', 'xonsh'), session):
-            return 1
-        target = session.aliases[name]
-        if target is previous or not callable(target):
-            return 1
-        session.ctx.setdefault('_dots_xonsh_tools', set()).add('zoxide')
-        return target(args)
-
-    first_jump.__xonsh_threadable__ = False
-    return first_jump
 
 
 def _generate(executable, args, session):

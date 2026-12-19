@@ -149,8 +149,9 @@ dots debug startup --shell powershell --isolated --json
 ```
 
 Without `--live` or `--isolated`, this command explains declared Dots module
-traversal without executing startup. Conditional branches are shown as potential
-modules; this is not an observation of the caller's complete rc chain.
+traversal without executing startup. The JSON `profile_hooks` list shows potential
+early, tracked and private overrides in load order, parent profile first within
+each stage. Conditional modules and absent hook paths can appear in the plan.
 
 `--live` launches a child shell through its normal interactive startup. This
 executes the usual private hooks, tool/plugin initialization, cache preparation

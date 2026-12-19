@@ -109,6 +109,44 @@ class RepairTests(unittest.TestCase):
         self.f.cli('uninstall', '--yes')
         self.assertEqual(self.target.read_text(), 'original user file')
 
+    def test_shell_bridge_repair_requires_parent_and_child_receipts(self):
+        import maintenance
+        self.f.shell_mappings()
+        source = self.repo/'shells/fish/config.fish'
+        parent = self.home/'.config/fish'
+        parent.parent.mkdir()
+        parent.symlink_to(source.parent, target_is_directory=True)
+        self.f.shell_plan('fish').apply('install')
+        bridge = parent.resolve()
+        child = bridge/'config.fish'
+        self.assertEqual(self.plan('dots:fish').findings['dots:fish'].action, 'unchanged')
+        child.unlink()
+        args = maintenance.parser().parse_args(['relink', '--app', 'fish'])
+        relink = maintenance.Maintenance(args)
+        self.assertEqual(relink.inspect()['counts']['eligible'], 1)
+        self.assertEqual(relink.repair.install.operations[0]['path'], str(child))
+        self.assertFalse(child.is_symlink())
+        relink.apply()
+        self.assertEqual(child.readlink(), source)
+        child.unlink()
+        receipt = self.home/'.state/dots/installation.json'
+        original = receipt.read_text()
+        for path in (parent, child):
+            damaged = json.loads(original)
+            del damaged['entries'][str(path)]
+            receipt.write_text(json.dumps(damaged))
+            self.assertEqual(self.plan('dots:fish').findings['dots:fish'].action, 'unresolved')
+        receipt.write_text(original)
+        safe = self.plan('dots:fish')
+        self.assertEqual(safe.findings['dots:fish'].action, 'link')
+        parent.unlink()
+        parent.symlink_to(self.repo/'config', target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'changed after preview'):
+            safe.apply()
+        self.assertEqual(self.plan('dots:fish').findings['dots:fish'].action, 'unresolved')
+        self.assertFalse(child.is_symlink())
+        self.assertFalse((self.repo/'config/config.fish').exists())
+
     def test_receipt_broken_link_relink_undo_and_uninstall(self):
         self.target.parent.mkdir(parents=True)
         self.target.write_text('baseline')
@@ -755,6 +793,7 @@ except repair.SelectionEnded as e:
         import struct
         import termios
         from resources import cells
+        from progress_terminal_fixture import visible_rows
         script = '''import sys,time
 sys.path.insert(0,sys.argv[1])
 import repair
@@ -785,8 +824,8 @@ raise SystemExit(repair.main(sys.argv[2:]))
                         if not block: break
                         chunks.append(block)
                     self.assertEqual(child.wait(timeout=5), 0)
-                    text = b''.join(chunks).decode()
-                    plain = re.sub(r'\x1b\[[0-9;]*m', '', text).replace('\r\n', '\n')
+                    text = visible_rows(b''.join(chunks)).decode()
+                    plain = re.sub(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78D])', '', text).replace('\r\n', '\n')
                     for line in plain.splitlines(): self.assertLessEqual(cells(line), width, repr(line))
                     self.assertIn('Preview only' if preview else 'cancelled', plain)
                     if preview:

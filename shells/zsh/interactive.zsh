@@ -1,35 +1,47 @@
 # Interactive entry point: explicit order, immediate readiness, one compinit.
 [[ -n ${ZSH_DEBUGRC+1} ]] && zmodload zsh/zprof
-export ZSH="$DOTS/shells/zsh"
-[[ -n ${DOTS_PLATFORM:-} ]] || source "$ZSH/platforms/detect.zsh"
-source "$ZSH/core/environment.zsh"
-source "$ZSH/core/cache.zsh"
+export ZSH="$DOTS/shells/zsh" ZSHCOMP="$DOTS/shells/zsh/completions"
+typeset -gA zsh
+zsh[root]=$ZSH
+zsh[completions]=$ZSHCOMP
+zsh[aliases]=$DOTS/shells/shared/aliases.sh
+source "$DOTS/shells/shared/session.sh"
+zsh[local]="$HOME/.zshrc.local"
+if (( ${+zsh[profile_local]} )); then
+  # Older early hooks could select a different file, or explicitly disable it.
+  _dots_profile_locals=("profile-$DOTS_PLATFORM:${zsh[profile_local]}")
+else
+  for _dots_entry in "${_dots_profile_locals[@]}"; do
+    [[ ! -r ${_dots_entry#*:} ]] || zsh[profile_local]=${_dots_entry#*:}
+  done
+  unset _dots_entry
+fi
+_dots_hook_source "$DOTS/secrets/secrets.env" private-env 1
+for module in "${DOTS_ZSH_EXTRA_ENV[@]}"; do
+  _dots_hook_source "$module" private-extra 1
+done
+
+source "$DOTS/lib/dots/shell/cache.zsh"
 autoload -Uz colors
 colors
 export CLICOLOR=1
 
-# Compatibility modules remain sourceable at their original locations.
 source "$DOTS/shells/shared/functions.sh"
 source "$ZSH/options.zsh"
 source "$ZSH/keys.zsh"
 source "$DOTS/shells/shared/fzf.sh"
-source "$DOTS/lib/dots/shell/init.zsh"
+source "$DOTS/lib/dots/shell/integration.bash"
 source "$ZSH/completions.zsh"
-source "$ZSH/integrations/plugins.zsh"
+source "$ZSH/plugins.zsh"
 _dots_completion_plugins
-source "$ZSH/core/completion.zsh"
+source "$DOTS/lib/dots/shell/completion.zsh"
 _dots_shell_prompt
 _dots_hook_snapshot
 source "$DOTS/lib/dots/shell/tools.zsh"
 _dots_hook_record tools
 source "$DOTS/shells/shared/aliases.sh"
-if [[ -r ${zsh[profile_local]:-} ]]; then
-  _dots_hook_source "${zsh[profile_local]}" "profile-$DOTS_PLATFORM" 1
-fi
-if [[ -r ${zsh[local]} && ! ${zsh[local]} -ef ${zsh[profile_local]:-} ]]; then
-  _dots_hook_source "${zsh[local]}" private-local 1
-fi
-source "$ZSH/integrations/fzf.zsh"
+source "$DOTS/lib/dots/shell/profile-local.bash"
+source "$DOTS/shells/shared/fzf-bindings.sh"
 _dots_widget_plugins
 _dots_zsh_keys_finish
 _dots_plugins_arm

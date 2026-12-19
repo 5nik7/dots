@@ -9,7 +9,7 @@ Help distinguishes uppercase metavariables using case-sensitive matching.
 These checks do not establish desktop rendering, real profile activation, or
 the native Nu/Xonsh runtime gates.
 
-Open a fresh PowerShell 7 or Windows PowerShell 5.1 console to use **Tab** or **Alt+F** for fuzzy completion. **Esc** switches from the insert-mode beam to the command-mode block. **i** returns to insert mode. [PowerShell profile and key behavior](shell-init.md#powershell-profile)
+In a fresh PowerShell 7 or Windows PowerShell 5.1 console, the default bindings use **Tab** or **Alt+F** for fuzzy completion. Existing custom handlers for these keys take priority. **Esc** switches from the insert-mode beam to the command-mode block. **i** returns to insert mode. [PowerShell profile and key behavior](shell-init.md#powershell-profile)
 
 The native debug entry can inspect aliases and functions in the calling PowerShell session.
 Use `whch NAME` for the active binding followed by the full PATH, with matching executables named in place.
@@ -71,9 +71,54 @@ desktop registration, recovery, clipboard and visual checks.
 .\bin\dots.ps1 completion powershell
 ```
 
-Setup queries each installed PowerShell 5.1/7 engine without loading profiles and installs its `$PROFILE.CurrentUserAllHosts`. It retains host-specific customizations and avoids loading the shared profile twice through the compatibility host profile. Redirected Documents folders and engine-specific profiles are reasons to query each engine instead of guessing its Documents path. See [Microsoft's profile documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_profiles).
+## Install and configure the PowerShell profile
 
-The personal profile now uses [shared Starship startup](shell-init.md#powershell-profile). Native PowerShell 7 and Windows PowerShell 5.1 profile checks are recorded in the [profile repair plan](../plans/powershell-profile.md); this bounded evidence does not establish full native CLI or desktop acceptance. Windows app destinations and installation targets are unchanged.
+To run the public installer in a new native Windows process, use the following command.
+This runs code from the current main branch. Review the source first or use a trusted
+checkout for a pinned version.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/5nik7/dots/main/install.ps1 | iex"
+```
+
+The streamed installer offers to fetch Dots into `$HOME\dots` or reuses an existing
+Dots checkout there. It refuses an occupied, unrelated destination. From a clone,
+run `.\install.ps1 -DryRun` to preview, then `.\install.ps1` to set up that checkout.
+Preparation checks for Python 3.11+ and for Git when acquisition or updates need it.
+Setup prepares selected dependencies by default and respects saved choices.
+Use `-NoDependencies` to require preinstalled tools or `-WithDependencies` to
+request preparation. Windows Developer Mode requires separate approval even with
+`-Yes`. See [installation and recovery](installation.md).
+
+Setup queries each installed PowerShell 5.1/7 engine with `-NoProfile` and links
+`$PROFILE.CurrentUserAllHosts` directly to `shells/powershell/profile.ps1`. This
+works with redirected Documents folders. Host-specific profiles remain separate.
+The legacy Dots host profile skips duplicate startup. See [Microsoft's profile documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_profiles).
+
+Keep personal overrides in `profiles/<id>/shells/powershell/local.ps1`. The
+interactive profile runs inherited `shells/init.ps1` hooks and sets up shared
+helpers and key bindings. It then loads the tracked PowerShell local files,
+parent first, so they can choose tools, define a prompt or change key bindings.
+Automatic integrations run next. Legacy `shells/local.ps1` overrides run last
+in the same parent-first order.
+
+Set `$env:DOTS_INIT_ALIASES = '0'` before
+initialization or disable `DOTS_INIT_ALIASES` in Config to turn off Dots navigation,
+reload and diagnostic shortcuts, including `.d`, `.ds`, `.ln`, `rlp`, `whch` and
+`path`. Reloading preserves user replacements.
+
+When installed, [Starship](shell-init.md#powershell-profile), zoxide, mise and
+direnv (PowerShell 7.2+) load in interactive sessions. Atuin and Television
+require console input. Atuin leaves Ctrl+R and Up alone, and Television preserves
+custom Ctrl+R and Ctrl+T handlers. To limit automatic integrations, put
+`$DotsPowerShellTools = @('starship', 'zoxide')` in your tracked local file.
+An empty array disables these integrations. Open a new session to apply the
+selection. Explicit optional modules still use
+`$env:PWSH/optional.ps1`, as described in [PowerShell startup](shell-init.md#powershell-profile).
+
+Native PowerShell 5.1 and 7 acceptance for the new installer and profile remains
+pending. The [profile repair plan](../plans/powershell-profile.md) records earlier
+fixture results.
 
 ## Clipboard shortcuts
 
@@ -208,7 +253,12 @@ Theme-file directory previews, optional bat highlighting, spaced listings and `c
 ## Platform profiles
 
 The native controller exposes `profile` (including `list` and `check --all`), expanded `env`, and
-`init --bootstrap powershell` through the same static metadata as Bash. The installer copies the independent bootstrap into each engine’s all-hosts profile. It loads the checkout’s native profile and can acquire a missing checkout with Git.
+`init --bootstrap powershell` through the same static metadata as Bash. The generated bootstrap remains available for existing callers.
+A linked personal profile with a missing Python runtime and no usable cache can
+launch `install.ps1 -RuntimeOnly` in a child process. This asks for permission
+before installing Python and retries initialization once after success. It skips
+Git, checkout acquisition and managed setup. Scripted and redirected sessions
+never launch this repair.
 PowerShell prepares a native environment adapter with Python on a cold load;
 warm loads validate and apply it natively. No Bash invocation or Windows/WSL path
 translation is introduced. Actual Windows PowerShell 5.1/7 acceptance is pending.
@@ -243,7 +293,7 @@ Anodize static help uses the core Python logo renderer with the [same LOGO1/LOGO
 
 ## Bundled applications
 
-`dots.ps1 blastoff ...` and `blastoff.ps1 ...` invoke the bundled Blastoff Python core. `dots.ps1 pkgs ...` and `pkgs.ps1 ...` use the shared package core and native WinGet community backend, with exact IDs, user scope by default and explicit machine scope. `install.ps1 -Packages FILE` restores reviewed packages before configuration writes; missing manager/module capabilities are reported, and module preparation requires explicit dependency approval. The native `pkgs` Config editor uses APPDATA (or explicit XDG_CONFIG_HOME). `git publish --update-packages` uses the same shared manifest snapshot workflow and available native WinGet inventory; it does not install packages. Native PowerShell 5.1/7 execution and real package-manager acceptance remain pending. No route invokes Bash or WSL. The existing JSON argument bridge preserves empty, quoted and Unicode arguments, and standalone wrappers return `$LASTEXITCODE`. Blastoff also receives its original native transport envelope for compatibility aliases, host validation and picker shell context. Dots completion registers both standalone names and their `.ps1` variants.
+`dots.ps1 blastoff ...` and `blastoff.ps1 ...` invoke the bundled Blastoff Python core. `dots.ps1 pkgs ...` and `pkgs.ps1 ...` use the shared package core and native WinGet community backend, with exact IDs, user scope by default and explicit machine scope. `install.ps1 -Packages FILE` restores reviewed packages before configuration writes; missing manager/module capabilities are reported, and module preparation follows the selected dependency policy. The native `pkgs` Config editor uses APPDATA (or explicit XDG_CONFIG_HOME). `git publish --update-packages` uses the same shared manifest snapshot workflow and available native WinGet inventory; it does not install packages. Native PowerShell 5.1/7 execution and real package-manager acceptance remain pending. No route invokes Bash or WSL. The existing JSON argument bridge preserves empty, quoted and Unicode arguments, and standalone wrappers return `$LASTEXITCODE`. Blastoff also receives its original native transport envelope for compatibility aliases, host validation and picker shell context. Dots completion registers both standalone names and their `.ps1` variants.
 
 Combined setup installs the launchers in `~/.local/bin` through the shared installation receipt. Application configuration paths remain unchanged; see [bundled applications](bundled-applications.md). Native PowerShell 5.1/7 acceptance remains a named pending gate.
 
@@ -280,8 +330,5 @@ Native `dots.ps1 files add` shares existing-source and existing-link registratio
 Native `dots.ps1 wiki search 'config precedence' --topics` and `dots.ps1 wiki browse --query 'nvim themes'` use the same current-source topic controller as Bash. They require no exported wiki checkout or WSL process. Static metadata provides matching flag completion; literal search and structured/raw output keep their existing contracts. Popup selection uses available native tools and the supported inline reader fallback.
 
 Windows core setup does not install a POSIX man page. The wiki command reference and generated `man/dots.1` share the same public first-party metadata; the former is the native Windows reading surface. Shared-controller and adapter fixtures do not establish native PowerShell 5.1/7 keyboard or rendering acceptance, which remains a named pending check for this addition.
-
-
-Setup discovers each installed engine with -NoProfile and links its CurrentUserAllHosts profile, retaining host-specific content. Native scripts/shared Python remain the architecture: a wholesale module conversion would add another load boundary without removing controller startup. Portable Zsh helpers cover navigation, Git, listing, editor/reload and backup behavior; optional tools are resolved only when used. Native 5.1/7 startup and installation evidence remains separately pending.
 
 Config shared-default saves, explicit profile overrides, appearance import and layout migration use the same controller as Bash. Native pkgs/Weather/Codex configuration retains native ownership. Bak completion includes `bak`, `bak.ps1`, `dots-bak`, `dots-bak.ps1` and `dots.ps1 bak`; native 5.1/7 verification is pending where those engines are unavailable.

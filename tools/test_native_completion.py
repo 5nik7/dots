@@ -145,8 +145,10 @@ class NativeCompletion(unittest.TestCase):
             self.assertIsNone(self.query('CPY', '--h'))
 
     def test_data_shell_python_boundaries_without_optional_runtimes(self):
-        nu = (self.repo/'lib/dots/shell/init.nu').read_text(encoding='utf-8')
-        selection = nu.split('let dots_python = ', 1)[1].split('$env._DOTS_PYTHON =', 1)[0]
+        entry = (self.repo/'lib/dots/shell/init.nu').read_text(encoding='utf-8')
+        self.assertIn('source environment.nu', entry)
+        nu = (self.repo/'lib/dots/shell/environment.nu').read_text(encoding='utf-8')
+        selection = nu.split('let find_python = ', 1)[1].split('$env._DOTS_PYTHON =', 1)[0]
         self.assertIn('which --all python3 python', selection)
         self.assertIn("$nu.os-info.name == 'windows'", selection)
         self.assertIn("$path !~ '/windowsapps/'", selection)
@@ -167,14 +169,14 @@ class NativeCompletion(unittest.TestCase):
         xonsh = (self.repo/'lib/dots/shell/xonsh_integration.py').read_text(encoding='utf-8')
         self.assertIn("subprocess.run([sys.executable, '-B', str(root/'lib/dots/native_completion.py')", xonsh)
         self.assertNotIn("which('python", xonsh)
-        xonsh_guard = xonsh.split('command = Path(context.command).name', 1)[1].split('if command not in', 1)[0]
+        xonsh_guard = xonsh.split('command = Path(context.command).name', 1)[1].split('command not in commands', 1)[0]
         self.assertIn("if os.name == 'nt':", xonsh_guard)
         self.assertLess(xonsh_guard.index('command.casefold()'), xonsh_guard.index("command.removesuffix('.ps1')"))
         self.assertIn('words = [arg.value for arg in context.args[:context.arg_index]] + [context.prefix]', xonsh)
 
     @unittest.skipUnless(NUSHELL, 'native Nu acquisition-boundary acceptance pending')
     def test_nu_child_hides_launcher_flags_and_preserves_caller_environment(self):
-        nu = (self.repo/'lib/dots/shell/init.nu').read_text(encoding='utf-8')
+        nu = (self.repo/'lib/dots/shell/environment.nu').read_text(encoding='utf-8')
         boundary = 'def --wrapped _dots-python ' + nu.split('def --wrapped _dots-python ', 1)[1].split('do --env {', 1)[0]
         child = self.base/'inspect_child.py'
         names = ['PYTHON_MANAGER_AUTOMATIC_INSTALL','PYLAUNCHER_ALLOW_INSTALL','PYLAUNCHER_ALWAYS_INSTALL']

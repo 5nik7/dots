@@ -1,7 +1,10 @@
+# Personal Zsh configuration. Set DOTS_INIT_ALIASES=0 here to skip Dots shortcuts.
+# Put profile overrides in profiles/<id>/shells/zsh/local.zsh.
+
 # Resolve the source file, including file and parent-directory symlinks.
 # Source identity is literal even in a C locale; %x is a display string.
 _dots_zsh_file=${${funcsourcetrace[1]%:*}:A}
-if [[ ! -r $_dots_zsh_file || ! -r ${_dots_zsh_file:h}/../environment.sh || ! -r ${_dots_zsh_file:h}/../../bin/dots ]]; then
+if [[ ! -r $_dots_zsh_file || ! -r ${_dots_zsh_file:h}/../../lib/dots/shell/startup.bash || ! -r ${_dots_zsh_file:h}/../../bin/dots ]]; then
   unset _dots_zsh_file
   print -ru2 -- 'dots: Zsh startup requires a resolvable Dots checkout'
   return 1

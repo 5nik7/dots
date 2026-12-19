@@ -41,11 +41,15 @@ def source_plan(root,shell,login=False):
         steps=[dict(name=parts[2],kind=parts[3]) for line in body.splitlines() if line.startswith('_dots_debug_event begin ') for parts in [shlex.split(line)]]
         steps=list({(row['name'],row['kind']):row for row in steps}.values())
         modules=[row['name'] for row in steps if row['kind'] in ('inlined','source')]
-    else: modules=['shells/powershell/profile.ps1','shells/powershell/init.ps1','shells/powershell/environment.ps1','lib/dots/shell/init.ps1','shells/powershell/interactive.ps1']
+    else: modules=['shells/powershell/profile.ps1','lib/dots/shell/init.ps1','lib/dots/shell/aliases.ps1','lib/dots/shell/profile.ps1','shells/powershell/helpers.ps1']
     if shell=='powershell': steps=[dict(name=name,kind='source') for name in modules]
+    suffix = 'ps1' if shell == 'powershell' else shell
+    hooks = [str(Path(layer['root'])/'shells'/path)
+             for path in (f'init.{suffix}', f'{shell}/local.{suffix}', f'local.{suffix}')
+             for layer in context['layers']]
     return dict(version=1,mode='plan',shell=shell,login=login,execution=False,profile=context['current'],
                 note='Declared module traversal; runtime conditions and user rc files may change actual order.',
-                modules=modules,steps=steps,profile_hooks=[str(Path(r['root'])/'shells'/('init.'+shell)) for r in context['layers']] if shell!='powershell' else [])
+                modules=modules,steps=steps,profile_hooks=hooks)
 
 
 def finish_events(records, start):

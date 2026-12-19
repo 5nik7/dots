@@ -13,9 +13,10 @@ establish interactive insertion behavior. See the
 
 `dots init [bash|zsh|fish|nu|xonsh|powershell]` emits a hook for **Dots integration
 only**. The adapters under `lib/dots/shell/` own settings, derived paths, theme
-variables, Dots completions and prompt refresh. Personal aliases, prompt choice,
-plugins and third-party tools remain under `shells/`; shared application/editor defaults belong to the environment registry. Repository
-startup files load both layers; an explicit hook in another rc loads only Dots.
+variables, Dots completions and prompt refresh. The linked rc files under `shells/` activate personal aliases, prompts, plugins
+and optional tools together with profile overrides in
+`profiles/<id>/shells/<shell>/local.<ext>`. Shared application and editor defaults
+belong to the environment registry. An explicit hook in another rc loads only Dots.
 
 ## Understand environment variables
 
@@ -31,7 +32,7 @@ Personal Bash/Zsh startup appends `${XDG_DATA_HOME:-$HOME/.local/share}/gem/ruby
 
 ## Starship configuration
 
-Dots keeps an explicit `STARSHIP_CONFIG` and removes recognized old Dots-generated overrides on startup or reload. Windots Clink follows the same rule. Starship otherwise discovers `~/.config/starship.toml`, including on Windows. Blastoff setup links the active file to the selected saved theme. The default saved theme is `config/blastoff/themes/dots.toml` in the checkout. The Termux Files mapping also exposes this theme at `${CONFIG}/starship.toml`. [Starship and Blastoff installation](installation.md)
+The six shell adapters retain an explicit `STARSHIP_CONFIG`. The standalone Windows Clink integration also recognizes and clears its old Dots-generated locations. Starship otherwise discovers `~/.config/starship.toml`, including on Windows. Blastoff setup links the active file to the selected saved theme. The default saved theme is `config/blastoff/themes/dots.toml` in the checkout. The Termux Files mapping also exposes this theme at `${CONFIG}/starship.toml`. [Starship and Blastoff installation](installation.md)
 
 The bundled prompt groups `git_branch`, `git_commit`, `git_status`, `git_metrics` and `git_state` behind `${custom.tmux}` on Unix and `${custom.tmux_windows}` on Windows. A nonempty `TMUX` hides the whole group and skips its child Git renderer; unset or empty `TMUX` shows it normally. This condition does not query the tmux server or depend on Gitmux. Existing Git module settings and the selected palette control its appearance, with one trailing separator when the group is populated and no padding when it is empty.
 
@@ -44,6 +45,7 @@ Use `dots config set NAME VALUE` to save Dots settings in `default/config.json`.
 ```sh
 dots config set DOTS_THEME_DEFAULT catppuccin-mocha
 dots config set DOTS_INIT_THEME 1
+dots config set DOTS_INIT_ALIASES 0 --profile termux
 dots config set DOTS_TERMUX_AUTOSTART 0
 dots config set DOTS_ZSH_SUGGESTIONS autosuggestions
 ```
@@ -51,7 +53,11 @@ dots config set DOTS_ZSH_SUGGESTIONS autosuggestions
 Settings are literal data. Explicit nonempty environment overrides win, followed by profile settings (most specific layer first), legacy `config.env`, then built-in defaults. An explicit absolute `DOTS_CONFIG_FILE` selects the legacy-format settings file instead of profile settings. Legacy files use `KEY=VALUE`, optional matching single/double quotes, blank lines and whole-line comments; expansion, shell commands, unknown keys and duplicates are rejected. Missing files supply no overrides. Initialization never creates configuration. Invalid settings preserve the previous resolved options. Defaults are not exported into the override namespace, so reinitialization can see saved edits. Native startup bundles include profile settings with the existing manifest invalidation checks and retain Python-free warm Bash/Zsh/Fish startup.
 
 Settings are defined in [settings.tsv](../lib/dots/shell/settings.tsv).
-Boolean options use `0` or `1`; all six integration switches default to `1`.
+Boolean options use `0` or `1`. The integration switches default to `1`.
+`DOTS_INIT_ALIASES` controls Dots shortcuts without changing personal aliases,
+the CLI or generated theme commands. In Bash and Zsh the `.ln` shortcut also
+requires `DOTS_INIT_COMMANDS=1`. See [Dots shortcuts](shared-shells.md#dots-shortcuts)
+for reload behavior and native examples.
 The fallback theme is `catppuccin-mocha`. DOTS_COLOR and DOTS_ICONS accept
 `auto`, `always`, or `never` and default to `auto`. The personal Termux hook
 defaults on; the personal Zsh suggestions setting defaults to `deja` and also
@@ -59,7 +65,7 @@ accepts `autosuggestions` or `none`. Initializing Dots alone does not activate
 those personal integrations.
 
 Settings apply when initialization runs again, including a new shell or the
-repository's `rl` helper. Theme changes follow published state at the next prompt
+repository's `rl` helper when enabled. Theme changes follow published state at the next prompt
 when enabled. No settings watcher, background service, theme-directory scan or
 palette calculation runs on ordinary prompts. Shell/plugin activation preferences
 may still require a new shell.
@@ -195,7 +201,7 @@ the parent shell. It does not enumerate the whole environment, read secrets, or
 pretend to inspect parent-local arrays. JSON has `version: 1` and a `values`
 object whose entries contain `value` and `source` strings.
 
-When an interactive Zsh exports `CLICOLOR`, its registered owner in `dots env --json` is `shells/zsh/interactive.zsh`. The Zsh completion directory `ZSHCOMP` comes from `shells/zsh/core/environment.zsh`.
+Interactive Zsh registers both `CLICOLOR` and `ZSHCOMP` under `shells/zsh/interactive.zsh` in `dots env --json`.
 
 In a terminal, `dots env` groups the current theme, settings and paths with shared
 Dots colors. Boolean settings retain `0`/`1` alongside disabled/enabled labels;

@@ -14,29 +14,41 @@ Dots provides Bash entry points for Termux, Linux and WSL, and native PowerShell
 
 ## Get started
 
-The checkout instructions below assume Git and Python 3.11+ are available. Use Bash 4.4+ on Termux, Linux or WSL, or PowerShell 5.1/7 on native Windows. For a fresh machine or missing prerequisites, follow [fresh-machine bootstrap](https://github.com/5nik7/dots/wiki/Installation#fresh-machine-bootstrap); it reviews checkout acquisition and runtime preparation before making changes.
+Choose one command for your platform. These commands run the remote installer immediately. Review the [installer source](https://github.com/5nik7/dots) first and use a trusted revision. Setup asks before preparing the checkout, installing dependencies and changing managed files.
 
-Clone the repository into a new directory, then preview setup. If you already have a checkout, open its root and skip the clone and `cd` steps.
-
-**Termux, Linux and WSL:**
+On Termux, Linux or WSL, use curl.
 
 ```sh
-git clone https://github.com/5nik7/dots.git
-cd dots
+curl -fsSL https://raw.githubusercontent.com/5nik7/dots/main/install.sh | sh
+```
+
+Or use Wget.
+
+```sh
+wget -qO- https://raw.githubusercontent.com/5nik7/dots/main/install.sh | sh
+```
+
+On Windows, run this from a console.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/5nik7/dots/main/install.ps1 | iex"
+```
+
+### From a checkout
+
+If you already cloned Dots, run the matching script in its root. The preview makes no changes.
+
+```sh
 ./install.sh --dry-run
 ./install.sh
 ```
 
-**Windows PowerShell:**
-
 ```powershell
-git clone https://github.com/5nik7/dots.git
-cd dots
 ./install.ps1 -DryRun
 ./install.ps1
 ```
 
-Run the installer after reviewing the preview. Interactive setup lets you review components and managed changes before applying them. Existing configuration is classified and protected by the applicable backup and recovery workflow. Packages, fonts and patched Leaf are optional; additional requirements depend on your selections. See the [installation guide](https://github.com/5nik7/dots/wiki/Installation) for component choices, dependencies, updates and uninstall.
+The default selection includes the required runtimes and supported shell tools, including Starship. Extra shells, the full package manifest, fonts and Leaf are optional. Review the [installation guide](https://github.com/5nik7/dots/wiki/Installation) for dependencies, offline setup, backups, updates and uninstall.
 
 ## First commands
 

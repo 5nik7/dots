@@ -140,7 +140,7 @@ Path(args[args.index('--output')+1]).write_bytes(path.read_bytes())
         (offline / 'python3').symlink_to(self.commands / 'python3')
         env = dict(self.env, PATH=str(offline))
         (self.root / '.zshrc').write_text('''autoload -Uz add-zle-hook-widget
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_ZSH_SUGGESTIONS=none
 _dots_completion_plugins
 _dots_widget_plugins
@@ -170,7 +170,7 @@ add-zle-hook-widget line-init _ready
             (('python3', 'timeout', 'git'), {plugins.MANAGER, repo}),
         )
         script = '''autoload -Uz add-zsh-hook
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 source "$DOTS/lib/dots/shell/plugins.zsh"
 _dots_plugins_acquire() { :; }
 for name in "$@"; do _DOTS_PLUGINS_MISSING[$name]=1; done
@@ -196,7 +196,7 @@ print -rl -- "${(@k)_DOTS_PLUGINS_REQUESTED}"
         (commands / 'python3').symlink_to(sys.executable)
         for mode in ('setup', 'retry'):
             result = subprocess.run(
-                [shutil.which('zsh'), '-dfc', '''source "$DOTS/shells/zsh/integrations/plugins.zsh"
+                [shutil.which('zsh'), '-dfc', '''_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 _DOTS_PLUGINS_MISSING[Aloxaf/fzf-tab]=1
 dots-zsh-plugins "$1"''', 'explicit', mode],
                 cwd=self.root, env=dict(self.env, PATH=str(commands), DOTS_ZSH_SUGGESTIONS='none'),
@@ -207,7 +207,7 @@ dots-zsh-plugins "$1"''', 'explicit', mode],
     def test_first_history_key_dispatches_native_widget_and_only_its_plugin(self):
         from zsh_interactive import Session
         (self.root/'.zshrc').write_text('''autoload -Uz add-zsh-hook add-zle-hook-widget
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_ZSH_SUGGESTIONS=none
 _dots_completion_plugins
 _dots_widget_plugins
@@ -241,7 +241,7 @@ compinit -D
 _fixture_widget() { :; }
 zle -N complete-word _fixture_widget
 compdef _files kept-user-command
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_ZSH_SUGGESTIONS=none
 DOTS_PLATFORM=termux
 _dots_completion_plugins

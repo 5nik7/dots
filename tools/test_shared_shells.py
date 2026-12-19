@@ -86,6 +86,43 @@ done
     def full_bash(self):
         return 'source "$DOTS/shells/bash/.bashrc" || exit 90\n'
 
+    def test_dots_aliases_toggle_without_replacing_personal_definitions(self):
+        profile = self.repo/'profiles/termux'
+        profile.mkdir(parents=True)
+        (profile/'profile.json').write_text('{"schema":1,"id":"termux"}')
+        (profile/'config.json').write_text('{"schema":2,"settings":{"DOTS_INIT_ALIASES":"0"}}')
+        self.env['TERMUX_VERSION'] = 'fixture'
+        for shell, rc in (('bash', 'bash/.bashrc'), ('zsh', 'zsh/zshrc')):
+            with self.subTest(shell=shell):
+                self.shell(shell, f'rc="$DOTS/shells/{rc}"\n' + '''
+source "$rc" || exit 1
+[[ ${dots_options[DOTS_INIT_ALIASES]} == 0 ]] || exit 17
+shortcuts=(.d .df .db .ds .dsc .dsz .dsb .dsp .dt .a .ab .as .ac .asz .v path p: pth whch rl rlc rlcs)
+for key in "${shortcuts[@]}" .ln; do alias "$key" >/dev/null 2>&1 && exit 2; done
+typeset -f rlp >/dev/null && exit 3
+alias ff >/dev/null && typeset -f mkcd >/dev/null && command -v dots >/dev/null || exit 4
+DOTS_INIT_ALIASES=1
+DOTS_INIT_COMMANDS=0
+source "$rc" || exit 5
+alias .ln >/dev/null 2>&1 && exit 6
+for key in "${shortcuts[@]}"; do alias "$key" >/dev/null || exit 7; done
+DOTS_INIT_COMMANDS=1
+rlp >/dev/null || exit 8
+alias .ln >/dev/null || exit 9
+alias .d=personal .ln=link-personal whch=check-personal
+function reload-completion { echo mine; }
+DOTS_INIT_ALIASES=0
+rlp >/dev/null || exit 10
+for key in rlp reload-completions; do typeset -f "$key" >/dev/null && exit 11; done
+for key in .ds .a .asz path p: pth rl rlc rlcs; do alias "$key" >/dev/null 2>&1 && exit 12; done
+[[ $(alias .d) == *personal* && $(alias .ln) == *link-personal* && $(alias whch) == *check-personal* ]] || exit 13
+[[ $(reload-completion) == mine ]] || exit 14
+DOTS_INIT_ALIASES=1
+source "$rc" || exit 15
+[[ $(alias .d) == *personal* && $(alias .ln) == *link-personal* && $(alias whch) == *check-personal* ]] || exit 16
+alias .ds >/dev/null && alias ff >/dev/null && command -v dots >/dev/null
+''', interactive=True)
+
     def test_bash_integration_and_full_startup_boundary(self):
         self.stub('mise', "printf '%s\\n' 'MISE_COUNT=$(( ${MISE_COUNT:-0} + 1 ))'\n")
         (self.home / '.bash_aliases').write_text('LOCAL_FIXTURE=yes\n')
@@ -97,6 +134,24 @@ typeset -f _dots_bash_prompt >/dev/null && exit 2
 [[ $_FIXTURE_COMPLETION_BASE == yes ]] || exit 4
 [[ ! ${_DOTS_TOOL_READY[rbenv]+x} ]] || exit 5
 typeset -f _dots_bash_prompt >/dev/null || exit 6
+''', interactive=True)
+
+    def test_personal_alias_module_has_one_owner(self):
+        shared = self.repo / 'shells/shared/aliases.sh'
+        (self.home / '.bash_aliases').symlink_to(shared)
+        with shared.open('a') as aliases:
+            aliases.write('\n(( ++ALIAS_LOADS ))\n')
+        for name, rc in (('bash', 'bash/.bashrc'), ('zsh', 'zsh/zshrc')):
+            with self.subTest(shell=name):
+                self.shell(name, f'source "$DOTS/shells/{rc}" || exit 1\n' + '''
+[[ $ALIAS_LOADS == 1 ]] || exit 2
+if [[ -n ${ZSH_VERSION:-} ]]; then
+  [[ ${zsh[aliases]} -ef $DOTS/shells/shared/aliases.sh ]] || exit 3
+fi
+shellmod aliases || exit 4
+[[ $ALIAS_LOADS == 2 ]] || exit 5
+rlp >/dev/null || exit 6
+[[ $ALIAS_LOADS == 3 ]]
 ''', interactive=True)
 
     def test_bash_login_shares_helpers_and_preserves_custom_profile(self):
@@ -488,8 +543,11 @@ fixpath
 
     def test_bash_completions_retry_and_explicit_refresh(self):
         self.stub('uv', "printf '%s\\n' 'SHOULD_NOT_RUN=yes'; exit 1\n")
+        with (self.repo / 'lib/dots/completion/bash').open('a') as provider:
+            provider.write('\n(( ++DOTS_PROVIDER_LOADS ))\n')
         code = self.full_bash()
         self.shell('bash', code + '''
+[[ $DOTS_PROVIDER_LOADS == 1 ]] || exit 10
 [[ $(complete -p uv) == *' -F _dots_bash_lazy_completion '* ]] || exit 1
 _dots_bash_lazy_completion uv && exit 2
 [[ ! ${SHOULD_NOT_RUN+x} ]] || exit 3
@@ -503,6 +561,8 @@ _fixture_uv
 reload-completion uv || exit 8
 [[ $UV_COUNT == 2 ]] || exit 9
 reload-completion command-without-provider 2>/dev/null && exit 5
+[[ $DOTS_PROVIDER_LOADS == 3 ]] || exit 11
+reload-completions && [[ $DOTS_PROVIDER_LOADS == 4 ]] || exit 12
 true
 ''', interactive=True)
 

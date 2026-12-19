@@ -1,25 +1,37 @@
+param([switch] $FullProfile)
+
+$dotsArgs = [Environment]::GetCommandLineArgs()
+$dotsInteractive = $dotsArgs -notcontains '-NonInteractive' -and
+    ($dotsArgs -contains '-NoExit' -or -not ($dotsArgs -match '^-(Command|c|File|f|EncodedCommand|ec)$'))
 & {
-Remove-Item Env:DOTRUBY, Env:RUBYCOMP -ErrorAction Ignore
-$dotsRetiredRoots = @($env:DOTS, $env:DOTS_PROFILE_CHECKOUT, (Join-Path $HOME 'dots')) | Where-Object { $_ }
-$dotsRetiredPaths = @($dotsRetiredRoots | ForEach-Object { Join-Path $_ 'ruby/completion' })
 $dotsWindowsPaths = [IO.Path]::DirectorySeparatorChar -eq '\'
-$dotsPathComparison = if ($dotsWindowsPaths) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-$dotsRetainedPaths = foreach ($entry in ($env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator))) {
-    $retired = $false
-    $normalizedEntry = if ($dotsWindowsPaths) { $entry.Replace('\', '/').TrimEnd('/') } else { $entry.TrimEnd('/') }
-    foreach ($path in $dotsRetiredPaths) {
-        $normalizedPath = if ($dotsWindowsPaths) { $path.Replace('\', '/').TrimEnd('/') } else { $path.TrimEnd('/') }
-        if ([string]::Equals($normalizedEntry, $normalizedPath, $dotsPathComparison)) { $retired = $true }
+$pathComparer = if ($dotsWindowsPaths) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }
+# Only older sessions carry the retired Ruby paths. Keep normal startup off
+# the per-entry cleanup path and preserve unrelated entries with the same suffix.
+if ($env:DOTRUBY -or $env:RUBYCOMP) { Remove-Item Env:DOTRUBY, Env:RUBYCOMP -ErrorAction Ignore }
+if ($env:PATH -match '[/\\]ruby[/\\]completion') {
+    $retired = [Collections.Generic.HashSet[string]]::new($pathComparer)
+    foreach ($root in $env:DOTS, $env:DOTS_PROFILE_CHECKOUT, (Join-Path $HOME 'dots')) {
+        if (-not $root) { continue }
+        $entry = [IO.Path]::Combine($root, 'ruby/completion')
+        if ($dotsWindowsPaths) { $entry = $entry.Replace('\', '/') }
+        [void]$retired.Add($entry)
     }
-    if (-not $retired) { $entry }
+    $kept = foreach ($entry in $env:PATH.Split([IO.Path]::PathSeparator)) {
+        $key = if ($dotsWindowsPaths) { $entry.Replace('\', '/') } else { $entry }
+        if (-not $retired.Contains($key.TrimEnd('/'))) { $entry }
+    }
+    $env:PATH = $kept -join [IO.Path]::PathSeparator
 }
-$env:PATH = $dotsRetainedPaths -join [IO.Path]::PathSeparator
-foreach ($name in @('DOTS_ENV_HOOKS','DOTS_ENV_ORIGINS')) {
+foreach ($name in 'DOTS_ENV_HOOKS','DOTS_ENV_ORIGINS') {
     $value = [Environment]::GetEnvironmentVariable($name)
-    if ($null -ne $value) { [Environment]::SetEnvironmentVariable($name, (($value -split ';' | Where-Object { $_ -and $_ -notmatch '^(DOTRUBY|RUBYCOMP)[:|]' }) -join ';'), 'Process') }
+    if ($value -match '(^|;)(DOTRUBY|RUBYCOMP)[:|]') {
+        [Environment]::SetEnvironmentVariable($name, (($value.Split(';') -notmatch '^(DOTRUBY|RUBYCOMP)[:|]') -join ';'), 'Process')
+    }
 }
-if (Get-Variable DotsEnvironmentApplied -Scope Global -ErrorAction Ignore) {
-    [void]$global:DotsEnvironmentApplied.Remove('DOTRUBY'); [void]$global:DotsEnvironmentApplied.Remove('RUBYCOMP')
+if ($global:DotsEnvironmentApplied) {
+    [void]$global:DotsEnvironmentApplied.Remove('DOTRUBY')
+    [void]$global:DotsEnvironmentApplied.Remove('RUBYCOMP')
 }
 
 . (Join-Path $env:DOTS 'lib/dots/shell/debug.ps1')
@@ -28,23 +40,47 @@ Write-DotsDebugEvent begin 'lib/dots/shell/init.ps1' module
 $dotsEnvironmentCacheRoot = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'cache' } else { Join-Path $HOME '.cache' }
 $dotsEnvironmentCache = Join-Path $dotsEnvironmentCacheRoot 'dots/startup/environment.ps1'
 $dotsEnvironmentReady = $false
-if (Test-Path -LiteralPath $dotsEnvironmentCache -PathType Leaf) { $dotsEnvironmentReady = . $dotsEnvironmentCache }
+if ([IO.File]::Exists($dotsEnvironmentCache)) { $dotsEnvironmentReady = . $dotsEnvironmentCache }
 if (-not $dotsEnvironmentReady) {
-    $dotsEnvironmentPython = Get-Command python3, python -CommandType Application -All -ErrorAction SilentlyContinue |
-        Where-Object { $_.Source -notlike '*\Microsoft\WindowsApps\*' -and
-            ([IO.Path]::GetExtension($_.Source) -eq '.exe' -or $env:OS -ne 'Windows_NT') } |
-        Select-Object -First 1
-    if ($dotsEnvironmentPython) {
+    # No Python probe on a cache hit. Only a real, interactive personal profile
+    # can ask the standalone installer to repair a missing or outdated runtime.
+    for ($attempt = 0; $attempt -lt 2; $attempt++) {
+        $runtimeFound = $false
         $dotsOldManagerInstall, $dotsOldLauncherInstall = $env:PYTHON_MANAGER_AUTOMATIC_INSTALL, $env:PYLAUNCHER_ALLOW_INSTALL
         $dotsOldLauncherAlways = $env:PYLAUNCHER_ALWAYS_INSTALL
         try {
             $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = 'false'; $env:PYLAUNCHER_ALLOW_INSTALL = $null; $env:PYLAUNCHER_ALWAYS_INSTALL = $null
-            & $dotsEnvironmentPython.Source -B (Join-Path $env:DOTS 'lib/dots/native_startup.py') powershell $dotsEnvironmentCache
+            foreach ($candidate in @(Get-Command python3, python, py -CommandType Application -All -ErrorAction SilentlyContinue)) {
+                if ($candidate.Source -like '*\WindowsApps\*' -and $candidate.Name -ne 'py.exe') { continue }
+                if ($dotsWindowsPaths -and [IO.Path]::GetExtension($candidate.Source) -ne '.exe') { continue }
+                $prefix = @()
+                if ($candidate.Name -in 'py', 'py.exe') { $prefix = @('-3') }
+                try {
+                    & $candidate.Source @prefix -B (Join-Path $env:DOTS 'lib/dots/native_startup.py') powershell $dotsEnvironmentCache
+                    if ($LASTEXITCODE -eq 0) {
+                        $runtimeFound = $true
+                        $dotsEnvironmentReady = . $dotsEnvironmentCache
+                        break
+                    }
+                    & $candidate.Source @prefix -I -B -c 'import sys;sys.exit(sys.version_info < (3,11))' 2>$null
+                    if ($LASTEXITCODE -eq 0) { $runtimeFound = $true; break }
+                } catch [System.Management.Automation.ApplicationFailedException] { continue }
+            }
         } finally {
             $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = $dotsOldManagerInstall; $env:PYLAUNCHER_ALLOW_INSTALL = $dotsOldLauncherInstall
             $env:PYLAUNCHER_ALWAYS_INSTALL = $dotsOldLauncherAlways
         }
-        if ($LASTEXITCODE -eq 0) { $dotsEnvironmentReady = . $dotsEnvironmentCache }
+        if ($runtimeFound -or $attempt -or $global:_DotsRuntimeRepairAttempted -or -not $FullProfile -or
+            -not $dotsInteractive -or -not $dotsWindowsPaths -or -not [Environment]::UserInteractive -or
+            [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or
+            $dotsArgs -match '^-(?:noni.*|command.*|c|file|f|enc.*|ec)$') { break }
+        $installer = Join-Path $env:DOTS 'install.ps1'
+        if (-not [IO.File]::Exists($installer)) { break }
+        $global:_DotsRuntimeRepairAttempted = $true
+        & (Get-Process -Id $PID).Path -NoLogo -NoProfile -File $installer -RuntimeOnly
+        if ($LASTEXITCODE -ne 0) { break }
+        $env:PATH = @($env:PATH, [Environment]::GetEnvironmentVariable('Path','User'),
+            [Environment]::GetEnvironmentVariable('Path','Machine')) -join [IO.Path]::PathSeparator
     }
     if (-not $dotsEnvironmentReady -and $global:DotsGeneratedPaths) { Write-Warning 'dots: profile environment preparation failed; previous profile environment retained'; return }
     if (-not $dotsEnvironmentReady) { Write-Warning 'dots: profile environment preparation unavailable; retaining minimal integration' }
@@ -71,7 +107,7 @@ $dotsValid = {
     }
 }
 $dotsSeen = @{}
-if (Test-Path -LiteralPath $dotsConfigFile) {
+if ([IO.File]::Exists($dotsConfigFile)) {
     foreach ($line in [IO.File]::ReadAllLines($dotsConfigFile)) {
         $line = $line.Trim()
         if (-not $line -or $line.StartsWith('#')) { continue }
@@ -118,20 +154,15 @@ $env:THEME = Join-Path $dot.state 'current/theme'
 $env:THEMESCMD = Join-Path $dot.bin 'theme.ps1'
 $env:THEMESBIN = Join-Path $dot.state 'themes/commands/current/bin'
 $ownedEntries = @(foreach ($directory in @($env:DOTBIN, $env:DOTSCRIPTS)) {
-    if (Test-Path -LiteralPath $directory -PathType Container) { $directory }
+    if ([IO.Directory]::Exists($directory)) { $directory }
 })
 if ($dots_options.DOTS_INIT_COMMANDS -eq '1') {
     $ownedEntries += $env:THEMESBIN
-    function global:Invoke-DotsLink {
-        if ($dots_options.DOTS_INIT_COMMANDS -ne '1') { throw 'Dots commands are disabled' }
-        & (Join-Path $env:DOTS 'bin/dots.ps1') link @args
-    }
-    Set-Alias -Name .ln -Value Invoke-DotsLink -Scope Global -Force
 }
-$profileEntries = @($env:DOTS_PROFILE_PATHS -split [regex]::Escape([string][IO.Path]::PathSeparator) | Where-Object { $_ })
-$entries = $env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator)
+& (Join-Path $env:DOTS 'lib/dots/shell/aliases.ps1') -Personal:($FullProfile -and $dotsInteractive)
+$profileEntries = ([string]$env:DOTS_PROFILE_PATHS).Split([char[]]@([IO.Path]::PathSeparator), [StringSplitOptions]::RemoveEmptyEntries)
+$entries = ([string]$env:PATH).Split([IO.Path]::PathSeparator)
 $retiredThemeBin = Join-Path $env:DOTS 'themes/bin'
-$pathComparer = if ($dotsWindowsPaths) { [StringComparer]::OrdinalIgnoreCase } else { [StringComparer]::Ordinal }
 $seenPaths = [Collections.Generic.HashSet[string]]::new($pathComparer)
 $orderedPaths = foreach ($entry in ($ownedEntries + $profileEntries + $entries)) {
     if ($entry -eq $retiredThemeBin -or ($entry -eq $env:THEMESBIN -and $dots_options.DOTS_INIT_COMMANDS -ne '1')) { continue }
@@ -141,8 +172,6 @@ $orderedPaths = foreach ($entry in ($ownedEntries + $profileEntries + $entries))
     if ($seenPaths.Add($key)) { $entry }
 }
 $env:PATH = $orderedPaths -join [IO.Path]::PathSeparator
-$dotsArgs = [Environment]::GetCommandLineArgs()
-$dotsInteractive = $dotsArgs -notcontains '-NonInteractive' -and ($dotsArgs -contains '-NoExit' -or -not ($dotsArgs | Where-Object { $_ -match '^-(Command|c|File|f|EncodedCommand|ec)$' }))
 if (-not $dotsInteractive -and $dots_options.DOTS_INIT_THEME -eq '1') {
     $token = Join-Path $dot.state 'themes/current'
     if ([IO.File]::Exists($token)) {
@@ -271,10 +300,26 @@ if ($dotsInteractive) {
     # Terminal integration can wrap us. Refresh data without wrapping the outer
     # prompt again, which would create a cycle through our own renderer.
     if (-not $global:_DotsPromptInstalled) {
-        Install-DotsPrompt -Renderer (Get-Item Function:prompt).ScriptBlock
+        $originalPrompt = (Get-Item Function:prompt).ScriptBlock
+        # The built-in prompt is an engine script block without a source file.
+        $global:_DotsUserPrompt = [bool]$originalPrompt.File -or
+            ($originalPrompt.ToString() -notmatch 'executionContext.SessionState.Path.CurrentLocation|Get-Location|nestedPromptLevel')
+        Install-DotsPrompt -Renderer $originalPrompt
     }
 }
 
 Write-DotsDebugEvent end 'lib/dots/shell/init.ps1' module ([int](-not $?))
 
 }
+
+# Generated hooks stop at integration. The linked personal profile also runs
+# interactive definitions and user hooks in the caller's scope.
+if ($FullProfile) {
+    if (-not $env:BLASTOFF_HOME) { $env:BLASTOFF_HOME = Join-Path $env:DOTCONFIG 'blastoff' }
+    if ($dotsInteractive) {
+        Write-DotsDebugEvent begin 'shells/powershell/profile.ps1' phase
+        . (Join-Path $PSScriptRoot 'profile.ps1')
+        Write-DotsDebugEvent end 'shells/powershell/profile.ps1' phase ([int](-not $?))
+    }
+}
+Remove-Variable dotsArgs, dotsInteractive, FullProfile -ErrorAction Ignore

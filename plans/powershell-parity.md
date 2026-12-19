@@ -228,3 +228,12 @@ initialization were exercised with native bat in isolated homes. The live
 catppuccin-mocha refresh reused the selection and a repeat reported unchanged.
 Native Starship link traversal now recognizes Windows symlink substitute paths
 in the stored link target while retaining the owner and drift checks.
+
+## Streamed installation and linked startup
+
+The [setup and shell change](installer-shells.md) adds streamed and local
+`install.ps1`, runtime-only repair, explicit dependency controls and directly
+linked all-hosts profiles. Native Windows PowerShell 5.1 and 7 acceptance remains
+pending for stream invocation, WinGet and manual prerequisites, link capability,
+profile discovery after package changes, prompt and editor bindings, rollback,
+and startup timings. Keep the Windows matrix in the manual installation workflow.

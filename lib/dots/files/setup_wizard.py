@@ -19,7 +19,9 @@ def arguments(parser):
     mode.add_argument('--non-interactive', action='store_true', help='skip the wizard; writes require --yes')
     parser.add_argument('--component', action='append', choices=COMPONENTS, help='select components instead of defaults; repeat')
     parser.add_argument('--resource', action='append', help='select enabled catalog IDs within Files; repeat')
-    parser.add_argument('--with-dependencies', action='store_true', default=None, help='offer mapped missing prerequisites before preparation')
+    deps = parser.add_mutually_exclusive_group()
+    deps.add_argument('--with-dependencies', action='store_true', default=None, help='prepare missing prerequisites and selected shell tools (default)')
+    deps.add_argument('--no-dependencies', dest='with_dependencies', action='store_false', default=None, help='report missing dependencies without installing them')
     parser.add_argument('--save-choices', action='store_true', help='save successful choices in the active profile')
     parser.add_argument('--no-clear', action='store_true', help='retain the visible screen on wizard entry')
     parser.add_argument('--no-logo', action='store_true', help='omit the wizard logo')
@@ -77,7 +79,7 @@ def defaults(root, installation, args):
         if enabled and name not in args.component:
             args.component.append(name)
     if args.with_dependencies is None:
-        args.with_dependencies = values.get('dependencies', False) if args.action == 'install' else False
+        args.with_dependencies = values.get('dependencies', True) if args.action == 'install' else False
     args.setup_values = values
 
 

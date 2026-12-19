@@ -1,6 +1,14 @@
 # Shared Bash and Zsh configuration
 
-**Implemented.** Bash and Zsh load the same everyday functions and aliases from `shells/shared/functions.sh` and `shells/shared/aliases.sh`. Script utilities remain in `bin/lib/common.sh`. Native bootstrap, completion engines, prompt hooks and editor widgets stay in their respective shell adapters. Old function/alias entry points are compatibility loaders; edit the shared definitions instead.
+Edit the global startup file in [Bash](../shells/bash/.bashrc) or [Zsh](../shells/zsh/zshrc). Both load everyday [functions](../shells/shared/functions.sh) and [aliases](../shells/shared/aliases.sh) from `shells/shared/`. Use `shellmod aliases` or `shellmod fzf` to reload the corresponding shared settings. Script utilities remain in `bin/lib/common.sh`.
+
+For platform-specific changes, edit `profiles/<id>/shells/bash/local.bash` or `profiles/<id>/shells/zsh/local.zsh`. For example, add `alias gs='git status --short'` to the [Termux Bash file](../profiles/termux/shells/bash/local.bash) and open Bash or run `rl`. The paths in [shell initialization](shell-init.md) also cover the other shells.
+
+## Dots shortcuts
+
+Use `dots config set DOTS_INIT_ALIASES 0` to turn off [Dots shortcuts](../lib/dots/shell/aliases.bash). Add `--profile termux` to limit this change to Termux. In Bash or Zsh you can also set `DOTS_INIT_ALIASES=0` before sourcing the backend. The default is `1`.
+
+This setting controls the `.d` directory shortcuts, platform variants, `whch`, `path`, `pth` and reload helpers including `rl`, `rlp`, `rlc`, `rlcs`, `reload-completion` and `reload-completions`. The `.ln` shortcut requires both `DOTS_INIT_ALIASES` and `DOTS_INIT_COMMANDS`. Full commands such as `dots link` and `dots debug path` stay available. Personal aliases like `ll` and `ff` are independent. Reload preserves personal replacements for Dots shortcuts. With reload helpers disabled, open a new shell or source the global rc directly.
 
 ## Commands and compatibility
 
@@ -30,13 +38,15 @@ Git/worktree, package, network and backup helpers remain explicit user commands.
 
 Original Termux app shells automatically enter a per-tab default tmux session after interactive initialization. Its name badge is hidden while the top bar and windows remain visible. Detaching returns to the outer shell, and `rl` does not immediately reattach. `termux-bar` provides manual reattachment; `DOTS_TERMUX_AUTOSTART=0` disables automatic entry. SSH, child shells and scripts skip it. See [requirements and lifecycle](shell-init.md#termux-tmux-startup).
 
-Both shells share XDG defaults, editor selection, public application settings, ordered runtime paths, FZF layout and palette settings. Zsh retains its compatibility environment arrays, explicit private/platform module list and local hook. Bash retains its personal `~/.bash_aliases` hook, loaded after shared aliases. Zsh-only private modules are not interpreted by Bash.
+Both shells share XDG defaults, editor selection, application settings, ordered tool paths and FZF layout and colors. The linked rc resolves the checkout, detects the platform and loads a prepared bundle. Warm startup checks the bundle and its inputs without launching Python. A real interactive terminal can offer runtime repair through `install.sh --runtime-only` when Python or Bash is missing or too old. A script, a command string or a redirected session cannot trigger that prompt.
+
+Each profile layer runs its optional legacy `shells/init.<ext>` first. Set a custom prompt there to keep it when Starship is installed. Shared tools and aliases load before the per-shell local files, with parent layers first in each phase. Private `~/.bash_aliases` or `~/.zshrc.local` overrides follow, then FZF and editor bindings. A private link to a selected local file runs once. Optional legacy `shells/local.<ext>` files run last. Bash skips Zsh-only private modules.
 
 Bash uses native Readline vi mode, quiet bells, supported insert/command cursor indicators, a 100,000-entry history limit, duplicate suppression and append/read synchronization at prompts. Bash and Zsh keep separate history files. No Bash editing plugin is installed: Zsh's syntax highlighting, autosuggestions and FZF-tab completion UI remain Zsh-specific.
 
 Installed Bash integrations activate synchronously: zoxide, direnv, Atuin, Television, mise, usage, batpipe/batman and Starship, plus available Cargo, NVM and Bun paths. Automatic rbenv activation was retired in favor of mise; existing rbenv files remain untouched. Activation succeeds once per shell; failed and newly available tools can retry on reload. Bash-generated code is checked for successful generation and valid syntax before evaluation. Unknown activation entries fail closed instead of evaluating another tool's output. Starship uses the same configuration as Zsh; a native prompt remains when it is unavailable. Batpipe's Bash environment is configured directly without its process-tree shell detection.
 
-Bash loads installed bash-completion when available and the Dots/Anodize providers. Available uv, uvx, Starship, pip and ipinfo completions load once and can be explicitly refreshed. These Bash completion results are session-local; Zsh retains its existing generated-data cache. FZF bindings load after history/search integrations so FZF retains Ctrl-R, including after a newly available integration activates. Missing optional tools do not prevent shell startup.
+Bash loads the Dots and Anodize providers and uses bash-completion when available. For uv, uvx, Starship and pip, the first Tab generates the selected tool’s completion. Bash reuses a private uv template for matching native executables. Zsh can reuse native uv and Starship templates. Use `rlc command` to reload one provider or `rlcs` to refresh all. FZF bindings load after history and search tools so FZF retains Ctrl-R on startup and reload. Missing optional tools do not prevent shell startup.
 
 Both shells load the published theme and Gum environment at startup and follow generation changes before the next prompt. Unchanged prompt checks use shell builtins; palette application replaces FZF colors rather than appending them. Bash composes with scalar or array `PROMPT_COMMAND`, and history/theme maintenance returns the incoming command status for downstream hooks. Publication and noninteractive initialization never execute the Gum artifact.
 
@@ -44,13 +54,13 @@ Both shells load the published theme and Gum environment at startup and follow g
 
 Open a fresh shell after this migration to initialize the full integration stack. Subsequent `rl` calls reapply ordinary shared settings, commands, aliases and themes without duplicate paths, hooks or key bindings. Personal overrides belong after the shared setup. Running child processes retain their inherited environment.
 
-See [shell initialization](shell-init.md), [testing](testing.md#shell-initialization) and the [migration evidence](../plans/shared-shells.md). Native acceptance is on Termux; Linux/WSL/MSYS platform fixtures do not establish native desktop or Windows behavior. No tools, home-directory links or themes are installed by this migration.
+See [shell initialization](shell-init.md), [testing](testing.md#shell-initialization) and the [migration evidence](../plans/shared-shells.md). Native acceptance is on Termux; Linux/WSL/MSYS platform fixtures do not establish native desktop or Windows behavior. Use [installation](installation.md) to review dependencies and managed links.
 
 ## Termux local completions
 
 Shell-native completion adapters also discover Androidots-local files on interactive Termux startup, preserving existing search paths and avoiding duplicate entries. Zsh registers before compinit; Bash uses bash-completion user bases; Fish uses fish_complete_path. See [the path contract](shell-init.md#termux-local-completion-directories) and [termux-geo installation](https://github.com/5nik7/androidots/blob/66bbe8bfd7a8a5c4fc7e69a837d79cd0cc256a6b/docs/termux-geo.md#shell-completions).
 
-Platform modules now load only for their active profile. See [profiles](profiles.md).
+Platform-specific completions and profile settings load only for the active platform. See [profiles](profiles.md).
 
 ## Zsh configuration and directory helpers
 

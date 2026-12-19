@@ -17,6 +17,7 @@ from file_platform import check_object
 from managed_destination import physical, points_to, theme_artifact, yazi_migration_reason
 from identities import canonical, validate_cli
 from install import Installation
+from setup_shells import repair_destination
 from transactions import digest, parents_safe
 from interaction import SelectionEnded, gum_confirm
 from progress import Progress, configure, sequence, permanent_output
@@ -172,7 +173,8 @@ class Repair:
         if row['strategy'] == 'copy':
             return blocked('mapping', 'Copy repair is unsupported; review the mapping explicitly.')
 
-        source, target = Path(row['source']), Path(row['target'])
+        source = Path(row['source'])
+        target = repair_destination(self.install, row, Path(row['target']))
         generated = row['repository'] == 'theme'
         if overlaps(target, self.install.state) or overlaps(source, target):
             return blocked('unsafe-path', 'Source, target or state paths overlap.')

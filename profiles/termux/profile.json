@@ -48,15 +48,15 @@
       "app": "bash",
       "category": "shell",
       "target": "${HOME}/.bash_profile",
-      "strategy": "copy"
+      "strategy": "link"
     },
     {
       "id": "bashrc",
-      "source": "${DOTS}/shells/bootstrap/rc.sh",
+      "source": "${DOTS}/shells/bash/.bashrc",
       "app": "bash",
       "category": "shell",
       "target": "${HOME}/.bashrc",
-      "strategy": "copy"
+      "strategy": "link"
     },
     {
       "id": "bat",
@@ -120,9 +120,9 @@
     },
     {
       "id": "fish",
-      "source": "${DOTS}/shells/bootstrap/config.fish",
+      "source": "${DOTS}/shells/fish/config.fish",
       "target": "${CONFIG}/fish/config.fish",
-      "strategy": "copy",
+      "strategy": "link",
       "app": "fish",
       "category": "shell"
     },
@@ -267,9 +267,9 @@
     },
     {
       "id": "nushell",
-      "source": "${DOTS}/shells/bootstrap/config.nu",
+      "source": "${DOTS}/shells/nushell/config.nu",
       "target": "${CONFIG}/nushell/config.nu",
-      "strategy": "copy",
+      "strategy": "link",
       "app": "nushell",
       "category": "shell"
     },
@@ -337,11 +337,11 @@
     },
     {
       "id": "xonshrc",
-      "source": "${DOTS}/shells/bootstrap/rc.xsh",
+      "source": "${DOTS}/shells/xonsh/.xonshrc",
       "app": "xonsh",
       "category": "shell",
       "target": "${HOME}/.xonshrc",
-      "strategy": "copy"
+      "strategy": "link"
     },
     {
       "id": "yazi",
@@ -361,11 +361,11 @@
     },
     {
       "id": "zshrc",
-      "source": "${DOTS}/shells/bootstrap/rc.sh",
+      "source": "${DOTS}/shells/zsh/zshrc",
       "app": "zsh",
       "category": "shell",
       "target": "${HOME}/.zshrc",
-      "strategy": "copy"
+      "strategy": "link"
     },
     {
       "id": "todo-skill",

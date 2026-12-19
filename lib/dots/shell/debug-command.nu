@@ -56,34 +56,3 @@ def --wrapped dots [...args: string] {
         }
     }
 }
-
-@complete external
-def --wrapped whch [...args: string] {
-    if ($args | get -o 0) in [-a --all -s --source -e --edit -h --help] {
-        dots debug command ...$args
-    } else {
-        dots debug command --all ...$args
-    }
-}
-
-@complete external
-def --wrapped pth [...args: string] {
-    let route = ($env.DOTS | path join 'bin/dots-debug-path')
-    let runnable = if $nu.os-info.name == 'windows' {
-        ($env.DOTS | path join 'bin/dots.ps1' | path exists) and ($env._DOTS_PYTHON? | default '' | path exists)
-    } else {
-        let cli = (which --all dots | where type == external | get -o 0.path)
-        $cli != null and ($cli | path expand) == ($env.DOTS | path join 'bin/dots' | path expand) and (
-            which --all python3 | where type == external | is-not-empty) and (which --all $route | is-not-empty)
-    }
-    let short = $runnable and (try {
-        open --raw $route | lines | first 128 | take while {|line| $line == '' or ($line | str starts-with '#') } | any {|line|
-            $line | str starts-with '# dots:option=--short|-s|flag|'
-        }
-    } catch { false })
-    if $short {
-        dots debug path --short ...$args
-    } else {
-        $env.PATH | str join (char nl)
-    }
-}

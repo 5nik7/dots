@@ -407,6 +407,8 @@ class Store:
                             op = operations[i]
                             if 'link' in op:
                                 source = op['link'] if os.path.isabs(op['link']) else os.path.abspath(path.parent / op['link'])
+                                if op.get('verify_link') and (digest(path) != entry['after'] or not path.exists()):
+                                    raise ValueError('installed link did not resolve to its prepared source: '+str(path))
                                 self.notify('Linked', source, path, target_kind='symlink')
                             elif 'source' in op:
                                 self.notify('Restored' if action in ('uninstall', 'undo', 'backups-restore') else 'Copied',

@@ -14,12 +14,28 @@ import tempfile
 import time
 import errno
 
+if __name__ == '__main__' and sys.version_info < (3, 11):
+    sys.exit('dots startup: Python 3.11 or newer is required')
+
 LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB / 'files'))
 from file_platform import lock, open_nofollow
 from profiles import resolve, SENSITIVE
 from environment import declarations, TOKEN, TOOL_PATHS
 import mise_shims
+
+
+# Only authored modules safe to execute at the caller's top level. Keep
+# early returns (tmux), generated tool code and private overrides source-scoped.
+INLINE_MODULES = {
+    'lib/dots/shell/integration.bash', 'lib/dots/shell/profile-local.bash',
+    'shells/shared/session.sh', 'shells/shared/functions.sh', 'shells/shared/aliases.sh',
+    'shells/shared/fzf.sh', 'shells/shared/fzf-bindings.sh',
+    'lib/dots/shell/completion.bash',
+    'lib/dots/shell/cache.zsh', 'lib/dots/shell/completion.zsh',
+    'shells/zsh/options.zsh', 'shells/zsh/completions.zsh',
+    'shells/zsh/keys.zsh', 'shells/zsh/plugins.zsh',
+}
 
 
 def shell_value(template):
@@ -42,6 +58,10 @@ class Compiler:
         self.source_text = {}
 
     def read(self, relative):
+        # Both standalone integration and the personal rc include the shared
+        # adapter. Read it once and validate its original identity at publish.
+        if relative in self.source_text:
+            return self.source_text[relative]
         path = self.root / relative
         if not path.resolve().is_relative_to(self.root): raise ValueError('startup source escapes checkout')
         self.inputs.add(path)
@@ -99,16 +119,8 @@ class Compiler:
         def replace(match):
             expression = match[1]
             name = expression.replace('$ZSH/', 'shells/zsh/').replace('$DOTS/', '')
-            if name == 'lib/dots/shell/init.zsh': name = 'lib/dots/shell/init.bash'
-            if name == 'lib/dots/shell/init.bash':
-                return self.module('lib/dots/shell/integration.bash', self.read('lib/dots/shell/integration.bash').split('[[ $- == *i* ]] || return 0\n', 1)[1])
-            if name in ('shells/shared/platform.sh', 'shells/shared/app-env.sh'): return ''
-            # The module can return immediately outside tmux. Keep that return
-            # scoped to its file so full startup still runs later profile hooks.
-            if name == 'shells/shared/tmux-workspaces.sh':
-                return self.module(name, match[0], 'source')
-            if name.startswith(('shells/shared/', 'shells/bash/core/', 'shells/zsh/core/')) or name in ('shells/zsh/functions.zsh','shells/zsh/options.zsh','shells/zsh/fzf.zsh','shells/zsh/completions.zsh'):
-                return '\n# ' + name + '\n' + self.expand(name)
+            if name in INLINE_MODULES:
+                return self.expand(name)
             return self.module(name, match[0], "source")
         body = re.sub(r'^source "(\$(?:DOTS|ZSH)/[^"\n]+)"\s*$', replace, body, flags=re.M)
         if relative == 'shells/zsh/interactive.zsh':
@@ -208,27 +220,39 @@ class Compiler:
         body += self.module('lib/dots/shell/profile-paths.bash', self.read('lib/dots/shell/profile-paths.bash')) + '\n'
         body += '[[ $- == *i* ]] || return 0\n'
         body += '_dots_startup_path=$PATH _dots_startup_roots="$DOTBIN:$DOTSCRIPTS:$THEMESBIN:${dots_options[DOTS_INIT_COMMANDS]}"\n'
-        # Full startup order remains shell-owned; lightweight init skips it.
-        body += 'if [[ ${_DOTS_STARTUP_MODE:-integration} == full ]]; then\n:\n'
-        if self.shell == 'zsh': body += "typeset -gA zsh\nunset 'zsh[profile_local]'\n"
-        for stage in ('init', 'local'):
-            if stage == 'local':
-                body += self.expand(f'shells/{self.shell}/interactive.{self.shell}')
-            for row in profile['layers']:
-                hook = Path(row['root'])/'shells'/f'{stage}.{self.shell}'
-                # Check at use time. Personal code and its values are never compiled.
-                origin = 'profile-' + row['id'].replace('/', '-')
-                private = ' 1' if stage == 'local' else ''
-                file = shlex.quote(str(hook))
-                # A wrapper function would scope Bash's declare and Zsh's
-                # typeset to the wrapper instead of the user's shell.
-                body += (f'if [[ -r {file} ]]; then\n_dots_hook_snapshot\n'
-                         f'_dots_debug_event begin {file} source\nsource {file}\n'
-                         f'_dots_debug_event end {file} source "$?"\n'
-                         f'_dots_hook_record {shlex.quote(origin)}{private}\nfi\n')
-        body += '\nelse\n' + self.module('lib/dots/shell/integration.bash', self.read('lib/dots/shell/integration.bash').split('[[ $- == *i* ]] || return 0\n', 1)[1])
+        # The native personal rc chooses where to apply its ordered local hooks.
+        # Keep user code out of the bundle and in the caller's declaration scope.
+        body += 'if [[ ${_DOTS_STARTUP_MODE:-integration} == full ]]; then\n'
+        layers = [(Path(row['root'])/'shells', 'profile-' + row['id'].replace('/', '-'))
+                  for row in profile['layers']]
+        if self.shell == 'zsh':
+            body += "typeset -gA zsh\nunset 'zsh[profile_local]'\n"
+        body += '_dots_initial_prompt=${PS1-} _dots_initial_right_prompt=${RPROMPT-}\n'
+        body += self.profile_hooks(layers, 'init')
+        # If an early hook sets an identical prompt on reload the value can
+        # look unchanged. Preserve that choice when retrying optional tools.
+        body += '_dots_custom_prompt=${_dots_custom_prompt:-0}\n'
+        body += '[[ ${PS1-} == "$_dots_initial_prompt" && ${RPROMPT-} == "$_dots_initial_right_prompt" ]] || _dots_custom_prompt=1\n'
+        paths = [origin + ':' + str(directory/self.shell/f'local.{self.shell}') for directory, origin in layers]
+        body += '_dots_profile_locals=(' + ' '.join(map(shlex.quote, paths)) + ')\n'
+        body += self.expand(f'shells/{self.shell}/interactive.{self.shell}')
+        body += 'unset _dots_profile_locals _dots_initial_prompt _dots_initial_right_prompt\n'
+        body += self.profile_hooks(layers, 'local')
+        body += '\nelse\n' + self.expand('lib/dots/shell/integration.bash')
         body += '\nfi\n_dots_retire_environment\ntrue\n'
         return body, profile
+
+    def profile_hooks(self, layers, stage):
+        """Keep pre-existing profile init and final override files sourceable."""
+        result = ''
+        private = ' 1' if stage == 'local' else ''
+        for directory, origin in layers:
+            file = shlex.quote(str(directory/f'{stage}.{self.shell}'))
+            result += (f'if [[ -r {file} ]]; then\n_dots_hook_snapshot\n'
+                       f'_dots_debug_event begin {file} source\nsource {file}\n'
+                       f'_dots_debug_event end {file} source "$?"\n'
+                       f'_dots_hook_record {shlex.quote(origin)}{private}\nfi\n')
+        return result
 
 
 GENERATION = re.compile('[0-9a-f]{24}')

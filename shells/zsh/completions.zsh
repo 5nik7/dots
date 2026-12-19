@@ -1,6 +1,18 @@
+# Establish native providers before plugins and the single compinit.
+typeset -gU fpath
+[[ -z ${ZSHCOMP:-} ]] || fpath=("$ZSHCOMP" $fpath)
+if [[ ${DOTS_PLATFORM:-} == termux ]]; then
+  # Termux's prefix is not a Unix /usr assumption.
+  [[ -d "${TERMUX__PREFIX:-$PREFIX}/share/zsh/site-functions" ]] &&
+    fpath=("${TERMUX__PREFIX:-$PREFIX}/share/zsh/site-functions" $fpath)
+  # Registered before the single compinit; installation creates the directory.
+  if [[ -o interactive && -d $DOTS/profiles/termux ]]; then
+    fpath=("$DOTS/profiles/termux/shells/zsh/completions" $fpath)
+  fi
+fi
+
 zstyle ':completion:*:git-checkout:*' sort false
 zstyle ':completion:*:descriptions' format '%d'
-# zstyle ':completion:*:warnings' format ' %F{red}-- no matches found --%f'
 # Resolve at completion time: theme refresh replaces LS_COLORS after startup.
 zstyle -e ':completion:*' list-colors 'reply=("${(@s.:.)LS_COLORS}")'
 zstyle ':completion:*' menu no

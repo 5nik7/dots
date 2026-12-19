@@ -289,10 +289,6 @@ function google {
 
 function q { Exit }
 
-function .d { Set-Location "$env:DOTS" }
-
-function .df { Set-Location "$env:DOTFILES" }
-
 function cdev { Set-Location "$env:DEV" }
 
 function .. { Set-Location '..' }
@@ -316,35 +312,7 @@ function nerdfonts {
 }
 
 function Remove-DuplicatePSReadlineHistory {
-  $historyPath = (Get-PSReadLineOption).HistorySavePath
-
-  # backup
-  $directory = (Get-Item $historyPath).DirectoryName
-  $basename = (Get-Item $historyPath).Basename
-  $extension = (Get-Item $historyPath).Extension
-  $timestamp = (Get-Date).ToString('yyyy-MM-ddTHH-mm-ssZ')
-
-  $backupPath = "$directory\$basename-$timestamp-backup$extension"
-
-  Copy-Item $historyPath $backupPath
-
-  # remove duplicate history
-  $uniqueHistory = @()
-  $history = Get-Content $historyPath
-
-  [Array]::Reverse($history)
-
-  $history | ForEach-Object {
-    if (-Not $uniqueHistory.Contains($_)) {
-      $uniqueHistory += $_
-    }
-  }
-
-  [Array]::Reverse($uniqueHistory)
-
-  Clear-Content $historyPath
-
-  $uniqueHistory | Out-File -Append $historyPath
+  & (Join-Path $PSScriptRoot 'Scripts/Remove-DuplicatePSReadlineHistory.ps1')
 }
 
 function git_all {
@@ -582,41 +550,6 @@ function Invoke-DotsFuzzyCompletion {
 function v { Edit-Item @args }
 function n { if ($args.Count) { & nvim @args } else { & nvim . } }
 function h { Get-History @args }
-function path {
-  if ($env:DOTS) {
-    $entry = Join-Path $env:DOTS 'bin/dots.ps1'
-    $route = Join-Path $env:DOTS 'bin/dots-debug-path'
-    $python = Get-Command py, python3, python -CommandType Application -All -ErrorAction SilentlyContinue |
-      Where-Object { $_.Source -notlike '*\Microsoft\WindowsApps\*' -and
-        ([IO.Path]::GetExtension($_.Source) -eq '.exe' -or $env:OS -ne 'Windows_NT') } | Select-Object -First 1
-    if ($python -and [IO.File]::Exists($entry) -and [IO.File]::Exists($route)) {
-      $available = $false
-      try {
-        $lines = 0
-        foreach ($line in [IO.File]::ReadLines($route)) {
-          if ($line.StartsWith('# dots:option=--short|-s|flag|')) { $available = $true; break }
-          if (++$lines -ge 64 -or ($line -and -not $line.StartsWith('#'))) { break }
-        }
-      } catch [System.IO.IOException] {} catch [System.UnauthorizedAccessException] {}
-      if ($available) {
-        & $entry debug path -s @args
-        return
-      }
-    }
-  }
-  p:
-}
-function p: { $env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator) }
-function pth { path @args }
-function whch {
-  $entry = if ($env:DOTS) { [IO.Path]::Combine($env:DOTS, 'bin', 'dots.ps1') }
-           else { "$PSScriptRoot/../../bin/dots.ps1" }
-  if ($args.Count -and $args[0] -cin @('-a', '--all', '-s', '--source', '-e', '--edit', '-h', '--help')) {
-    & $entry debug command @args
-  } else {
-    & $entry debug command --all @args
-  }
-}
 function gcm { & git commit -m @args }
 function gcam { & git commit -a -m @args }
 function gcad { & git commit -a --amend @args }
@@ -670,18 +603,9 @@ function .l { Set-Location -LiteralPath (Join-Path $HOME '.local') }
 function .lb { Set-Location -LiteralPath (Join-Path $HOME '.local/bin') }
 function .lsh { Set-Location -LiteralPath (Join-Path $HOME '.local/share') }
 function .lst { Set-Location -LiteralPath (Join-Path $HOME '.local/state') }
-function .db { Set-Location -LiteralPath $env:DOTBIN }
-function .ds { Set-Location -LiteralPath $env:SHELLS }
-function .dsc { Set-Location -LiteralPath $env:DOTSCRIPTS }
-function .dsz { Set-Location -LiteralPath (Join-Path $env:SHELLS 'zsh') }
-function .dsb { Set-Location -LiteralPath (Join-Path $env:SHELLS 'bash') }
-function .dsp { Set-Location -LiteralPath (Join-Path $env:SHELLS 'powershell') }
-function .dt { Set-Location -LiteralPath $env:DOTHEMES }
 function repos { Set-Location -LiteralPath (Join-Path $HOME 'repos') }
 function src { Set-Location -LiteralPath (Join-Path $HOME 'src') }
 function notes { Set-Location -LiteralPath $env:NOTES }
-function rlp { . (Join-Path $env:PWSH 'profile.ps1') }
-function rl { rlp }
 function Invoke-DotsListing {
   param([string[]]$Flags, [object[]]$Operands)
   if (Get-Command eza -CommandType Application -ErrorAction Ignore) {
@@ -708,4 +632,29 @@ function ff {
   if ($MyInvocation.ExpectingInput) { $input | & $command @args }
   else { & $command @args }
   $global:LASTEXITCODE = $LASTEXITCODE
+}
+
+# Leave preexisting personal bindings alone. The built-in ls alias is the
+# exception so both editions get the same eza or Get-ChildItem fallback.
+if ($FullProfile) {
+  & {
+    $PSModuleAutoLoadingPreference = 'None'
+    $bindings = @{
+      edit='Edit-Item'; e='Edit-Item'; ep='Edit-Profile'; ls='Invoke-eza'
+      lg='lazygit'; g='git'; d='y'; dev='cdev'; fixhistory='Remove-DuplicatePSReadlineHistory'
+    }
+    foreach ($name in $bindings.Keys) {
+      $existing = $ExecutionContext.InvokeCommand.GetCommand($name, 'Alias,Function')
+      if ($existing -and ($name -ne 'ls' -or $existing.Definition -ne 'Get-ChildItem')) { continue }
+      if ($name -eq 'ls') { Set-Alias ls Invoke-eza -Option AllScope -Scope Global }
+      else { Set-Alias $name $bindings[$name] -Scope Global }
+    }
+  }
+}
+
+# Older profiles may still load helpers directly without Dots initialization.
+if (-not $global:dots_options -and $env:DOTS) {
+  $dotsLegacyAliases = Join-Path $env:DOTS 'lib/dots/shell/aliases.ps1'
+  if ([IO.File]::Exists($dotsLegacyAliases)) { & $dotsLegacyAliases -Personal }
+  Remove-Variable dotsLegacyAliases
 }

@@ -11,7 +11,7 @@ content-change refusal. See [current native verification](../plans/overkill-pari
 
 Setup includes the standalone `todo` command (`todo.ps1` on native Windows) and the catalog-managed `dots:todo-skill`, `dots:todo-planning-skill` and `dots:todo-maintenance-skill` resources. They use the existing backup, receipt, idempotence and uninstall rules. Project and global goal documents are user data, remain outside the installation receipt, and survive uninstall. See [todo](todo.md) for scopes and the separate goal transaction history.
 
-**Implemented: bounded catalog-backed setup and restore.** Run these entry points from an existing public checkout. Python must already be installed. Optional preparation can install explicitly selected packages and mapped prerequisites through an existing manager; it does not bootstrap package managers or download a Dots release.
+Use the [one-command installer](#fresh-machine-bootstrap) on a fresh system or to recover a deleted checkout. From a clone, run the root script. It reuses that checkout even when invoked by path from another working directory.
 
 ```sh
 ./install.sh --dry-run
@@ -22,7 +22,7 @@ Setup includes the standalone `todo` command (`todo.ps1` on native Windows) and 
 ./uninstall.sh
 ```
 
-Once Dots is available, `dots init --setup` and `dots files install` run the same installer. `dots files uninstall` restores installer-owned paths. Plain `dots init [shell]` still emits shell code without installing anything. Shell startup never scans or repairs the installation. Open a new shell after setup to load the installed startup files and PATH integration.
+Once Dots is available, `dots init --setup` and `dots files install` run the same installer. `dots files uninstall` restores installer-owned paths. Plain `dots init [shell]` still emits shell code without installing anything. An interactive personal rc can offer a [focused runtime repair](shell-init.md#installed-startup-and-first-use). Open a new shell after setup to load the installed startup files and PATH integration.
 
 PowerShell provides native parameters and a native adapter:
 
@@ -53,7 +53,7 @@ The wizard shows `Profile    termux (~/dots/profiles/termux)`: a blue label, bol
 
 Core setup also delivers the [standalone Codex quota command](tmux.md#codex-weekly-quota). Its optional provider is supplied by the user.
 
-The default components are `core`, `files`, `themes`, `anodize`, `blastoff` and `pkgs`. Optional components are `packages`, `fonts` and `leaf`. Repeated `--component NAME` replaces defaults; repeated `--resource ID` implies Files and narrows it to enabled applicable catalog IDs without changing their link/copy strategy. Excluding an installed component does not remove it. Use selective uninstall to restore its owned paths.
+The default components are `core`, `files`, `themes`, `anodize`, `blastoff` and `pkgs`. Setup includes `git-it` when its public submodule is already initialized on POSIX. Additional shells, `packages`, `fonts` and `leaf` require explicit selection through an appropriate package manifest or component. Repeated `--component NAME` replaces defaults; repeated `--resource ID` implies Files and narrows it to enabled applicable catalog IDs without changing their link/copy strategy. Excluding an installed component does not remove it. Use selective uninstall to restore its owned paths.
 
 `--interactive` explicitly requests the wizard; it conflicts with `--yes`, `--json` and `--dry-run`. `--non-interactive` skips it and requires `--yes` to write. Help, dry-run, JSON and redirected output never show the wizard, clear the screen or display branding. `--no-clear` and `--no-logo` disable those entry effects. Optional Gum uses the shared selector; numbered selection remains available.
 
@@ -61,13 +61,17 @@ Packages reads the active profile's `packages.json`; `--packages FILE` selects a
 
 Save choices is unchecked initially. `--save-choices` (or that wizard toggle) saves successful component/resource/dependency choices through `setup`, packages through the active profile manifest, and font preferences through Fonts. Run-only selections do not replace those documents. `setup.logo`, `clear_screen`, `components`, `resources` and `dependencies` activate on the next setup invocation; `resources: []` means all applicable files. Shared semantic styles and progress settings remain authoritative.
 
-Native PowerShell exposes `-Interactive`, `-NonInteractive`, `-Component NAME,...`, `-Resource ID,...`, `-WithDependencies`, `-SaveChoices`, `-NoClear`, `-NoLogo`, `-Fonts FILE` and `-FontTarget TARGET,...`. Install and Uninstall actions under the Files menu open these same terminal workflows without implicit approval.
+Native PowerShell exposes `-Interactive`, `-NonInteractive`, `-Component NAME,...`, `-Resource ID,...`, `-WithDependencies`, `-NoDependencies`, `-SaveChoices`, `-NoClear`, `-NoLogo`, `-Fonts FILE` and `-FontTarget TARGET,...`. Install and Uninstall actions under the Files menu open these same terminal workflows without implicit approval.
 
 ## Preparation and final publication
 
-Read-only preflight checks destination ownership and selected inputs first. `--with-dependencies` offers mapped missing prerequisites through an already installed manager. The standalone bootstrap can prepare Python and Git explicitly before this shared phase. The Fonts component reads TTF and OTF metadata with the Python 3.11+ standard library. Unmapped prerequisites, missing managers and native Rust toolchain/Clippy setup require explicit installation outside the shared phase. No provider bootstrap, repository registration, trust change or elevation is implicit.
+Setup checks the selected configuration and ownership before package activity. The wizard includes dependencies by default. `--no-dependencies` reports missing tools without installing them. `--with-dependencies` overrides a saved opt-out. A required prerequisite blocks its component if unavailable. For example, Anodize needs a Go compiler meeting its checked-in `go.mod` minimum. Upgrade an older compiler or deselect Anodize before continuing. Leaf needs Rust, Cargo and Clippy. Some platforms require manual toolchain setup.
 
-After preparation approval, setup processes prerequisites, packages, the optional pinned Leaf build, inactive theme generation and staged font payloads. It stops at the first failure. Completed package/module/build effects remain; they are never undone by file rollback. Stage records live in `state/dots/setup-runs/` and their writes have Store journals. The final review shows the exact combined file/theme/Leaf/font/preference writes. `--yes` approves the declared preparation and publication stages in batch mode. Changed input guards or conflicting writes stop publication.
+Selecting shell startup resources also selects Git, Starship, fzf, zoxide, eza, bat, ripgrep, fd, Yazi, direnv, mise, Atuin and Television, plus tmux on POSIX. Blastoff selects Starship. Only missing tools are candidates. This selection does not restore the full profile package manifest or change your login shell. Existing manager policies apply. When the native package uses `batcat` or `fdfind`, setup can link the expected name in `~/.local/bin`.
+
+After approval, setup probes supported native managers for available packages. For a missing optional package on Linux, WSL or Windows it can offer a matching official release asset for the native architecture. Review the source, SHA-256, size and destination. The verified executable is staged for the final transaction under `~/.local/bin`. Termux uses native packages only. An unavailable provider leaves a reported gap and the shell's built-in behavior. An invalid checksum stops preparation. `--offline` skips optional acquisition and refuses selected online operations. Use `--dry-run` before `--yes`, which authorizes the selected preparation and publication without further prompts.
+
+After preparation approval, setup processes prerequisites, selected packages, Leaf and Anodize builds, inactive theme generation, the saved Starship palette and staged font payloads. It replans after package changes. The transaction publishes prepared data and theme pointers before dependent links, switches rc entries after prerequisites, verifies changed links and writes its receipt last. Changed shell installations can prewarm startup caches without running personal hooks. It stops at the first failure. Completed package/module/build effects remain; they are never undone by file rollback. Stage records live in `state/dots/setup-runs/` and their writes have Store journals. The final review shows the exact combined file/theme/Leaf/font/preference writes. `--yes` approves the declared preparation and publication stages in batch mode. Changed input guards or conflicting writes stop publication.
 
 Leaf uses the [pinned source and patch](leaf-build.md), owned cache storage and locked Rust tests, Clippy, release compilation and consumer checks. Only a verified artifact is published to the user command directory. Installer integration has isolated fixture coverage; the outstanding real Termux build and consumer checks are [tracked separately](../plans/installer-update.md#deferred-real-leaf-verification). Fonts uses exact saved versions/hashes/faces and its existing native registration planner. Font libraries and registrations remain after installer removal; installer-owned app font settings are restored when unchanged.
 
@@ -132,7 +136,7 @@ still uses managed-file previews, backups and receipts. See
 
 The same root setup scripts and `dots files install/uninstall` manage Anodize, Blastoff and pkgs. Their public scripts inside the bundled directories delegate to this combined lifecycle. The installation receipt includes standalone launchers, POSIX Bash/Zsh completion files and manuals; Fish completion is part of the managed Fish configuration. Native Windows installs PowerShell launchers and uses Dots' native completion adapter. Missing declared payload files block the complete plan.
 
-No old standalone installer runs. Ordinary setup/removal runs no package manager; explicit `--packages FILE` installation previews and restores the declared packages before applying configuration. A failed package phase prevents configuration writes; completed package changes survive later failure or file rollback. Missing managers are reported, never silently bootstrapped. Native Windows supports the opt-in WinGet workflow through an existing manager, with exact community-source IDs, user scope by default and explicit machine scope; Microsoft.WinGet.Client preparation requires explicit dependency approval. Native Windows PowerShell 5.1/7 runtime acceptance remains pending. Reviewed foreign command links and regular files are backed up; replacements retain their first-install baseline. Uninstall preserves application data and drift while restoring unchanged owned targets. See [destinations and migration](bundled-applications.md#one-installation-and-removal).
+No old standalone installer runs. Removal leaves packages installed. Explicit `--packages FILE` restores the declared packages before configuration. A failed package phase prevents configuration writes; completed package changes survive later failure or file rollback. Missing managers are reported, never silently bootstrapped. Native Windows supports the opt-in WinGet workflow through an existing manager, with exact community-source IDs, user scope by default and explicit machine scope; Microsoft.WinGet.Client preparation requires explicit dependency approval. Native Windows PowerShell 5.1/7 runtime acceptance remains pending. Reviewed foreign command links and regular files are backed up; replacements retain their first-install baseline. Uninstall preserves application data and drift while restoring unchanged owned targets. See [destinations and migration](bundled-applications.md#one-installation-and-removal).
 
 On Termux, Linux and WSL, normal setup also includes the optional git-it component when its submodule is initialized. Preview acquisition for a fresh checkout with `dots files install --with-source git-it --component git-it --dry-run`. See [git-it setup and ownership](plugins.md#git-it).
 
@@ -149,15 +153,32 @@ The manual is linked by default through the same installer receipt as the comman
 
 ## Shell startup files
 
-The Files component previews and installs standalone Bash, Zsh, Fish, Nushell, Xonsh, and native PowerShell entries for the applicable platform. The rc and the cold-path helper survive a missing checkout. The checkout continues to own the shell configuration loaded by those entries. For example, preview the Bash entry with `dots files install --component files --resource dots:bashrc --dry-run`.
+The Files component links the normal rc to its tracked source under `shells/`. Preview a single entry with `dots files install --component files --resource dots:bashrc --dry-run`. The [shell guide](shell-init.md#installed-startup-and-first-use) explains login files, profile-local preferences and private overrides.
 
-Existing regular rc files and recognized links to the old checkout entries receive the ordinary installer backup. Fresh Fish setups seed missing universal variables, Fisher declarations and bundled themes. Existing user assets keep their contents. For a Fish or Nushell directory already linked directly to the matching repository shell directory, setup offers a transaction that preserves access to its other members, installs an independent rc, and retains the prior link for restoration. A later uninstall preserves the entry and its helper if the rc was edited or the migrated directory contains new files. A foreign directory link requires review. Native Windows uses each installed PowerShell engine’s all-hosts profile. See [shell startup and recovery](profiles.md#missing-checkout-bootstrap).
+Setup backs up existing rc files and keeps the original uninstall baseline when replacing a previous standalone copy. A previous whole-directory Fish or Nushell link to this checkout is migrated through a private configuration directory. The new rc links directly to its tracked source. History and Fish universal variables remain private files there. The original checkout data stays intact. A changed bridge is preserved at uninstall. An unrelated parent link blocks migration. Unchanged, installer-created standalone helpers are removed only when their last consumer migrates.
 
 ## Fresh-machine bootstrap
 
-Use standalone `sh bootstrap.sh --dry-run` or native `./bootstrap.ps1 --dry-run`,
-then run with `--yes` or interactive approval. Existing checkouts expose
-`./install.sh --bootstrap` and `./install.ps1 -Bootstrap`.
+Choose one of these commands in a terminal. Streaming executes the remote script before its own reviews. Inspect the script or use a reviewed checkout if you need to verify it first.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/5nik7/dots/main/install.sh | sh
+```
+
+Or use Wget.
+
+```sh
+wget -qO- https://raw.githubusercontent.com/5nik7/dots/main/install.sh | sh
+```
+
+On Windows, run this from a console.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/5nik7/dots/main/install.ps1 | iex"
+```
+
+The root `install.sh` and `install.ps1` are standalone. `bootstrap.sh` and `bootstrap.ps1` remain compatible download names. The POSIX stream reads review answers from the controlling terminal. For automation, use an explicit preview and pass `--yes` to a reviewed script when ready. A machine without the runtime can preview acquisition before the full file plan becomes available.
+
 Defaults are public `https://github.com/5nik7/dots.git`, ref `main`, destination
 `~/dots` (or the current valid checkout). Override `--source`, `--ref`, or
 `--destination` explicitly. A valid existing checkout is reused without a fetch,
@@ -183,7 +204,7 @@ Windows bootstrap probes link capability after approval. It can explicitly offer
 Developer Mode with the operating system's administrator prompt. `--yes` alone
 does not approve this setting: separate interactive approval or
 `--developer-mode` is required. Shell configuration never changes the login shell.
-Setup discovers each installed PowerShell engine’s all-hosts profile and copies the standalone Dots entry there, retaining host-specific profiles. Native scripts
+Setup discovers each installed PowerShell engine’s all-hosts profile and links the shared `shells/powershell/profile.ps1` there, retaining host-specific profiles. Native scripts
 and shared controllers remain the architecture, with portable navigation, Git,
 listing, editor and backup helpers and no eager whole-command module import.
 

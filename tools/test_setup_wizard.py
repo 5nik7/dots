@@ -32,7 +32,7 @@ class SetupWizard(unittest.TestCase):
         (self.repo/'logo.txt').write_text('DOTS\n')
         pid,fd = pty.fork()
         if pid == 0:
-            os.execve(sys.executable,[sys.executable,'-B',str(fixtures.ROOT/'lib/dots/files/install.py'),'install'],env)
+            os.execve(sys.executable,[sys.executable,'-B',str(fixtures.ROOT/'lib/dots/files/install.py'),'install','--offline'],env)
         fcntl.ioctl(fd,termios.TIOCSWINSZ,struct.pack('HHHH',30,width,0,0))
         output=b'';stage=0;deadline=time.monotonic()+20
         try:

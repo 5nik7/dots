@@ -8,10 +8,19 @@ import sys
 import tempfile
 
 
+def private_shell_input(path):
+    """Linked shell directories may contain private state even in a public checkout."""
+    name = path.name
+    return (name in ('.bash_history', '.zsh_history', 'history.txt', 'fish_history',
+                     'fish_variables', 'dots-init.nu') or name.startswith(('history.sqlite3', 'xonsh-history'))
+            or '.pkgs-backup-' in name)
+
+
 def copy_tree(source, target, root, checkout):
     target.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
-        if item.name in ('__pycache__','.git') or item.suffix == '.pyc': continue
+        if item.name in ('__pycache__', '.git') or item.suffix == '.pyc' or private_shell_input(item):
+            continue
         dest=target/item.name
         if item.is_symlink():
             resolved=item.resolve()

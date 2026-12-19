@@ -29,9 +29,21 @@ class Build:
         self.destination = self.source/'.build'/('anodize-engine.exe' if installation.platform == 'windows' else 'anodize-engine')
         self.artifact = None
 
-    def prepare(self):
+    def toolchain(self):
         go = shutil.which('go')
         if not go: raise ValueError('Anodize requires Go '+self.minimum+' or newer')
+        env = dict(os.environ, GOTOOLCHAIN='local', GOENV='off', GOWORK='off', GOFLAGS='')
+        for key in ('GOOS', 'GOARCH', 'GOROOT'):
+            env.pop(key, None)
+        version = subprocess.run([go, 'version'], env=env, capture_output=True, text=True, timeout=20, check=True).stdout
+        match = re.search(r'go(\d+)\.(\d+)(?:\.(\d+))?', version)
+        minimum = tuple(int(v) for v in (self.minimum.split('.')+['0','0'])[:3])
+        if not match or tuple(int(v or 0) for v in match.groups()) < minimum:
+            raise ValueError('installed Go is older than Anodize go.mod requirement '+self.minimum+'. Upgrade Go or deselect Anodize in the wizard.')
+        return go, version
+
+    def prepare(self):
+        go, version = self.toolchain()
         root = self.installation.state/'setup-builds/anodize'/self.identity
         private_directory(root)
         env = dict(os.environ, GOTOOLCHAIN='local', GOENV='off', GOWORK='off', GOFLAGS='',
@@ -39,11 +51,6 @@ class Build:
         for key in ('GOOS', 'GOARCH', 'GOROOT', 'GOPROXY', 'GOSUMDB'):
             env.pop(key, None)
         if getattr(self, 'offline', False): env.update(GOPROXY='off', GOSUMDB='off')
-        version = subprocess.run([go, 'version'], env=env, capture_output=True, text=True, timeout=20, check=True).stdout
-        match = re.search(r'go(\d+)\.(\d+)(?:\.(\d+))?', version)
-        minimum = tuple(int(v) for v in (self.minimum.split('.')+['0','0'])[:3])
-        if not match or tuple(int(v or 0) for v in match.groups()) < minimum:
-            raise ValueError('installed Go is older than Anodize go.mod requirement '+self.minimum)
         binary, record = root/self.destination.name, root/'verified.json'
         if binary.is_file() and not binary.is_symlink() and record.is_file() and not record.is_symlink():
             if json.loads(record.read_text()) == dict(schema=1, source=self.identity, binary=digest(binary), toolchain=version.strip()):

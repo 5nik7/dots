@@ -6,7 +6,7 @@
 
 - `bin/`: clipboard, battery, font, terminal-color, and X11 helper scripts.
 - `config/`: application settings; `config/fastfetch/` and `config/termux/`: terminal properties, colors, and font assets.
-- `system/`, `profile.json`, and `shells/init.zsh`: system metadata, profile configuration and personal shell hooks.
+- `system/`, `profile.json`, and `shells/<shell>/local.<ext>`: system metadata, profile configuration and personal shell hooks.
 
 ## Build, Test, and Development Commands
 
@@ -14,14 +14,14 @@ There is no repository-wide build or test runner. Run checks from the repository
 
 - `bash -n bin/chnf`: syntax-check a Bash helper without executing it; substitute the changed script.
 - `sh -n bin/cpy`: syntax-check a POSIX shell helper.
-- `zsh -n zshrc.local.symlink`: check Zsh syntax.
+- `zsh -n shells/zsh/local.zsh`: check Zsh syntax.
 - `bash bin/test_true_color.sh` or `bash bin/test_24_bit_color.sh`: display terminal-color diagnostics for visual inspection.
 - `stylua --check config/nvim/`: check Lua formatting when StyLua is installed.
 - `git diff --check`: detect whitespace errors before review.
 
 ## Coding Style & Naming Conventions
 
-Follow `.editorconfig`: UTF-8, LF endings, final newlines, and two-space indentation by default. Neovim's `stylua.toml` specifies two spaces and a 120-column width. Preserve existing script names and interpreter shebangs; match surrounding naming conventions. Keep application-specific changes within their configuration directory. Quote shell path expansions and preserve Termux-specific paths where required.
+Follow `.editorconfig` with UTF-8, LF endings, final newlines and two-space indentation by default. Neovim's `stylua.toml` specifies two spaces and a 120-column width. Preserve supported commands and interpreter shebangs. Update callers and mappings when consolidating internal scripts. Keep application-specific changes within their configuration directory. Quote shell path expansions and preserve Termux-specific paths where required.
 
 ## Security & Configuration
 

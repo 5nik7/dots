@@ -4,7 +4,7 @@
 
 `windots` stores Windows dotfiles and desktop customization assets. Keep changes grouped by application under `config/`: terminal settings in `alacritty/`, `wezterm/`, and `wt/`; desktop tools in `komorebi/`, `glaze-wm/`, and `yasb/`; and other application settings in their named directories. Themes and images live beside their consumers, such as `config/bat/themes/` and `config/wt/icons/`.
 
-`profile.json` and `shells/init.zsh` provide profile configuration and personal shell hooks; the shared backend generates paths. `notes.md` records configuration locations and setup snippets. `rainmeter/5ui7e` is a Git submodule; manage their revisions deliberately and avoid initializing them for unrelated work.
+`profile.json` and `shells/<shell>/local.<ext>` provide profile configuration and personal shell hooks; the shared backend generates paths. `notes.md` records configuration locations and setup snippets. `rainmeter/5ui7e` is a Git submodule; manage their revisions deliberately and avoid initializing them for unrelated work.
 
 ## Build, Test, and Development Commands
 
@@ -13,7 +13,7 @@ There is no repository-wide build, package manager workflow, or test runner. Run
 - `git status --short`: inspect local changes before and after editing.
 - `git diff --check`: detect whitespace errors in tracked changes.
 - `git diff -- config/wezterm/`: review changes to one application's configuration.
-- `zsh -n zshrc.local.symlink`: check shell syntax when Zsh is installed, without executing the startup file.
+- `zsh -n shells/zsh/local.zsh`: check shell syntax when Zsh is installed, without executing the startup file.
 
 Validate configuration behavior in the corresponding application on Windows; record application versions and validation steps.
 

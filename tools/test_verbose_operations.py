@@ -289,7 +289,7 @@ class VerboseTerminal(unittest.TestCase):
         fixture.target.parent.mkdir(parents=True)
         fixture.target.write_text('original')
         env = dict(fixture.env, TERM='xterm-256color', DOTS_COLOR='always', DOTS_ICONS='always')
-        command = [sys.executable, '-B', str(ROOT/'lib/dots/files/install.py'), 'install', '--yes', '-v']
+        command = [sys.executable, '-B', str(ROOT/'lib/dots/files/install.py'), 'install', '--offline', '--yes', '-v']
         code, data = self.terminal(command, env)
         self.assertEqual(code, 0, data)
         self.assertIn(b'Linked', data)

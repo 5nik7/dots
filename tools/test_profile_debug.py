@@ -92,7 +92,19 @@ class Diagnostics(unittest.TestCase):
         result=json.loads(self.cli('startup','--shell','zsh','--json').stdout)
         self.assertEqual(result['mode'],'plan');self.assertFalse((Path(self.env['HOME'])/'BAD').exists())
         self.assertEqual(before,list(Path(self.env['XDG_CACHE_HOME']).rglob('*')))
-        self.assertLess(result['modules'].index('shells/zsh/interactive.zsh'),result['modules'].index('shells/zsh/core/environment.zsh'))
+        self.assertLess(result['modules'].index('shells/zsh/interactive.zsh'),result['modules'].index('shells/shared/session.sh'))
+
+    def test_startup_plan_lists_native_local_hooks_in_load_order(self):
+        for shell, suffix in [('bash', 'bash'), ('zsh', 'zsh'), ('powershell','ps1')]:
+            result=json.loads(self.cli('startup','--shell',shell,'--json').stdout)
+            hooks=[Path(path) for path in result['profile_hooks']]
+            parents=[p.parent for p in hooks if p.name==f'init.{suffix}']
+            self.assertTrue(parents)
+            expected=[parent/name for name in (f'init.{suffix}', f'{shell}/local.{suffix}', f'local.{suffix}') for parent in parents]
+            self.assertEqual(hooks,expected)
+            if shell == 'powershell':
+                for path in result['modules']:
+                    self.assertTrue((self.root/path).is_file(),path)
 
     def test_path_shadow_and_route_nonexecution(self):
         dirs=[self.base/'first',self.base/'second']

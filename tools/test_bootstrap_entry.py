@@ -4,16 +4,28 @@ import base64
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUESTED_POWERSHELL = os.environ.get('DOTS_TEST_POWERSHELL')
 if REQUESTED_POWERSHELL and not shutil.which(REQUESTED_POWERSHELL):
     raise SystemExit('required PowerShell engine unavailable: ' + REQUESTED_POWERSHELL)
+
+
+class StandaloneSources(unittest.TestCase):
+    def test_compatibility_downloads_and_shared_acquisition_match(self):
+        for extension in ('sh', 'ps1'):
+            self.assertEqual((ROOT/('bootstrap.'+extension)).read_bytes(),
+                             (ROOT/('install.'+extension)).read_bytes())
+        posix = (ROOT/'install.sh').read_text().split("<<'PY'\n", 1)[1].split('\nPY\n', 1)[0]
+        native = (ROOT/'install.ps1').read_text().split("@'\n# Shared with install.ps1.", 1)[1].split("\n'@", 1)[0]
+        self.assertEqual(posix, '# Shared with install.ps1.'+native)
 
 
 def owned_environment(home):
@@ -49,7 +61,12 @@ class Bootstrap(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
         self.env = owned_environment(self.home)
-        self.env.update(PATH=os.environ.get('PATH',''), REAL_PYTHON=sys.executable)
+        tools = self.home/'prefix/usr/bin'
+        tools.mkdir(parents=True)
+        for name in ('env', 'bash', 'sh', 'uname', 'git', 'python3'):
+            (tools/name).symlink_to(sys.executable if name == 'python3' else shutil.which(name))
+        self.env.update(PATH=str(tools), REAL_PYTHON=sys.executable, PREFIX=str(tools.parent),
+                        TERMUX__PREFIX=str(tools.parent))
         self.source = self.home/'source with spaces 雪'; self.source.mkdir()
         self.layout(self.source)
         self.git('init','-b','main',str(self.source))
@@ -66,7 +83,11 @@ class Bootstrap(unittest.TestCase):
     def layout(self,root):
         for name in ('bin/dots','bin/dots.ps1','lib/dots/files/install.py','install.ps1'):
             path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text('fixture\n')
-        (root/'install.sh').write_text('#!/bin/sh\nexec python3 -B -c \'import json,sys;print(json.dumps({"installer_args":sys.argv[1:]}))\' "$@"\n')
+        shutil.copy2(ROOT/'install.sh', root/'install.sh')
+        (root/'lib/dots/files/install.py').write_text('''import json, os, sys
+assert sys.argv[1] == 'install'
+print(json.dumps(dict(installer_args=sys.argv[2:], root=os.environ['DOTS'], terminal=sys.stdin.isatty())))
+''')
         (root/'.gitmodules').write_text('[submodule "private"]\n path = private\n url = https://invalid.invalid/private\n')
 
     def run_bootstrap(self,*args,code=0,**env):
@@ -78,7 +99,8 @@ class Bootstrap(unittest.TestCase):
 
     def test_fresh_acquisition_and_literal_handoff(self):
         result=self.run_bootstrap('--yes','--component','core','--resource','literal "雪"','--json')
-        self.assertEqual(json.loads(result.stdout)['installer_args'],['--json','--yes','--with-dependencies','--component','core','--resource','literal "雪"'])
+        self.assertEqual(json.loads(result.stdout)['installer_args'],['--yes','--component','core','--resource','literal "雪"','--json'])
+        self.assertEqual(self.git('-C', str(self.destination), 'rev-parse', '--abbrev-ref', '@{upstream}').stdout.strip(), 'origin/main')
         self.assertTrue((self.destination/'bin/dots').is_file())
         self.assertFalse((self.destination/'private').exists())
         journals=list(self.home.glob('.installed dots.bootstrap-*/journal.json'))
@@ -99,7 +121,7 @@ class Bootstrap(unittest.TestCase):
         self.destination.mkdir();self.layout(self.destination)
         (self.destination/'custom').write_text('retain')
         preview=json.loads(self.run_bootstrap('--dry-run','--offline','--json').stdout)
-        self.assertIn('--with-dependencies',preview['installer_args'])
+        self.assertNotIn('--with-dependencies',preview['installer_args'])
         self.assertIn('--offline',preview['installer_args'])
         self.run_bootstrap('--source','https://invalid.invalid/no-fetch.git','--yes','--json')
         self.assertEqual((self.destination/'custom').read_text(),'retain')
@@ -118,6 +140,22 @@ class Bootstrap(unittest.TestCase):
         self.run_bootstrap('--source','https://name:secret@example.invalid/dots','--yes',code=1)
         self.assertEqual(list(self.home.glob('.installed dots.bootstrap-*')),[])
 
+    def test_invalid_approval_or_setup_arguments_cannot_trigger_acquisition(self):
+        for options in (['--packages', '--yes'], ['--unknown', '--yes'],
+                        ['--yes', '--no-dependencies', '--with-dependencies']):
+            self.run_bootstrap(*options, code=2)
+            self.assertFalse(self.destination.exists())
+            self.assertFalse(list(self.home.glob('.installed dots.bootstrap-*')))
+
+    def test_bundled_sources_do_not_force_git_preparation(self):
+        self.destination.mkdir()
+        self.layout(self.destination)
+        (Path(self.env['PATH']) / 'git').unlink()
+        for args in (['--with-source', 'termux'], ['--with-source=windows']):
+            result = self.run_bootstrap(*args, '--no-dependencies', '--yes', '--json')
+            self.assertEqual(json.loads(result.stdout)['installer_args'][:len(args)], args)
+        self.run_bootstrap('--with-source', 'nvim', '--no-dependencies', '--yes', code=1)
+
     def test_missing_python_uses_only_reviewed_fake_prerequisites(self):
         self.destination.mkdir();self.layout(self.destination)
         bindir=self.home/'com.termux/files/usr/bin';bindir.mkdir(parents=True)
@@ -135,7 +173,97 @@ printf '#!/bin/sh\\nexec "%s" "$@"\\n' "$REAL_PYTHON" > "$TEST_BIN/python3"
         self.assertFalse(log.exists())
         result=self.run_bootstrap('--yes','--json',**settings)
         self.assertEqual(log.read_text().strip(),'install -y python')
-        self.assertIn('--with-dependencies',json.loads(result.stdout)['installer_args'])
+        self.assertNotIn('--with-dependencies',json.loads(result.stdout)['installer_args'])
+
+    def test_stream_from_other_checkout_and_local_execution(self):
+        script = (ROOT/'install.sh').read_text()
+        command = [shutil.which('sh'), '-s', '--', '--source', str(self.source), '--yes', '--json']
+        for text in (script[:script.index("<<'PY'")], script.rstrip()[:-1]):
+            result = subprocess.run(command, input=text, cwd=self.source, env=self.env,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.home/'dots').exists())
+        result = subprocess.run(command, input=script, cwd=self.source, env=self.env,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['root'], str(self.home/'dots'))
+        for argv in (['./install.sh'], [shutil.which('sh'), 'install.sh']):
+            result = subprocess.run([*argv, '--bootstrap', '--no-dependencies', '--dry-run', '--json'],
+                cwd=self.source, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)['root'], str(self.source))
+            self.assertEqual(json.loads(result.stdout)['installer_args'], ['--no-dependencies', '--dry-run', '--json'])
+
+    def test_stream_reconnects_controlling_terminal_and_does_not_read_answers_from_script(self):
+        import pty
+        command = [shutil.which('sh'), '-s', '--', '--source', str(self.source)]
+        script = (ROOT/'install.sh').read_text()
+        result = subprocess.run(command, input=script+'yes\n', cwd=self.home, env=self.env,
+                                capture_output=True, text=True, start_new_session=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.home/'dots').exists())
+        (self.home/'stream').write_text(script)
+        pid, fd = pty.fork()
+        if not pid:
+            os.chdir(self.home)
+            os.dup2(os.open('stream', os.O_RDONLY), 0)
+            os.execve(command[0], command, self.env)
+        data = b''
+        try:
+            deadline = time.monotonic()+30
+            replied = False
+            while time.monotonic() < deadline:
+                if not select.select([fd], [], [], .5)[0]:
+                    continue
+                try: chunk = os.read(fd, 4096)
+                except OSError: break
+                if not chunk: break
+                data += chunk
+                if not replied and b'[y/N]' in data:
+                    os.write(fd, b'y\n')
+                    replied = True
+            else:
+                os.kill(pid, 9)
+                self.fail('installer did not complete after tty approval')
+        finally:
+            os.close(fd)
+            _, status = os.waitpid(pid, 0)
+        self.assertEqual(status, 0, data)
+        self.assertTrue(replied)
+        self.assertIn(b'"terminal": true', data)
+
+    def test_pinned_ref_and_runtime_only(self):
+        commit = self.git('-C',str(self.source),'rev-parse','HEAD').stdout.strip()
+        self.run_bootstrap('--yes', '--ref', commit)
+        self.assertEqual(self.git('-C',str(self.destination),'rev-parse','--abbrev-ref','HEAD').stdout.strip(), 'HEAD')
+        self.assertEqual(self.git('-C',str(self.destination),'rev-parse','HEAD').stdout.strip(), commit)
+        tools = Path(self.env['PATH'])
+        (tools/'git').unlink()
+        for options in ([], ['--dry-run'], ['--update'], ['--component', 'files']):
+            result = subprocess.run([shutil.which('sh'), str(self.script), '--runtime-only', '--json', *options],
+                env=self.env, cwd=self.home, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+            if options and options[0] != '--dry-run':
+                self.assertEqual(result.returncode, 2)
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(json.loads(result.stdout)['runtime_only'])
+                self.assertNotIn('installer_args', json.loads(result.stdout))
+                self.assertNotIn('git', json.loads(result.stdout).get('missing', []))
+            self.assertFalse((self.home/'dots').exists())
+
+    def test_initial_platform_evidence_and_refusal(self):
+        tools = Path(self.env['PATH'])
+        (tools/'uname').unlink()
+        (tools/'uname').write_text('#!/bin/sh\ncase "$1" in -s) echo "$FIXTURE_SYSTEM";; -r) echo "$FIXTURE_RELEASE";; esac\n')
+        (tools/'uname').chmod(0o755)
+        options = dict(TERMUX_VERSION='', WSL_DISTRO_NAME='', FIXTURE_SYSTEM='Linux')
+        for extra, expected in (({}, 'linux'), ({'FIXTURE_RELEASE':'5.10-Microsoft'}, 'wsl'),
+                ({'WSL_DISTRO_NAME':'fixture'}, 'wsl'), ({'WSL_DISTRO_NAME':'fixture', 'TERMUX_VERSION':'fixture'}, 'termux')):
+            result = self.run_bootstrap('--dry-run','--json', **dict(options, **extra))
+            self.assertEqual(json.loads(result.stdout)['platform'], expected)
+        for system in ('MSYS_NT-10.0', 'CYGWIN_NT', 'Darwin'):
+            self.run_bootstrap('--yes', code=1, FIXTURE_SYSTEM=system)
+            self.assertFalse(self.destination.exists())
 
     def test_git_transport_and_hooks_are_isolated(self):
         result=subprocess.run([shutil.which('git'),'ls-remote','https://invalid.invalid/fixture'],
@@ -291,7 +419,7 @@ function Invoke-DotsFiles($Root, $Mode, $CliArguments, $Environment, $Python) {
 }
 ''')
             quote = lambda value: "'" + str(value).replace("'", "''") + "'"
-            args = ['-Destination', str(destination), '-DryRun', '-Offline', '-Json',
+            args = ['-Destination', str(destination), '-DryRun', '-Offline', '-Json', '-NoDependencies',
                     '--resource', 'literal "雪"', '--resource', '', '--component', 'core']
             for engine in self.engines():
                 with self.subTest(engine=engine):
@@ -300,8 +428,8 @@ function Invoke-DotsFiles($Root, $Mode, $CliArguments, $Environment, $Python) {
                               quote(ROOT/'bootstrap.ps1') + ' @arguments\nexit $LASTEXITCODE')
                     result = self.run_script(engine, script, home)
                     self.assertEqual(result.returncode, 47, result.stderr)
-                    self.assertEqual(json.loads(result.stdout), ['install','--with-dependencies',
-                        '--resource','literal "雪"','--resource','','--component','core',
+                    self.assertEqual(json.loads(result.stdout), ['install',
+                        '--no-dependencies','--resource','literal "雪"','--resource','','--component','core',
                         '--offline','--dry-run','--json'])
                     self.assertFalse((home/'state').exists())
 
@@ -348,8 +476,28 @@ function Invoke-DotsFiles($Root, $Mode, $CliArguments, $Environment, $Python) {
                     self.assertEqual(json.loads(result.stdout)['status'],'fixture')
                     self.assertTrue((destination/'bin/dots.ps1').is_file())
                     self.assertFalse(list(destination.glob('dots-link-probe-*')))
-                    journal = next(destination.parent.glob('.dots-bootstrap-*/journal.json'))
+                    journal = next(destination.parent.glob('.*.bootstrap-*/journal.json'))
                     self.assertEqual(json.loads(journal.read_text(encoding='utf-8-sig'))['status'],'committed')
+
+    def test_native_runtime_only_and_iex_with_owned_home(self):
+        with tempfile.TemporaryDirectory(prefix='dots-native-stream-') as tmp:
+            home = Path(tmp)
+            quote = lambda value: "'" + str(value).replace("'", "''") + "'"
+            for engine in self.engines():
+                with self.subTest(engine=engine):
+                    script = '& ' + quote(ROOT/'install.ps1') + ' -RuntimeOnly -Json'
+                    result = self.run_script(engine, script, home, missing=('git',))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertTrue(json.loads(result.stdout)['runtime_only'])
+                    self.assertFalse((home/'dots').exists())
+                    # Bind IEX to an isolated home even on hosts where $HOME ignores USERPROFILE.
+                    # Taking the missing Git path exercises stream detection without any acquisition.
+                    script = ("Set-Variable -Name HOME -Value " + quote(home) + " -Force\n"
+                              "Get-Content -Raw -LiteralPath " + quote(ROOT/'install.ps1') + " | Invoke-Expression")
+                    result = self.run_script(engine, script, home, missing=('git',))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('explicit approval is required', result.stderr)
+                    self.assertFalse((home/'dots').exists())
 
     def test_native_dry_run_uses_owned_destination(self):
         engines=self.engines()

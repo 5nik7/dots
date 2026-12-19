@@ -36,6 +36,7 @@ class Profiles(unittest.TestCase):
     def public(self):
         for name in ('lib/dots','shells/shared','shells/bash','shells/zsh'):
             shutil.copytree(ROOT/name,self.root/name,symlinks=True,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+        shutil.copy2(ROOT/'shells/environment.sh',self.root/'shells/environment.sh')
         (self.root/'bin/lib').mkdir(parents=True)
         shutil.copy2(ROOT/'bin/lib/common.sh',self.root/'bin/lib/common.sh')
         (self.root/'bin/dots').write_text('# fixture\n')
@@ -192,7 +193,7 @@ class Profiles(unittest.TestCase):
         self.assertTrue(all(p.returncode==0 for p in processes),outcomes)
         self.assertEqual(outcomes[0][0],outcomes[1][0])
         (self.root/'shells/bash/interactive.bash').write_text('if then invalid fixture\n')
-        failed=self.run_shell('bash',code)
+        failed=self.run_shell('bash',code+'; [[ $DOTBIN == "$DOTS/bin" ]]')
         self.assertEqual(failed.returncode,0,failed.stderr)
         self.assertIn('minimal integration',failed.stderr)
         self.assertIn('failed native syntax validation',failed.stderr)

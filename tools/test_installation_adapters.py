@@ -124,7 +124,7 @@ $ProgressPreference = 'SilentlyContinue'
 $tokens = $null; $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile(SCRIPT, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors | Out-String) }
-$helper = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Find-DotsInstallPython' }, $true)
+$helper = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Find-DotsBootstrapPython' }, $true)
 if (-not $helper) { throw 'installer Python discovery helper is missing' }
 . ([scriptblock]::Create($helper.Extent.Text))
 function Get-Command { [pscustomobject]@{ Name = 'py.exe'; Source = 'Invoke-FixturePython' } }
@@ -145,7 +145,7 @@ $results = @(foreach ($initial in @($null, '0', '1')) {
         $env:PYLAUNCHER_ALWAYS_INSTALL = $initial
         $script:probed = $false; $script:guarded = $false; $script:failure = $failure
         $script:prefix = $null
-        $found = Find-DotsInstallPython
+        $found = Find-DotsBootstrapPython
         [pscustomobject]@{
             probed = $script:probed; guarded = $script:guarded; prefix = $script:prefix
             found = $found; failure = $failure
@@ -174,7 +174,7 @@ ConvertTo-Json -InputObject $results -Compress
             doc=json.loads(self.run_command([*cmd,'--dry-run','--json','-v']).stdout)
             self.assertEqual(doc['action'],'install')
         self.assertFalse(list(self.home.iterdir()))
-        result=self.run_command([self.repo/'install.sh','--yes','--verbose'])
+        result=self.run_command([self.repo/'install.sh','--no-dependencies','--yes','--verbose'])
         self.assertIn('Linked',result.stderr)
         result=self.run_command([self.repo/'uninstall.sh','--yes','-v'])
         self.assertIn('Removed',result.stderr)
@@ -280,6 +280,7 @@ ConvertTo-Json -InputObject $results -Compress
 
     @unittest.skipIf(os.name=='nt','POSIX owned terminal')
     def test_owned_terminal_progress_and_widths(self):
+        from progress_terminal_fixture import visible_rows
         import pty
         import fcntl
         import struct
@@ -293,7 +294,7 @@ def slow(self,*args,**kwargs):
     original(self,*args,**kwargs)
     time.sleep(0.7)
 install.Installation.plan_install=slow
-sys.exit(install.main(['install','--yes']))
+sys.exit(install.main(['install','--no-dependencies','--yes']))
 '''
         for width in (40,80,120):
             master,slave=pty.openpty()
@@ -312,7 +313,7 @@ sys.exit(install.main(['install','--yes']))
                     chunks.append(block)
                 self.assertEqual(proc.wait(timeout=20),0)
                 output=b''.join(chunks).decode(errors='replace')
-                self.assertIn('Plan install',output)
+                self.assertIn(b'Plan install', visible_rows(b''.join(chunks)))
                 self.assertIn('\x1b[96m',output)
                 plain=re.sub(r'\x1b\[[0-9;]*m','',output)
                 self.assertIn('Dots install',plain)
@@ -337,7 +338,7 @@ sys.exit(install.main(['install','--yes']))
 
     @unittest.skipUnless(os.name=='nt','Native Windows capability check')
     def test_native_windows_link_or_explicit_refusal(self):
-        cmd=[sys.executable,'-B',self.repo/'lib/dots/files/install.py','install','--yes','--json']
+        cmd=[sys.executable,'-B',self.repo/'lib/dots/files/install.py','install','--no-dependencies','--yes','--json']
         result=subprocess.run(list(map(str,cmd)),env=self.env,stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=30)
         target=self.home/'.config/example/settings'
         if result.returncode:

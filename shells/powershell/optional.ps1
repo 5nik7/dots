@@ -9,6 +9,10 @@ param(
 
 if (-not $global:_DotsOptionalFeatures) { $global:_DotsOptionalFeatures = @{} }
 if ($global:_DotsOptionalFeatures[$Feature]) { return }
+if ($Feature -in 'starship', 'zoxide', 'mise', 'vfox', 'atuin', 'direnv', 'tv') {
+  . (Join-Path $env:DOTS 'lib/dots/shell/tools.ps1') $Feature
+  return
+}
 if ($Feature -eq 'command-not-found' -and ($PSEdition -ne 'Core' -or $PSVersionTable.PSVersion -lt [version]'7.4')) {
   throw 'WinGet CommandNotFound requires PowerShell Core 7.4 or newer.'
 }
@@ -34,9 +38,6 @@ try {
       completions {
         & (Join-Path $PSScriptRoot 'host-completion.ps1') -All
       }
-      { $_ -in 'starship', 'zoxide', 'mise', 'vfox', 'atuin', 'direnv', 'tv' } {
-        . (Join-Path $env:DOTS 'lib/dots/shell/tools.ps1') $Feature
-      }
       chocolatey {
         if (-not $env:ChocolateyInstall) { throw 'ChocolateyInstall is not set.' }
         Import-Module (Join-Path $env:ChocolateyInstall 'helpers/chocolateyProfile.psm1') -Global -ErrorAction Stop
@@ -51,5 +52,5 @@ try {
   }
   $global:_DotsOptionalFeatures[$Feature] = $true
 } finally {
-  Remove-Variable dotsOptionalModules, tool, toolArgs, generated, spec, integration -ErrorAction Ignore
+  Remove-Variable dotsOptionalModules, integration -ErrorAction Ignore
 }

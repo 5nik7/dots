@@ -78,17 +78,17 @@ source "$DOTS/shells/zsh/options.zsh"
         executable.write_text('#!' + ZSH + '\nprint -r -- "FZF_LOADED=yes"\n[[ -f "$HOME/allow" ]]\n')
         executable.chmod(0o700)
         self.shell('''path=("$HOME" $path)
-source "$DOTS/shells/zsh/integrations/fzf.zsh"
+source "$DOTS/shells/shared/fzf-bindings.sh"
 [[ -z ${_DOTS_FZF_READY:-}${FZF_LOADED:-} ]] || exit 1
 : > "$HOME/allow"
-source "$DOTS/shells/zsh/integrations/fzf.zsh"
+source "$DOTS/shells/shared/fzf-bindings.sh"
 [[ $_DOTS_FZF_READY == 1 && $FZF_LOADED == yes ]] || exit 2
 unset _DOTS_FZF_READY
 print -r -- 'return 1' > "$HOME/.fzf.zsh"
-source "$DOTS/shells/zsh/integrations/fzf.zsh"
+source "$DOTS/shells/shared/fzf-bindings.sh"
 [[ -z ${_DOTS_FZF_READY:-} ]] || exit 3
 print -r -- 'FZF_LOADED=personal' >| "$HOME/.fzf.zsh"
-source "$DOTS/shells/zsh/integrations/fzf.zsh"
+source "$DOTS/shells/shared/fzf-bindings.sh"
 [[ $_DOTS_FZF_READY == 1 && $FZF_LOADED == personal ]]''')
 
     def test_zinit_missing_never_fetches_during_startup_or_reload(self):
@@ -98,7 +98,7 @@ source "$DOTS/shells/zsh/integrations/fzf.zsh"
         self.shell('''path=("$HOME" $path)
 DOTS_ZSH_SUGGESTIONS=none
 for invocation in 1 2; do
-  source "$DOTS/shells/zsh/integrations/plugins.zsh"
+  _DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
   _dots_completion_plugins
   _dots_plugin_setup
   _dots_widget_plugins
@@ -112,7 +112,7 @@ done
         providers.mkdir()
         (providers / '_uu-[').write_text('#compdef uu-[\nreturn 0\n')
         setup = '''fpath=("$HOME/completions" $fpath)
-source "$DOTS/shells/zsh/core/completion.zsh"
+source "$DOTS/lib/dots/shell/completion.zsh"
 (( ${+functions[_setup]} && ${+functions[_complete]} )) || exit 1
 [[ ${_comps[uu-\\[]:-} == '_uu-[' ]] || exit 2
 autoload +X _setup _complete || exit 3
@@ -133,13 +133,13 @@ autoload +X _setup _complete || exit 3
                                          ('linux-gnu', '6.1-microsoft-standard-WSL2', 'wsl:true:ubuntu'),
                                          ('msys', 'unused', 'windows:false:windows')]:
             (self.root / 'kernel').write_text(kernel + '\n')
-            p = self.shell(f'''source "$DOTS/shells/zsh/platforms/detect.zsh"
+            p = self.shell(f'''source "$DOTS/lib/dots/shell/platform.bash"
 _dots_detect_platform {osname} "$HOME/os-release" "$HOME/kernel" "$HOME/missing"
 print -r -- "$DOTS_PLATFORM:$is_wsl:$distro"
 ''')
             self.assertEqual(p.stdout.strip(), expected)
         self.shell('''TERMUX_VERSION=fixture TERMUX__PREFIX="$HOME/fixture/usr"
-source "$DOTS/shells/zsh/platforms/detect.zsh"
+source "$DOTS/lib/dots/shell/platform.bash"
 [[ $DOTS_PLATFORM == termux && $is_termux == true && $distro == termux ]]
 ''')
 
@@ -165,7 +165,7 @@ build_color_arrays
 
     def test_generated_cache_reuses_and_invalidates_arguments(self):
         self.generator('print run >> "$HOME/count"\nprint -r -- "typeset -g fixture_value=${1:-one}"\n')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_source_generated test "$HOME/generator" one
 [[ $fixture_value == one ]] || exit 1
 _dots_source_generated test "$HOME/generator" one
@@ -177,7 +177,7 @@ _dots_source_generated test "$HOME/generator" two
 
     def test_failed_generator_does_not_publish_or_evaluate_partial_output(self):
         self.generator('print "typeset -g should_not_exist=yes"\nexit 1\n')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_source_generated test "$HOME/generator" && exit 1
 [[ -z ${should_not_exist:-} ]] || exit 2
 files=("$XDG_CACHE_HOME"/dots/zsh/**/*(N.))
@@ -186,7 +186,7 @@ files=("$XDG_CACHE_HOME"/dots/zsh/**/*(N.))
 
     def test_cache_reader_keeps_its_generation_when_another_shell_replaces_it(self):
         self.generator('print -r -- "typeset -g fixture_value=$1"\n')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_generated_template test "$HOME/generator" first || exit 1
 first=$REPLY
 ( _dots_source_generated test "$HOME/generator" second ) || exit 2
@@ -201,9 +201,9 @@ _dots_source_generated test "$HOME/generator" second
 
     def test_cache_executable_replacement_and_unwritable_location(self):
         self.generator('print "typeset -g fixture_value=one"\n')
-        self.shell('source "$DOTS/shells/zsh/core/cache.zsh"; _dots_source_generated test "$HOME/generator"')
+        self.shell('source "$DOTS/lib/dots/shell/cache.zsh"; _dots_source_generated test "$HOME/generator"')
         self.generator('print "typeset -g fixture_value=replaced"\n')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_source_generated test "$HOME/generator"
 [[ $fixture_value == replaced ]] || exit 1
 print blocked > "$HOME/blocked"
@@ -305,12 +305,17 @@ SHELL=/bin/bash
 has() { return 1; }
 typeset -A dot shells
 shellmod aliases
-[[ $aliases[ll] == 'ls -la' && $aliases[rl] == rlp ]]
+[[ $aliases[ll] == 'ls -la' && $aliases[rl] == rlp ]] || exit 1
+shellmod fzf || exit 2
+[[ $_PREVIEW_ == _dots-fzf-preview ]] || exit 3
+DOTS_ZSH_SUGGESTIONS=none
+shellmod plugins
+[[ $_DOTS_SUGGESTION_ENGINE == none && ${_DOTS_PLUGINS_MISSING[Aloxaf/fzf-tab]:-} == 1 ]]
 ''')
 
     def test_invalid_generated_syntax_is_not_evaluated(self):
         self.generator('print "typeset -g should_not_exist=yes; if"\n')
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_source_generated test "$HOME/generator" && exit 1
 [[ -z ${should_not_exist:-} ]]
 ''')
@@ -320,7 +325,7 @@ _dots_source_generated test "$HOME/generator" && exit 1
         exe.write_text('#!' + ZSH + '\nprint run >> "$HOME/vivid.calls"\nprint -r -- "colors:$2"\n')
         exe.chmod(0o700)
         self.shell('''path=("$HOME" $path)
-source "$DOTS/shells/zsh/core/cache.zsh"
+source "$DOTS/lib/dots/shell/cache.zsh"
 _dots_vivid_colors mocha
 [[ $REPLY == colors:mocha ]] || exit 1
 _dots_vivid_colors mocha
@@ -334,7 +339,7 @@ _dots_vivid_colors latte
 ''')
 
     def test_cache_does_not_replace_standard_file_commands(self):
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 (( ! ${+builtins[rm]} && ! ${+builtins[mv]} && ! ${+builtins[mkdir]} ))
 ''')
 
@@ -344,7 +349,7 @@ _dots_vivid_colors latte
         (nvm / 'nvm.sh').write_text('typeset -g NVM_FIXTURE_READY=yes\n')
         self.shell('''source "$DOTS/bin/lib/common.sh"
 has() { return 1; }
-source "$DOTS/shells/zsh/integrations/tools.zsh"
+source "$DOTS/lib/dots/shell/tools.zsh"
 [[ $NVM_DIR == "$HOME/.nvm" && $NVM_FIXTURE_READY == yes ]]
 ''')
 
@@ -352,20 +357,20 @@ source "$DOTS/shells/zsh/integrations/tools.zsh"
         self.shell('''source "$DOTS/bin/lib/common.sh"
 has() { [[ $1 == mise ]]; }
 mise() { print -r -- 'export RAN_PARTIAL=yes'; return 3; }
-source "$DOTS/shells/zsh/integrations/tools.zsh"
+source "$DOTS/lib/dots/shell/tools.zsh"
 [[ -z ${RAN_PARTIAL:-} && -z ${_DOTS_TOOL_READY[mise]:-} ]] || exit 1
 mise() { print -r -- 'export ACTIVATED=yes'; }
-source "$DOTS/shells/zsh/integrations/tools.zsh"
+source "$DOTS/lib/dots/shell/tools.zsh"
 [[ $ACTIVATED == yes && ${_DOTS_TOOL_READY[mise]:-} == 1 ]] || exit 2
 ''')
 
     def test_first_pip_and_usage_completion_preserve_shell_providers(self):
         self.shell('''source "$DOTS/bin/lib/common.sh"
-source "$DOTS/shells/zsh/core/cache.zsh"
+source "$DOTS/lib/dots/shell/cache.zsh"
 has() { [[ $1 == usage ]]; }
 pip() { print -r -- 'function __pip() { PIP_FIXTURE=ready; }'; }
 usage() { print -r -- 'typeset -g USAGE_FIXTURE=ready'; }
-source "$DOTS/shells/zsh/integrations/tools.zsh"
+source "$DOTS/lib/dots/shell/tools.zsh"
 [[ -z ${PIP_FIXTURE:-}${USAGE_FIXTURE:-} ]] || exit 1
 _dots_zsh_pip_completion || exit 2
 _dots_zsh_usage_completion || exit 3
@@ -380,7 +385,7 @@ cached=("$XDG_CACHE_HOME"/dots/zsh/*/{pip,usage}.zsh(N))
         shim = directory/'uv'
         shim.write_text('#!' + ZSH + '\nprint -r -- "typeset -g UV_FIXTURE=$SESSION_FIXTURE"\n')
         shim.chmod(0o700)
-        self.shell('''source "$DOTS/shells/zsh/core/cache.zsh"
+        self.shell('''source "$DOTS/lib/dots/shell/cache.zsh"
 path=("$HOME/commands" $path)
 export SESSION_FIXTURE=from_script
 _dots_source_generated uv uv generate-shell-completion zsh
@@ -433,7 +438,7 @@ cached=("$XDG_CACHE_HOME"/dots/zsh/*/uv.zsh(N))
 
     def suggestion_shell(self, code):
         self.installed_plugin_stubs()
-        return self.shell('''source "$DOTS/shells/zsh/integrations/plugins.zsh"
+        return self.shell('''_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 typeset -a loaded ice
 zinit() {
   case $1 in
@@ -511,7 +516,7 @@ _dots_suggestion_plugin
         binary = directory / 'deja'
         binary.write_text('#!' + ZSH + '\n[[ $1 == --version ]]\n')
         binary.chmod(0o700 if executable else 0o600)
-        return self.shell('''source "$DOTS/shells/zsh/integrations/plugins.zsh"
+        return self.shell('''_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_PLATFORM=wsl
 MACHTYPE=x86_64
 typeset -a ice loaded release_ice
@@ -619,7 +624,7 @@ _dots_suggestion_plugin
 ZINIT[HOME_DIR]="$HOME/zinit space ü"
 source "$HOME/manager/zinit.zsh"
 source "$HOME/manager/zinit-install.zsh"
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_PLATFORM=wsl
 MACHTYPE=x86_64
 .zinit-download-file-stdout() {
@@ -639,7 +644,7 @@ _dots_deja_binary || exit 3
         self.assertFalse((self.root / 'requests').exists())
 
     def test_plugin_paths_keep_prefix_and_appended_provider_order(self):
-        self.shell('''source "$DOTS/shells/zsh/integrations/plugins.zsh"
+        self.shell('''_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 typeset -U fpath
 fpath=(core system)
 _dots_plugin_setup() { fpath=(cache manager $fpath); }
@@ -668,7 +673,7 @@ _dots_completion_plugins
 typeset -A themes
 themes[root]="$DOTS/themes"
 source "$DOTS/lib/dots/themes/shell.bash"
-source "$DOTS/shells/zsh/fzf.zsh"
+source "$DOTS/shells/shared/fzf.sh"
 _dots_vivid_colors() { REPLY="colors:$1"; }
 ok() { :; }
 set_theme

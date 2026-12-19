@@ -1,35 +1,37 @@
-﻿# Native filesystem resolution, including symlinked parents and junctions.
-# Startup files must find the checkout before shared helpers can be located.
-function Resolve-DotsStartupPath {
-    param([string] $Path, [int] $Links = 0)
-    if ($Links -gt 40) { throw 'dots: PowerShell startup symlink loop' }
-    $absolute = [IO.Path]::GetFullPath($Path)
-    $resolved = [IO.Path]::GetPathRoot($absolute)
-    $parts = $absolute.Substring($resolved.Length).Split([IO.Path]::DirectorySeparatorChar)
-    foreach ($part in $parts) {
-        if (-not $part) { continue }
-        $candidate = Join-Path $resolved $part
-        $item = Get-Item -LiteralPath $candidate -Force -ErrorAction Stop
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            $target = @($item.Target)[0]
-            if (-not $target) { throw 'dots: unsupported PowerShell startup link' }
-            if (-not [IO.Path]::IsPathRooted($target)) { $target = Join-Path $resolved $target }
-            $resolved = Resolve-DotsStartupPath $target ($Links + 1)
-        } else { $resolved = $candidate }
-    }
-    return $resolved
+﻿# Global PowerShell profile. Set $env:DOTS_INIT_ALIASES = '0' here to opt out.
+# Personal changes belong in profiles/<id>/shells/powershell/local.ps1.
+param([switch] $LegacyHost)
+
+# Optional tools run once when installed. Edit this list to customize the session.
+if (-not (Get-Variable DotsPowerShellTools -ErrorAction Ignore)) {
+    $DotsPowerShellTools = @('starship', 'zoxide', 'direnv', 'mise', 'atuin', 'tv')
 }
-try {
-    $dotsStartupFile = Resolve-DotsStartupPath $PSCommandPath
-    $dotsStartupDirectory = Split-Path -Parent $dotsStartupFile
-    $dotsStartupRoot = Split-Path -Parent (Split-Path -Parent $dotsStartupDirectory)
-    if (-not (Test-Path -LiteralPath (Join-Path $dotsStartupDirectory 'environment.ps1') -PathType Leaf) -or
-        -not (Test-Path -LiteralPath (Join-Path $dotsStartupRoot 'bin/dots.ps1') -PathType Leaf)) {
+
+# Walk the three parts of shells/powershell/profile.ps1, following file links
+# and directory junctions before looking for the shared checkout resolver.
+$dotsStartupRoot = & {
+    param([string] $path)
+    $links = 0
+    for ($level = 0; $level -lt 3; $level++) {
+        while ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) {
+            $item = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+            $target = @($item.Target)[0]
+            $links++
+            if (-not $target -or $links -gt 40) { throw 'dots: invalid PowerShell startup link' }
+            $path = [IO.Path]::GetFullPath([IO.Path]::Combine([IO.Path]::GetDirectoryName($path), $target))
+        }
+        $path = [IO.Path]::GetDirectoryName($path)
+    }
+    if (-not [IO.File]::Exists("$path/lib/dots/shell/init.ps1") -or
+        -not [IO.File]::Exists("$path/bin/dots.ps1")) {
         throw 'dots: PowerShell startup requires the Dots checkout layout'
     }
-} finally { Remove-Item Function:\Resolve-DotsStartupPath }
-$global:_DotsAllHostsCheckout = $dotsStartupRoot
-. (Join-Path $dotsStartupRoot 'lib/dots/shell/debug.ps1')
-Write-DotsDebugEvent begin 'shells/powershell/profile.ps1' phase
-. (Join-Path $dotsStartupDirectory 'init.ps1') -StartupDirectory $dotsStartupDirectory
-Write-DotsDebugEvent end 'shells/powershell/profile.ps1' phase ([int](-not $?))
+    . "$path/lib/dots/shell/path.ps1"
+    Resolve-DotsStartupPath $path
+} $PSCommandPath
+
+if (-not $LegacyHost -or $global:_DotsAllHostsCheckout -ne $dotsStartupRoot) {
+    $global:_DotsAllHostsCheckout = $env:DOTS = $dotsStartupRoot
+    . "$env:DOTS/lib/dots/shell/init.ps1" -FullProfile
+}
+Remove-Variable dotsStartupRoot, LegacyHost -ErrorAction Ignore

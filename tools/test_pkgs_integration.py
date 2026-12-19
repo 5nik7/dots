@@ -607,13 +607,14 @@ else:sys.exit(99)
     @unittest.skipIf(os.name=='nt','POSIX npm executable fixture; native WinGet has separate fixtures')
     def test_setup_packages_precede_configuration_and_repeat_is_noop(self):
         db=self.fake_npm();path=self.document(['hello'])
-        before=self.cli('install','--packages',str(path),'--dry-run','--json')
+        command = ['install', '--component', 'files', '--packages', str(path), '--json']
+        before=self.cli(*command, '--dry-run')
         self.assertEqual(before['packages']['status'],'preview')
         self.assertEqual(db.read_text(),'{}');self.assertFalse(self.target.exists())
-        result=self.cli('install','--packages',str(path),'--yes','--json')
+        result=self.cli(*command, '--yes')
         self.assertEqual(result['packages']['status'],'complete')
         self.assertEqual(json.loads(db.read_text()),{'hello':'1'});self.assertTrue(self.target.is_symlink())
-        again=self.cli('install','--packages',str(path),'--yes','--json')
+        again=self.cli(*command, '--yes')
         self.assertEqual(again['packages']['groups'][0]['status'],'unchanged')
 
     def fake_gem(self, policy):
@@ -741,14 +742,17 @@ else:sys.exit(99)
     @unittest.skipIf(os.name=='nt','POSIX npm executable fixture; native WinGet has separate fixtures')
     def test_missing_prerequisite_does_not_apply_configuration(self):
         path=self.document(['hello']);self.env['PATH']=''
-        result=subprocess.run([sys.executable,'-B',str(ROOT/'lib/dots/files/install.py'),'install','--packages',str(path),'--yes','--json'],env=self.env,text=True,capture_output=True)
+        result=subprocess.run([sys.executable, '-B', str(ROOT/'lib/dots/files/install.py'), 'install',
+                               '--component', 'files', '--no-dependencies', '--packages', str(path), '--yes', '--json'],
+                              env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode,1,result.stderr)
         self.assertEqual(json.loads(result.stdout)['packages']['status'],'incomplete')
         self.assertFalse(self.target.exists())
 
     def test_configuration_drift_preserves_completed_packages(self):
         db=self.fake_npm();path=self.document(['hello']);self.env['TEST_DRIFT']='1'
-        result=bundled_fixture.BundledApps.cli(self,'install','--packages',str(path),'--yes','--json',ok=False)
+        result=bundled_fixture.BundledApps.cli(self, 'install', '--component', 'files',
+                                               '--packages', str(path), '--yes', '--json', ok=False)
         self.assertEqual(json.loads(db.read_text()),{'hello':'1'})
         self.assertFalse(self.target.is_symlink())
         self.assertEqual(self.target.read_text(),'changed during packages')

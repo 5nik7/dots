@@ -1,17 +1,15 @@
 """Explicit preparation effects, kept separate from managed publication."""
-from copy import deepcopy
-import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
+import tempfile
 from progress import sequence, permanent_output
 
-from transactions import Store, digest
+from transactions import Store, digest, private_directory
 
 THEME_TOOLS = ('bash', 'flock', 'sync', 'sha256sum', 'mktemp', 'awk', 'cat', 'mkdir',
-               'mv', 'rm', 'cp', 'ln', 'readlink', 'cmp', 'find', 'sort', 'tee', 'chmod', 'wc')
+               'mv', 'rm', 'cp', 'ln', 'readlink', 'cmp', 'find', 'sort', 'tee', 'chmod', 'wc', 'stat', 'tr', 'rmdir', 'sed', 'grep')
 
 
 def verify(guards):
@@ -30,7 +28,9 @@ class Preparation:
             self.packages = manifests.validate(args.package_document)
             self.package_guard = manifests.guards(args.packages)
             installation.merge_plan([],self.package_guard.expected,label='package inputs')
-        self.dependency_document = dict(schema=1, groups=[])
+        self.payloads = []
+        self.downloads = None
+        self.manager = None
         self.missing = []
         required = []
         self.anodize = None
@@ -43,36 +43,12 @@ class Preparation:
         if 'themes' in args.component and theme_adapter.is_file():
             if sys.version_info < (3, 11): raise ValueError('theme setup needs preinstalled Python 3.11 or newer')
             if self.platform != 'windows': required += list(THEME_TOOLS)
-        if 'leaf' in args.component: required += ['git', 'cargo', 'rustc']
-        manager = None
-        if any(not shutil.which(t) for t in required):
-            from pkgs_lib.detect import default_manager
-            try: manager = default_manager()
-            except Exception: pass
-        packages = {}
-        if self.platform == 'termux' and manager == 'apt':
-            packages = dict(go='golang', git='git', cargo='rust', rustc='rust', bash='bash', flock='util-linux',
-                            awk='gawk', find='findutils', cmp='diffutils')
-            packages.update({t:'coreutils' for t in THEME_TOOLS if t not in packages})
-        elif manager in ('apt', 'dnf', 'pacman', 'paru', 'yay', 'xbps'):
-            packages = dict(go='golang' if manager == 'apt' else 'go', git='git', cargo='cargo' if manager in ('apt','dnf') else 'rust',
-                            rustc='rustc' if manager == 'apt' else 'rust', bash='bash',
-                            flock='util-linux', awk='gawk', find='findutils', cmp='diffutils')
-            packages.update({t:'coreutils' for t in THEME_TOOLS if t not in packages})
-        elif manager == 'winget':
-            packages = {'git':'Git.Git', 'go':'GoLang.Go'}
-        for tool in dict.fromkeys(required):
-            if not shutil.which(tool):
-                self.missing.append(dict(tool=tool, package=packages.get(tool),
-                    reason='' if tool in packages else 'install the prerequisite explicitly; no reviewed mapping is available'))
-        names = sorted({r['package'] for r in self.missing if r['package']})
-        if names:
-            self.dependency_document['groups'] = [dict(manager=manager,
-                scope='user' if manager == 'winget' else 'system', platforms=[self.platform],
-                packages=[dict(name=name) for name in names])]
-        self.module = self.platform == 'windows' and bool(names or any(
+        if 'leaf' in args.component: required += ['git', 'cargo', 'rustc', 'cargo-clippy']
+        self.required = required
+        self.missing = [dict(tool=t, required=True) for t in required if not shutil.which(t)]
+        self.module = self.platform == 'windows' and any(
             g['manager'] == 'winget' and 'windows' in g['platforms'] and any(p['enabled'] for p in g['packages'])
-            for g in self.packages['groups']))
+            for g in self.packages['groups'])
         self.leaf = None
         if 'leaf' in args.component:
             from setup_leaf import Build
@@ -88,23 +64,153 @@ class Preparation:
         self.results = {}
         self.record = installation.state/'setup-runs'/ (installation.transaction+'.json')
 
+    def select_tools(self):
+        """Select shell integrations only when the chosen files include a startup entry."""
+        from setup_dependencies import SHELL_TOOLS, manager_for, mappings
+        from setup_download import RELEASES
+        optional = []
+        targets = getattr(self.installation, 'shell_targets', ())
+        if targets:
+            if self.platform != 'windows' and any(Path(path).name in ('.bashrc','.bash_profile','.zshenv','.zshrc') for path in targets):
+                self.required.extend(['stat','readlink'])
+            optional.extend(SHELL_TOOLS)
+            if self.platform != 'windows':
+                optional.append('tmux')
+        if 'blastoff' in self.args.component and (self.root/'config/blastoff/themes/dots.toml').is_file():
+            optional.append('starship')
+        missing = [tool for tool in dict.fromkeys(self.required + optional) if not shutil.which(tool)]
+        if not missing:
+            self.missing = []
+            return
+        self.manager = manager_for(self.platform)
+        names = mappings(self.manager, self.platform, THEME_TOOLS)
+        self.missing = [dict(tool=tool, required=tool in self.required, package=names.get(tool),
+                             upstream=RELEASES[tool][0] if self.platform != 'termux' and tool in RELEASES else None,
+                             reason='' if tool in names else 'no supported package mapping') for tool in missing]
+
+        if self.manager == 'winget' and self.args.with_dependencies and not getattr(self.args, 'offline', False):
+            self.module |= any(r['package'] for r in self.missing)
+
+    def fallback(self, row):
+        from setup_dependencies import ALTERNATES
+        from setup_download import candidate, stage
+        from transactions import exists
+        tool = row['tool']
+        target = Path(os.environ.get('HOME') or Path.home())/'.local/bin'/(tool+('.exe' if self.platform == 'windows' else ''))
+        self.installation.guard(target)
+        if exists(target):
+            return 'existing destination preserved'
+        alternate = ALTERNATES.get(tool)
+        source = shutil.which(alternate) if alternate and self.platform != 'windows' else None
+        if source:
+            self.payloads.append((tool, target, dict(link=os.path.abspath(source))))
+            return 'native command '+alternate
+        if not row['upstream']:
+            return 'no supported release'
+        try:
+            asset = candidate(tool, self.platform)
+        except (OSError, ValueError, KeyError, TypeError):
+            asset = None
+        if not asset:
+            return 'no verified native release available'
+        from install import approve
+        label = 'Download '+asset['url']+' ('+str(asset['size'])+' bytes, SHA-256 '+asset['sha256']+') to '+str(target)+'?'
+        if not approve(self.args, label):
+            return 'download declined'
+        source = stage(asset, self.tool_staging())
+        self.installation.guard(source)
+        self.payloads.append((tool, target, dict(source=source)))
+        self.save_outcome('download', 'verified', asset=asset, target=str(target))
+        return 'verified upstream download'
+
+    def tool_staging(self):
+        if self.downloads is None:
+            staging = self.installation.state/'setup-staging'
+            private_directory(staging)
+            self.downloads = tempfile.TemporaryDirectory(prefix='tools-', dir=staging)
+        return Path(self.downloads.name)
+
+    def theme_tools(self, installation):
+        # A freshly installed batcat or a verified bat payload must be visible
+        # to the inactive theme build before we publish the user-facing path.
+        for name, _, payload in self.payloads:
+            if name == 'bat' and 'themes' in self.args.component:
+                staging = self.tool_staging()
+                if 'link' in payload:
+                    (staging/'bat').symlink_to(payload['link'])
+                installation.theme_environment['PATH'] = str(staging)+os.pathsep+os.environ.get('PATH', '')
+
+    def dependencies(self):
+        from setup_dependencies import available, refresh_native, ALTERNATES
+        rows = self.missing
+        allowed = self.args.with_dependencies and not getattr(self.args, 'offline', False)
+        names = set()
+        excluded = []
+        if allowed and self.manager:
+            from pkgs_lib.common import config
+            from pkgs_lib.policies import selected
+            permitted, excluded = selected(config(), self.manager,
+                {r['package'] for r in rows if r['package']}, explicit=False)
+            mapped = {r['package'] for r in rows if r['package'] in permitted and
+                      not (r['tool'] in ALTERNATES and shutil.which(ALTERNATES[r['tool']]))}
+            names = available(self.manager, mapped)
+        blocked = [r['tool'] for r in rows if r['required'] and r['package'] not in names]
+        if blocked:
+            raise ValueError('missing prerequisites: '+', '.join(blocked)+
+                             '. Install them explicitly or enable --with-dependencies with a supported manager.')
+        if names:
+            group = dict(manager=self.manager, scope='user' if self.manager == 'winget' else 'system',
+                         platforms=[self.platform], packages=[dict(name=name) for name in sorted(names)])
+            self.packages_stage(dict(schema=1, groups=[group]), 'dependencies')
+            refresh_native(self.root)
+        for row in rows:
+            tool = row['tool']
+            if shutil.which(tool):
+                continue
+            if row['required']:
+                raise ValueError(tool+' unavailable after dependency installation. Refresh PATH and retry.')
+            # Never bypass manager exclusions with a second acquisition channel.
+            if not allowed:
+                reason = 'acquisition disabled'
+            elif row['package'] in excluded:
+                reason = 'skipped by package policy'
+            elif row['package'] in names:
+                reason = 'unavailable after package selection'
+                if tool in ALTERNATES and shutil.which(ALTERNATES[tool]):
+                    reason = self.fallback(row)
+            else:
+                reason = self.fallback(row)
+            prepared = any(name == tool for name, _, _ in self.payloads)
+            self.save_outcome('shell-tool', 'prepared' if prepared else 'native-fallback',
+                              changed=False, tool=tool, reason=reason)
+            if not self.args.json:
+                from catalog import Presentation
+                with permanent_output():
+                    Presentation(sys.stderr).detail(tool, reason if prepared else reason+' · use native shell behavior')
+
     @property
     def deferred_theme(self):
         return 'themes' in self.args.component and any(r['tool'] in THEME_TOOLS for r in self.missing)
 
     def close(self):
+        if self.downloads is not None:
+            self.downloads.cleanup()
         if self.temporary is not None:
             self.temporary.cleanup()
             self.temporary = None
 
     def preview(self):
         rows = []
-        if self.missing: rows.append(dict(stage='dependencies', enabled=self.args.with_dependencies, requirements=self.missing))
+        if self.missing: rows.append(dict(stage='dependencies', enabled=self.args.with_dependencies and not getattr(self.args, 'offline', False), manager=self.manager, requirements=self.missing))
         if self.module: rows.append(dict(stage='winget-module', enabled=self.args.with_dependencies,
             detail='Use installed Microsoft.WinGet.Client; if missing, explicitly install version 1.29.380 for CurrentUser. No provider or trust changes.'))
         if 'packages' in self.args.component: rows.append(dict(stage='packages', manifest=self.packages))
         for name in ('leaf', 'fonts', 'themes', 'anodize', 'blastoff'):
-            if name in self.args.component: rows.append(dict(stage=name, status='prepare after approval'))
+            if name in self.args.component:
+                row = dict(stage=name, status='prepare after approval')
+                if name == 'anodize' and self.anodize:
+                    row['detail'] = 'Go '+self.anodize.minimum+' or newer is required for Anodize'
+                rows.append(row)
         if self.fonts:
             next(r for r in rows if r['stage']=='fonts')['selections'] = self.fonts.preview()
         return rows
@@ -133,15 +239,14 @@ class Preparation:
             return result
 
     def run(self):
-        count = sum(bool(value) for value in (self.module, self.dependency_document['groups'], 'packages' in self.args.component, self.leaf, self.anodize))
+        count = sum(bool(value) for value in (self.module, self.missing, 'packages' in self.args.component, self.leaf, self.anodize))
         with sequence('Acquire setup components', count, unit='component') as phases:
             verify(self.installation.guards)
-            if self.missing and (not self.args.with_dependencies or any(not r['package'] for r in self.missing)):
-                raise ValueError('missing prerequisites: '+', '.join(r['tool'] for r in self.missing)+
-                                 '; select --with-dependencies for mapped packages; other prerequisites need explicit installation')
             try:
-                if getattr(self.args, 'offline', False) and (self.missing or self.module or 'packages' in self.args.component or self.leaf or self.fonts):
+                if getattr(self.args, 'offline', False) and (self.module or 'packages' in self.args.component or self.leaf or self.fonts):
                     raise ValueError('offline setup cannot acquire dependencies, packages, fonts or Leaf; deselect these preparation steps')
+                if self.anodize and shutil.which('go'):
+                    self.anodize.toolchain()
                 if self.module:
                     with phases.step('WinGet module'):
                         from pkgs_lib.winget import bridge, bridge_command
@@ -152,14 +257,16 @@ class Preparation:
                             run(bridge_command('install-module'))
                             bridge('capabilities')
                             self.save_outcome('winget-module', 'complete')
-                if self.dependency_document['groups']:
+                if self.missing:
                     with phases.step('Dependencies'):
-                        self.packages_stage(self.dependency_document, 'dependencies')
-                        if any(not shutil.which(r['tool']) for r in self.missing):
-                            raise ValueError('installed prerequisites are not available to this process; refresh the environment and retry')
+                        self.dependencies()
+                if self.anodize and any(row['tool'] == 'go' for row in self.missing):
+                    self.anodize.toolchain()
                 if 'packages' in self.args.component:
                     with phases.step('Packages'):
                         self.packages_stage(self.packages, 'packages')
+                        from setup_dependencies import refresh_native
+                        refresh_native(self.root)
                 if self.leaf:
                     with phases.step('Leaf'):
                         result = self.leaf.prepare()
@@ -177,14 +284,14 @@ class Preparation:
     def finish(self, installation):
         """Optional payload owners append their final operations here."""
         verify(installation.guards)
+        for name, target, payload in self.payloads:
+            installation.add('dots:shell-tool:'+name, target, **payload)
         if self.leaf: self.leaf.publish(installation)
         if self.anodize: self.anodize.publish(installation)
         if 'blastoff' in self.args.component:
             from setup_starship import plan as starship_plan
             starship_plan(installation)
         if self.fonts:
-            import tempfile
-            from transactions import private_directory
             staging = installation.state/'setup-staging'
             private_directory(staging)
             self.temporary = tempfile.TemporaryDirectory(prefix='fonts-',dir=staging)

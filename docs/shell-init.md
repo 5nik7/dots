@@ -17,7 +17,7 @@ For Bash and Zsh, put this in the interactive startup file once `dots` is on PAT
 eval "$(dots init)"
 ```
 
-The generated default hook selects Bash or Zsh in the receiving shell. It does not use `$SHELL`, which can name a different login shell. Explicit `dots init bash` and `dots init zsh` forms are also available. Installed startup files can recover a missing checkout. The direct repository startup files resolve their own symlinks and source the adjacent native loader directly; `dots` need not be on PATH. Link or source the startup file from the checkout you want to use. Inherited `DOTS` values do not select another checkout during native startup.
+The generated default hook selects Bash or Zsh in the receiving shell. It does not use `$SHELL`, which can name a different login shell. Explicit `dots init bash` and `dots init zsh` forms are also available. The linked Bash and Zsh rc files resolve their own paths and load `lib/dots/shell/startup.bash` from that checkout. They work before `dots` is on PATH. If the checkout disappears, rerun the [installer](installation.md) to restore it. A dangling rc link cannot run recovery code. Link or source the startup file from the checkout you want to use. Inherited `DOTS` values do not select another checkout during native startup.
 
 Fish uses native code:
 
@@ -39,7 +39,7 @@ Xonsh executes the code in its current context:
 execx($(dots init xonsh), 'exec', __xonsh__.ctx)
 ```
 
-The repository Nushell `config.nu` resolves its own file path at parse time and loads the adjacent `init.nu`. A linked config does not require a generated hook, and an existing `dots-init.nu` will not override it. For a separate custom Nushell configuration, generate an explicit hook from a shell where `dots` is already reachable:
+The repository Nushell `config.nu` resolves its own file path at parse time and loads its native environment and personal hooks. A linked config does not require a generated hook, and an existing `dots-init.nu` will not override it. For a separate custom Nushell configuration, generate an explicit hook from a shell where `dots` is already reachable:
 
 ```nu
 mkdir $nu.default-config-dir
@@ -55,6 +55,8 @@ source ($nu.default-config-dir | path join 'dots-init.nu')
 The generated file pins the checkout's path. Regenerate it after moving that checkout. Ordinary edits to the referenced configuration are picked up without regenerating it. The generated file is machine-local and must not be committed. See [Nushell's configuration rules](https://www.nushell.sh/book/configuration) for parse-time source paths.
 
 ## PATH and command shortcuts
+
+Set `dots config set DOTS_INIT_ALIASES 0` or set `DOTS_INIT_ALIASES=0` in the receiving shell before initialization to disable Dots-owned shortcuts. Set it to `1` to enable them. This includes checkout jumps (`.d`, `.ds` and related shortcuts), profile jumps, diagnostics, reload helpers and `.ln`. The last also needs `DOTS_INIT_COMMANDS=1`. Full commands such as `dots debug path`, `dots debug command` and `dots link` remain available. Personal aliases are independent. Start a fresh shell after changing configuration. Nushell’s generated integration keeps parse-time command declarations with runtime guards.
 
 In the repository's interactive shell configurations, `pth` lists PATH and
 `pth TEXT` highlights matching text. Bash, Zsh, PowerShell and Xonsh also
@@ -83,7 +85,7 @@ On Termux, Linux and WSL, Dots-managed Bash, Zsh, Fish, Nushell and Xonsh includ
 
 ## Linked startup files and relocation
 
-Keep the complete checkout layout, including `shells/<shell>`, `lib/dots/shell`, `bin`, and the existing shared modules. The checkout may have any name and live outside the home directory. Link the shell's normal startup file to its repository entry: Bash `.bashrc`, Zsh `zshenv`/`zshrc`, Fish `config.fish`, Nushell `config.nu`, Xonsh `.xonshrc`, or PowerShell `Microsoft.PowerShell_profile.ps1`. Linking the containing configuration directory is also supported. Existing `ZDOTDIR` and shell-specific configuration-directory settings retain their normal shell meaning.
+Keep the complete checkout layout, including `shells/<shell>`, `lib/dots/shell`, `bin`, and the existing shared modules. The checkout may have any name and live outside the home directory. Link the shell's normal startup file to its repository entry: Bash `.bashrc`, Zsh `zshenv`/`zshrc`, Fish `config.fish`, Nushell `config.nu`, Xonsh `.xonshrc`, or PowerShell `profile.ps1` for each installed engine. Keep Fish and Nushell configuration directories private so their state stays outside the checkout. Existing `ZDOTDIR` and shell-specific configuration-directory settings retain their normal shell meaning.
 
 Zsh resolves its source filename through the literal source trace, preserving Unicode checkout paths even in the C locale. This keeps the checkout path used by startup and editor highlighting intact.
 
@@ -91,9 +93,9 @@ A login or noninteractive Zsh reads settings, paths and platform helpers before 
 
 In a Termux fixture with an installed rc, the median warm noninteractive startup was 238 ms, down from 2,063 ms. A noninteractive login took 231 ms, down from 2,256 ms. Each figure uses seven alternating before/after samples. The first script with an empty cache took 2,772 ms versus 2,330 ms over five pairs. That first run validates and publishes the reusable projection. These measurements used isolated homes on a host with other verification work running.
 
-Startup resolves absolute and relative links, chained links, and symlinked parent directories before deriving paths. Relative link targets are relative to the link's directory. The caller's working directory is preserved. Bash requires `readlink` only for file symlinks; GNU `readlink -f` is not required. The other adapters use native path facilities. Missing checkout files and resolution failures report errors without falling back to another checkout. If a broken or cyclic rc link prevents the shell from reading the file at all, the shell handles that failure before Dots code runs.
+Startup resolves absolute and relative links, chained links, and symlinked parent directories before deriving paths. Relative link targets are relative to the link's directory. The caller's working directory is preserved. Bash uses `readlink -f` for linked entries. The other adapters use native path facilities. Missing checkout files and resolution failures report errors without falling back to another checkout. If a broken or cyclic rc link prevents the shell from reading the file at all, the shell handles that failure before Dots code runs.
 
-After moving the checkout, update links that still name its old location. No config-file edits are needed. Explicit generated hooks contain a fixed loader path and must be regenerated if that path changes. Copying the underlying checkout loader directly loses its source location. Use the installer’s standalone rc, a linked checkout loader, or a generated bootstrap instead. The shared profile, `shells/profile` (linked as `~/.profile`), consumes `DOTS` when available and does not independently discover a checkout.
+After moving the checkout, update links that still name its old location. No config-file edits are needed. Explicit generated hooks contain a fixed loader path and must be regenerated if that path changes. Copying the underlying checkout loader directly loses its source location. Use a linked checkout rc or an explicitly generated bootstrap. The shared profile, `shells/profile` (linked as `~/.profile`), consumes `DOTS` when available and does not independently discover a checkout.
 
 ## Personal Zsh keyboard setup
 
@@ -117,7 +119,7 @@ Concurrent cold starts serialize the two writes that publish the generated
 environment script and its digest. Windows retries short-lived file sharing
 conflicts. A shell reading a valid warm cache takes no writer lock.
 
-The personal PowerShell entry is `shells/powershell/profile.ps1`; `Microsoft.PowerShell_profile.ps1` remains a compatibility entry for existing installer links. Both discover the linked checkout. The installer copies a standalone rc to each supported engine’s `$PROFILE.CurrentUserAllHosts`. A manual installation can link that path to the shared entry. Dots settings, published colors and completion load once; only interactive sessions load personal helpers. Re-sourcing preserves the prompt chain and avoids duplicate personal setup.
+The personal PowerShell entry is `shells/powershell/profile.ps1`; `Microsoft.PowerShell_profile.ps1` remains a compatibility entry for existing installer links. Both discover the linked checkout. The installer links each supported engine’s `$PROFILE.CurrentUserAllHosts` to the shared entry. Dots settings, published colors and completion load once; only interactive sessions load personal helpers. Re-sourcing preserves the prompt chain and avoids duplicate personal setup.
 
 Interactive Core and Desktop sessions preserve a profile-supplied prompt. With the default prompt, they initialize Starship using the existing `STARSHIP_CONFIG` or Starship default. Missing or failed Starship initialization leaves a plain directory prompt. After Starship and Dots refresh setup, startup sources `shell-integration_v7.ps1` beside that engine's `$PROFILE.CurrentUserAllHosts` when present. Existing host-specific integration hooks remain safe because the vendor wrapper is idempotent; the vendor files are not rewritten.
 
@@ -131,7 +133,7 @@ Tab checks for a local completion provider the first time you complete a support
 
 On Windows, `mise completion powershell --install` writes `%LOCALAPPDATA%\PowerShell\completions\mise.ps1`. Each new interactive PowerShell session loads that file if present. Type `mise ins` and press **Tab** to see matching subcommands, including `install`. Full mise activation is optional.
 
-PowerShell keeps optional runtime managers, history tools and editor bindings under explicit profile control. Dot-source the loader from the current session or your profile’s `shells/local.ps1`.
+Personal PowerShell startup enables installed Starship, zoxide, direnv, mise, Atuin and Television providers when supported. Set `$DotsPowerShellTools` in `profiles/<id>/shells/powershell/local.ps1` to select providers or use `@()` to disable automatic activation. Existing early hooks can still set the list. Atuin and Television need console input. You can also dot-source individual features from the current session or `shells/powershell/local.ps1`.
 
 ```powershell
 . "$env:PWSH/optional.ps1" starship
@@ -139,7 +141,7 @@ PowerShell keeps optional runtime managers, history tools and editor bindings un
 . "$env:PWSH/optional.ps1" mise
 ```
 
-Available feature names are `starship`, `blastoff`, `icons`, `catppuccin`, `pscompletions`, `fzf`, `completions`, `zoxide`, `mise`, `vfox`, `chocolatey`, `command-not-found`, `terminal`, `coreutils`, `atuin`, `direnv` and `tv`. The native direnv hook needs PowerShell 7.2 or newer. Each successful opt-in runs once per session; failed loads remain retryable. Choose the runtime manager you actually use. The loader uses installed tools only, checks generated-code exit status, and restores Dots refresh hooks after Starship activation. The coreutils vendor block is preserved in a separate opt-in file. Default startup runs Starship initialization, its continuation prompt, and the configured terminal integration; unrelated completion generators, module inventory, runtime managers and theme publication stay off. Starship prompt cost depends on the active configuration. Blastoff defaults `BLASTOFF_HOME` to the resolved checkout's `config/blastoff`, preserving an explicit override. Blastoff uses the bundled Dots launcher on both Desktop 5.1 and Core 7; the optional `blastoff` loader registers a forwarding function without importing a separately installed module. WinGet CommandNotFound requires Core 7.4+ and is not eagerly imported by the profile.
+Available feature names are `starship`, `blastoff`, `icons`, `catppuccin`, `pscompletions`, `fzf`, `completions`, `zoxide`, `mise`, `vfox`, `chocolatey`, `command-not-found`, `terminal`, `coreutils`, `atuin`, `direnv` and `tv`. The native direnv hook needs PowerShell 7.2 or newer. Each successful opt-in runs once per session; failed loads remain retryable. Choose the runtime manager you actually use. The loader uses installed tools only, checks generated-code exit status, and restores Dots refresh hooks after Starship activation. The coreutils vendor block is preserved in a separate opt-in file. Unrelated completion generators, module inventory and theme publication stay off the startup path. Starship prompt cost depends on the active configuration. Blastoff defaults `BLASTOFF_HOME` to the resolved checkout's `config/blastoff`, preserving an explicit override. Blastoff uses the bundled Dots launcher on both Desktop 5.1 and Core 7; the optional `blastoff` loader registers a forwarding function without importing a separately installed module. WinGet CommandNotFound requires Core 7.4+ and is not eagerly imported by the profile.
 
 Personal helpers remain explicit operations: `touch` creates or updates timestamps without truncating contents; `New-Backup` preserves literal paths, supports `-WhatIf`, uses unique destinations and defaults to moving the source (`-Copy` retains it). Yazi's `y`/`d` helper always removes its temporary cwd file. These personal helpers are separate from managed installation and its journals.
 
@@ -147,9 +149,7 @@ Personal helpers remain explicit operations: `touch` creates or updates timestam
 
 PowerShell prompt and completion generators select the first executable in PATH order. Multiple installations of the same tool do not get combined into a command name.
 
-Personal startup also retires recognized old Dots `STARSHIP_CONFIG` values; it
-leaves custom overrides intact. Starship uses its default home-relative config
-link. See [Starship configuration](shell-environment.md#starship-configuration).
+Personal startup keeps explicit `STARSHIP_CONFIG` values. Without an override, Starship uses its home-relative config link. See [Starship configuration](shell-environment.md#starship-configuration).
 
 Each native loader establishes the same checkout-derived environment:
 
@@ -177,7 +177,7 @@ for options, precedence, native variables and diagnostics.
 
 Repeated integration evaluation reapplies Dots settings without duplicate Dots PATH entries or refresh hooks. Personal shell loaders retain their separate tool/plugin guards. Fish snippets use shell-local guards shared by native `conf.d` startup and manual initialization. Nushell FZF bindings replace their own named entries and its completer guard is scoped to the current process. Generated and third-party Fish snippet bodies retain their separate ownership. PowerShell's generated integration blocks are preserved and activated once per session.
 
-Explicit noninteractive initialization loads only Dots settings and common paths. Zsh's `zshenv` also derives and exports the checkout paths and performs native platform detection without external commands. Native startup wrappers load their adjacent loaders without starting the CLI. Login-file behavior and existing local hooks remain in place. Repository source edits do not create or replace home-directory links.
+Explicit noninteractive initialization loads only Dots settings and common paths. Zsh's `zshenv` also derives and exports the checkout paths and performs native platform detection without external commands. Linked startup files resolve the checkout and enter the native backend without starting the CLI. Login-file behavior and existing local hooks remain in place. Repository source edits do not create or replace home-directory links.
 
 Interactive Bash/Zsh startup also loads the published Gum environment from `${XDG_STATE_HOME:-$HOME/.local/state}/dots/current/theme/gum_env.sh` when it is a readable regular file. Missing artifacts are optional. The file is trusted shell configuration, including personal overrides; noninteractive initialization and hook generation do not execute it. Both Bash and Zsh reload Gum colors on published-generation changes and configuration reloads. See [theme environment loading](themes.md).
 
@@ -233,33 +233,39 @@ With Dots Zsh and fzf-tab, use `<` and `>` to switch groups and **Ctrl-X** for a
 
 ## Installed startup and first use
 
-The installer copies one interactive rc for each applicable shell. Bash’s login file forwards to the same rc and sources a user’s login profile. Dots keeps the standalone `~/.profile` for callers that source its common helpers and `~/.zshenv` for noninteractive Zsh. With the Dots login profile, an interactive Bash login loads those helpers once.
+Setup links each applicable rc to the checkout. Edit the shared file to change all profiles. Edit the tracked local file to share a preference between machines using one profile.
 
-The installed rc honors an explicit `DOTS_BOOTSTRAP_DIR`. Otherwise it prefers a usable checkout reached through the installed executable, then the recorded checkout and then `~/dots`. This also selects the recorded checkout when another valid copy exists at `~/dots`. Bash and Zsh use a prepared bundle, Fish and PowerShell use prepared environment adapters, and Nushell and Xonsh resolve environment and settings together. Noninteractive sessions stay offline. Nushell can source its installed or conventional parse-time path offline. An interactive Nushell can select a different path at runtime before the first command. To distribute a checkout-independent entry yourself, use `dots init --bootstrap SHELL` for any of the six shells. [Startup preparation and first acquisition](profiles.md#missing-checkout-bootstrap)
+| Shell | Shared entry under `shells/` | Local file under `profiles/<id>/shells/` |
+| --- | --- | --- |
+| Bash | `bash/.bashrc` | `bash/local.bash` |
+| Zsh | `zsh/zshrc` | `zsh/local.zsh` |
+| Fish | `fish/config.fish` | `fish/local.fish` |
+| Nushell | `nushell/config.nu` | `nushell/local.nu` |
+| Xonsh | `xonsh/.xonshrc` | `xonsh/local.xsh` |
+| PowerShell | `powershell/profile.ps1` | `powershell/local.ps1` |
 
-Shared shell preferences live under `shells/<shell>/`. Each active profile layer can add `shells/init.<ext>` before the shared interactive configuration and `shells/local.<ext>` afterward. Extensions are `bash`, `zsh`, `fish`, `nu`, `xsh` and `ps1`. Parent layers run before the selected layer in each phase. For example, put a machine-specific Fish binding in `$PROFILE/shells/local.fish`. The PowerShell profile path is `$env:PROFILE`. Installed Nushell loads interactive definitions before accepting the first command.
+Bash’s login file also reads the login profile and starts the interactive rc once. `~/.profile` remains available to its direct callers. `~/.zshenv` supplies Zsh's early environment, including scripts. Bash and Zsh validate a prepared bundle. Fish and PowerShell use native environment caches. Nushell resolves its environment once and Xonsh uses the running interpreter.
 
-Fish’s `conf.d` files own its autopair, command-finished notification, FZF binding and usage completion setup. Each runs once per interactive shell even when Fish’s native configuration discovery and the Dots rc both source it.
+The existing early `shells/init.<ext>` overrides run before personal settings. Tracked local files follow the shared settings, parent profile first. Existing private `shells/local.<ext>` overrides remain last. Bash also reads an independent `~/.bash_aliases` and Zsh reads `~/.zshrc.local` unless it is already the selected file. Fish's `conf.d` integrations run once. Nushell registers the selected native definitions before the first input.
 
-The Termux and WSL early Zsh hooks select their shipped `shells/zsh/local.zsh` defaults. Full startup applies them after shared aliases and before native FZF and final keybindings. An independent `~/.zshrc.local` runs immediately afterward, so it can override these defaults. If the home file links to the selected profile file, startup sources it once. The usual `$PROFILE/shells/local.zsh` remains the last profile override. Reloading reapplies ordinary preferences and preserves the caller's `LOCAL_OPTIONS` setting. Successful plugin and FZF activations are reused. An explicit `rl` retries unavailable providers.
+When an interactive personal rc can run but lacks a runtime needed for initialization, it can invoke the local installer with `--runtime-only` or `-RuntimeOnly`. Approve the prerequisite repair to retry once. Scripts, redirected input and emitted integration hooks stay offline. Invalid settings and missing optional tools do not trigger repair. If the checkout itself is gone, rerun the [one-command installer](installation.md#fresh-machine-bootstrap). A broken symlink cannot run a recovery script. [Standalone snippets](profiles.md#missing-checkout-bootstrap) remain available for deliberate independent configurations.
 
-The backend prepares the common tool paths and owns native tool initialization. Bash and Zsh register first-use completions for tools such as uv, uvx, pip and Starship. Configured prompts, directory hooks and editor bindings are ready at first use. Nushell keeps its existing prompt, keybindings and jump commands by default. Its selected Atuin hook also requires a readable `~/.atuin/bin/env`. PowerShell exposes tools through the explicit selections described above. [Shell settings and paths](shell-environment.md)
+### Choosing integrations
 
-Fish and Xonsh retain their configured native prompt and provide zoxide jumps on demand. To enable directory tracking, runtime managers, or a replacement prompt from first input, set the shell-local `dots_shell_tools` list in the profile’s early file. Select individual tools such as `zoxide`, `direnv`, `mise`, `atuin` or `starship`, or select `all` for the installed providers. Nushell uses the same selection in `$env.dots_shell_tools`. Fish and Nushell also support `tv`. Television has no native Xonsh generator.
+The default personal rc uses Starship when available and respects a custom prompt. Installed history, directory and runtime hooks run where supported. Bash and Zsh register first-use completions for tools such as uv, uvx, pip and Starship. Fish and Nushell support Television. Xonsh uses its native tool generators and a direnv directory-change hook. The provider list can be narrowed per shell, including an explicit empty list. For example, use one of the following before provider selection.
 
 ```fish
-# $PROFILE/shells/init.fish
+# profiles/<id>/shells/fish/local.fish
 set -g dots_shell_tools zoxide direnv
 ```
 
 ```nu
-# $PROFILE/shells/init.nu
+# profiles/<id>/shells/nushell/local.nu
 $env.dots_shell_tools = ['zoxide' 'direnv']
-# Use ['all'] to select every installed provider.
 ```
 
 ```xonsh
-# $PROFILE/shells/init.xsh
+# profiles/<id>/shells/xonsh/local.xsh
 dots_shell_tools = ['zoxide', 'direnv']
 ```
 

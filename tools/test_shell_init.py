@@ -14,7 +14,7 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 SHELLS = {'bash': ('bash', 'init.bash'), 'zsh': ('zsh', 'init.zsh'),
           'fish': ('fish', 'init.fish'), 'nu': ('nushell', 'init.nu'),
-          'xonsh': ('xonsh', 'init.xsh'), 'powershell': ('powershell', 'init.ps1')}
+          'xonsh': ('xonsh', 'init.xsh'), 'powershell': ('powershell', 'profile.ps1')}
 
 
 def executable(name):
@@ -295,7 +295,10 @@ class InitTests(unittest.TestCase):
     def test_default_selects_running_shell_and_initializes_children(self):
         # Synthetic loaders isolate selection from optional interactive tools.
         for shell in ('bash', 'zsh'):
-            (self.repo / 'lib/dots/shell' / ('init.' + shell)).write_text(f'export LOADED={shell}\n')
+            loader = self.repo / 'lib/dots/shell' / ('init.' + shell)
+            # Replace the fixture's shared loader link without editing its target.
+            loader.unlink()
+            loader.write_text(f'export LOADED={shell}\n')
         for current, other in [('bash', 'zsh'), ('zsh', 'bash')]:
             self.env['SHELL'] = '/bin/' + other
             p = self.shell(current, 'eval "$(dots init)"; printf "%s\\n" "$LOADED"; ' +
@@ -503,8 +506,8 @@ source "$DOTS/shells/zsh/zshrc"
             self.skipTest(shell + ' unavailable')
         # Neutralize optional integrations: these checks isolate startup routing.
         folder = SHELLS[shell][0]
-        body = next((self.repo / 'shells' / folder).glob('interactive.*'))
-        body.write_text('# test-owned interactive body\n')
+        for body in (self.repo / 'shells' / folder).glob('interactive.*'):
+            body.write_text('# test-owned interactive body\n')
         probe, expected = self.portable_probe(shell)
         # A stale generated Nu hook must never redirect a repository config.
         config = self.home / 'config/nushell'
@@ -562,8 +565,8 @@ source "$DOTS/shells/zsh/zshrc"
                 if not exe:
                     continue
                 folder = SHELLS[shell][0]
-                body = next((self.repo / 'shells' / folder).glob('interactive.*'))
-                body.write_text('# test-owned interactive body\n')
+                for body in (self.repo / 'shells' / folder).glob('interactive.*'):
+                    body.write_text('# test-owned interactive body\n')
                 rc = self.portable_entrypoints(shell)[0]
                 probe, expected = self.portable_probe(shell)
                 if shell == 'bash':
@@ -608,7 +611,7 @@ source "$DOTS/shells/zsh/zshrc"
                                    env=self.env, cwd=self.home, text=True, capture_output=True, timeout=30)
                 self.assertNotEqual(p.returncode, 0)
                 self.assertEqual(p.stdout, '')
-                self.assertIn('checkout layout' if shell != 'zsh' else 'resolvable Dots checkout', p.stderr)
+                self.assertIn('resolvable Dots checkout' if shell in ('bash', 'zsh') else 'checkout layout', p.stderr)
 
 
     def test_unreadable_targets_and_symlink_loops(self):
@@ -630,17 +633,15 @@ source "$DOTS/shells/zsh/zshrc"
                     self.assertEqual(p.stdout, '')
                     self.assertTrue(p.stderr)
 
-    def test_bash_resolver_hop_limit_returns_to_caller(self):
-        entry = self.repo / 'shells/bash/init.bash'
-        # Invoke the resolver with a fake source identity: real kernels reject a
-        # cyclic entry before any rc code can run, so exercise its guard directly.
-        code = entry.read_text().split('_dots_bash_directory=')[0]
-        loop = self.root / 'loop'
-        loop.symlink_to('loop')
-        import shlex
-        p = self.shell('bash', code + '\n_dots_bash_source_dir ' + shlex.quote(str(loop)) +
-                       '\nresult=$?\n[[ $result -ne 0 ]] || exit 9\nprintf "caller alive\\n"')
+    def test_failed_bash_link_resolution_returns_to_caller(self):
+        # The kernel must be able to open the rc before its resolver can run.
+        (self.home / '.bashrc').symlink_to(self.repo / 'shells/bash/.bashrc')
+        resolver = self.repo / 'bin/readlink'
+        resolver.write_text('#!' + shutil.which('sh') + '\nexit 1\n')
+        resolver.chmod(0o700)
+        p = self.shell('bash', 'source "$HOME/.bashrc" && exit 9\nprintf "caller alive\\n"')
         self.assertEqual(p.stdout, 'caller alive\n')
+        self.assertIn('resolvable Dots checkout', p.stderr)
 
 
 if __name__ == '__main__':

@@ -60,6 +60,22 @@ class ProfileConfig(unittest.TestCase):
 
     def plan(self): return Plan(self.root, context(self.root))
 
+    def test_native_settings_read_schema_once_and_validate_overridden_values(self):
+        import profile_config
+        from shell.runtime import settings
+        self.legacy.mkdir(parents=True)
+        config = self.legacy/'config.env'
+        config.write_text("DOTS_INIT_ALIASES='0'\n")
+        env = dict(self.env, DOTS_INIT_ALIASES='1')
+        with patch.object(profile_config, 'schema', wraps=profile_config.schema) as schema:
+            values, origins, _ = settings(self.root, env)
+            self.assertEqual((values['DOTS_INIT_ALIASES'], origins['DOTS_INIT_ALIASES']), ('1','environment'))
+            schema.assert_called_once_with(self.root)
+        for invalid in ('DOTS_INIT_ALIASES=yes', 'DOTS_INIT_ALIASES=0\nDOTS_INIT_ALIASES=1'):
+            config.write_text(invalid+'\n')
+            with self.assertRaises(ValueError):
+                settings(self.root, env)
+
     def test_cli_settings_native_and_exact_data(self):
         before = self.path.read_bytes()
         self.run_config('set','DOTS_COLOR','always','--dry-run','--json')

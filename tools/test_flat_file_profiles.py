@@ -138,6 +138,37 @@ class FlatProfiles(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 reader.resolve_source(source)
 
+    def test_shipped_shell_locations_and_link_mappings_agree_on_all_platforms(self):
+        import shutil
+        from manage import Manager
+        for name in ('sources.json', 'files.json', 'file-locations.json'):
+            shutil.copyfile(ROOT/'.dots'/name, self.root/'.dots'/name)
+        os.environ['DOTS_POWERSHELL_PROFILE'] = str(self.home/'Documents/PowerShell/profile.ps1')
+        for platform in self.all_platforms:
+            profile = self.root/'profiles'/platform/'profile.json'
+            profile.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT/'profiles'/platform/'profile.json', profile)
+        for platform in self.all_platforms:
+            reader = self.catalog(platform)
+            rows = {r['id']:r for r in reader.records()}
+            self.assertNotIn('dots:vivid', rows)
+            self.assertNotIn('dots:file-config-eza-themes-catppuccin-mocha-mauve-yml', rows)
+            self.assertIn('theme:vivid', rows)
+            self.assertIn('theme:eza', rows)
+            rc = {'dots:nushell': 'nushell/config.nu', 'dots:xonshrc': 'xonsh/.xonshrc'}
+            if platform == 'windows':
+                rc['dots:powershell-profile'] = 'powershell/profile.ps1'
+            else:
+                rc.update({'dots:profile': 'profile', 'dots:bash_profile': 'bash/.bash_profile',
+                           'dots:bashrc': 'bash/.bashrc', 'dots:zshenv': 'zsh/zshenv',
+                           'dots:zshrc': 'zsh/zshrc', 'dots:fish': 'fish/config.fish'})
+            manager = Manager(reader)
+            for identity, relative in rc.items():
+                row = rows[identity]
+                self.assertEqual((row['source_spec'], row['strategy']), ('${DOTS}/shells/' + relative, 'link'))
+                location, source, target = manager.mapping(Path(row['target']))
+                self.assertEqual((location['kind'], str(source), target), ('file', row['source'], row['target_spec']))
+
     def test_shipped_flat_profiles_use_portable_sources_and_canonical_ids(self):
         import shutil
         from profile_config import file_rows
@@ -170,33 +201,31 @@ class FlatProfiles(unittest.TestCase):
                 labels = {'termux:config-json': 'pkgs', 'termux:config': 'codex-termux',
                           'termux:config-toml': 'mise', 'termux:method': 'zsh-system-clipboard'}
                 for key, app in labels.items():
-                    spelling = f'apps.{app}.files["{key}"]'
-                    previous = f'apps.config.files["{key}"]'
+                    spelling = f'{app}.files["{key}"]'
+                    previous = f'config.files["{key}"]'
                     self.assertEqual(mappings[key]['app'], app)
                     self.assertEqual(inventory.forms[spelling], 'files.' + key)
                     self.assertEqual(inventory.forms[previous], 'files.' + key)
-                    self.assertEqual(inventory.view_key('files.' + key, 'apps'), spelling)
+                    self.assertEqual(inventory.query_key('files.' + key, spelling), spelling)
                     self.assertEqual(inventory.query_key('files.' + key, previous), previous)
                 result = resolve_request(self.root, profile, 'files.config', 'get')[1]['value']
                 self.assertEqual(result, [row for key, row in mappings.items()
                                           if row['app'] == 'config' or key in labels])
                 key = 'termux:config-toml'
-                for group in ('apps.mise.files', 'config.files', 'files.apps.config'):
+                for group in ('mise.files', 'config.files', 'files.config'):
                     owner, report = resolve_request(self.root, profile, f'{group}["{key}"]', 'explain')
                     self.assertEqual((owner, report['value']), ('files.' + key, mappings[key]))
                     self.assertEqual(Path(report['source']), self.root/'profiles/termux/profile.json')
                 shutil.copytree(ROOT/'default', self.root/'default')
                 browser = Inventory(self.root, platform)
-                for group in ('apps.config.files', 'apps.mise.files', 'files.apps.config', 'files.apps.mise'):
+                for group in ('config.files', 'mise.files', 'files.config', 'files.mise'):
                     self.assertIn(f'{group}["{key}"]', [row.key for row in tree_rows(browser, group)])
             if platform == 'wsl':
                 inherited = {key: spec for key, _, spec in file_rows(self.root, selected(self.root, 'linux'))}
-                local = {'dots:vivid', 'dots:file-config-eza-themes-catppuccin-mocha-mauve-yml'}
                 wsl = {key: (layer['id'], spec) for key, layer, spec in file_rows(self.root, selected(self.root, 'wsl'))}
                 self.assertEqual(list(wsl), list(inherited))
-                self.assertEqual({key for key, (layer, _) in wsl.items() if layer == 'wsl'}, local)
                 for key, spec in inherited.items():
-                    self.assertEqual(wsl[key], ('wsl', dict(spec, enabled=False)) if key in local else ('linux', spec))
+                    self.assertEqual(wsl[key], ('linux', spec))
             self.assertFalse(any(r['status']=='conflict' for r in rows.values()))
             self.assertFalse(state_root().exists())
 

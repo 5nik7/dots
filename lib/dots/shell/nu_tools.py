@@ -1,7 +1,6 @@
 """Prepare optional native Nushell sources for the current REPL only."""
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -20,13 +19,9 @@ def prepare(selected, env=None):
     """Produce one-shot hooks in memory. Native source may embed this session's PATH."""
     env = os.environ if env is None else env
     path = env.get('PATH', '')
-    home = Path(env.get('HOME') or env.get('USERPROFILE') or Path.home())
-    atuin_env = home / '.atuin/bin/env'
     sources = {}
     for tool, args in GENERATORS.items():
         if tool not in selected:
-            continue
-        if tool == 'atuin' and not (atuin_env.is_file() and os.access(atuin_env, os.R_OK)):
             continue
         exe = shutil.which(tool, path=path)
         if not exe:

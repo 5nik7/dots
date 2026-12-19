@@ -1,4 +1,6 @@
 # Native environment assignment and provenance; values never enter cache files.
+# Bash and Zsh use different indirect parameter and named key expansions.
+# shellcheck shell=bash disable=SC2296
 typeset -gA _DOTS_ENV_APPLIED _DOTS_ENV_ORIGINS _DOTS_HOOK_BEFORE _DOTS_HOOK_RECORDS
 _dots_tool_path() {
   [[ -d $2 ]] || return 0
@@ -72,25 +74,31 @@ _dots_env_default() {
     _DOTS_ENV_APPLIED[$key]=$value _DOTS_ENV_ORIGINS[$key]=$origin
   fi
 }
+# Collect exported names natively where possible. Bash 4.4-5.2 needs a pipe.
+_dots_export_keys() {
+  if [[ -n ${ZSH_VERSION:-} ]]; then
+    keys=("${(@k)parameters[(R)*export*]}")
+  elif (( BASH_VERSINFO[0] > 5 || ( BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3 ) )); then
+    builtin compgen -e -V keys
+  else
+    mapfile -t keys < <(builtin compgen -e)
+  fi
+}
 _dots_hook_snapshot() {
   local key
+  local -a keys
   _DOTS_HOOK_BEFORE=()
+  _dots_export_keys
   if [[ -n ${ZSH_VERSION:-} ]]; then
-    for key in ${(k)parameters}; do
-      [[ ${parameters[$key]} == *export* ]] && _DOTS_HOOK_BEFORE[$key]=${(P)key}
-    done
+    for key in "${keys[@]}"; do _DOTS_HOOK_BEFORE[$key]=${(P)key}; done
   else
-    while IFS= read -r key; do _DOTS_HOOK_BEFORE[$key]=${!key}; done < <(compgen -e)
+    for key in "${keys[@]}"; do _DOTS_HOOK_BEFORE[$key]=${!key}; done
   fi
 }
 _dots_hook_record() {
-  local origin=$1 private=${2:-0} key value changed='' names=''
+  local origin=$1 private=${2:-0} key value changed=''
   local -a keys
-  if [[ -n ${ZSH_VERSION:-} ]]; then
-    for key in ${(k)parameters}; do [[ ${parameters[$key]} == *export* ]] && keys+=("$key"); done
-  else
-    while IFS= read -r key; do keys+=("$key"); done < <(compgen -e)
-  fi
+  _dots_export_keys
   for key in "${keys[@]}"; do
     [[ $key == _DOTS_* || $key == DOTS_ENV_* || $key == SHLVL || $key == _ ]] && continue
     if [[ -n ${ZSH_VERSION:-} ]]; then value=${(P)key}; else value=${!key-}; fi
@@ -125,6 +133,7 @@ _dots_hook_source() {
   [[ -r $file ]] || return 0
   _dots_hook_snapshot
   if typeset -f _dots_debug_event >/dev/null; then _dots_debug_event begin "$file" source; fi
+  # shellcheck disable=SC1090
   source "$file"; result=$?
   if typeset -f _dots_debug_event >/dev/null; then _dots_debug_event end "$file" source "$result"; fi
   _dots_hook_record "$origin" "$private"

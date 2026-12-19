@@ -6,15 +6,15 @@ The shared configuration supports the existing Termux workflow with explicit sta
 
 `zshenv` resolves its source file through symlinks and exports the checkout root. Ordinary nonlogin interactive startup delegates settings, paths and platform detection to the known Dots rc. Login, noninteractive and independent rc files use the early section of the same prepared bundle. It exposes `dotstro`, `is_termux` and `is_wsl`. A login rc applies environment or settings-file overrides made by `.zprofile`.
 
-`zshrc` resolves its checkout and enters the prepared backend. The public `init.zsh` links to this rc. After early profile hooks, the interactive sequence is:
+`zshrc` resolves its checkout and enters the prepared backend. After early profile hooks, [interactive.zsh](interactive.zsh) prepares the session in this order.
 
-1. `core/environment.zsh`: XDG defaults, shared utilities, environment modules, editor selection, and paths.
-2. `core/cache.zsh`, shared functions/options, early `keys.zsh` preferences, FZF settings, and the selected theme.
-3. Installed completion providers, followed by `core/completion.zsh` and one `compinit` with its normal ownership checks.
+1. Shared utilities, native directory maps and private environment overrides.
+2. [Generated data helpers](../../lib/dots/shell/cache.zsh), shared functions/options, early `keys.zsh` preferences, FZF settings, and the selected theme.
+3. [Completion settings](completions.zsh) and installed [plugin providers](plugins.zsh), followed by [one `compinit`](../../lib/dots/shell/completion.zsh) with its normal ownership checks.
 4. The backend's `lib/dots/shell/tools.zsh` activates available runtime managers, directory hooks, history integration and Starship, and registers first-use tool completions. Shared aliases follow.
-5. The active Termux or WSL profile defaults, then an independent `~/.zshrc.local`, FZF shell bindings, fzf-tab, widget plugins and final personal keybindings. A home link to the selected profile file is sourced once. The generic `$PROFILE/shells/local.zsh` hook follows this sequence.
+5. Each active layer's `shells/zsh/local.zsh` in parent-first order, then an independent `~/.zshrc.local`, FZF shell bindings, fzf-tab, widget plugins and final personal keybindings. A home link to the selected profile file is sourced once. The generic `$PROFILE/shells/local.zsh` hook follows this sequence.
 
-User-facing functions and aliases are maintained in the [shared shell resources](../../docs/shared-shells.md). `rl` reapplies preferences and the theme. FZF and each registered plugin are marked ready after successful initialization. Reload keeps working widgets, retries unavailable providers and preserves shared history and the caller's `LOCAL_OPTIONS` setting.
+User-facing functions and aliases are maintained in the [shared shell resources](../../docs/shared-shells.md). `rl` reapplies preferences and the theme when [Dots shortcuts](../../docs/shared-shells.md#dots-shortcuts) are enabled. FZF and each registered plugin are marked ready after successful initialization. Reload keeps working widgets, retries unavailable providers and preserves shared history and the caller's `LOCAL_OPTIONS` setting.
 
 Installed Zinit plugins load in their normal order. When the manager or a configured plugin is missing, the first Tab still uses native completion and queues the missing completion plugins. A native history key can queue the history-search plugin. The first accepted interactive command queues remaining configured plugins, including the Termux vi-mode and clipboard integrations. An installed custom Zinit plugin can still load through a local hook. Only the shipped public plugin choices are eligible for automatic downloads. A detached worker downloads those GitHub repositories into private staging directories and publishes into unoccupied Zinit destinations. Foreground editing continues immediately. The next prompt after the worker finishes activates the available plugins and restores personal binding priority. A shell script, the initial prompt, another keypress or an ordinary reload never starts a duplicate download.
 
@@ -58,23 +58,14 @@ Automatic Linux downloads are disabled on Termux and other platforms. On Termux,
 
 ## Environment Modules
 
-The explicit compatibility list replaces the recursive repository scan:
-
-```text
-androidots/termux.env
-ruby/ruby.env
-secrets/secrets.env
-windots/win.env
-```
-
-Readable files are sourced in this order, including existing platform-specific files for compatibility. Missing optional sources are skipped; no submodule is initialized. The list does not inspect or expose private values. Register additional absolute paths in a Zsh array before the loader runs, for example in a local startup wrapper:
+The [profile environment](../../docs/shell-environment.md) is ready before interactive settings run. Zsh then reads `$DOTS/secrets/secrets.env` and any readable files in `DOTS_ZSH_EXTRA_ENV` in order. Set this array before loading the rc or in a profile's early `shells/init.zsh` hook.
 
 ```zsh
 DOTS_ZSH_EXTRA_ENV=("$HOME/my-shell/environment.zsh")
 source "$DOTS/shells/zsh/zshrc"
 ```
 
-The existing `secrets.sh` and `zsh[local]` hooks remain supported and reapply on reload. Platform adapters centralize new environment-specific behavior; compatibility modules retain their existing contents.
+The existing `secrets.sh` and `zsh[local]` hooks remain supported and reapply on reload. Use `shellmod aliases` or `shellmod fzf` to load the shared definitions.
 
 ## Paths and Platforms
 
@@ -86,9 +77,9 @@ For WSL performance, prefer keeping the checkout, plugins, and cache on its Linu
 
 ## Generated Data and Reloads
 
-When `pip` is installed, its Zsh completion is generated directly with `pip completion --zsh` after `compinit` on startup and again through `rl` or `rlcs`. This completion is not cached.
+Zsh registers `pip`, `uv`, `uvx` and Starship providers during startup. The first Tab generates the selected provider. `pip` and `uvx` use the active session and skip the disk cache.
 
-Generated `uv`, `uvx`, and Starship completions live beneath `$XDG_CACHE_HOME/dots/zsh/<platform>-<zsh-version>/`. Cache signatures include the resolved executable's path and file metadata and generator arguments. Generation is synchronous on a miss, validated as Zsh syntax, and published through a temporary file and rename. Failed generation is never evaluated. If storage is unavailable, successful validated output can still be used for the current shell.
+Cached `uv` and Starship completions live beneath `$XDG_CACHE_HOME/dots/zsh/<platform>-<zsh-version>/`. Cache signatures include the resolved executable's path and file metadata and generator arguments. Generation is synchronous on a miss, validated as Zsh syntax, and published through a temporary file and rename. Failed generation is never evaluated. If storage is unavailable, successful validated output can still be used for the current shell.
 
 Metadata-preserving in-place executable edits can require an explicit refresh. `rlcs` deletes these generated completion entries and the configured completion dump, rebuilds completion, and reconnects FZF-tab. `rlc command ...` reloads selected autoloadable completion functions. Existing `ZSH_COMPDUMP` overrides are honored; otherwise the dump uses the platform/version cache directory. No `compinit -C` shortcut disables ownership checks.
 
@@ -153,11 +144,11 @@ persists through the shared publisher.
 
 ## Unified initialization
 
-Bash and Zsh can use `eval "$(dots init)"`; the repository wrapper bootstraps through the executable under `DOTS`. See the [shared hook contract](../../docs/shell-init.md). Noninteractive `zshenv` remains independent of the CLI.
+Bash and Zsh can use `eval "$(dots init)"` for Dots integration alone. The linked rc loads the prepared backend directly. See the [shared hook contract](../../docs/shell-init.md). Noninteractive `zshenv` remains independent of the CLI.
 
 ### Unified theme startup
 
-Startup sources `lib/dots/shell/init.zsh`, which owns the theme adapter and loads the published Dots
+The shared adapter in `lib/dots/shell/integration.bash` loads the published Dots
 generation. `theme` now runs the same CLI as `dots theme`; it is not the startup
 loader. Generated family commands and completions become available after
 `dots theme refresh` (or `--commands-only`). `catppuccin mocha` previews; append
@@ -167,9 +158,9 @@ are replaced by Dots integrations.
 
 Dots settings and variables are documented in [the environment contract](../../docs/shell-environment.md).
 
-Interactive startup puts the existing `${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions` directory first in `fpath` after plugin setup, before compinit, and exports `FPATH`. Termux also registers `$DOTS/androidots/shells/zsh/completions` when Androidots is present. Repository, plugin and package fallbacks remain available; the repository Zsh completion directory is no longer added to executable `PATH`. Start a new shell or reload configuration after changes; `rlcs` re-registers the local directory and rebuilds discovery. See [user-local completion paths](../../docs/shell-init.md#user-local-completion-directories).
+Interactive startup puts the existing `${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions` directory first in `fpath` after plugin setup, before compinit, and exports `FPATH`. Termux also registers `$DOTS/profiles/termux/shells/zsh/completions` when the Termux profile is present. Repository, plugin and package fallbacks remain available; the repository Zsh completion directory is no longer added to executable `PATH`. Start a new shell or reload configuration after changes; `rlcs` re-registers the local directory and rebuilds discovery. See [user-local completion paths](../../docs/shell-init.md#user-local-completion-directories).
 
-Platform modules now load only for their active profile. See [profiles](../../docs/profiles.md).
+The active platform determines which completion directories and local settings load. See [profiles](../../docs/profiles.md).
 
 ## Keybinding reference
 

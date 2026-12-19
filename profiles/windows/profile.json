@@ -242,27 +242,27 @@
     },
     {
       "id": "nushell",
-      "source": "${DOTS}/shells/bootstrap/config.nu",
+      "source": "${DOTS}/shells/nushell/config.nu",
       "target": "${APP_CONFIG:nushell}/config.nu",
-      "strategy": "copy",
+      "strategy": "link",
       "app": "nushell",
       "category": "shell"
     },
     {
       "id": "powershell-profile",
-      "source": "${DOTS}/shells/bootstrap/profile.ps1",
+      "source": "${DOTS}/shells/powershell/profile.ps1",
       "target": "${POWERSHELL_PROFILE}",
-      "strategy": "copy",
+      "strategy": "link",
       "app": "powershell",
       "category": "shell"
     },
     {
       "id": "xonshrc",
-      "source": "${DOTS}/shells/bootstrap/rc.xsh",
+      "source": "${DOTS}/shells/xonsh/.xonshrc",
       "app": "xonsh",
       "category": "shell",
       "target": "${HOME}/.xonshrc",
-      "strategy": "copy"
+      "strategy": "link"
     },
     {
       "id": "yazi",

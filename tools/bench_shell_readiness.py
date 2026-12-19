@@ -75,14 +75,14 @@ def interactive_fixture(source, shell, *, installed, with_tools=False, enable_na
             entry.unlink()
             name = dict(bash='rc.sh', zsh='rc.sh', fish='config.fish', nu='config.nu', xonsh='rc.xsh')[shell]
             shutil.copy2(templates/name, entry)
-            if enable_native_tools and shell in ('fish', 'nu', 'xonsh'):
-                filename, setting = {'fish': ('init.fish', 'set -g dots_shell_tools all'),
-                                     'nu': ('init.nu', "$env.dots_shell_tools = ['all']"),
-                                     'xonsh': ('init.xsh', "dots_shell_tools = ['all']")}[shell]
-                for platform in ('termux', 'linux'):
-                    directory = repo/'profiles'/platform/'shells'
-                    directory.mkdir(parents=True, exist_ok=True)
-                    (directory/filename).write_text(setting + '\n')
+        if enable_native_tools and shell in ('fish', 'nu', 'xonsh'):
+            filename, setting = {'fish': ('init.fish', 'set -g dots_shell_tools all'),
+                                 'nu': ('init.nu', "$env.dots_shell_tools = ['all']"),
+                                 'xonsh': ('init.xsh', "dots_shell_tools = ['all']")}[shell]
+            for platform in ('termux', 'linux'):
+                directory = repo/'profiles'/platform/'shells'
+                directory.mkdir(parents=True, exist_ok=True)
+                (directory/filename).write_text(setting + '\n')
         engine = executable(shell)
         if shell == 'zsh':
             argv = [engine, '-di']
@@ -119,7 +119,30 @@ def wait_for_output(session, marker, timeout=45):
     return bytes(data)
 
 
-def measure(shell, prepared, *, ready_timeout=45, command_latency=False):
+def reload_shell(shell, session, env, output):
+    # Readline and Reedline can clear typeahead while redrawing the prompt.
+    prompt = {'xonsh': b'\x1b[?2004h', 'nu': b'\x1b]133;B'}.get(shell)
+    if prompt and prompt not in output:
+        wait_for_output(session, prompt)
+    start = time.monotonic()
+    if shell in ('nu', 'xonsh'):
+        # Nu schedules its profile hooks for the next prompt. Probe DOTBIN
+        # in a subsequent command so the measurement includes those hooks.
+        command = "source ($nu.home-dir | path join 'config/nushell/config.nu')" if shell == 'nu' else 'source ~/.xonshrc'
+        session.send(command + '\r')
+        response = wait_for_output(session, prompt)
+        if b'Error:' in response or b'Traceback' in response:
+            raise RuntimeError(f'{shell} reload failed')
+        probe = "print ('__RELOADED_' + $env.DOTBIN + '__')" if shell == 'nu' else "print('__RELOADED_'+$DOTBIN+'__')"
+    else:
+        command = 'source "$XDG_CONFIG_HOME/fish/config.fish"' if shell == 'fish' else 'rlp'
+        probe = command + """ && printf '__RELOADED_%s__\\n' "$DOTBIN" """
+    session.send(probe + '\r')
+    wait_for_output(session, os.fsencode('__RELOADED_' + str(Path(env['DOTS'])/'bin') + '__'))
+    return round((time.monotonic() - start) * 1000, 2)
+
+
+def measure(shell, prepared, *, ready_timeout=45, command_latency=False, reload=False):
     env, home, argv, uv_version = prepared
     command = """printf '__READY_%s__\\n' "$DOTBIN" """
     if shell == 'nu':
@@ -164,7 +187,8 @@ def measure(shell, prepared, *, ready_timeout=45, command_latency=False):
         # The absolute path is emitted only after the editor inserts the full
         # directory and executes the original command.
         session.send(('print($PWD)' if shell == 'xonsh' else 'pwd') + '\r')
-        wait_for_output(session, os.fsencode(home/'readiness-directory'))
+        directory = os.fsencode(home/'readiness-directory')
+        output = wait_for_output(session, directory)
         completed = time.monotonic()
         result = dict(input_ms=round((ready-start)*1000, 2),
                       first_tab_cd_ms=round((completed-command_done)*1000, 2))
@@ -174,6 +198,8 @@ def measure(shell, prepared, *, ready_timeout=45, command_latency=False):
             session.send('uv --versi\t\r')
             wait_for_output(session, uv_version, timeout=15)
             result['first_uv_tab_ms'] = round((time.monotonic()-completed)*1000, 2)
+        if reload:
+            result['reload_ms'] = reload_shell(shell, session, env, output.split(directory, 1)[1])
         return result
     finally:
         session.send('exit\r')
@@ -189,11 +215,12 @@ def main():
     parser.add_argument('--baseline', required=True, type=Path)
     parser.add_argument('--samples', type=int, default=7)
     parser.add_argument('--cold-samples', type=int, default=3)
-    parser.add_argument('--layout', choices=('standalone', 'linked', 'upgrade'), default='standalone',
-                        help='installation layout for both checkouts; upgrade compares linked to standalone')
+    parser.add_argument('--layout', choices=('standalone', 'linked', 'upgrade', 'migration'), default='standalone',
+                        help='upgrade compares linked to standalone, migration compares standalone to linked')
+    parser.add_argument('--reload', action='store_true', help='also measure reloading the interactive configuration')
     parser.add_argument('--command-latency', action='store_true', help='time one additional command before using Tab')
     parser.add_argument('--with-tools', action='store_true', help='include locally available zoxide, direnv, Starship and fzf')
-    parser.add_argument('--enable-native-tools', action='store_true', help='select all optional Fish/Nu/Xonsh integrations in the new profile')
+    parser.add_argument('--enable-native-tools', action='store_true', help='enable all optional Fish/Nu/Xonsh tools in both profiles')
     parser.add_argument('--shell', action='append', choices=('bash','zsh','fish','nu','xonsh'))
     args = parser.parse_args()
     if min(args.samples, args.cold_samples) < 1:
@@ -212,19 +239,20 @@ def main():
             for index in range(args.cold_samples):
                 order = list(roots) if index % 2 == 0 else reversed(roots)
                 for name in order:
-                    installed = args.layout == 'standalone' or args.layout == 'upgrade' and name == 'after'
+                    installed = args.layout == 'standalone' or (args.layout, name) in {
+                        ('upgrade', 'after'), ('migration', 'before')}
                     case = interactive_fixture(roots[name], shell, installed=installed, with_tools=args.with_tools,
-                                               enable_native_tools=args.enable_native_tools and name == 'after')
+                                               enable_native_tools=args.enable_native_tools)
                     if index == args.cold_samples - 1:
                         fixtures[name] = stack.enter_context(case)
-                        initial[name].append(measure(shell, fixtures[name], command_latency=args.command_latency))
+                        initial[name].append(measure(shell, fixtures[name], command_latency=args.command_latency, reload=args.reload))
                     else:
                         with case as prepared:
-                            initial[name].append(measure(shell, prepared, command_latency=args.command_latency))
+                            initial[name].append(measure(shell, prepared, command_latency=args.command_latency, reload=args.reload))
             samples = {name: [] for name in fixtures}
             for i in range(args.samples):
                 for name in (list(fixtures) if i % 2 == 0 else reversed(fixtures)):
-                    samples[name].append(measure(shell, fixtures[name], command_latency=args.command_latency))
+                    samples[name].append(measure(shell, fixtures[name], command_latency=args.command_latency, reload=args.reload))
             medians = {name: {key: round(statistics.median(row[key] for row in rows), 2)
                              for key in rows[0]} for name, rows in samples.items()}
             result[shell] = dict(empty_application_cache=initial, warm_median=medians, warm_samples=samples)

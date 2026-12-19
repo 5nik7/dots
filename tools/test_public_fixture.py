@@ -7,6 +7,17 @@ from public_fixture import copy_public_tree
 
 
 class PublicFixtureTests(unittest.TestCase):
+    def test_private_shell_inputs_are_excluded_before_following_links(self):
+        with tempfile.TemporaryDirectory(prefix='dots-fixture-') as temporary:
+            root = Path(temporary)
+            source, target = root/'source', root/'fixture'
+            source.mkdir()
+            (source/'history.txt').symlink_to(root/'outside')
+            (source/'fish_variables').write_text('fixture state')
+            (source/'config.fish').write_text('fixture configuration')
+            copy_public_tree(source, target, repo=source, fixture=target)
+            self.assertEqual(list(target.iterdir()), [target/'config.fish'])
+
     def test_internal_absolute_links_are_rebased(self):
         with tempfile.TemporaryDirectory(prefix='dots-fixture-') as temporary:
             root = Path(temporary)

@@ -53,7 +53,6 @@ def alias_declaration(name, alias):
 
 def register(session, root):
     aliases = session.aliases
-    search_path = os.pathsep.join(session.env['PATH'])
     native = [sys.executable, '-B', str(root/'lib/dots/cli.py')]
     external = native if os.name == 'nt' else ['dots']
 
@@ -125,6 +124,32 @@ def register(session, root):
     def plain_path(args, stdout):
         print(*session.env['PATH'], sep='\n', file=stdout)
 
+    shortcuts = {'dots': dots, '_dots_xonsh_command_source': command_source}
+    if session.ctx.get('dots_options', {}).get('DOTS_INIT_ALIASES', '1') == '1':
+        shortcuts.update(whch=whch, pth=['dots', 'debug', 'path', '--short'] if _supports_short_path(session, root) else plain_path)
+        shortcuts['path'] = shortcuts['pth']
+        shortcuts['rl'] = shortcuts['rlp'] = ['source', str(root/'shells/xonsh/.xonshrc')]
+        targets = {'.d': '.', '.df': 'config', '.db': 'bin', '.ds': 'shells', '.dsc': 'scripts',
+                   '.dsz': 'shells/zsh', '.dsb': 'shells/bash', '.dsp': 'shells/powershell', '.dt': 'themes'}
+        if session.env.get('DOTS_PLATFORM') == 'termux':
+            targets.update({'.a': 'profiles/termux', '.ac': 'profiles/termux/config', '.ab': 'profiles/termux/bin',
+                            '.as': 'profiles/termux/shells', '.asz': 'profiles/termux/shells/zsh', '.v': 'profiles/termux/config/nvim'})
+        elif session.env.get('DOTS_PLATFORM') == 'windows':
+            targets.update({'.w': 'profiles/windows', '.wc': 'profiles/windows/config', '.wrm': 'profiles/windows/rainmeter'})
+        shortcuts.update({name: ['cd', str(root/directory)] for name, directory in targets.items()})
+    previous = session.ctx.get('_dots_debug_aliases', {})
+    for key in previous.keys() - shortcuts.keys():
+        if key in aliases and aliases[key] is previous.pop(key):
+            del aliases[key]
+    for key, value in shortcuts.items():
+        if key not in aliases or aliases[key] is previous.get(key):
+            aliases[key] = value
+            previous[key] = aliases[key]
+    session.ctx['_dots_debug_aliases'] = previous
+
+
+def _supports_short_path(session, root):
+    search_path = os.pathsep.join(session.env['PATH'])
     route = root/'bin/dots-debug-path'
     short = False
     try:
@@ -142,12 +167,4 @@ def register(session, root):
                         break
     except OSError:
         pass
-    shortcuts = {'dots': dots, '_dots_xonsh_command_source': command_source,
-                 'whch': whch, 'pth': ['dots', 'debug', 'path', '--short'] if short else plain_path}
-    shortcuts['path'] = shortcuts['pth']
-    previous = session.ctx.get('_dots_debug_aliases', {})
-    for key, value in shortcuts.items():
-        if key not in aliases or aliases[key] is previous.get(key):
-            aliases[key] = value
-            previous[key] = aliases[key]
-    session.ctx['_dots_debug_aliases'] = previous
+    return short

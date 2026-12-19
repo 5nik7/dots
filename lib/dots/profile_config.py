@@ -15,15 +15,17 @@ def checkout(root=None):
     return Path(root or os.environ.get('DOTS') or LIB.parents[1]).resolve()
 
 
-def schema():
+def schema(root=None):
+    lib = LIB if root is None else Path(root) / 'lib/dots'
     return {key: (kind, default, description) for key, kind, default, description in
-            (line.split('\t', 3) for line in (LIB / 'shell/settings.tsv').read_text().splitlines())}
+            (line.split('\t', 3) for line in (lib / 'shell/settings.tsv').read_text().splitlines())}
 
 
-def validate_settings(values):
+def validate_settings(values, *, kinds=None):
     if not isinstance(values, dict):
         raise ValueError('profile settings must be an object')
-    kinds = schema()
+    if not values: return
+    if kinds is None: kinds = schema()
     for key, value in values.items():
         if key == 'files.backup':
             if type(value) is not bool: raise ValueError('files.backup must be a boolean')
@@ -70,7 +72,7 @@ def config_path(name, root=None, *, write=False):
     return legacy
 
 
-def settings(root=None, selected=None, *, defaults=False, replacements=None):
+def settings(root=None, selected=None, *, defaults=False, replacements=None, kinds=None):
     from preference_files import layers, setting_layers
     root = checkout(root)
     result = {}
@@ -83,12 +85,13 @@ def settings(root=None, selected=None, *, defaults=False, replacements=None):
     else:
         inputs = (row for directory, layer in scopes for row in setting_layers(directory, layer))
     for path, values in inputs:
-        validate_settings(values)
+        if values and kinds is None: kinds = schema()
+        validate_settings(values, kinds=kinds)
         result.update({key: dict(value=value, source=str(path)) for key,value in values.items()})
     return result
 
 
-def read_env(path):
+def read_env(path, *, kinds=None):
     """Compatibility settings input; no shell evaluation and no value diagnostics."""
     values = {}
     if not path.exists(): return values
@@ -100,7 +103,7 @@ def read_env(path):
         if not sep or key in values: raise ValueError('invalid or repeated Dots setting')
         if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]: value = value[1:-1]
         values[key] = value
-    validate_settings(values)
+    validate_settings(values, kinds=kinds)
     return values
 
 

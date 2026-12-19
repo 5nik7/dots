@@ -123,13 +123,21 @@ so --verbose bad; rc=$?; [[ $rc == 7 ]]
         self.both('so load; [[ $seen == local ]]')
 
     def test_shellmod_uses_running_shell_and_keeps_alias(self):
+        shared = self.repo / 'shells/shared'
+        shared.mkdir(parents=True)
+        (shared / 'aliases.sh').write_text('shared_aliases=yes\n')
+        (shared / 'fzf.sh').write_text('override=wrong\n')
+        backend = self.repo / 'lib/dots/shell'
+        backend.mkdir()
         for shell in SHELLS:
             directory = self.repo / 'shells' / shell
             directory.mkdir(parents=True)
             (directory / f'fixture.{shell}').write_text(f'seen={shell}\n')
+            (directory / f'fzf.{shell}').write_text('override=native\n')
+            (backend / f'completion.{shell}').write_text(f'completion_source={shell}\n')
             with self.subTest(shell=shell):
-                p = self.run_shell(shell, f'''shellmod fixture
-[[ $seen == {shell} ]] || exit 10
+                p = self.run_shell(shell, f'''shellmod fixture aliases fzf core/completion
+[[ $seen == {shell} && $shared_aliases == yes && $override == native && $completion_source == {shell} ]] || exit 10
 alias zieces
 ''', SHELL='/other/shell')
                 self.assertEqual(p.returncode, 0, p.stderr)

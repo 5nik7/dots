@@ -25,7 +25,6 @@ up:up-match,\
 down:down-match,\
 alt-r:toggle-raw"
 
-# so "$THEMECONF/fzf.sh"
 export _FZF_PREVIEW_POS_='right:hidden:50%:wrap-word:border-left'
 export _PREVIEW_=_dots-fzf-preview
 

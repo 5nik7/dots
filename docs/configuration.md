@@ -161,6 +161,8 @@ Unqualified `set`/`unset` and Config browser edits save Dots preferences to shar
 
 ## Browse by app or by type
 
+`setup.dependencies` enables reviewed prerequisites and shell tool selection by default. `DOTS_INIT_ALIASES` controls the [Dots shell shortcuts](shell-init.md#path-and-command-shortcuts) independently. When one mapping has both a current and a historical application group, the browser keeps the requested `files.<group>` spelling. Both views address the same file record.
+
 Every app setting has one owner. For example, `bash.colors.bg` and `colors.bash.bg` read and edit the same field. Completion follows the direction you type. Group reads combine the contributing fields. A bulk edit must resolve to a single writable owner.
 
 ```sh

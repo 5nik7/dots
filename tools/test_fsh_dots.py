@@ -27,8 +27,8 @@ class FshDots(unittest.TestCase):
         (self.root/'lib/dots/themes').mkdir(parents=True)
         for name in ('fsh.zsh','fsh-dots.zsh'):
             shutil.copy2(ROOT/'lib/dots/themes'/name,self.root/'lib/dots/themes'/name)
-        (self.root/'shells/zsh/integrations').mkdir(parents=True)
-        shutil.copy2(ROOT/'shells/zsh/integrations/plugins.zsh',self.root/'shells/zsh/integrations/plugins.zsh')
+        (self.root/'shells/zsh').mkdir(parents=True)
+        shutil.copy2(ROOT/'shells/zsh/plugins.zsh',self.root/'shells/zsh/plugins.zsh')
         (self.root/'bin').mkdir()
         for name in ('dots','dots-git','dots-git-status','dots-debug','dots-debug-startup',
                      'dots-todo','dots-todo-list','dots-blastoff','dots-blastoff-theme',
@@ -143,7 +143,7 @@ class FshDots(unittest.TestCase):
 
     def test_widget_plugin_entrypoint_without_theme_initialization(self):
         code=r'''
-source "$DOTS/shells/zsh/integrations/plugins.zsh"
+_DOTS_STARTUP_MODE=full source "$DOTS/shells/zsh/plugins.zsh"
 DOTS_INIT_THEME=0
 _dots_plugin_setup() { return 0; }
 _dots_suggestion_plugin() { return 0; }

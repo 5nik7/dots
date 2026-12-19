@@ -1,3 +1,5 @@
+# Dual Bash/Zsh module. The native adapter supplies settings and uses the maps.
+# shellcheck shell=bash disable=SC2034,SC2154,SC2296
 # Retired Dots Ruby exports and completion paths are not executable tool paths.
 _dots_retire_environment() {
   local part normalized rest=${PATH:-} result='' separator='' base skip name record
@@ -130,8 +132,23 @@ _dots_shell_paths() {
   export PATH
   _dots_manual_path
 }
-if [[ ${dots_options[DOTS_INIT_COMMANDS]} == 1 ]]; then
-  alias .ln='"$DOTS/bin/dots" link'
-elif [[ $(alias .ln 2>/dev/null) == *'"$DOTS/bin/dots" link'* ]]; then
-  unalias .ln
-fi
+# .ln belongs to the public hook, including shells without the personal rc.
+# Do not take over a user's alias or delete a replacement on reload.
+_dots_link_alias() {
+  local current value='"$DOTS/bin/dots" link'
+  if [[ -n ${ZSH_VERSION:-} ]]; then current=${aliases[.ln]-}
+  else current=${BASH_ALIASES[.ln]-}; fi
+  if [[ ${dots_options[DOTS_INIT_ALIASES]} == 1 && ${dots_options[DOTS_INIT_COMMANDS]} == 1 ]]; then
+    if [[ -z $current ]] && ! typeset -f .ln >/dev/null; then
+      # The string contains a literal checkout variable for expansion on use.
+      # shellcheck disable=SC2139
+      alias ".ln=$value"
+      _DOTS_LINK_ALIAS=1
+    fi
+  elif [[ ${_DOTS_LINK_ALIAS:-} == 1 ]]; then
+    [[ $current != "$value" ]] || unalias .ln
+    unset _DOTS_LINK_ALIAS
+  fi
+}
+_dots_link_alias
+unset -f _dots_link_alias

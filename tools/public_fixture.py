@@ -2,6 +2,13 @@
 import os
 from pathlib import Path
 import shutil
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'lib/dots'))
+try:
+    from debug.fixtures import private_shell_input
+finally:
+    sys.path.pop(0)
 
 
 def copy_public_tree(source, target, *, repo, fixture, aliases=(), exclude=()):
@@ -10,7 +17,7 @@ def copy_public_tree(source, target, *, repo, fixture, aliases=(), exclude=()):
     excluded = {Path(name) for name in exclude}
     def ignored(path):
         relative = path.relative_to(source)
-        return any(relative == name or name in relative.parents for name in excluded)
+        return private_shell_input(path) or any(relative == name or name in relative.parents for name in excluded)
     links = []
     # Preflight links before copying. Never dereference a foreign link for data.
     for path in source.rglob('*'):

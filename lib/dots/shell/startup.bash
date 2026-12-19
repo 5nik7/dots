@@ -1,3 +1,19 @@
+# Only a real personal terminal can ask the installer for runtime repair.
+# Never turn a bad setting, a read-only cache, or an optional tool into setup.
+_dots_runtime_repair() {
+  [[ ${_DOTS_STARTUP_MODE:-} == full && $- == *i* && -t 0 && -t 1 && -t 2 &&
+     -z ${BASH_EXECUTION_STRING-}${ZSH_EXECUTION_STRING-} &&
+     -z ${_DOTS_RUNTIME_REPAIR_ATTEMPTED:-} && -f $DOTS/install.sh && -r $DOTS/install.sh ]] || return 1
+  _DOTS_RUNTIME_REPAIR_ATTEMPTED=1
+  command sh "$DOTS/install.sh" --runtime-only || return 1
+  builtin hash -r
+}
+if [[ -n ${BASH_VERSION:-} ]] && (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+  _dots_runtime_repair || :
+  printf 'dots: start a new shell with Bash 4.4 or newer\n' >&2
+  return 1
+fi
+
 source "$DOTS/lib/dots/shell/debug.bash"
 _dots_debug_event begin startup phase
 # Shared native loader. Cache checks never invoke Python on a warm startup.
@@ -10,16 +26,34 @@ _dots_startup_cache=${XDG_CACHE_HOME:-$HOME/.cache}/dots/startup/$_dots_startup_
 _dots_startup_generation=''
 _dots_startup_entered=0
 _dots_startup_prepared=0
+_dots_startup_prepare() {
+  command -v python3 >/dev/null 2>&1 &&
+    DOTS_BUILD_SHELL_VERSION=${ZSH_VERSION:-${BASH_VERSION:-}} command python3 -B "$DOTS/lib/dots/startup.py" \
+      --shell "$_dots_startup_shell" --cache "$_dots_startup_cache" "${_dots_prepare_args[@]}"
+}
+if [[ -n ${ZSH_VERSION:-} ]] && ! command -v bash >/dev/null 2>&1; then
+  _dots_runtime_repair || :
+fi
 for _dots_startup_attempt in cached retry prepare prepare-again; do
   if [[ $_dots_startup_attempt == prepare ]]; then
     _dots_debug_event cache miss cache
     _dots_debug_event begin preparation phase
+    # Zsh can load by itself, but the POSIX dispatcher needs Bash 4.4+.
+    # Check the external interpreter on a cold interactive startup only.
+    if [[ -n ${ZSH_VERSION:-} && ${_DOTS_STARTUP_MODE:-} == full && $- == *i* &&
+          -t 0 && -f $DOTS/install.sh && -z ${_DOTS_RUNTIME_REPAIR_ATTEMPTED:-} ]] &&
+       ! BASH_ENV='' command bash --noprofile --norc -c '((BASH_VERSINFO[0] > 4 || BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4))' >/dev/null 2>&1; then
+      _dots_runtime_repair || :
+    fi
   fi
   if [[ $_dots_startup_attempt == prepare* ]]; then
     _dots_prepare_args=(--observed "$_dots_startup_generation")
     if [[ ${_DOTS_STARTUP_MODE:-integration} == early && $- != *i* ]]; then _dots_prepare_args+=(--early); fi
-    if command -v python3 >/dev/null 2>&1 &&
-        DOTS_BUILD_SHELL_VERSION=${ZSH_VERSION:-${BASH_VERSION:-}} command python3 -B "$DOTS/lib/dots/startup.py" --shell "$_dots_startup_shell" --cache "$_dots_startup_cache" "${_dots_prepare_args[@]}"; then
+    if _dots_startup_prepare || {
+        [[ ${_DOTS_STARTUP_MODE:-} == full && $- == *i* && -t 0 ]] &&
+        ! command python3 -I -B -c 'import sys;sys.exit(sys.version_info < (3,11))' >/dev/null 2>&1 &&
+        _dots_runtime_repair && _dots_startup_prepare
+    }; then
       _dots_startup_prepared=1
     else
       _dots_debug_event end preparation phase 1
@@ -37,12 +71,14 @@ for _dots_startup_attempt in cached retry prepare prepare-again; do
   [[ $_dots_header == '# dots startup bundle 2' ]] || continue
   # The shell holds the open bundle through its guard and entire body. Only
   # retry a retired candidate before the first integration side effect.
+  # shellcheck disable=SC1090
   if source "$_dots_startup_file"; then _dots_startup_status=0; else _dots_startup_status=$?; fi
   if (( _dots_startup_entered )); then
     (( _dots_startup_status == 0 )) || return "$_dots_startup_status"
     break
   fi
 done
+unset -f _dots_startup_prepare _dots_runtime_repair
 if (( _dots_startup_prepared )); then _dots_debug_event end preparation phase "$((1 - _dots_startup_entered))"; fi
 if (( _dots_startup_entered )); then
   if (( _dots_startup_prepared )); then _dots_debug_event cache prepared cache
@@ -58,6 +94,7 @@ else
     printf 'dots: startup preparation unavailable; loading minimal integration\n' >&2
     source "$DOTS/lib/dots/shell/environment_runtime.bash"
     if [[ $DOTS_PLATFORM == termux ]]; then _dots_termux_dotnet_path; fi
+    source "$DOTS/shells/environment.sh" || return
     source "$DOTS/lib/dots/shell/integration.bash" || return
   fi
 fi

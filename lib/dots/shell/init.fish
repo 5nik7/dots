@@ -32,6 +32,12 @@ set -l _dots_environment_ready 0
 if test -f "$_dots_environment_cache"
     source "$_dots_environment_cache"; and set _dots_environment_ready 1
 end
+if test $_dots_environment_ready = 0; and not command -q python3; and test "$argv[1]" = --personal
+    if status is-interactive; and isatty stdin; and isatty stdout; and isatty stderr; and not set -q _dots_repair_attempted
+        set -g _dots_repair_attempted 1
+        command sh "$DOTS/install.sh" --runtime-only
+    end
+end
 if test $_dots_environment_ready = 0; and command -q python3
     if command python3 -B "$DOTS/lib/dots/native_startup.py" fish "$_dots_environment_cache"
         source "$_dots_environment_cache"; and set _dots_environment_ready 1
@@ -71,11 +77,8 @@ for directory in "$DOTBIN" "$DOTSCRIPTS"
 end
 if test $_dots_option_DOTS_INIT_COMMANDS = 1
     set -a owned_path "$THEMESBIN"
-    function .ln
-        test $_dots_option_DOTS_INIT_COMMANDS = 1; or return 1
-        command "$DOTS/bin/dots" link $argv
-    end
 end
+source "$DOTS/lib/dots/shell/aliases.fish"
 set -l profile_entries (string split -n : -- "$DOTS_PROFILE_PATHS")
 set -l ordered_path
 for entry in $owned_path $profile_entries $PATH
@@ -231,6 +234,10 @@ end
 set -g _DOTS_THEME_GENERATION ''
 _dots_fish_theme; or printf 'dots: theme artifact unavailable; run theme refresh\n' >&2
 if test $_dots_option_DOTS_INIT_COMPLETION = 1
+    set -g _DOTS_COMMAND_TOKEN ''
+    if test -r "$_DOTS_STATE/themes/commands/current/fingerprint"
+        read -g _DOTS_COMMAND_TOKEN < "$_DOTS_STATE/themes/commands/current/fingerprint"
+    end
     source "$DOTS/lib/dots/completion/fish"
 else
     set -l names dots theme todo fonts nf bak dots-bak whch pth dots-debug-path dots-debug-command akg
@@ -243,3 +250,47 @@ else
         complete -e -c $name -a '(__dots_complete_fish)'
     end
 end
+
+# Only the linked personal rc owns profile hooks, key bindings and plugins.
+test "$argv[1]" = --personal; or return 0
+for directory in $_dots_profile_shell_dirs
+    test ! -r "$directory/init.fish"; or source "$directory/init.fish"
+end
+set -l bundled "$DOTS/shells/fish"
+contains -- "$bundled/functions" $fish_function_path; or set -gp fish_function_path "$bundled/functions"
+
+# User configuration and installed local completions override bundled providers.
+set -l _dots_fish_config "$HOME/.config"
+set -l _dots_fish_data "$HOME/.local/share"
+if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
+    set _dots_fish_config "$XDG_CONFIG_HOME"
+end
+if set -q XDG_DATA_HOME; and test -n "$XDG_DATA_HOME"
+    set _dots_fish_data "$XDG_DATA_HOME"
+end
+set -l _dots_completion_paths
+for directory in "$_dots_fish_config/fish/completions" "$_dots_fish_data/fish/vendor_completions.d"
+    test ! -d "$directory"; or set -a _dots_completion_paths "$directory"
+end
+# Androidots is optional. Fixed native paths only; never generate on startup.
+if test "$DOTS_PLATFORM" = termux; and test -d "$DOTS/profiles/termux/shells/fish/completions"
+    set -a _dots_completion_paths "$DOTS/profiles/termux/shells/fish/completions"
+end
+contains -- "$DOTS/shells/fish/completions" $_dots_completion_paths; or set -a _dots_completion_paths "$DOTS/shells/fish/completions"
+for directory in $fish_complete_path
+    contains -- "$directory" $_dots_completion_paths; or set -a _dots_completion_paths "$directory"
+end
+set -g fish_complete_path $_dots_completion_paths
+
+if not set -q _dots_fish_config_ready
+    # The legacy directory link lets Fish source the whole conf.d itself.
+    # With only a linked rc (or --no-config), load the bundled list once.
+    if not set -q _dots_fish_autopair_ready _dots_fish_done_ready _dots_fish_fzf_ready _dots_fish_usage_ready; or not test "$_dots_fish_config/fish/conf.d" -ef "$bundled/conf.d"
+        for snippet in autopair done fish_frozen_key_bindings fish_frozen_theme fzf usage
+            test ! -r "$bundled/conf.d/$snippet.fish"; or source "$bundled/conf.d/$snippet.fish"
+        end
+    end
+    set -g _dots_fish_config_ready 1
+end
+# A skipped or unavailable plugin must not suppress the user's rc.
+return 0

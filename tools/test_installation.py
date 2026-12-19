@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from public_fixture import private_shell_input
 from vivid_fixture import install_vivid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,12 @@ class InstallationTests(unittest.TestCase):
         (self.repo/name).write_text(json.dumps(data))
 
     def cli(self, *args, ok=True):
+        # This shared fixture also drives BundledApps, Git and package tests.
+        # Local Git and fake manifest providers need their explicit stages,
+        # but never the host package manager or shell tool downloader.
+        if args[0] == 'install':
+            local_provider = any(flag in args for flag in ('--update', '--with-source', '--packages'))
+            args = (*args, '--no-dependencies' if local_provider else '--offline')
         result = subprocess.run([sys.executable,'-B',str(ROOT/'lib/dots/files/install.py'),*args],env=self.env,
                                 input='',capture_output=True,text=True,timeout=90)
         if ok:
@@ -478,6 +485,221 @@ class InstallationTests(unittest.TestCase):
         getattr(preview, 'plan_'+action)({'files'}, {'theme:yazi'})
         return preview.apply(action)
 
+    def shell_mappings(self, *, standalone=()):
+        """A public checkout with both the old copied entries and the linked replacements."""
+        from catalog import platform
+        profile = platform()
+        sources = json.loads((self.repo/'.dots/sources.json').read_text())
+        sources['schema'] = 2
+        if 'shells' not in sources['sources'][0]['roots']:
+            sources['sources'][0]['roots'].append('shells')
+            self.write('.dots/sources.json', sources)
+            self.write('.dots/files.json', dict(schema=3, resources=[], renames={}))
+            (self.repo/'profiles'/profile).mkdir(parents=True)
+            for relative in ('shells/bootstrap', 'lib/dots/shell/bootstrap'):
+                shutil.copytree(ROOT/relative, self.repo/relative)
+        rows = []
+        for resource, family, name, old, target in (
+                ('bashrc', 'bash', '.bashrc', 'rc.sh', '${HOME}/.bashrc'),
+                ('zshrc', 'zsh', 'zshrc', 'rc.sh', '${HOME}/.zshrc'),
+                ('xonshrc', 'xonsh', '.xonshrc', 'rc.xsh', '${HOME}/.xonshrc'),
+                ('fish', 'fish', 'config.fish', 'config.fish', '${CONFIG}/fish/config.fish'),
+                ('nushell', 'nushell', 'config.nu', 'config.nu', '${CONFIG}/nushell/config.nu')):
+            canonical = self.repo/'shells'/family/name
+            if not canonical.parent.exists():
+                canonical.parent.mkdir()
+                canonical.write_text('# personal ' + family + '\n')
+            copy = resource in standalone
+            source = 'bootstrap/' + old if copy else family + '/' + name
+            rows.append(dict(id=resource, app=family, category='shell', strategy='copy' if copy else 'link',
+                             source='${DOTS}/shells/' + source, target=target))
+        self.write('profiles/'+profile+'/profile.json', dict(schema=1, id=profile, files=rows))
+
+    def shell_plan(self, *resources, action='install', no_backup=False):
+        plan = Installation(self.repo)
+        plan.no_backup = no_backup
+        getattr(plan, 'plan_' + action)({'files'}, {'dots:' + name for name in resources} or None)
+        return plan
+
+    def test_linked_shells_migrate_standalone_copies_and_reviewed_drift(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            names = ('bashrc', 'zshrc', 'xonshrc')
+            self.shell_mappings(standalone=names)
+            for name in names:
+                (self.home/('.' + name)).write_text('original ' + name)
+            self.shell_plan(*names).apply('install')
+            first = self.receipt()
+            data = self.home/'.local/share/dots/bootstrap'
+            rc = self.home/'.bashrc'
+            rc.unlink()
+            rc.symlink_to(self.repo/'shells/bootstrap/rc.sh')
+            (self.home/'.zshrc').write_text('edited old rc')
+            self.shell_mappings()
+            self.assertTrue(self.shell_plan('zshrc', no_backup=True).blocked)
+            one = self.shell_plan('bashrc')
+            self.assertEqual([op['path'] for op in one.operations], [str(rc)])
+            one.apply('install')
+            self.assertEqual(rc.readlink(), self.repo/'shells/bash/.bashrc')
+            self.assertTrue((data/'locate.sh').is_file())
+            self.assertTrue((data/'checkout').is_file())
+            before = self.receipt()
+            other = self.shell_plan('zshrc', 'xonshrc')
+            result = other.apply('install')
+            self.assertFalse((data/'locate.sh').exists())
+            self.assertFalse((data/'checkout').exists())
+            for name in names:
+                key = str(self.home/('.' + name))
+                current = self.receipt()['entries'][key]
+                self.assertNotIn('shell_bootstrap', current)
+                self.assertEqual(current['backup_id'], first['entries'][key]['backup_id'])
+                self.assertTrue(Path(key).is_symlink())
+            from backup_catalog import BackupPlan
+            self.assertIn('edited old rc', {Path(r['path']).read_text() for r in BackupPlan().records()
+                                            if not Path(r['path']).is_symlink()})
+            self.assertEqual(self.shell_plan(*names).operations, [])
+            ops, guards, catalogs = other.store.inverse(result['id'])
+            other.store.apply('undo', ops, guards, catalogs=catalogs, retain=True)
+            self.assertEqual(self.receipt(), before)
+            self.assertEqual((self.home/'.zshrc').read_text(), 'edited old rc')
+            self.assertTrue((data/'locate.sh').is_file())
+            self.shell_plan(*names).apply('install')
+            self.shell_plan(*names, action='uninstall').apply('uninstall')
+            for name in names:
+                self.assertEqual((self.home/('.' + name)).read_text(), 'original ' + name)
+
+    def test_shell_links_preserve_private_bridge_state_and_original_parents(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.shell_mappings()
+            data = self.home/'.local/share/dots/bootstrap'
+            config = self.home/'.config'
+            config.mkdir()
+            paths = (('fish', 'config.fish', 'fish_variables'), ('nushell', 'config.nu', 'history.txt'))
+            internal = {'fish': ('init.fish',),
+                        'nushell': ('init.nu', 'environment.nu', 'interactive.nu', 'catppuccin_mocha.nu')}
+            for family, name, state in paths:
+                original = self.repo/'shells'/family
+                (original/state).write_text('fixture mutable data')
+                (original/'custom').write_text('preserve me')
+                (original/('functions' if family == 'fish' else 'autoload')).mkdir()
+                for helper in internal[family]:
+                    (original/helper).write_text('loaded from checkout')
+                (config/family).symlink_to(original, target_is_directory=True)
+            before = digest(self.repo)
+            self.assertTrue(self.shell_plan('fish', no_backup=True).blocked)
+            plan = self.shell_plan('fish', 'nushell')
+            self.assertFalse(plan.blocked)
+            self.assertNotIn('fixture mutable data', json.dumps(plan.items))
+            self.assertFalse(data.exists())
+            for family, name, state in paths:
+                self.assertTrue({str(config/family/name), str(config/family), str(data/family/name)}
+                                <= plan.shell_targets)
+                targets = [op['path'] for op in plan.operations]
+                self.assertLess(targets.index(str(data/family/name)), targets.index(str(config/family)))
+            plan.apply('install')
+            self.assertEqual(digest(self.repo), before)
+            for family, name, state in paths:
+                self.assertEqual((config/family).resolve(), data/family)
+                self.assertEqual((config/family/name).readlink(), self.repo/'shells'/family/name)
+                self.assertFalse((config/family/state).is_symlink())
+                self.assertEqual((config/family/state).read_text(), 'fixture mutable data')
+                self.assertEqual((config/family/'custom').read_text(), 'preserve me')
+                self.assertTrue((config/family/('functions' if family == 'fish' else 'autoload')).is_symlink())
+                for helper in internal[family]:
+                    self.assertFalse(os.path.lexists(config/family/helper))
+                (config/family/state).write_text('created later')
+            self.assertEqual(self.shell_plan('fish', 'nushell').operations, [])
+            self.assertEqual(self.shell_plan('fish', 'nushell', action='uninstall').operations, [])
+            self.assertEqual(digest(self.repo), before)
+            for family, _, state in paths:
+                (config/family/state).write_text('fixture mutable data')
+            self.shell_plan('fish', 'nushell', action='uninstall').apply('uninstall')
+            for family, _, state in paths:
+                self.assertEqual((config/family).resolve(), self.repo/'shells'/family)
+                self.assertEqual((config/family/state).read_text(), 'fixture mutable data')
+            self.assertEqual(digest(self.repo), before)
+
+    def test_shell_links_migrate_an_existing_standalone_bridge_and_protect_foreign_parents(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.shell_mappings(standalone=['nushell'])
+            dest = self.home/'.config/nushell'
+            dest.parent.mkdir()
+            dest.symlink_to(self.repo/'shells/nushell', target_is_directory=True)
+            self.shell_plan('nushell').apply('install')
+            before = self.receipt()['entries'][str(dest)]
+            bridge = dest.resolve()
+            self.assertTrue((bridge.parent/'entry.nu').is_file())
+            # The first bridge implementation linked even mutable history.
+            history = self.repo/'shells/nushell/history.txt'
+            history.write_text('fixture history')
+            original = Installation(self.repo)
+            original.add('dots:nushell', bridge/'history.txt', link=history)
+            original.apply('install')
+            self.shell_mappings()
+            plan = self.shell_plan('nushell')
+            self.assertNotIn(str(dest), [op['path'] for op in plan.operations])
+            plan.apply('install')
+            self.assertFalse((bridge.parent/'entry.nu').exists())
+            self.assertEqual(self.receipt()['entries'][str(dest)], before)
+            self.assertEqual((dest/'config.nu').readlink(), self.repo/'shells/nushell/config.nu')
+            self.assertFalse((dest/'history.txt').is_symlink())
+            self.assertEqual((dest/'history.txt').read_text(), 'fixture history')
+            (dest/'history.txt').write_text('new private history')
+            self.assertEqual(self.shell_plan('nushell').operations, [])
+            self.assertEqual(self.shell_plan('nushell', action='uninstall').operations, [])
+            self.assertEqual(history.read_text(), 'fixture history')
+            dest.unlink()
+            dest.symlink_to(self.repo/'config', target_is_directory=True)
+            self.assertTrue(self.shell_plan('nushell').blocked)
+            self.assertFalse((self.repo/'config/config.nu').exists())
+
+    def test_shell_bridge_rechecks_private_state_and_rolls_back_the_parent_switch(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.shell_mappings()
+            source = self.repo/'shells/nushell'
+            parent = self.home/'.config/nushell'
+            parent.parent.mkdir()
+            parent.symlink_to(source, target_is_directory=True)
+            history = source/'history.sqlite3'
+            history.write_bytes(b'fixture')
+            wal = source/'history.sqlite3-wal'
+            wal.touch()
+            self.assertTrue(self.shell_plan('nushell').blocked)
+            wal.unlink()
+            stale = self.shell_plan('nushell')
+            history.write_bytes(b'new fixture data')
+            with self.assertRaisesRegex(ValueError, 'changed after preview'):
+                stale.apply('install')
+            self.assertEqual(parent.resolve(), source)
+
+            plan = self.shell_plan('nushell')
+            save = plan.store.save
+            def interrupt(doc):
+                save(doc)
+                if doc['status'] == 'applying' and any(
+                        op['path'] == str(parent) and op['phase'] == 'done' for op in doc['operations']):
+                    raise OSError('injected parent switch failure')
+            with mock.patch.object(plan.store, 'save', side_effect=interrupt):
+                with self.assertRaisesRegex(OSError, 'injected parent switch failure'):
+                    plan.apply('install')
+            self.assertEqual(parent.resolve(), source)
+            self.assertEqual(history.read_bytes(), b'new fixture data')
+            self.assertFalse((self.home/'.local/share/dots/bootstrap/nushell').exists())
+            self.assertFalse(plan.receipt_path.exists())
+
+    def test_setup_blocks_missing_shell_or_explicit_source_and_skips_other_absent_files(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            self.source.unlink()
+            self.assertFalse(self.shell_plan().blocked)
+            self.assertTrue(self.shell_plan('example').blocked)
+            self.shell_mappings()
+            source = self.repo/'shells/zsh/zshrc'
+            source.unlink()
+            self.assertTrue(self.shell_plan().blocked)
+            self.assertFalse(self.shell_plan('fish').blocked)
+            source.symlink_to('missing')
+            self.assertTrue(self.shell_plan().blocked)
+            self.assertFalse((self.home/'.state').exists())
+
     def test_durable_shell_rc_migrates_legacy_directory_and_undoes(self):
         from catalog import platform
         with mock.patch.dict(os.environ, self.env, clear=True):
@@ -758,15 +980,18 @@ with patch.object(install, 'source_plan', return_value=[{}]), patch.object(insta
         self.assertFalse(target.exists())
 
     def test_todo_command_and_skill_lifecycle(self):
+        from profile_config import file_rows
+        from profile_views import selected
         for name in ('todo', 'todo.ps1'):
             shutil.copy2(ROOT/'bin'/name, self.repo/'bin'/name)
         names = {'todo-skill': 'dots-todo', 'todo-planning-skill': 'dots-todo-planning',
                  'todo-maintenance-skill': 'dots-todo-maintenance'}
         definitions = []
         for platform in ('termux', 'linux', 'wsl', 'windows'):
-            profile = json.loads((ROOT/'profiles'/platform/'profile.json').read_text())
-            resources = [dict(r, source=r['source'].removeprefix('${DOTS}/')) for r in profile['files']
-                         if r['id'] in names and r['source'].startswith('${DOTS}/')]
+            with mock.patch.dict(os.environ, self.env, clear=True):
+                declarations = file_rows(ROOT, selected(ROOT, platform))
+                resources = [dict(r, source=r['source'].removeprefix('${DOTS}/')) for _, _, r in declarations
+                             if r['id'] in names and r['source'].startswith('${DOTS}/')]
             self.assertEqual({r['id'] for r in resources}, set(names))
             if definitions: self.assertEqual(resources, definitions)
             definitions = resources
@@ -1224,6 +1449,8 @@ p.apply('install')
         self.repo.mkdir()
         for name in sorted(names):
             source=ROOT/name
+            if private_shell_input(source):
+                continue
             if source.is_dir() and not source.is_symlink():
                 continue  # An uninitialized optional submodule is not a source.
             if not source.exists() and not source.is_symlink():

@@ -21,8 +21,7 @@ def literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-@unittest.skipUnless(PWSH, 'PowerShell unavailable; native acceptance not verified')
-class PowerShellInitTests(unittest.TestCase):
+class PowerShellFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='dots-powershell-test-')
         self.addCleanup(self.temp.cleanup)
@@ -32,14 +31,14 @@ class PowerShellInitTests(unittest.TestCase):
         self.home.mkdir()
         for directory in ('bin', 'scripts', 'local/bin', 'shells/powershell'):
             (self.repo / directory).mkdir(parents=True, exist_ok=True)
-        for name in ('bin/dots.ps1', 'shells/powershell/init.ps1',
-                     'shells/powershell/environment.ps1', 'shells/powershell/interactive.ps1',
+        for name in ('bin/dots.ps1',
                      'shells/powershell/Microsoft.PowerShell_profile.ps1',
                      'shells/powershell/profile.ps1', 'shells/powershell/helpers.ps1',
                      'shells/powershell/optional.ps1', 'shells/powershell/coreutils.ps1',
                      'shells/powershell/host-completion.ps1',
                      'shells/powershell/mise-completion-source.ps1',
                      'scripts/pdiff.ps1',
+                     'shells/powershell/Scripts/Remove-DuplicatePSReadlineHistory.ps1',
                      'shells/powershell/Scripts/Invoke-Wh.ps1'):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO / name, self.repo / name)
@@ -91,6 +90,25 @@ class PowerShellInitTests(unittest.TestCase):
                               cwd=self.home, env=self.env, text=True,
                               capture_output=True, timeout=30)
 
+
+class PowerShellAdapterTests(PowerShellFixture):
+    def test_generated_settings_and_local_hook_directory_are_checkout_relative(self):
+        for manifest in (self.repo / 'profiles').glob('*/profile.json'):
+            data = json.loads(manifest.read_text())
+            data['settings'] = {'DOTS_INIT_ALIASES': '0'}
+            manifest.write_text(json.dumps(data))
+        cache = self.prepare_environment()
+        body = cache.read_text(encoding='utf-8-sig')
+        self.assertIn("$global:DotsProfileSettings['DOTS_INIT_ALIASES'] = '0'", body)
+        directories = next(line for line in body.splitlines() if line.startswith('$global:DotsProfileShellDirs = '))
+        self.assertTrue(any(literal(folder / 'shells') in directories
+                            for folder in (self.repo / 'profiles').iterdir()), directories)
+        metadata = json.loads(cache.with_suffix('.ps1.json').read_text())
+        self.assertEqual(metadata['digest'], hashlib.sha256(cache.read_bytes()).hexdigest())
+
+
+@unittest.skipUnless(PWSH, 'PowerShell unavailable; native acceptance not verified')
+class PowerShellInitTests(PowerShellFixture):
     @unittest.skipUnless(os.name == 'nt', 'requires the native Windows application paths')
     def test_yazi_theme_uses_managed_appdata_link(self):
         profile_path = self.repo / 'profiles/windows/profile.json'
@@ -428,7 +446,7 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
 
     def test_generator_and_environment_without_bash(self):
         # Prove noninteractive initialization never evaluates the interactive body.
-        (self.repo / 'shells/powershell/interactive.ps1').write_text("throw 'interactive body ran'\n")
+        (self.repo / 'shells/powershell/helpers.ps1').write_text("throw 'interactive body ran'\n")
         self.env['DOTCONFIG'] = str(self.home / 'override')
         adapter = literal(self.repo / 'bin/dots.ps1')
         code = (f'$hook = & {adapter} init powershell; '
@@ -458,7 +476,7 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
 
 
     def test_profile_links_and_relocation(self):
-        (self.repo / 'shells/powershell/interactive.ps1').write_text("throw 'interactive body ran'\n")
+        (self.repo / 'shells/powershell/helpers.ps1').write_text("throw 'interactive body ran'\n")
         profile = self.repo / 'shells/powershell/Microsoft.PowerShell_profile.ps1'
         link = self.home / 'linked-profile.ps1'
         try:
@@ -467,9 +485,11 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
             self.skipTest('Filesystem symlink capability unavailable: ' + str(error))
         relative = self.home / 'relative-profile.ps1'
         relative.symlink_to('linked-profile.ps1')
+        all_hosts = self.home / 'profile.ps1'
+        all_hosts.symlink_to(profile.parent / 'profile.ps1')
         directory = self.home / 'linked-directory'
         directory.symlink_to(profile.parent, target_is_directory=True)
-        for entry in (profile, link, relative, directory / profile.name):
+        for entry in (all_hosts, profile, link, relative, directory / profile.name):
             with self.subTest(entry=entry):
                 self.env['DOTS'] = str(self.root / 'wrong checkout')
                 self.env['DOTCONFIG'] = str(self.root / 'wrong config')
@@ -528,15 +548,114 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
             directory.mkdir()
             (directory/'init.ps1').write_text(f"$global:DotsStages += ',init-{platform}'\n")
             (directory/'local.ps1').write_text(f"$global:DotsStages += ',local-{platform}'\n")
-        (self.repo/'shells/powershell/interactive.ps1').write_text("$global:DotsStages += ',shared'\n")
+            (directory/'powershell').mkdir()
+            (directory/'powershell/local.ps1').write_text(f"$global:DotsStages += ',shell-{platform}'\n")
+        (self.repo/'shells/powershell/helpers.ps1').write_text("$global:DotsStages += ',shared'\n")
         entry = literal(self.repo/'shells/powershell/profile.ps1')
         p = self.run_interactive(f". {entry}; [Console]::Write($env:DOTS_PROFILE_LAYERS + '|' + $global:DotsStages)")
         self.assertEqual(p.returncode, 0, p.stderr)
         layers, stages = p.stdout.split('|')
         names = layers.split()
         self.assertTrue(names)
-        self.assertEqual(stages.split(',')[1:],
-                         [*('init-' + name for name in names), 'shared', *('local-' + name for name in names)])
+        self.assertEqual(stages.split(',')[1:], [
+            *('init-' + name for name in names), 'shared',
+            *(stage + name for stage in ('shell-', 'local-') for name in names)])
+
+    def test_shortcut_reload_preserves_user_functions_and_toggles_owned_names(self):
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        code = r"""
+function global:.d { 'mine' }
+$env:DOTS_INIT_ALIASES='0'
+. ENTRY
+$names = '.ds','.ln','whch','rlp','path'
+function Get-LoadedShortcuts { @($names | Where-Object { Test-Path ('Function:\' + $_) }).Count }
+$before = Get-LoadedShortcuts
+$env:DOTS_INIT_ALIASES='1'
+. ENTRY
+$after = Get-LoadedShortcuts
+function global:.ds { 'changed' }
+$env:DOTS_INIT_ALIASES='0'
+. ENTRY
+@{before=$before; after=$after; remaining=(Get-LoadedShortcuts); d=(.d); ds=(.ds)} | ConvertTo-Json -Compress
+"""
+        p = self.run_interactive(code.replace('ENTRY', entry))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), dict(before=0, after=5, remaining=1, d='mine', ds='changed'))
+
+    def test_tracked_profile_selects_tools_and_preserves_user_prompt_and_commands(self):
+        for platform in ('windows', 'linux', 'wsl'):
+            directory = self.repo / 'profiles' / platform / 'shells/powershell'
+            directory.mkdir(parents=True)
+            (directory / 'local.ps1').write_text("""
+$DotsPowerShellTools = @('starship', 'zoxide', 'icons', 'mise')
+function global:prompt { 'local' }
+function global:mise { 'own-mise' }
+function global:z { 'own-z' }
+""")
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        p = self.run_interactive("""
+$global:lookups = @()
+function Import-Module { throw 'unexpected module startup' }
+function Get-Command {
+    param($Name, $CommandType, $TotalCount, $ErrorAction)
+    $global:lookups += $Name
+    {
+        $global:observedArgs = @($args)
+        $global:LASTEXITCODE = 0
+        '$global:didRun=$true'
+    }
+}
+function global:mygit { 'own-g' }
+Set-Alias g mygit
+. ENTRY
+. ENTRY
+@{lookups=$global:lookups; observed=$global:observedArgs; ran=$global:didRun;
+  text=(prompt); g=(g); z=(z); mise=(mise)} | ConvertTo-Json -Compress
+""".replace('ENTRY', entry))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), dict(lookups=['zoxide'],
+            observed=['init', 'powershell', '--no-cmd'], ran=True,
+            text='local', g='own-g', z='own-z', mise='own-mise'))
+
+    def test_profile_loads_every_tracked_layer_before_legacy_local_overrides(self):
+        dirs = [self.repo / 'profiles' / name / 'shells' for name in ('parent', 'child')]
+        for directory in dirs:
+            (directory / 'powershell').mkdir(parents=True)
+            for stage in ('init.ps1', 'powershell/local.ps1', 'local.ps1'):
+                (directory / stage).write_text(f"$global:stages += '{directory.parent.name}/{stage}'\n")
+        (self.repo / 'shells/powershell/helpers.ps1').write_text("$global:stages += 'shared'\n")
+        p = self.run_ps('-Command',
+            "$ErrorActionPreference='Stop'; function Write-DotsDebugEvent {}; "
+            "$env:PWSH=Join-Path $env:DOTS 'shells/powershell'; $DotsPowerShellTools=@(); "
+            "$PROFILE.CurrentUserAllHosts=" + literal(self.home / 'profile.ps1') + "; "
+            "$global:stages=@(); $global:DotsProfileShellDirs=@(" +
+            ','.join(map(literal, dirs)) + "); . " + literal(self.repo / 'lib/dots/shell/profile.ps1') +
+            "; $global:stages | ConvertTo-Json -Compress", prepare=False)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [
+            'parent/init.ps1', 'child/init.ps1', 'shared',
+            'parent/powershell/local.ps1', 'child/powershell/local.ps1',
+            'parent/local.ps1', 'child/local.ps1'])
+
+    def test_missing_python_in_a_script_never_runs_the_installer(self):
+        marker = self.home / 'installer ran'
+        (self.repo / 'install.ps1').write_text(f"Set-Content -LiteralPath {literal(marker)} -Value 'unexpected'\n")
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        p = self.run_ps('-Command', f'. {entry}', prepare=False)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('preparation unavailable', p.stdout + p.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_history_helper_only_runs_its_script_on_request(self):
+        history = self.repo / 'shells/powershell/Scripts/Remove-DuplicatePSReadlineHistory.ps1'
+        history.write_text("$global:historyCalls += 1\n")
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        p = self.run_interactive(
+            f"$global:historyCalls=0; . {entry}; . {entry}; $before=$global:historyCalls; "
+            "fixhistory; Remove-DuplicatePSReadlineHistory; "
+            "@{before=$before; after=$global:historyCalls} | ConvertTo-Json -Compress")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), dict(before=0, after=2))
 
     def test_late_path_cleanup_keeps_first_spelling_and_order(self):
         first_dir = self.home / 'bin [α]'
@@ -564,7 +683,7 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
             folder = self.repo/'profiles'/platform/'shells'
             folder.mkdir()
             (folder/'local.ps1').write_text('$env:PATH = $env:FIXTURE_PATH\n')
-        (self.repo/'shells/powershell/interactive.ps1').write_text('')
+        (self.repo/'shells/powershell/helpers.ps1').write_text('')
         entry = literal(self.repo/'shells/powershell/profile.ps1')
         result = self.run_interactive(f'. {entry}; [Console]::Write($env:PATH)')
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -573,8 +692,9 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
     def test_lean_startup_and_repeat_preserve_prompt_exit_and_paths(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(
-            "function Get-Command { param($Name, $CommandType, $ErrorAction); "
-            "if ($Name -ne 'starship') { throw 'unexpected startup discovery' } }; "
+            "$global:lookups=@(); function Get-Command { param($Name, $CommandType, $ErrorAction); "
+            "if ($CommandType -ne 'Application') { throw 'unexpected startup discovery' }; "
+            "$global:lookups += $Name }; "
             "function Get-Module { throw 'startup module discovery' }; "
             "function Import-Module { throw 'startup optional import' }; "
             f". {entry}; $first=$env:PATH; $wrapper=(Get-Item Function:prompt).ScriptBlock.ToString(); "
@@ -582,7 +702,8 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
             "@{text=$text; code=$LASTEXITCODE; samePath=($first -eq $env:PATH); "
             "samePrompt=($wrapper -eq (Get-Item Function:prompt).ScriptBlock.ToString()); "
             "wrapped=($wrapper -match 'Update-DotsTheme'); "
-            "ready=$global:_DotsLeanPowerShellReady; alias=(Get-Alias ls).Definition} | ConvertTo-Json -Compress")
+            "ready=$global:_DotsLeanPowerShellReady; alias=(Get-Alias ls).Definition; "
+            "lookups=$global:lookups; direnv=($PSVersionTable.PSVersion -ge [version]'7.2')} | ConvertTo-Json -Compress")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stderr, '')
         result = json.loads(p.stdout)
@@ -591,6 +712,10 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
         for key in ('samePath', 'samePrompt', 'wrapped', 'ready'):
             self.assertTrue(result[key], key)
         self.assertEqual(result['alias'], 'Invoke-eza')
+        expected = ['starship', 'zoxide', 'mise']
+        if result['direnv']:
+            expected.insert(2, 'direnv')
+        self.assertEqual(result['lookups'], expected)
 
     @unittest.skipUnless(os.name == 'nt', 'mise installs this provider on Windows')
     def test_installed_mise_completion_registers_once_at_startup(self):
@@ -602,7 +727,7 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
         (self.repo / 'bin/mise.cmd').write_text('@exit /b 1\n')
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(
-            f". {entry}; . {entry}; "
+            f"$DotsPowerShellTools=@(); . {entry}; . {entry}; "
             "@{loads=$global:MiseProviderLoads; "
             "matches=@((TabExpansion2 'mise ins' 8).CompletionMatches.CompletionText)} "
             "| ConvertTo-Json -Compress")
@@ -648,7 +773,7 @@ Register-ArgumentCompleter -Native -CommandName 'mise' -ScriptBlock {
             with self.subTest(route=route):
                 if route == 'installed':
                     installed.write_text(source)
-                code = [f'. {entry}']
+                code = [f'$DotsPowerShellTools=@(); . {entry}']
                 for line, position, expected in cases:
                     code.extend([f'& {loader} -Line {literal(line)} -Cursor {position}',
                                  f'$matches = (TabExpansion2 {literal(line)} {position}).CompletionMatches',
@@ -854,10 +979,33 @@ if ($line -ne "Get-Item '.\blue folder\' -Force" -or
     def test_automatic_starship_failure_keeps_plain_prompt(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(
+            "$DotsPowerShellTools=@('starship'); "
             "function Get-Command { { $global:LASTEXITCODE=1; 'throw \"must not evaluate\"' } }; "
             f". {entry}; $text=prompt; if ($text -ne ('['+$PWD.Path+'] $ ')) {{ throw 'lost fallback' }}")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('Initialization failed: starship', p.stdout)
+
+    def test_installed_tools_load_once_and_preserve_navigation_and_prompt(self):
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        for name in ('zoxide', 'mise'):
+            if os.name == 'nt':
+                (self.repo / 'bin' / (name + '.cmd')).write_text(
+                    "@echo off\necho $global:HookCalls += '," + name + " %*'\nexit /b 0\n")
+            else:
+                path = self.repo / 'bin' / name
+                path.write_text("#!/bin/sh\nprintf \"\\$global:HookCalls += '," + name + " %s'\\n\" \"$*\"\n")
+                path.chmod(0o755)
+        for selected, expected in (
+                ('', ',zoxide init powershell --no-cmd,mise activate pwsh'),
+                ("$DotsPowerShellTools = @('zoxide'); ", ',zoxide init powershell --no-cmd'),
+                ("$DotsPowerShellTools = @(); ", '')):
+            with self.subTest(selected=selected):
+                p = self.run_interactive(
+                    selected + "function global:z { 'mine' }; function global:prompt { 'custom' }; "
+                    f"$global:HookCalls=''; . {entry}; . {entry}; "
+                    "@{calls=$global:HookCalls; z=(z); text=(prompt)} | ConvertTo-Json -Compress")
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertEqual(json.loads(p.stdout), dict(calls=expected, z='mine', text='custom'))
 
     @unittest.skipUnless(os.name == 'nt', 'Windows executable PATH precedence')
     def test_automatic_starship_uses_first_path_match(self):
@@ -911,6 +1059,7 @@ __ShellInteg_Rearm
                 stream.write(f"\n$global:loadedIntegration='{folder}'\n")
         code = ("$folder=if ($PSEdition -eq 'Core') {'PowerShell'} else {'WindowsPowerShell'}; "
             "$PROFILE.CurrentUserAllHosts=Join-Path " + literal(documents) + " ($folder+'/profile.ps1'); "
+            "$DotsPowerShellTools=@('starship'); "
             "function Get-Command { { $global:generations++; $global:LASTEXITCODE=0; "
             "'function global:prompt { \"fixture-starship> \" }' } }; "
             f". {entry}; $wrapper=$function:prompt; . {entry}; . {shared}; "
@@ -1311,6 +1460,7 @@ try { . OPTIONAL direnv } catch {
                 "if ($global:useLate) { function global:prompt { 'late' } }")
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(
+            "$DotsPowerShellTools=@('starship'); "
             "function Get-Command { throw 'custom prompt must not probe starship' }; "
             f". {entry}; $first=prompt; $firstWrapped=$function:prompt -eq $global:_DotsPromptWrapper; "
             f"$global:useLate=$true; . {entry}; $global:LASTEXITCODE=29; $last=prompt; "

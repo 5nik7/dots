@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from public_fixture import private_shell_input
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = os.environ.get('DOTS_TEST_POWERSHELL')
@@ -116,6 +117,8 @@ class NativeInstallation(unittest.TestCase):
                 continue  # Optional/private repositories are never copied.
             name = name.decode('utf-8')
             source, target = ROOT/name, self.repo/name
+            if private_shell_input(source):
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             if mode == '120000':
                 link = os.readlink(source) if source.is_symlink() else source.read_text(encoding='utf-8')
@@ -194,8 +197,12 @@ class NativeInstallation(unittest.TestCase):
                             and Path(target).resolve().is_relative_to(self.base), target)
         for path in self.original_profiles:
             self.assertTrue(Path(path).is_file(), path)
-            self.assertFalse(Path(path).is_symlink(), path)
-            self.assertEqual(Path(path).read_bytes(), (self.repo/'shells/bootstrap/profile.ps1').read_bytes())
+            self.assertTrue(Path(path).is_symlink(), path)
+            self.assertEqual(Path(path).resolve(), self.repo/'shells/powershell/profile.ps1')
+        for target, source in ((self.home/'.xonshrc', 'xonsh/.xonshrc'),
+                               (Path(self.env['XDG_CONFIG_HOME'])/'nushell/config.nu', 'nushell/config.nu')):
+            self.assertTrue(target.is_symlink(), target)
+            self.assertEqual(target.resolve(), self.repo/'shells'/source)
         binary = self.repo/'plugins/anodize/engine/.build/anodize-engine.exe'
         self.assertTrue(binary.is_file())
         self.assertEqual(binary.read_bytes()[:2], b'MZ')

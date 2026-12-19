@@ -415,7 +415,7 @@
         "git-it"
       ],
       "resources": [],
-      "dependencies": false
+      "dependencies": true
     }
   },
   "fzf": {

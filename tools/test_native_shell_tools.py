@@ -56,6 +56,61 @@ class NativeTools(unittest.TestCase):
         return collections.Counter(tuple(json.loads(row)) for row in
                                    (self.home / 'calls').read_text().splitlines())
 
+    def startup_fixture(self):
+        from test_shell_init import InitTests
+        fixture = InitTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.minimal_tools()
+        return fixture
+
+    @unittest.skipUnless(FISH and os.name == 'posix', 'native Fish required')
+    def test_fish_linked_rc_and_native_conf_d_load_plugins_once(self):
+        fixture = self.startup_fixture()
+        config = Path(fixture.env['XDG_CONFIG_HOME']) / 'fish'
+        config.mkdir(parents=True, exist_ok=True)
+        snippets = fixture.repo / 'shells/fish/conf.d'
+        (config / 'conf.d').symlink_to(snippets, target_is_directory=True)
+        (snippets / 'fish_frozen_theme.fish').write_text('set -ga theme_loads done\n')
+        for native in (False, True):
+            with self.subTest(native=native):
+                auto_load = '''
+set -gp fish_function_path "$DOTS/shells/fish/functions"
+for file in "$XDG_CONFIG_HOME"/fish/conf.d/*.fish
+    source "$file"
+end
+''' if native else ''
+                fixture.shell('fish', auto_load + '''
+set -g dots_shell_tools
+source "$DOTS/shells/fish/config.fish"; or exit 1
+functions -q d; or exit 2
+source "$DOTS/shells/fish/config.fish"; or exit 3
+test (count $theme_loads) -eq 1; or exit 4
+set -q _dots_fish_autopair_ready _dots_fish_done_ready _dots_fish_fzf_ready _dots_fish_usage_ready; or exit 5
+''', interactive=True)
+
+    @unittest.skipUnless(XONSH and os.name == 'posix', 'native Xonsh required')
+    def test_xonsh_reload_releases_only_owned_completer(self):
+        fixture = self.startup_fixture()
+        fixture.shell('xonsh', '''
+dots_shell_tools = []
+$DOTS_INIT_COMPLETION = '1'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert __xonsh__.completers['dots'] is _dots_completer
+$DOTS_INIT_COMPLETION = '0'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert 'dots' not in __xonsh__.completers
+def personal_completer(*args):
+    return set()
+__xonsh__.completers['dots'] = personal_completer
+$DOTS_INIT_COMPLETION = '1'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert __xonsh__.completers['dots'] is personal_completer
+$DOTS_INIT_COMPLETION = '0'
+source @($DOTS + '/shells/xonsh/.xonshrc')
+assert __xonsh__.completers['dots'] is personal_completer
+''', interactive=True)
+
     @unittest.skipUnless(FISH and os.name == 'posix', 'Fish with POSIX provider fixtures required')
     def test_fish_failed_output_retry_once_and_preserve_controls(self):
         self.write_provider('mise', '''
@@ -158,12 +213,8 @@ assert $PROMPT == 'original' and $FZF_DEFAULT_OPTS == '--height=37%'
 
     @unittest.skipUnless(FISH and XONSH and shutil.which('zoxide') and os.name == 'posix',
                          'native Fish, Xonsh and zoxide required')
-    def test_default_full_shell_defers_zoxide_until_first_jump(self):
-        from test_shell_init import InitTests
-        fixture = InitTests()
-        fixture.setUp()
-        self.addCleanup(fixture.doCleanups)
-        fixture.minimal_tools()
+    def test_default_full_shell_activates_directory_hook_once(self):
+        fixture = self.startup_fixture()
         target = fixture.home / 'target ü'
         target.mkdir()
         for name in ('mise', 'direnv', 'starship', 'tv', 'atuin'):
@@ -178,14 +229,14 @@ assert $PROMPT == 'original' and $FZF_DEFAULT_OPTS == '--height=37%'
                 startup = ('source "$DOTS/shells/fish/init.fish"\n' if shell == 'fish' else
                            "source @($DOTS + '/shells/xonsh/init.xsh')\n")
                 check = ("""
-if test -e "$HOME/calls"; cat "$HOME/calls"; exit 1; end
+functions -q __zoxide_hook; or exit 1
 z "$HOME/target ü"; or exit 2
 test "$PWD" = "$HOME/target ü"; or exit 3
 functions -q __zoxide_hook; or exit 4
 test "$FZF_DEFAULT_OPTS" = '--height=37%'; or exit 5
 """ if shell == 'fish' else """
 from pathlib import Path
-assert not (Path($HOME) / 'calls').exists()
+assert 'zoxide' in __xonsh__.ctx['_dots_xonsh_tools']
 z @($HOME + '/target ü')
 assert str(Path.cwd()) == $HOME + '/target ü', $PWD
 assert 'zoxide' in __xonsh__.ctx['_dots_xonsh_tools']
@@ -195,7 +246,10 @@ assert $FZF_DEFAULT_OPTS == '--height=37%'
                 rows = [json.loads(line) for line in calls.read_text().splitlines()]
                 self.assertEqual([row for row in rows if row[:2] == ['zoxide', 'init']],
                                  [['zoxide', 'init', shell] + (['--no-cmd'] if shell == 'fish' else [])])
-                self.assertTrue(all(row[0] == 'zoxide' for row in rows), rows)
+                expected = {'direnv', 'starship', 'mise'}
+                if shell == 'fish':
+                    expected.update({'atuin', 'tv'})
+                self.assertTrue(expected <= {row[0] for row in rows}, rows)
 
     @unittest.skipUnless(FISH and os.name == 'posix', 'native Fish required')
     def test_real_fish_integrations(self):

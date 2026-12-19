@@ -65,13 +65,15 @@ class Completion(unittest.TestCase):
         for name in ('bak','dots-bak'):
             self.assertIn(name,names)
         self.assertEqual(snapshot(),before)
-        nu=(self.root/'lib/dots/shell/init.nu').read_text()
-        self.assertIn("'lib/dots/native_completion.py') --environment",nu)
+        nu=(self.root/'lib/dots/shell/environment.nu').read_text()
+        self.assertIn("'--nu-startup' } else { '--environment'",nu)
+        self.assertIn("'lib/dots/native_completion.py') $mode",nu)
         self.assertIn('$env._DOTS_COMPLETION_NAMES = $document.completion_commands',nu)
         self.assertIn('$command in ($env._DOTS_COMPLETION_NAMES | append $families)',nu)
-        xonsh=(self.root/'lib/dots/shell/init.xsh').read_text()
-        self.assertIn('from native_completion import environment as _dots_document, command_names as _dots_completion_names',xonsh)
-        self.assertIn('if command not in [*_dots_completion_names(), *families]:',xonsh)
+        xonsh=(self.root/'lib/dots/shell/xonsh_integration.py').read_text()
+        self.assertIn('from native_completion import environment',xonsh)
+        self.assertIn("register_interactive(session, events, root, state, document['completion_commands'])",xonsh)
+        self.assertIn('command not in commands',xonsh)
 
 
 if __name__=='__main__':unittest.main()

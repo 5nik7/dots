@@ -4,5 +4,8 @@ if not ($dots_root | path join 'bin' 'dots' | path exists) {
     error make {msg: 'dots: Nushell startup requires the Dots checkout layout'}
 }
 $env.DOTS = $dots_root
-const dots_integration = ($dots_root | path join 'lib/dots/shell/init.nu')
+# Previously generated standalone launchers also enter here with prepared data.
+const dots_integration = ($dots_root | path join 'lib/dots/shell/environment.nu')
+$env._DOTS_NU_PERSONAL = $nu.pid
 source $dots_integration
+hide-env _DOTS_NU_PERSONAL

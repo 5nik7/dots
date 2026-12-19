@@ -3,6 +3,7 @@
 # dots:option=--verbose|-v|flag|Show setup actions and backups
 # dots:option=--bootstrap||choice:bash,zsh,fish,powershell,nu,xonsh|Print standalone missing-checkout startup bootstrap
 # dots:option=--setup||flag|Install platform configurations with retained backups
+# dots:option=--offline||flag|Refuse network preparation; use available inputs
 # dots:option=--dry-run||flag|Preview setup without writes
 # dots:option=--yes||flag|Approve setup without prompting
 # dots:option=--json||flag|Emit setup JSON
@@ -18,7 +19,8 @@
 # dots:option=--resource||file-resource|Select enabled catalog IDs within Files; repeat
 # dots:option=--no-clear||flag|Retain the visible screen on wizard entry
 # dots:option=--no-logo||flag|Omit the wizard logo
-# dots:option=--with-dependencies||flag|Offer mapped missing prerequisites before preparation
+# dots:option=--with-dependencies||flag|Prepare missing prerequisites and selected shell tools (default)
+# dots:option=--no-dependencies||flag|Report missing dependencies without installing them
 # dots:option=--save-choices||flag|Save successful choices in the active profile
 # dots:option=--fonts||file|Restore exact font preferences
 # dots:option=--font-target||choice:termux,kitty,wezterm,windows-terminal,vscode-editor,vscode-terminal,windows-terminal-stable,windows-terminal-preview,windows-terminal-unpackaged,msys2-mintty,git-bash-mintty|Select saved font targets; repeat

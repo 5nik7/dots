@@ -63,7 +63,7 @@ package export/update menu and `pkgs export --update`. This file contains packag
 data, separate from the profile definition. `dots git publish --update-packages`
 can refresh and include it explicitly; see [package workflows](packages.md).
 
-Full interactive startup runs a profile’s `shells/init.<ext>` before shared shell preferences and `shells/local.<ext>` afterward, with parent layers first in each phase. Bash and Zsh track exports from these trusted hooks. Set shell-specific preferences in the file for your shell. [Native extensions and examples](shell-init.md#installed-startup-and-first-use)
+The tracked local rc for each shell lives at `profiles/<id>/shells/<shell>/local.<ext>`. Full startup reads existing `shells/init.<ext>` before shared preferences and `shells/local.<ext>` after tracked preferences. Each phase applies parent layers first. Bash and Zsh track exports from these trusted hooks. Set shell-specific preferences in the file for your shell. [Native extensions and examples](shell-init.md#installed-startup-and-first-use)
 
 Environment declarations contain literal strings with `${NAME}` references;
 `${PROFILE}` means the active profile directory. Generated profile paths are resolved before application templates. They do not execute shell
@@ -317,7 +317,7 @@ unwritable storage leave minimal integration available and report the limitation
 
 ## Missing-checkout bootstrap
 
-The installer places a small independent startup file at the shell’s normal rc location. To integrate the same bootstrap into a personal rc yourself, generate a standalone snippet for the receiving shell:
+The installer links the normal rc directly to its tracked source. If the checkout disappears, [run the installer again](installation.md#fresh-machine-bootstrap). To integrate a checkout-independent bootstrap into a personal rc yourself, generate a standalone snippet for the receiving shell:
 
 ```sh
 dots init --bootstrap zsh
