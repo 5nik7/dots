@@ -11,7 +11,7 @@ from style_config import ATTRS
 
 
 TMUX_CODEX_ICONS = frozenset('status.' + state for state in
-    ('open', 'working', 'thinking', 'plan', 'plan_idle', 'waiting', 'question', 'plan_ready'))
+    ('open', 'working', 'thinking', 'plan', 'plan_idle', 'waiting', 'question', 'question_suffix', 'plan_ready', 'check', 'edit'))
 
 
 ENV_REFERENCE = re.compile(
@@ -123,7 +123,7 @@ def compact_styles(values, styles, path=(), *, resolver=None):
 
 def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatting=None,weather=None):
     from config_namespace import public_key
-    from style_catalog import split
+    from style_catalog import icon_preset_label, split, supported
     from config_icon_samples import menu_entry
     app,role=split(key)
     app=app or 'cli'
@@ -176,11 +176,23 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
             roles+=['session.icon','session.active.icon']
         elif role.startswith('harness.'):
             from config_list_styles import tmux_indicator_roles
+            if glyph == 'slice' and supported('icons', key):
+                glyph = icon_preset_label(role, glyph)
             roles=['ui.foreground',*tmux_indicator_roles('open'),role+'.open']
             state='idle harness, current window'
+        elif role.startswith('editor.') or role == 'status.edit':
+            from config_list_styles import tmux_indicator_roles
+            mode = 'normal' if role == 'status.edit' else role.split('.')[1]
+            roles = ['ui.foreground', *tmux_indicator_roles('open'), 'indicators.editor.' + mode]
+            state = 'Codex editor, ' + mode
+        elif role == 'status.check':
+            roles = ['ui.foreground','window.attention','window.finished','indicators.finished']
+            doc.update(fg='bright_green',bold=True)
+            state = 'finished'
         elif role in TMUX_CODEX_ICONS:
             from config_list_styles import tmux_indicator_roles
-            roles=['ui.foreground',*tmux_indicator_roles(role.split('.')[1])]
+            name = 'question' if role == 'status.question_suffix' else role.split('.')[1]
+            roles=['ui.foreground',*tmux_indicator_roles(name)]
             if role in ('status.working','status.thinking','status.plan','status.plan_ready'):
                 doc['bold']=True
             state='current window' if role=='status.open' else 'tmux indicator'

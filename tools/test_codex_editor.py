@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import test_codex_plan_signals as fixtures
+from test_codex_alerts import alerts, fixture_preferences
 
 status = fixtures.status
 NVIM = shutil.which('nvim')
@@ -64,6 +65,123 @@ class Editor(unittest.TestCase):
             with patch.object(status, 'plan_signals', return_value={}) as probe:
                 self.assertEqual(status.render(panes, records, socket='fixture'), expected)
                 self.assertEqual([p['pane'] for p in probe.call_args.args[2]], ['%2'])
+
+    def test_todo_launch_ownership_and_idle_guards(self):
+        socket = self.view.socket
+        Path(socket).touch()
+        marker = status.topology.todo_marker(socket, '%1', fixtures.THREAD, 11, 123)
+        records = {pid: dict(pid=pid, ppid=pid-1, name=name, state=b'S', group=11,
+                             starttime=123, tty=5, foreground=11)
+                   for pid, name in ((10, b'zsh'), (11, b'python'), (12, b'wrapper'),
+                                     (13, b'codex'), (14, b'nvim'))}
+
+        def render(thread=fixtures.THREAD, *, changes=None, saved=None, editor='-', pane='%1'):
+            raw = f'@1 {pane} 10 0 0 0 1 0 0 {editor} {marker} 0 {thread}\n'.encode()
+            data = {pid: dict(row, **(changes or {}).get(pid, {})) for pid, row in records.items()}
+            with patch.object(status, 'plan_signals', return_value={}):
+                return status.render(status.parse_inventory(raw), data, socket=socket,
+                                     overview={('@1', pane): saved} if saved else None)
+
+        self.assertEqual(render(), '|@1:idle|@1:todo|@1:todo_idle|')
+        for change in ({11: dict(starttime=124)}, {11: dict(state=b'T')}, {11: dict(tty=7)},
+                       {11: dict(ppid=1)}, {12: dict(ppid=10)}, {13: dict(foreground=4)}):
+            self.assertEqual(render(changes=change), '|@1:idle|', change)
+        self.assertEqual(render(pane='%2'), '|@1:idle|')
+        self.assertEqual(render('-'), '|@1:idle|')
+        self.assertEqual(render(fixtures.THREAD[:-1] + '2'), '|@1:idle|')
+        clipped = fixtures.THREAD[:29] + '...'
+        self.assertEqual(render(clipped), '|@1:idle|')
+        self.assertEqual(render(clipped, saved=dict(todo=True, thread=fixtures.THREAD)), render())
+        for saved in (dict(subagents=2), dict(question=True), dict(attention=True, alert_type='finished')):
+            self.assertNotIn('todo_idle', render(saved=saved))
+        self.assertNotIn('todo_idle', render(editor='14:visual'))
+        with patch.object(status, 'indicator_enabled', return_value=False):
+            self.assertEqual(render(editor='14:visual'), '|@1:idle|@1:todo|')
+        Path(socket).rename(self.home / 'replaced')
+        Path(socket).touch()
+        self.assertEqual(render(), '|@1:idle|')
+
+    @unittest.skipUnless(sys.platform in ('android', 'linux'), 'requires Linux process names')
+    def test_private_todo_launch_and_worker_observations(self):
+        self.view.server()
+        script = self.home / 'launch.py'
+        script.write_text('''import os, sys, subprocess, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from todo_plan import pane_marker
+home = Path.home()
+with pane_marker(sys.argv[2], sys.argv[3] or None):
+    child = subprocess.Popen([sys.executable, '-B', '-c',
+        'import ctypes, time; ctypes.CDLL(None).prctl(15,b"codex",0,0,0);time.sleep(30)'])
+    (home / "client").write_text(str(child.pid))
+    while not (home / "exit").exists(): time.sleep(.02)
+    child.terminate()
+    child.wait()
+(home / "closed").touch()
+time.sleep(10)
+''')
+        label = '󰄬 #{pane_id}, ü;'
+        pane, window, pid = self.view.tmux(
+            'new-window', '-d', '-P', '-F', '#{pane_id} #{window_id} #{pane_pid}',
+            '-n', label.replace('#', '##')[:-1] + r'\;', sys.executable, '-B', str(script),
+            str(fixtures.ROOT / 'lib/dots'), fixtures.THREAD, label[:-1] + r'\;').split()
+        deadline = time.monotonic() + 6
+        while True:
+            self.assertLess(time.monotonic(), deadline, 'private Todo client did not start')
+            client = self.home / 'client'
+            if client.exists() and client.stat().st_size:
+                child = int(client.read_text())
+                records = {p: status.parse_stat(Path(f'/proc/{p}/stat').read_bytes()) for p in (int(pid), child)}
+                if records[child]['name'] == b'codex':
+                    break
+            time.sleep(.02)
+        self.view.tmux('select-pane', '-t', pane, '-T', 'PRIVATE | Ready | ' + fixtures.THREAD)
+
+        def tokens():
+            raw = self.view.tmux('display-message', '-p', '-t', pane, status.VIEW_INVENTORY)
+            self.assertNotIn('PRIVATE', raw)
+            self.assertNotIn('ü', raw)
+            with patch.object(status, 'plan_signals', return_value={}):
+                return status.render(status.parse_inventory(raw.encode()), records, socket=self.view.socket)
+
+        self.assertEqual(tokens(), f'|{window}:idle|{window}:todo|{window}:todo_label|{window}:todo_idle|')
+        self.view.tmux('rename-window', '-t', window, 'PRIVATE rename')
+        self.assertNotIn('todo_label', tokens())
+        self.assertIn('todo_idle', tokens())
+        with patch.object(alerts.status, 'processes', return_value=records), \
+                patch.object(alerts, 'preferences', return_value=fixture_preferences()):
+            observed = alerts.snapshot(self.view.socket)
+        self.assertTrue(observed[0]['todo'])
+
+        def snapshot(socket, deadline, topology):
+            topology['clients'] = []
+            return observed
+
+        with patch.object(alerts, 'snapshot', side_effect=snapshot), \
+                patch.object(alerts, 'termux_tabs', return_value=[]), patch.object(alerts, 'refresh') as refresh, \
+                patch.object(alerts, 'notify_device') as send, patch.object(alerts.status, 'plan_enabled', return_value=False):
+            for mode in ('normal', 'visual', 'replace', 'command', 'insert', 'terminal'):
+                observed[0]['editor'] = mode
+                alerts.tick(self.view.socket, fixture_preferences())
+                saved = status.topology.load()[0]['panes'][0]
+                self.assertTrue(saved['todo'])
+                self.assertEqual(status.topology.marker_fields(saved)['editor'], mode)
+                self.assertNotIn('todo_marker', saved)
+                self.assertFalse(status.topology.todo_idle(saved))
+                self.assertEqual(refresh.call_args.args[0], [self.view.socket] if mode == 'normal' else [])
+            with patch.object(alerts.status, 'indicator_enabled', return_value=False):
+                alerts.tick(self.view.socket, fixture_preferences())
+                self.assertNotIn('editor', status.topology.load()[0]['panes'][0])
+            send.assert_not_called()
+        self.view.tmux('select-pane', '-t', pane, '-T', 'PRIVATE | Ready | ' + fixtures.THREAD[:-1] + '2')
+        self.assertNotIn('todo', tokens())
+        (self.home / 'exit').touch()
+        deadline = time.monotonic() + 3
+        while not (self.home / 'closed').exists():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.02)
+        for key in ('@dots-codex-todo', '@dots-codex-todo-label'):
+            self.assertEqual(self.view.tmux('display-message', '-p', '-t', pane, '#{' + key + '}'), '')
 
     @unittest.skipUnless(NVIM and HELPER.is_file(), 'requires Neovim and its optional Dots configuration')
     def test_mode_groups(self):

@@ -168,7 +168,63 @@ def prepare(store, goal, link, backend, rpc, new=False):
     return record
 
 
-def launch(store, goal, *, new=False, dry_run=False):
+@contextmanager
+def pane_marker(thread, label=None):
+    """Mark only the interactive lifetime of a Todo-launched tmux client."""
+    if os.name == 'nt' or not os.environ.get('TMUX'):
+        yield
+        return
+    import codex_attention as attention
+    from menu_tmux import tmux_arg
+
+    def tmux(*args):
+        return subprocess.run(['tmux', '-N', '-S', socket, *args], timeout=.5, check=True,
+                              stdin=subprocess.DEVNULL, capture_output=True).stdout
+
+    owned = None
+    try:
+        socket, server, _ = os.environ['TMUX'].rsplit(',', 2)
+        pane = os.environ.get('TMUX_PANE', '')
+        if (not os.path.isabs(socket) or not server.isdecimal() or not attention.PANE.fullmatch(pane)
+                or not attention.THREAD.fullmatch(thread) or not os.isatty(0)):
+            raise ValueError
+        info = Path(socket).lstat()
+        if not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+            raise ValueError
+        key = attention.socket_key(socket)
+        identity = tmux('display-message', '-p', '-t', pane, '#{pid} #{pane_id} #{pane_tty} #{pane_dead}')
+        if identity.decode().strip() != f'{server} {pane} {os.ttyname(0)} 0':
+            raise ValueError
+        with open('/proc/self/stat', 'rb') as stream:
+            started = int(stream.read(4096).rsplit(b')', 1)[1].split()[19])
+        marker = attention.todo_marker(socket, pane, thread, os.getpid(), started)
+        if started <= 0 or attention.socket_key(socket) != key:
+            raise ValueError
+        # Keep user-configured text out of format expressions and shell commands.
+        # Tying it to this marker also makes a stale popup label inert on direct launch.
+        args = ['set-option', '-p', '-t', pane, '@dots-codex-todo', marker]
+        if label:
+            args += [';', 'set-option', '-p', '-t', pane, '@dots-codex-todo-label',
+                     tmux_arg(marker + ':' + label)]
+        owned = marker
+        tmux(*args)
+    except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+        pass  # An optional display marker must never interrupt launch or resume.
+    try:
+        yield
+    finally:
+        if owned:
+            try:
+                if attention.socket_key(socket) == key:
+                    clear = f'set-option -pu -t {pane} @dots-codex-todo'
+                    if label:
+                        clear += f' ; set-option -pu -t {pane} @dots-codex-todo-label'
+                    tmux('if-shell', '-F', '-t', pane, '#{==:#{@dots-codex-todo},' + owned + '}', clear)
+            except (OSError, subprocess.SubprocessError):
+                pass
+
+
+def launch(store, goal, *, new=False, dry_run=False, popup_label=None):
     from interaction import terminal
     from platform_info import detect
     link = Link(store.scope, goal['id'])
@@ -192,8 +248,9 @@ def launch(store, goal, *, new=False, dry_run=False):
         with link.locked():
             record = prepare(store, goal, link, backend, rpc, new)
         try:
-            code = subprocess.call(backend.argv(record['thread'], record['cwd']), cwd=record['cwd'],
-                                   env=backend.environment)
+            with pane_marker(record['thread'], popup_label):
+                code = subprocess.call(backend.argv(record['thread'], record['cwd']), cwd=record['cwd'],
+                                       env=backend.environment)
         except OSError:
             if record.get('_started_turn'):
                 rpc.call('turn/interrupt', dict(threadId=record['thread'], turnId=record['_started_turn']))
@@ -208,10 +265,11 @@ def window(store, goal, context):
     from menu_tmux import request_file
     unchanged(store, goal['id'])
     context.verify()
+    label = window_name()
     with request_file(dict(schema=1, scope=store.scope, goal=goal['id'], guard=store.guard,
-                           environment=dict(os.environ))) as request:
+                           environment=dict(os.environ), popup_label=label)) as request:
         result = subprocess.run(context.command('new-window', '-d', '-P', '-F', '#{window_id}',
-            '-t', context.session + ':', '-n', window_name().replace('#', '##'),
+            '-t', context.session + ':', '-n', label.replace('#', '##'),
             '-c', (store.scope['root'] or context.cwd).replace('#', '##'),
             sys.executable, '-B', str(Path(__file__).resolve()), 'worker', str(request)),
             capture_output=True, text=True, timeout=5)
@@ -246,7 +304,7 @@ def worker(path):
         raise ValueError('Goals changed before the Codex window opened; reopen the goal')
     goal = store.find(data['goal'], False)
     Path(path).with_suffix('.accepted').touch(mode=0o600, exist_ok=False)
-    return launch(store, goal)
+    return launch(store, goal, popup_label=data.get('popup_label'))
 
 
 if __name__ == '__main__':

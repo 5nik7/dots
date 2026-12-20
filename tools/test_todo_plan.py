@@ -86,6 +86,22 @@ class Planning(MenuFixture):
         self.assertEqual(len([m for m,p in self.rpc.calls if m == 'turn/start']), 2)
         self.assertEqual(before, Path(self.selected['path']).read_bytes())
 
+    def test_only_interactive_launch_marks_the_linked_thread(self):
+        with patch('interaction.terminal', return_value=True), patch('todo_codex.Backend') as backend, \
+                patch('todo_plan.pane_marker') as mark, patch('todo_plan.subprocess.call', return_value=0):
+            client = backend.return_value
+            client.identity = 'fixture'
+            client.connect.return_value.__enter__.return_value = self.rpc
+            store = Goals(self.selected)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(launch(store, self.goal, dry_run=True), 0)
+            mark.assert_not_called()
+            for label in (None, '󰄬'):
+                self.assertEqual(launch(store, self.goal, popup_label=label), 0)
+                mark.assert_called_with('thread-1', label)
+            self.assertEqual(mark.return_value.__exit__.call_count, 2)
+            self.assertEqual([m for m, _ in self.rpc.calls].count('turn/start'), 1)
+
     def test_new_retains_old_and_children_own_their_threads(self):
         parent, _ = self.prepare()
         child = Goals(self.selected).mutate('add', title='Child', parent=self.goal['id'])['goals'][0]

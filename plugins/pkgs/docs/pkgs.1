@@ -266,6 +266,9 @@ Alt-I hides/shows installed packages. Alt-O opens the highlighted homepage.
 Esc/Ctrl-C cancel. The FZF install picker (install, in) and its fuzzy package
 completion start with installed packages hidden. Press Alt-I to show them or use
 pkgs in \-\-installed to open an installed-only picker. Exact names bypass the picker.
+Typed and initial queries favor package names. Descriptions remain searchable.
+FZF 0.60 and newer give extra weight to names and prefixes for simple queries.
+Older versions and non-extended mode favor earlier matches on ties.
 With installed packages visible, FZF shows "ripgrep · [i] · Fast text search".
 The uninstall picker (uninstall, un, remove)
 contains only installed packages and omits [i], giving "ripgrep · Fast text search".

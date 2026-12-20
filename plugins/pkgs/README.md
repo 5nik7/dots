@@ -243,6 +243,8 @@ disable progress; `spinner` and `both` are also available.
 
 The FZF install picker (`install`, `in`) opens with the preview visible and installed packages hidden, including in bundled fuzzy package completion. Press Ctrl-X to hide the preview or Alt-I to show installed packages. Use `pkgs in --installed` to open an installed-only picker. Native Windows offers a show/hide action in its Gum or numbered install selector. Exact-name installs bypass the picker.
 
+Type `git` or run `pkgs search git` to favor package names while keeping description matches available. FZF 0.60+ gives extra weight to names and prefixes for simple package queries. Older versions and non-extended mode favor earlier matches on ties. See [package picker rows](../../docs/packages.md#package-picker-rows).
+
 Search and install with installed packages visible show rows such as `ripgrep · [i] · Fast text search`. The uninstall picker (`uninstall`, `un`, `remove`) lists only installed packages and shows `ripgrep · Fast text search`. Both layouts show `[e]` when cached external evidence is available. Descriptions default to the theme's `light_foreground` through `colors.pkgs.picker.description.fg`. Middle dots and shortcut hints use `colors.pkgs.muted`, which defaults to the theme's muted foreground. Missing fields and their separators disappear, so a row can consist of just the package name. The preview shows version and repository details.
 
 | Key | Action |

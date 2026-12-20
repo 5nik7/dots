@@ -627,10 +627,37 @@ def pick(inventory, category, frame, context):
     return inventory.describe(selected)
 
 
-def input_value(row, initial, context, *, root=None, profile=None):
+def choice_label(key, value, styles):
+    """Keep presets literal on insertion and preview them without loading a provider."""
+    label = display(key, value)
+    if key.startswith('apps.tmux.') and key.endswith('.digits'):
+        from harness_indicators import WHOLE_NUMERALS, numeral_text
+        if value in WHOLE_NUMERALS:
+            samples = WHOLE_NUMERALS[value]
+            return f'{label} · {" ".join(samples)}  (1–{len(samples)})'
+        return label + ' · ' + numeral_text(1234567890, value)
+    if styles and key.startswith('apps.tmux.indicators.') and key.endswith('.icon_mode'):
+        from harness_indicators import MODES
+        def icon(role):
+            return styles.icon(role, app='tmux') or '(empty)'
+        if value == 'harness':
+            sample = 'Configured harness icon'
+        elif value == 'modes':
+            sample = ' '.join(icon('editor.' + mode) for mode in MODES)
+        elif value == 'suffix':
+            role = 'question_suffix' if key.endswith('.question.icon_mode') else 'waiting'
+            sample = 'Harness + ' + icon('status.' + role)
+        else:
+            sample = icon('status.' + ('waiting' if value == 'wait' else value))
+        return clean(label + ' · ' + sample)
+    return label
+
+
+def input_value(row, initial, context, *, root=None, profile=None, styles=None):
     spec = row.constraints or {}
     if row.owner_group=='icons' or row.key.startswith(('apps.nvim.icons.','apps.wttr.icons[')):
-        presets=[(v,'Off · hide harness icon' if v=='off' else v) for v in spec.get('presets',())]
+        from style_catalog import icon_preset_label
+        presets = [(v, icon_preset_label(row.key, v)) for v in spec.get('presets', ())]
         value=select('Icon', presets+[('search','Search Nerd Fonts'),('custom','Literal text (empty hides icon)')],context)
         if value is None:return None
         if value=='search':
@@ -647,7 +674,7 @@ def input_value(row, initial, context, *, root=None, profile=None):
         return prompt(initial,'Edit '+public_key(row.key),context,back=True)
     offered = [*spec.get('choices', []), *spec.get('examples', [])]
     if offered:
-        items = [(value if isinstance(value,str) and row.kind not in ('json','native','pkgs','codex') else json.dumps(value), display(row.key,value)) for value in offered]
+        items = [(value if isinstance(value,str) and row.kind not in ('json','native','pkgs','codex') else json.dumps(value), choice_label(row.key,value,styles)) for value in offered]
         if spec.get('syntax'): items.append(('__custom__', 'Custom value…'))
         value = select(public_key(row.key), items, context)
         if value != '__custom__': return value
@@ -668,7 +695,7 @@ def edit(inventory, row, context, *, reset=False):
     while True:
         try:
             if display(row.key, initial) == '[redacted]': initial = ''
-            value = None if reset else input_value(row, initial, context,root=inventory.root,profile=None if inventory.defaults else inventory.scope)
+            value = None if reset else input_value(row, initial, context,root=inventory.root,profile=None if inventory.defaults else inventory.scope,styles=inventory.styles)
             if not reset and value is None: return ''
             initial = value
             draft.prepare(value, reset)

@@ -72,7 +72,15 @@ def pane_rank(pane):
 
 def marker_fields(pane):
     return {k: pane[k] for k in ('state', 'plan', 'thinking', 'question', 'harness',
-                                 'background_wait', 'subagents', 'editor') if k in pane}
+                                 'background_wait', 'subagents', 'editor', 'todo') if k in pane}
+
+
+def todo_idle(value):
+    """A quiet Todo launch may show a check without claiming a completion."""
+    return (value.get('todo') is True and value.get('harness', 'codex') == 'codex'
+            and value.get('state') == 'idle'
+            and not any(value.get(name) for name in ('editor', 'editor_pid', 'background_wait',
+                                                     'subagents', 'question', 'attention', 'thinking')))
 
 
 def root():
@@ -88,6 +96,12 @@ def root():
 def socket_key(socket):
     info = Path(socket).stat()
     return hashlib.sha256(f'{socket}:{info.st_dev}:{info.st_ino}'.encode()).hexdigest()
+
+
+def todo_marker(socket, pane, thread, pid, started):
+    """Bind a launcher to one server, pane and thread without exposing the thread in options."""
+    digest = hashlib.sha256(f'{socket_key(socket)}:{pane}:{thread}'.encode()).hexdigest()
+    return f'{pid}:{started}:{digest}'
 
 
 def tab_identity(pid, proc=Path('/proc')):
@@ -139,10 +153,15 @@ def load(now=None):
             if len(server['panes']) > 2048 or len(server['clients']) > 64 or len(server['tabs']) > 256:
                 raise ValueError('oversized topology')
             for pane in server['panes']:
+                if 'editor' in pane:
+                    from harness_indicators import MODES
+                    if pane['editor'] not in MODES or pane.get('harness', 'codex') != 'codex':
+                        raise ValueError('invalid editor')
                 if (not PANE.fullmatch(pane['pane']) or not WINDOW.fullmatch(pane['window'])
                         or pane['state'] not in PRIORITY or type(pane['attention']) is not bool
                         or any(type(pane.get(key, False)) is not bool
-                               for key in ('question', 'thinking', 'plan', 'plan_ready', 'active', 'background_wait'))
+                               for key in ('question', 'thinking', 'plan', 'plan_ready', 'active', 'background_wait', 'todo'))
+                        or (pane.get('todo') and (pane.get('harness', 'codex') != 'codex' or pane['thread'] == '-'))
                         or pane.get('harness', 'codex') not in ('codex','claude','pi')
                         or type(pane.get('subagents', 0)) is not int or not 0 <= pane.get('subagents', 0) <= 4096
                         or (pane.get('thinking') and pane['state'] == 'idle')

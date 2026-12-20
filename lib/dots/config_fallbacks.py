@@ -162,10 +162,17 @@ class Fallbacks:
                 # inherit a more specific Thinking icon during a detailed action.
                 indicators=self.config.get('apps',{}).get('tmux',{}).get('indicators',{})
                 base='open' if state in ('plan_idle','plan_ready') else 'working'
+                inherited_text=(base,)
+                if state=='plan_ready':
+                    if indicators.get(state,{}).get('icon_mode')=='question':
+                        base='question'
+                        inherited_text=('attention',)
+                    else:
+                        inherited_text=('attention','open')
                 glyph=self.styles.icon('status.'+state,None,app='tmux')
                 source='icons.tmux.status.'+state
                 if glyph is None:
-                    for name in (('attention','open') if state=='plan_ready' else (base,)):
+                    for name in inherited_text:
                         glyph=indicators.get(name,{}).get('text')
                         source='tmux.indicators.'+name+'.text'
                         if glyph is not None:break
@@ -180,7 +187,13 @@ class Fallbacks:
             _,main,upper=row_positions(cfg,self.styles.selected['facts']['platform'])
             return AnnotatedValue(main if path[-1]=='main_row' else upper,'lib/dots/tmux_config.py (automatic row)')
         if key in ('apps.tmux.indicators.open.text','apps.tmux.indicators.working.text','apps.tmux.indicators.waiting.text','apps.tmux.indicators.question.text'):
-            state=path[-2];resolved=self.styles.resolve('icons','status.'+state,'tmux')
+            state=path[-2]
+            mode=self.config.get('apps',{}).get('tmux',{}).get('indicators',{}).get(state,{}).get('icon_mode')
+            if mode == 'harness':
+                return AnnotatedValue(None,'tmux.indicators.'+state+'.icon_mode','harness icon')
+            if state == 'question' and mode == 'suffix':
+                state = 'question_suffix'
+            resolved=self.styles.resolve('icons','status.'+state,'tmux')
             sample=icon_sample(self.styles,'apps.tmux.status.'+state,self.styles.icon('status.'+state,app='tmux'))
             from config_namespace import public_key
             source=public_key(resolved['declarations'][-1]['key'], type_first=True) if resolved['declarations'] else 'lib/dots/tmux_controls.py'

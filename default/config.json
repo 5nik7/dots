@@ -631,7 +631,11 @@
         "low": null,
         "charging_style": false
       },
+      "tabs": {
+        "digits": "decimal"
+      },
       "session": {
+        "digits": "decimal",
         "name_source": "workspace",
         "show_number": true,
         "show_name": true,
@@ -667,20 +671,27 @@
           "text": null
         },
         "plan_ready": {
+          "icon_mode": "question",
           "text": null
         },
         "finished": {
+          "icon_mode": "check",
           "seconds": 2
         },
+        "todo_idle": {
+          "icon_mode": "check"
+        },
         "editor": {
+          "icon_mode": "modes",
           "enabled": true
         },
         "subagents": {
           "enabled": true,
           "format": "none",
-          "digits": "md-numeric"
+          "digits": "mono"
         },
         "waiting": {
+          "icon_mode": "harness",
           "text": null
         },
         "attention": {
@@ -690,6 +701,7 @@
           "text": null
         },
         "question": {
+          "icon_mode": "question",
           "text": null
         }
       },
@@ -923,8 +935,8 @@
         },
         "plan_idle": {
           "bold": false,
-          "dim": false,
-          "fg": "magenta"
+          "fg": "magenta",
+          "dim": false
         },
         "open": {
           "bold": false,
@@ -1008,7 +1020,10 @@
         },
         "active": {
           "bg": "selection_background",
-          "fg": "bright_green"
+          "fg": "bright_green",
+          "number": {
+            "fg": "cyan"
+          }
         },
         "alert": {
           "bg": "darker_background",
@@ -1022,7 +1037,11 @@
         },
         "inactive": {
           "bg": "dark_background",
-          "fg": "light_foreground"
+          "fg": "light_foreground",
+          "number": {
+            "fg": "light_foreground",
+            "dim": true
+          }
         }
       }
     },
@@ -1040,7 +1059,18 @@
       },
       "status": {
         "open": "",
-        "question": ""
+        "check": "󰄴",
+        "question": "󰘥",
+        "question_suffix": "",
+        "edit": "󰣕"
+      },
+      "editor": {
+        "normal": "󰰔",
+        "terminal": "󰰦",
+        "visual": "󰰬",
+        "command": "󰯳",
+        "insert": "󰰅",
+        "replace": "󰰠"
       }
     },
     "icon": ""

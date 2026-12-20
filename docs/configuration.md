@@ -292,7 +292,7 @@ Piping or redirecting List keeps the usual plain output. Request `--tree` explic
 
 ## Codex indicators in tmux
 
-Codex shows its action description in the pane. The tmux marker stays compact. Working and Thinking share the bold accent marker by default. An ordinary wait uses accent. Idle uses `light_foreground` in the selected window and `dark_foreground` in other windows. Plan waits use magenta for both symbols. With a visible Plan mode footer, active work uses bold magenta. Idle Plan markers on the lower row use normal-weight magenta without dimming in selected and background windows. A confirmed question takes priority in bright red. When Codex asks **Implement this plan?** after completing a turn, the alert uses yellow. Other completed turns use bright green.
+Codex shows its action description in the pane. The tmux marker stays compact. Working and Thinking share the bold accent marker by default. An ordinary wait uses accent. Idle uses `light_foreground` in the selected window and `dark_foreground` in other windows. Plan waits use magenta. With a visible Plan mode footer, active work uses bold magenta. Idle Plan markers on the lower row use normal-weight magenta without dimming in selected and background windows. A confirmed question takes priority in bright red. When Codex asks **Implement this plan?** after completing a turn, the alert uses yellow. Other completed turns use bright green.
 
 | What to change | Config key |
 | --- | --- |
@@ -317,42 +317,107 @@ dots config unset colors.tmux.indicators.working.fg
 
 ### Harness icons and subagents
 
-Codex, Claude Code and Pi share these activity colors, the three alert types and the [Termux delivery settings](#codex-warning-toast). Dots keeps one group per window, with its harness first, then any wait or question symbol, then its running subagent count. For example, `1   ³` shows three active Codex subagents during a background wait. A confirmed question replaces the wait symbol, as in `[1  ]`. Ordinary idle tabs stay numeric on the upper strip. See [setup and lifetimes](tmux.md#component-preferences).
+Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-status) and [Termux delivery settings](#codex-warning-toast). The harness icon changes in place. For example, a working Codex window with a quota slice and three running agents might show `1 󰪤 ₃`. A question shows `[1 󰘥]` in red, a plan awaiting a decision uses the same symbol in yellow, and a finished turn shows `[1 󰄴]` in green.
 
 | Config key | Choices and defaults |
 | --- | --- |
-| `icons.tmux.harness.codex` | ``, ``, Off or literal text |
-| `icons.tmux.harness.claude` | ``, ``, Off or literal text |
-| `icons.tmux.harness.pi` | ``, `󰏿`, `Pi`, Off or literal text |
+| `icons.tmux.harness.codex` | ``, ``, `slice`, Off or literal text |
+| `icons.tmux.harness.claude` | ``, ``, `slice`, Off or literal text |
+| `icons.tmux.harness.pi` | ``, `󰏿`, `Pi`, `slice` (Pi fallback only), Off or literal text |
 | `colors.tmux.harness.NAME.STATE.fg` | Optional foreground for one harness and state, inheriting the shared style |
 | `tmux.indicators.finished.seconds` | 1–60 seconds, default 2 when already selected |
 | `tmux.indicators.subagents.enabled` | Show positive counts by default |
 | `tmux.indicators.subagents.format` | `none` for bare digits, `a*`, `a:*`, `sa*`, `sa:*`, ` *` or up to 64 printable characters |
 | `tmux.windows.order` | `hierarchy` sorts real windows by the selected pane’s directory. `manual` keeps your order. |
-| `tmux.windows.digits` | Window numbers use the same choices as subagent digits. Default `decimal`. |
 | `colors.tmux.windows.project.active` | Bold `hint` on `selection` for the selected [project heading](tmux.md#project-headings-and-window-numbers) |
 | `colors.tmux.windows.project.inactive` | Regular `muted` on `dark_background` for inactive projects |
 | `colors.tmux.windows.project.parent` | The active project foreground at regular weight on `lighter_background` for the direct parent of a selected Git submodule |
 | `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected directory, including a project subdirectory |
 | `colors.tmux.windows.directory.inactive` | Regular `muted` on `dark_background` for other directories, including ordinary parents |
-| `tmux.indicators.subagents.digits` | `decimal`, `superscript`, `subscript`, `md-numeric`, `md-numeric-box`, `md-numeric-box-outline`, `md-numeric-box-multiple`, `md-numeric-box-multiple-outline`, `md-numeric-circle` or `md-numeric-circle-outline` |
 | `colors.tmux.indicators.subagents.fg` | Inherit the current marker color, or choose a color |
 | `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |
 | `colors.tmux.indicators.editor.MODE.fg` | `normal`, `insert`, `visual`, `replace`, `command` or `terminal` |
 
-Shared defaults use `` and decimal numbers. The Termux profile selects ``, ``, `Pi` and superscripts. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Brackets, suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
+Shared defaults use `` and bare subscript counts. The Termux profile selects `slice` for Codex, `` for Claude Code and `Pi` for Pi. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Triggered icons, brackets, optional suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
 
 Each unquoted `*` inserts the count. Write `'*'` to display a literal asterisk. Without a placeholder, Dots adds a space and the count after the label. For example, `team '*' *` gives `team * ³` for three running agents using superscripts.
 
+### Choose a status icon
+
+Each `tmux.indicators.STATE.icon_mode` setting is independent. The first choice in each row is the default. Select `harness` to keep the configured identity, including a changing quota slice.
+
+| Setting | Choices | When it applies |
+| --- | --- | --- |
+| `tmux.indicators.finished.icon_mode` | `check`, `harness` | During the green completion alert |
+| `tmux.indicators.todo_idle.icon_mode` | `check`, `harness` | While a Codex session opened through [Todo](todo.md) is idle, in its usual idle color |
+| `tmux.indicators.question.icon_mode` | `question`, `harness`, `suffix` | A confirmed question or approval, including after acknowledgement |
+| `tmux.indicators.plan_ready.icon_mode` | `question`, `harness` | A completed plan awaiting a decision |
+| `tmux.indicators.waiting.icon_mode` | `harness`, `wait`, `suffix` | A verified background terminal wait |
+| `tmux.indicators.editor.icon_mode` | `modes`, `edit`, `harness` | Codex Ctrl+G prompt editing in Neovim |
+
+The `check` and `question` presets use `icons.tmux.status.check` (󰄴) and `icons.tmux.status.question` (󰘥). The `wait` preset shows `icons.tmux.status.waiting` () alone. Choose `suffix` to append the wait icon or `icons.tmux.status.question_suffix` () to the harness. Explicit question or waiting text still applies. A Plan-ready text or icon override takes precedence over the shared question glyph. The attention text override also applies to completed turns.
+
+All three editor presets follow `colors.tmux.indicators.editor.MODE.fg`. The `edit` preset always uses `icons.tmux.status.edit` (󰣕). The `modes` preset changes the icon too. Customize any of these under `icons.tmux.editor.MODE`.
+
+| Mode | Normal | Insert | Visual | Replace | Command | Terminal |
+| --- | --- | --- | --- | --- | --- | --- |
+| Glyph | 󰰔 | 󰰅 | 󰰬 | 󰰠 | 󰯳 | 󰰦 |
+
 ```sh
-dots config browse --query tmux.harness
-dots config set tmux.windows.digits superscript
-dots config set tmux.windows.digits decimal
+dots config browse --query tmux.indicators
+dots config set tmux.indicators.editor.icon_mode edit
+dots config set tmux.indicators.question.icon_mode suffix
+dots config set tmux.indicators.waiting.icon_mode wait
+```
+
+### Choose number styles
+
+Set each display separately. The upper Termux tabs use `tmux.tabs.digits`, the lower session labels use `tmux.session.digits` and window numbers use `tmux.windows.digits`. All three default to `decimal`. Running agent counts use `tmux.indicators.subagents.digits`, which defaults to `subscript`. Changing the style leaves shortcuts and numeric targets intact.
+
+| Preset | Sample |
+| --- | --- |
+| `mono` | 𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿𝟶 |
+| `sans` | 𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟢 |
+| `sans-heavy` | 𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵𝟬 |
+| `serif` | 𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗𝟎 |
+| `wide` | １２３４５６７８９０ |
+| `roman` | 󱂈 󱂉 󱂊 󱂋 󱂌 󱂍 󱂎 󱂏 󱂐 󱂑 |
+| `tally` | 󱪼 󱪽 󱪾 󱪿 󱫀 |
+
+Roman uses a single glyph for 1 through 10, tally for 1 through 5. Both use ordinary decimal digits for zero and larger values. The other styles replace individual digits. Font coverage varies, especially for mathematical and fullwidth digits.
+
+The same picker also offers `decimal`, `superscript`, `subscript`, `md-numeric`, `md-numeric-box`, `md-numeric-box-outline`, `md-numeric-box-multiple`, `md-numeric-box-multiple-outline`, `md-numeric-circle` and `md-numeric-circle-outline`.
+
+```sh
+dots config set tmux.tabs.digits sans --profile termux
+dots config set tmux.session.digits wide
+dots config set tmux.windows.digits roman
+dots config set tmux.indicators.subagents.digits tally
 dots config set tmux.indicators.subagents.format 'sa:*'
 dots config set tmux.indicators.subagents.format none
 dots config set colors.tmux.indicators.subagents.fg cyan
 dots config unset colors.tmux.indicators.subagents.fg
 ```
+
+### Show weekly quota in the harness icon
+
+Select `slice` to show how much weekly quota the active account has left. The circle's fill shows quota and its color still shows activity. For example, a magenta `󰪡` in Plan mode means about half remains. The Config picker and icon listings use a labeled 50% example. `get` and JSON return the saved word `slice`.
+
+| Remaining | 0% | 12.5% | 25% | 37.5% | 50% | 62.5% | 75% | 87.5% | 100% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Icon | 󰝦 | 󰪞 | 󰪟 | 󰪠 | 󰪡 | 󰪢 | 󰪣 | 󰪤 | 󰪥 |
+
+Dots rounds to the nearest eighth, with ties going up. Only exactly 0% shows the empty circle and only 100% shows the full circle. A missing or expired reading shows `` for Codex or `` for Claude Code. Pi shows `Pi` because it has no supported quota provider.
+
+The Termux profile overrides the shared icons. Target it explicitly to change the icon on this device.
+
+```sh
+dots config set icons.tmux.harness.codex slice --profile termux
+dots config set icons.tmux.harness.claude slice --profile termux
+dots config explain icons.tmux.harness.codex
+```
+
+A displayed slice can [refresh usage through aistat](tmux.md#harness-usage-slices) even with the numeric percentage widget turned off. Choose a static icon to stop that harness's slice requests. Use `dots config unset icons.tmux.harness.codex --profile termux` to inherit the shared preference.
 
 ## Codex warning toast
 

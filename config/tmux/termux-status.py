@@ -12,7 +12,7 @@ from style_preferences import glyph
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
 import codex_attention
-from harness_indicators import count_text, marker_gap, marker_text
+from harness_indicators import MODES, count_text, marker_gap, marker_parts, numeral_text, slice_glyph
 
 
 COLOR = re.compile(r"(?:#[0-9a-fA-F]{6}|default|(?:bright)?(?:black|red|green|yellow|blue|magenta|cyan|white))\Z")
@@ -152,8 +152,11 @@ def render_tabs(snapshot, tty, colors, width, separator_fg, separator_bg):
 
 
 def tab_marker(value, kind, preferences):
-    """Match the window indicator cascade, with no idle marker on numeric tabs."""
+    """Match the window indicator cascade and suppress ordinary idle tabs."""
+    indicators = preferences.get('options', {}).get('indicators', {})
     activity = codex_attention.display_state(value)
+    editor = None
+    todo_idle = False
     suffix = 'waiting' if value.get('background_wait', activity == 'waiting') else None
     if activity == 'question':
         layers, suffix = ['question'], 'question'
@@ -163,21 +166,36 @@ def tab_marker(value, kind, preferences):
             layers.append('plan_ready')
         if kind != 'regular':
             suffix = None
+    elif value.get('editor') in MODES and indicators.get('editor', {}).get('enabled', True):
+        editor = value['editor']
+        layers, suffix = ['open'], None
     elif activity == 'idle':
-        return '', []
+        if not codex_attention.todo_idle(value) or indicators.get('todo_idle', {}).get('icon_mode') != 'check':
+            return '', [], None, None
+        todo_idle = True
+        layers = ['open', 'plan_idle'] if value.get('plan') else ['open']
     else:
         layers = ['waiting' if activity == 'waiting' else 'working']
         if value.get('thinking'):
             layers.append('thinking')
         if value.get('plan'):
             layers.append('plan')
-    marker = marker_text(value.get('harness','codex'), layers, suffix,
-                         preferences.get('options', {}).get('indicators', {}), preferences.get('icons', {}))
-    return marker, layers
+    provider, marker = marker_parts(value.get('harness','codex'), layers, suffix, indicators,
+                                    preferences.get('icons', {}), editor=editor, todo_idle=todo_idle)
+    return marker, layers, provider, editor
+
+
+def weekly_reading(harness, prefs):
+    # Only a visible slice needs the optional quota adapter.
+    try:
+        from codex_quota import slice_reading
+        return slice_reading(harness, prefs)
+    except (ImportError, OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError):
+        return None
 
 
 def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_bg,
-                          states, undisplayed, alert_fg, alert_bg, preferences=None):
+                          states, undisplayed, alert_fg, alert_bg, preferences=None, *, slice_reading=None):
     """Whole numeric labels, a reserved orphan badge, and alerted overflow."""
     # Keep all legacy discovery/color validation and plain-strip behavior.
     ordinary = render_tabs(snapshot, tty, colors, width, separator_fg, separator_bg)
@@ -188,10 +206,11 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
     from status_styles import preferences as published,style,span,format_for,cells
     preferences=published() if preferences is None else preferences
     settings=format_for('tabs',preferences)
+    digits=preferences.get('options',{}).get('tabs',{}).get('digits','decimal')
     badge_type=undisplayed.get('alert_type') if isinstance(undisplayed,dict) else 'regular'
     undisplayed=undisplayed.get('count',0) if isinstance(undisplayed,dict) else undisplayed
     customized=any(k.startswith('tabs.') for k in preferences.get('colors',{})) or any(settings.get(k,v)!=v for k,v in {'before':' ','after':' ','separator':'│','spacer':' ','alert':{'before':'[','after':']'}}.items())
-    if not states and not undisplayed and not customized:
+    if digits == 'decimal' and not states and not undisplayed and not customized:
         return ordinary
     if not all(COLOR.fullmatch(c) for c in (alert_fg, alert_bg)):
         raise ValueError('invalid attention colors')
@@ -214,7 +233,8 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
         current = tab['tty'] == tty
         active = value.get('attention', False)
         kind=codex_attention.alert_type([value.get('alert_type') or 'regular'] if active else [],question=value.get('question',False))
-        marker, layers = tab_marker(value, kind, preferences)
+        marker, layers, provider, editor = tab_marker(value, kind, preferences)
+        slot = None
         # Current activity is already visible in the lower row; attention must
         # still be visible there and here under conservative focus handling.
         counts = preferences.get('options', {}).get('indicators', {}).get('subagents', {})
@@ -231,13 +251,15 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
             return span('tabs.'+state+'.'+part, text, parent, preferences)
         fmt=dict(settings,**settings.get('alert',{})) if active else settings
         before=fmt.get('before','[' if active else ' ');after=fmt.get('after',']' if active else ' ')
-        text=tab_span('surround',before)+tab_span('number',str(i))
+        text=tab_span('surround',before)+tab_span('number',numeral_text(i,digits))
         if marker or count:
             markerbase = base
             if layers[0] in ('working', 'waiting'):
                 markerbase = style('ui.accent', markerbase+'#[fg=blue,bold]', preferences)
                 markerbase = style('status.'+layers[0], markerbase, preferences)
                 markerbase = style('icons.status.'+layers[0], markerbase, preferences)
+            elif layers[0] == 'open':
+                markerbase = style('indicators.open.inactive', markerbase+'#[nobold,nodim]', preferences)
             markerfmt = {}
             for layer in layers:
                 if layer == 'plan':
@@ -248,6 +270,8 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
             harness = value.get('harness', 'codex')
             for layer in layers:
                 markerbase = style('harness.' + harness + '.' + layer, markerbase, preferences)
+            if editor:
+                markerbase = style('indicators.editor.' + editor, markerbase, preferences)
             def marker_span(part):
                 role = '.spacer' if part == 'spacer' else '.surround'
                 parent = markerbase
@@ -257,7 +281,12 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
             text+=tab_span('spacer',settings.get('spacer',' '))
             text+=marker_span('before')
             if marker:
-                text+=tab_span('icon',marker,markerbase)
+                icon = tab_span('icon',marker,markerbase)
+                if provider:
+                    # The fallback and every slice have identical cell widths.
+                    # Keep the exact insertion point until after clipping.
+                    slot = (provider, len(text) + icon.index(marker[0]))
+                text += icon
             if count:
                 countbase = style('tabs.icon', markerbase, preferences)
                 if state == 'plan_ready':
@@ -266,7 +295,7 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
                 text+=span('indicators.subagents', marker_gap(marker)+count, countbase, preferences)
             text+=marker_span('after')+marker_span('spacer')+base
         text+=tab_span('surround',after)+'#[default]'
-        entries.append((text, cells(text), kind))
+        entries.append((text, cells(text), kind, slot))
     if len(entries) == 1 and not entries[0][2]:
         entries = []
     badge = '[' + glyph('navigation.codex','') + f' {undisplayed}]' if undisplayed else ''
@@ -292,7 +321,15 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
         if not candidates:
             break
         left, right = min(candidates, key=lambda c: abs((selected - c[0]) - (c[1] - selected - 1)))
-    parts = [e[0] for e in entries[left:right]]
+    parts, readings = [], {}
+    for text, _, _, slot in entries[left:right]:
+        if slot and slice_reading:
+            provider, start = slot
+            if provider not in readings:
+                readings[provider] = slice_glyph(slice_reading(provider, preferences))
+            if readings[provider]:
+                text = text[:start] + readings[provider] + text[start+1:]
+        parts.append(text)
     spare = budget - sum(e[1] for e in entries[left:right]) - divider_width*(len(parts) - 1)
     if left and spare >= divider_width+1:
         parts.insert(0, group_style(entries[:left]) + '<#[default]')
@@ -349,7 +386,7 @@ def main(argv=None):
             output = render_attention_tabs(json.loads(result.stdout), args[0][6:], args[1:], width,
                                  separator_colors.get('--separator-fg'), separator_colors.get('--separator-bg'),
                                  states, undisplayed, separator_colors.get('--alert-fg', 'brightred'),
-                                 separator_colors.get('--alert-bg', 'black'))
+                                 separator_colors.get('--alert-bg', 'black'), slice_reading=weekly_reading)
         else:
             output = render(json.loads(result.stdout), args[0][6:], args[1:], width,
                             split_current, split_badge, compact_badge,

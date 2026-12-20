@@ -159,6 +159,8 @@ For the status adapter/configuration, run `python3 -B tools/test_tmux_status.py`
 
 For Codex window coloring, run `python3 -B tools/test_codex_status.py -v` plus the existing status, keybinding and focused theme-connector checks. Use owned procfs fixtures and private tmux sockets; native panes must run harmless named sleepers rather than Codex. Verify Working/Waiting/idle aggregation and title precedence, explicit Waiting and Action Required versus misleading title fields, trailing ``/`` marker styling and spacing and numberless visibility, inactive digits in the active template and raw fallback, bold bright_foreground current names on selection_background, bold, dimmed foreground inactive Codex names and dark_foreground ordinary names with no dimming on markers, padding or current/alert names, alert/current priority, padding around current and adjacent inactive labels across selection changes, all three widths, foreground stop/exit and failure clearing. Never read real credentials/session history or signal non-fixture processes. See [status testing](../../docs/testing.md#tmux-status-and-named-sessions).
 
+For [harness usage slices](../../docs/tmux.md#harness-usage-slices), run `python3 -B tools/test_harness_indicators.py -v` and `python3 -B tools/test_tmux_quota.py -v`. Supply a fake aistat before attaching a private client. Cover mixed harnesses with the numeric widget disabled, one job per provider across linked windows, clipped tabs, expiry, glyph padding and profile reset. Keep Config samples offline.
+
 For gitmux configuration/status changes, run `python3 -B tools/test_gitmux.py -v` with `DOTS_TEST_GITMUX` pointing to the installed binary when it is outside PATH, followed by file-operation/catalog, tmux status/keybinding and focused connector regressions. Keep Git configuration/hooks, homes and tmux servers isolated. Verify actual output, clipping and failure clearing separately from all-palette Bash/Python template parity; see [gitmux verification](../../docs/testing.md#gitmux-status).
 
 ## Tmux keybinding reference
@@ -402,7 +404,7 @@ For less style changes, run `python3 -B tools/test_less_style.py` and affected s
 
 For Blastoff/pkgs absorption, run `python3 -B tools/test_bundled_apps.py -v`, the metadata generator with `--check`, and the affected dispatcher/native/installation suites sequentially. Keep original application release/installer evidence separate from combined Dots lifecycle checks; see [bundled verification](../../docs/testing.md#bundled-applications).
 
-For package picker styling, run `python3 -B tools/test_pkgs_styles.py` and `python3 -B tools/test_bundled_app_cores.py pkgs`. Check muted shortcuts and the sharp preview frame in real FZF at 40, 80 and 120 columns with fixture packages. Test install and fuzzy install completion against inherited hidden previews, explicit layout overrides and Ctrl-X. Verify Alt-I, the explicit installed-only view and the native selector action using an owned inventory.
+For package pickers, run `python3 -B tools/test_pkgs_styles.py` and `python3 -B tools/test_bundled_app_cores.py pkgs`. Check name priority for typed and initial queries, description matches and multi-selection across edits. Check muted shortcuts and the sharp preview frame in real FZF at 40, 80 and 120 columns with fixture packages. Test install and fuzzy install completion against inherited hidden previews, explicit layout overrides and Ctrl-X. Verify Alt-I, the explicit installed-only view and the native selector action using an owned inventory.
 
 For the PKGS wordmark, follow the [package workflow checks](../../docs/testing.md#package-workflow-acceptance) with fake managers. Verify theme cyan and plain output across the 30-column cutoff and check that live progress preserves the artwork in scrollback.
 
@@ -420,7 +422,9 @@ Exercise an outdated direct npm installation shared by several dependents and a 
 
 Application relocation and migration use `tools/test_bundled_apps.py` and `tools/test_app_migration.py`; synthetic legacy roots must never inherit the host Termux prefix. Keep core application checks and shared menu/native checks alongside them. See [application plugins](../../docs/plugins.md).
 
-For harness indicators, run `python3 -B tools/test_harness_indicators.py -v`, `python3 -B tools/test_harness_notifications.py -v` and `python3 -B tools/test_codex_editor.py -v`. Use private foreground processes and isolated hook destinations. Include timing, single-pane priority, count liveness, literal templates and mode changes. Keep the Pi plugin fixtures in memory and test hook registration separately from real Android delivery.
+For number presets, run `python3 -B tools/test_tmux_numerals.py -v`. Check whole-value fallback, wide cells, unchanged targets and independent upper and lower rows.
+
+For harness indicators, run `python3 -B tools/test_harness_indicators.py -v`, `python3 -B tools/test_harness_notifications.py -v` and `python3 -B tools/test_codex_editor.py -v`. Use private foreground processes and isolated hook destinations. Include timing, single-pane priority, count liveness, literal templates, replacement and suffix choices, mode changes and the verified Todo launch lifetime. Keep the Pi plugin fixtures in memory and test hook registration separately from real Android delivery.
 
 For Codex Thinking and Plan changes, add the [Plan signal, worker and view tests](../../docs/testing.md#codex-attention-bridge). Include the detection switch, an older queue, bounded visible matches, per-field inheritance and the mixed red, yellow and green cases. Use only synthetic panes and inert Android stand-ins.
 

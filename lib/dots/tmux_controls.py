@@ -1,6 +1,7 @@
 """Compile literal component preferences into owned tmux options."""
 import re
-from harness_indicators import DIGITS, HARNESSES, MODES, marker_gap, marker_text, template_parts
+from harness_indicators import (HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_parts,
+                                numeral_mapping, template_parts)
 
 ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','reverse':'reverse','strikethrough':'strikethrough'}
 STATES=('active','inactive','alert','finished','plan_ready')
@@ -20,6 +21,8 @@ ROLES.update('hosts.'+host for host in ('github','gitlab','bitbucket'))
 ROLES.update('codex_usage'+suffix for suffix in ('', '.good', '.medium', '.low', '.critical', '.unknown', '.icon', '.text', '.surround', '.spacer', '.git_separator'))
 ICONS={'codex_usage','clock.fixed','clock.day','clock.night','clock.unknown','session.default','window.default','status.open','status.question'}
 ICONS.update(('status.thinking','status.plan','status.plan_idle','status.plan_ready'))
+ICONS.update(('status.check','status.question_suffix','status.edit'))
+ICONS.update('editor.'+mode for mode in MODES)
 ICONS.update('battery.'+state for state in ('critical','low','normal','charging','unknown'))
 
 
@@ -35,13 +38,14 @@ def literal(text):
     return str(text).replace('#','##')
 
 
-def numeral_format(value, digits, *, window=False):
+def numeral_format(value, digits, *, count=False):
     """Translate only displayed digits, leaving numeric tmux targets intact."""
-    if digits == 'decimal':
+    mapping = numeral_mapping(digits, count=count)
+    if not mapping:
         return value
-    # Boxed and circled Nerd Font digits extend past one terminal cell.
-    padding = '\u00a0' if window and digits.startswith(('md-numeric-box','md-numeric-circle')) else ''
-    replace = ';'.join('s/'+str(i)+'/'+d+padding+'/g' for i,d in enumerate(DIGITS[digits]))
+    # Anchors keep 10 distinct from 1 and preserve out-of-range decimal values.
+    pattern = 's/^{key}$/{glyph}/' if digits in WHOLE_NUMERALS else 's/{key}/{glyph}/g'
+    replace = ';'.join(pattern.format(key=key, glyph=glyph) for key, glyph in mapping.items())
     return '#{'+replace+':'+value+'}'
 
 
@@ -92,7 +96,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 '@dots-window-codex-thinking','@dots-window-codex-plan','@dots-window-codex-plan-ready'):
         options[key]=original.get(key,'')
     options['@dots-icon-status-open']=literal(styles.icon('status.open','',app='tmux'))
-    options['@dots-icon-status-question']=literal(styles.icon('status.question','',app='tmux'))
+    options['@dots-icon-status-question']=literal(styles.icon('status.question_suffix','',app='tmux'))
     fragments,literals={},{}
     def stored(text):
         if not text:
@@ -160,14 +164,23 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     settings=cfg.get('indicators',{})
     counts=settings.get('subagents',{})
     agents='#{E:@dots-window-agents}'
-    options['@dots-agent-digits']=numeral_format(agents,counts.get('digits','decimal'))
+    options['@dots-agent-digits']=numeral_format(agents,counts.get('digits','decimal'),count=True)
     parts=template_parts(counts.get('format','none'))
     options['@dots-agent-count']='#{E:@dots-agent-digits}'.join(lit(part) for part in parts)
     count_style=style(styles,'indicators.subagents')
     icons={key:styles.icon(key,None,app='tmux') for key in ICONS|{'status.working','status.waiting'}}
     icons={k:v for k,v in icons.items() if v is not None}
+    def slice_icon(provider, fallback):
+        # Evaluate in the current session, so every window shares one job
+        # per provider per client, including the borrowed singleton marker.
+        key = '@dots-slice-' + provider + '-job'
+        options[key] = ('#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/codex-usage.py"'
+                        ' --slice ' + provider + ' 2>/dev/null || printf "\\n")')
+        reading = '#{S:,#{E:' + key + '}}'
+        return choice('#{!=:' + reading + ',}', reading, lit(fallback))
+
     restore='#{E:@dots-window-style}'
-    def marker(name,*layers,suffix=None,editor=False):
+    def marker(name,*layers,suffix=None,editor=None,todo_idle=False):
         state=layers[0]
         if state in ('attention','finished'):
             base='#{E:@dots-window-alert-style}'
@@ -179,13 +192,13 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                              style(styles,'indicators.open.inactive'))
             if state=='question':base=restore+base
         variants={}
-        for harness in HARNESSES:
-            text=marker_text(harness,layers,suffix,settings,icons)
+        for harness in ('codex',) if editor or todo_idle else HARNESSES:
+            provider,text=marker_parts(harness,layers,suffix,settings,icons,editor=editor,todo_idle=todo_idle)
             overlay=''.join(style(styles,'harness.'+harness+'.'+layer) for layer in layers)
-            if editor:overlay+='#{E:@dots-editor-style}'
-            variants[harness]=(text,overlay)
-        def render(text,overlay):
-            glyph=lit(text)
+            if editor:overlay+=style(styles,'indicators.editor.'+editor)
+            variants[harness]=(provider,text,overlay)
+        def render(provider,text,overlay):
+            glyph=slice_icon(provider,text[0])+lit(text[1:]) if provider else lit(text)
             if counts.get('enabled',True):
                 number=count_style+'#{E:@dots-agent-count}'
                 if count_style:number+=base+''.join(style(styles,'indicators.'+x) for x in layers)+overlay
@@ -194,7 +207,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 glyph+=choice(agents,marker_gap(text)+number)
             return indicator(layers,glyph,base,restore,overlay=overlay)
         body=render(*variants['codex'])
-        for harness in ('claude','pi'):
+        for harness in variants:
             if variants[harness]!=variants['codex']:
                 body=choice('#{E:@dots-window-'+harness+'}',render(*variants[harness]),body)
         options['@dots-marker-'+name]=body
@@ -210,24 +223,38 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     def waiting(name,suffix):
         return choice(plan,marker('plan-'+name,'waiting','plan',suffix=suffix),marker(name,'waiting',suffix=suffix))
     idle=choice(plan,marker('plan-idle','open','plan_idle'),marker('open','open'))
+    if settings.get('todo_idle',{}).get('icon_mode')=='check':
+        todo=choice(plan,marker('todo-plan-idle','open','plan_idle',todo_idle=True),
+                    marker('todo-idle','open',todo_idle=True))
+        idle=choice('#{m:*|#{window_id}:todo_idle|*,#{E:@dots-codex-snapshot}}',todo,idle)
     other=choice('#{E:@dots-window-codex-waiting}',waiting('waiting','waiting'),
                  choice('#{E:@dots-window-blocked}',waiting('blocked',None),idle))
-    work=choice('#{E:@dots-window-codex-waiting}',work_markers(True),work_markers(False))
+    work=work_markers(False)
+    regular=marker('regular','attention')
+    wait=settings.get('waiting',{})
+    if wait.get('icon_mode')!='harness' or wait.get('text') is not None:
+        work=choice('#{E:@dots-window-codex-waiting}',work_markers(True),work)
+        regular=choice('#{E:@dots-window-codex-waiting}',marker('attention-wait','attention',suffix='waiting'),regular)
     activity=choice('#{E:@dots-window-codex-working}',work,other)
     if settings.get('editor',{}).get('enabled',True):
         mode='#{E:@dots-window-editor}'
-        editor=''
+        editor=activity
         for value in MODES:
-            editor=choice('#{==:'+mode+','+value+'}',style(styles,'indicators.editor.'+value),editor)
-        options['@dots-editor-style']=editor
-        activity=choice(mode,marker('editor','open',editor=True),activity)
+            editor=choice('#{==:'+mode+','+value+'}',marker('editor-'+value,'open',editor=value),editor)
+        activity=choice(mode,editor,activity)
     done=choice('#{E:@dots-window-codex-plan-ready}',marker('plan-ready','finished','plan_ready'),
                 marker('finished','finished'))
-    alert=choice('#{E:@dots-window-codex-finished}',done,choice('#{E:@dots-window-codex-waiting}',
-                 marker('attention-wait','attention',suffix='waiting'),marker('regular','attention')))
+    alert=choice('#{E:@dots-window-codex-finished}',done,regular)
     content=choice('#{E:@dots-window-codex-question}',marker('question','question',suffix='question'),
                    choice('#{E:@dots-window-alert}',alert,activity))
     options['@dots-window-marker']=choice('#{E:@dots-window-codex}',content)
+    # Only a verified, unchanged automatic Todo label yields its place to
+    # the marker. The underlying window name and targeting stay untouched.
+    todo_label='#{m:*|#{window_id}:todo_label|*,#{E:@dots-codex-snapshot}}'
+    plain_name='#{q/h:window_name}'
+    display_name=stored('#{?'+todo_label+',#{?#{!=:#{E:@dots-window-marker},},,'+plain_name+'},'+plain_name+'}')
+    for key in ('@dots-window-name','@dots-flat-window-name'):
+        options[key]=options[key].replace(plain_name,display_name)
     clock=cfg.get('clock',{});mode=clock.get('icon_mode','none');icon=''
     if mode=='fixed':icon=lit(styles.icon('clock.fixed','',app='tmux'))
     elif mode=='daylight':
@@ -262,14 +289,18 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['@dots-window-order']='manual' if cfg.get('windows',{}).get('order')=='manual' else 'hierarchy'
     digits=cfg.get('windows',{}).get('digits','decimal')
     options['@dots-window-number']=original.get('@dots-window-number','').replace(
-        '#I',numeral_format('#{window_index}',digits,window=True))
-    # The native number span already inherits the alert style from the window.
-    # Avoid testing the same alert a second time for every number on the row.
+        '#I',numeral_format('#{window_index}',digits))
+    # The prefix already sets the number style and restores the window style.
+    # A second span here would discard native emphasis and repeat every alert test.
+    number_fmt=fmt.get('windows',{}).get('number',{})
+    number_text=(lit(number_fmt.get('before',''))+'#{E:@dots-window-number}'
+                 +lit(number_fmt.get('after',''))+'#[default]')
     options['@dots-window-number-style']=state_style('window.number',original.get('@dots-window-number-style',''))
     options['@dots-window-name-style']=state_style('window.name',choice(
         '#{E:@dots-window-alert}','#{E:@dots-window-alert-style}',original.get('@dots-window-name-style','')))
     windowbase='#{E:@dots-window-style}'
-    options['@dots-window-styled-prefix']=original.get('@dots-window-styled-prefix','').replace('#{E:@dots-window-number-style}#{E:@dots-window-number}','#{E:@dots-window-number-style}'+part('windows','number','#{E:@dots-window-number}',windowbase))
+    options['@dots-window-styled-prefix']=original.get('@dots-window-styled-prefix','').replace(
+        '#{E:@dots-window-number}#{E:@dots-window-style}',number_text+windowbase)
     label=original.get('@dots-window-styled-label','').replace('#{E:@dots-window-name}#{E:@dots-window-style}',part('windows','name','#{E:@dots-window-name}',windowbase)+windowbase)
     spacer=span('window.spacer',lit(fmt.get('windows',{}).get('spacer',' ')),windowbase)
     # The default native label separator is already a configurable icon.
@@ -287,18 +318,20 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     normalbase=choice('window_active','#{E:@dots-window-selected-style}','#{E:@dots-window-idle-style}')
     normal=normalbase+surround('windows','#{E:@dots-window-styled-label}')
     if not window_icon:
-        # Most grouped windows show only a number. Once we know this is an
-        # inactive, ordinary window, avoid expanding the harness styles and
-        # marker substitution again for the leading and trailing spaces.
+        # Inactive non-harness windows with a number already have a known
+        # base style. Reuse it for the padding, number and optional name.
         plain=style(styles,'window.inactive',
             '#[fg=#{E:@dots-window-inactive-fg},bg=#{E:@dots-window-inactive-bg},nobold,nounderscore,noreverse,nodim]',
             fields=ATTRS)
-        number=state_style('window.number','#[fg=#{@dots-window-number-inactive-fg}]#[bold]')
-        number+=part('windows','number','#{E:@dots-window-number}',plain)+plain
-        simple=('#{?#{||:#{window_active},#{E:@dots-window-codex}},0,'
-                '#{&&:#{e|>:#{session_windows},1},#{==:#{E:@dots-window-name},}}}')
-        plain_number=plain+surround('windows',number,base=plain)
-        normal=choice(simple,plain_number,normal)
+        number=style(styles,'window.number','#[fg=#{@dots-window-number-inactive-fg}]#[bold]')
+        number=style(styles,'window.inactive.number',number)+number_text+plain
+        gap=span('window.spacer','#{E:@dots-label-separator}',plain) if fmt.get('windows',{}).get('spacer',' ')==' ' else spacer
+        def inactive_window(name,location):
+            leaf=gap+'#{E:@dots-window-name-style}'+location+part('windows','name',name,plain)+plain
+            body=number+choice('#{!=:'+name+',}',leaf)
+            return plain+surround('windows',body,base=plain)
+        simple='#{?#{||:#{window_active},#{E:@dots-window-codex}},0,#{e|>:#{session_windows},1}}'
+        normal=choice(simple,inactive_window('#{E:@dots-window-name}','#{E:@dots-window-location-style}'),normal)
         if native:
             # The outer native list already validated every index and pane.
             # Render inactive leaves here too, without rechecking that list
@@ -307,12 +340,9 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                     '#{&&:#{==:#{window-status-format},#{l:#{E:@dots-window-format}}},'
                     '#{E:@dots-location-default}}}')
             regular='#{E:window-status-format}'
-            gap=span('window.spacer','#{E:@dots-label-separator}',plain) if fmt.get('windows',{}).get('spacer',' ')==' ' else spacer
             location='#{E:##{E:@dots-workspace-group-style-#{window_index}#}}'
-            leaf=gap+'#{E:@dots-window-name-style}'+location+part('windows','name','#{E:@dots-inline-label}',plain)+plain
-            options['@dots-group-inline-window']=plain+surround('windows',number+leaf,base=plain)
-            grouped=('#{?'+member+',#{?#{==:#{E:@dots-inline-label},},'+stored(plain_number)
-                     +',#{E:@dots-group-inline-window}}#[default],'+regular+'}')
+            options['@dots-group-inline-window']=inactive_window('#{E:@dots-inline-label}',location)
+            grouped='#{?'+member+',#{E:@dots-group-inline-window}#[default],'+regular+'}'
             options['@dots-group-window']=options['@dots-group-window'].replace(
                 regular,grouped)
     options['@dots-window-format']=choice('#{E:@dots-windows-visible}',choice(
@@ -323,7 +353,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     session=cfg.get('session',{});sessionbase='#{E:@dots-session-style}'
     options['@dots-session-style']=style(styles,'session.active',style(styles,'session',original.get('@dots-session-style','')))
     # Keep the native width accounting and empty-name suppression.
-    options['@dots-session-visible-number']='#{@dots-session-number}' if session.get('show_number',True) else ''
+    options['@dots-session-visible-number']=numeral_format(
+        '#{@dots-session-number}',session.get('digits','decimal')) if session.get('show_number',True) else ''
     for key in ('@dots-session-marker-width','@dots-session-prefix-width','@dots-session-name-width',
                 '@dots-session-has-tail','@dots-session-has-body','@dots-session-has-separator',
                 '@dots-session-body-label','@dots-session-visible'):
@@ -368,12 +399,16 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['status-left']=choice('#{E:@dots-session-visible}',sessionbase+surround('session','#{E:@dots-session-text}')+'#[default]'+divider)
     if session.get('multiple',False):
         options['status-left']=choice('#{E:@dots-session-multi}','', '#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/session-status.py" --socket #{q:socket_path} --current #{q:session_id} --width #{q:@dots-session-width} 2>/dev/null || printf "\\n")')
-    quota_sides=['main_left','main_right']
+    visible_sides=['main_left','main_right']
     if selected['facts']['platform']=='termux' and (fmt.get('rows',0) or 2)==2:
-        quota_sides+=['termux_left','termux_right']
-    quota_placed=any('codex_usage' in fmt.get(side,[]) for side in quota_sides)
+        visible_sides+=['termux_left','termux_right']
+    # A list of sessions cannot borrow the singleton's marker, and a custom
+    # layout can omit the session component altogether.
+    if session.get('multiple') or not any('session' in fmt.get(side,[]) for side in visible_sides):
+        options['@dots-windows-visible']=choice(todo_label,'1',options['@dots-windows-visible'])
+    quota_placed=any('codex_usage' in fmt.get(side,[]) for side in visible_sides)
     options['@dots-codex-usage']=original.get('@dots-codex-usage','') if quota_placed and cfg.get('codex_usage',{}).get('enabled',True) else ''
-    adjacent=any(('codex_usage','git') in list(zip(fmt.get(side,[]),fmt.get(side,[])[1:])) for side in quota_sides)
+    adjacent=any(('codex_usage','git') in list(zip(fmt.get(side,[]),fmt.get(side,[])[1:])) for side in visible_sides)
     separator=fmt.get('codex_usage',{}).get('git_separator',' ·')
     options['@dots-codex-git-separator-text']=style(styles,'codex_usage.git_separator','#[default,nobold,nodim]')+lit(separator)+'#[default]'
     options['@dots-codex-git-separator']=original.get('@dots-codex-git-separator','') if adjacent and separator else ''

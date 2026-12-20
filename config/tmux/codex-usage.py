@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Render the nonblocking tmux quota widget or run a reserved refresh."""
+"""Render tmux quota or a harness slice, or run a reserved refresh."""
 import subprocess
 import sys
 from pathlib import Path
 
-from codex_quota import COLORS, identity, layout, observation, options_for, provider, schedule, work
+from codex_quota import (COLORS, layout, options_for, provider, slice_enabled,
+                         slice_reading, snapshot, work)
 from status_styles import preferences, span, style
-from widget_cache import Cache
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
 try:
@@ -23,23 +23,33 @@ def render(value, prefs, stale=False):
 
 
 def main(argv):
-    worker = len(argv) in (2, 3) and argv[0] == '--_worker' and argv[2:] in ([], ['--explicit'])
-    if argv and not worker:
+    worker = len(argv) >= 2 and argv[0] == '--_worker'
+    args = argv[2:] if worker else argv
+    explicit = worker and args == ['--explicit']
+    harness = args[1] if len(args) == 2 and args[0] == '--slice' else None
+    if args and not explicit and harness is None:
         return ''
-    explicit = worker and argv[2:] == ['--explicit']
     prefs = preferences()
+    if harness is not None:
+        if not worker:
+            try:
+                from harness_indicators import slice_glyph
+            except ImportError:
+                return ''
+            return slice_glyph(slice_reading(harness, prefs))
+        # A preference can change between reservation and worker startup.
+        if not slice_enabled(harness, prefs):
+            return ''
     options = options_for(prefs)
-    if not explicit and not options['enabled']:
+    if harness is None and not explicit and not options['enabled']:
         return ''
     tool = provider(explicit)
     if not tool:
         return ''
     if worker:
-        work(argv[1], tool, options)
+        work(argv[1], tool, options, harness or 'codex')
         return ''
-    cache = Cache('codex-usage', identity(tool))
-    value, stale = observation(cache.read(), options)
-    schedule(cache, options)
+    value, stale = snapshot(tool, options)
     return render(value, prefs, stale)
 
 

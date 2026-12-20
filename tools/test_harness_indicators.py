@@ -3,8 +3,11 @@
 import json
 import unittest
 import test_codex_plan_views as views
-from harness_indicators import DIGITS, FORMATS, count_text
-from test_codex_attention import attention, styled_cells
+from harness_indicators import DIGITS, FORMATS, SLICES, count_text, slice_glyph
+from test_codex_attention import attention, styled_cells, tabs as termux_tabs
+
+CLASSIC = dict(finished='harness', todo_idle='harness', question='suffix', plan_ready='harness',
+               waiting='suffix', editor='harness')
 
 
 def plain(text):
@@ -13,6 +16,116 @@ def plain(text):
 
 class Groups(unittest.TestCase):
     tabs = views.Views.tabs
+
+    def test_slice_remaining_percent(self):
+        self.assertEqual(SLICES, '󰝦󰪞󰪟󰪠󰪡󰪢󰪣󰪤󰪥')
+        for index, glyph in enumerate(SLICES):
+            self.assertEqual(slice_glyph(index * 12.5), glyph)
+        for index in range(1, 7):
+            halfway = index * 12.5 + 6.25
+            self.assertEqual(slice_glyph(halfway - .001), SLICES[index])
+            self.assertEqual(slice_glyph(halfway), SLICES[index + 1])
+        for value in (.001, 6.25):
+            self.assertEqual(slice_glyph(value), SLICES[1])
+            self.assertEqual(slice_glyph(100 - value), SLICES[7])
+        for invalid in (None, True, False, '50', -1, 101, float('nan'), float('inf')):
+            self.assertEqual(slice_glyph(invalid), '')
+
+    def slice_tabs(self, rows, prefs, read, width=40):
+        snapshot = dict(count=len(rows), sessions=[dict(pid=i, tty=f'pts/{i}') for i in range(1,len(rows)+1)])
+        states = {(i,i*10,f'pts/{i}'):row for i,row in enumerate(rows,1)}
+        return termux_tabs.render_attention_tabs(snapshot, 'pts/1', ['#112233','#999999','#555555','#ffeedd'],
+            width, '#888888', '#111111', states, 0, '#ff0000', '#101010', prefs, slice_reading=read)
+
+    def test_slice_tabs_only_read_visible_harnesses_once(self):
+        prefs = dict(icons={'harness.codex':'slice', 'harness.claude':'slice', 'harness.pi':'slice',
+                            'status.thinking':'slice'},
+                     options={'indicators':{'plan':dict(text='')}})
+        calls = []
+        def read(name, prefs):
+            calls.append(name)
+            return 25 if name=='codex' else None
+
+        codex = dict(harness='codex', state='working')
+        claude = dict(harness='claude', state='working')
+        for rows, width in (([],40), ([codex],40), ([codex,claude],0), ([codex,claude],5),
+                            ([codex,dict(claude,state='idle')],40),
+                            ([codex,dict(claude,thinking=True),dict(codex,plan=True)],40),
+                            ([codex,dict(codex,harness='pi')],40)):
+            with self.subTest(rows=rows,width=width):
+                self.slice_tabs(rows,prefs,read,width)
+                self.assertEqual(calls, [])
+        self.assertEqual(plain(self.slice_tabs([{},codex,claude],prefs,read,width=12)), ' 1 │ 2 󰪟\u00a0 │>')
+        self.assertEqual(calls, ['codex'])
+        calls.clear()
+        rows = [dict(codex,attention=True), codex, claude, claude]
+        text = plain(self.slice_tabs(rows,prefs,read))
+        self.assertEqual(text, '[1 󰪟\u00a0]│ 2 󰪟\u00a0 │ 3 \u00a0 │ 4 \u00a0 ')
+        self.assertCountEqual(calls, ['codex','claude'])
+
+    def test_slice_tabs_keep_harness_colors_suffixes_and_counts(self):
+        prefs = dict(icons={'harness.'+name:'slice' for name in ('codex','claude','pi')},
+                     options={'indicators':{'subagents':dict(digits='superscript')}},
+                     colors={'harness.codex.working':dict(fg='#aabbcc'),
+                             'indicators.subagents':dict(fg='#123456')})
+        codex = dict(harness='codex', state='working', subagents=3)
+        claude = dict(harness='claude', state='waiting')
+        rows = [codex, codex, claude, dict(harness='pi', state='working')]
+        readings = {'codex':0, 'claude':75}
+
+        def render():
+            return self.slice_tabs(rows, prefs, lambda harness, prefs: readings.get(harness))
+
+        text = render()
+        self.assertEqual(plain(text), ' 1 │ 2 󰝦\u00a0³ │ 3 󰪣  │ 4 Pi ')
+        start = plain(text).index('󰝦')
+        self.assertEqual([style['fg'] for _,style in styled_cells(text)[start:start+3]],
+                         ['#aabbcc','#aabbcc','#123456'])
+        readings.update(codex=100, claude=None)
+        rows[1] = dict(codex, question=True, attention=True)
+        self.assertEqual(plain(render()), ' 1 │[2 󰪥  ³]│ 3   │ 4 Pi ')
+        prefs['options']['indicators']['working'] = dict(text='slice')
+        self.assertIn('[2 slice  ³]', plain(render()))
+
+    def test_slice_tabs_without_usage(self):
+        for name, fallback in (('codex','\u00a0'), ('claude','\u00a0'), ('pi','Pi')):
+            prefs = dict(icons={'harness.'+name:'slice'})
+            idle = dict(harness=name, state='idle')
+            self.assertEqual(plain(self.tabs(idle,prefs)), ' 1 │ 2 ')
+            alert = dict(idle, attention=True, alert_type='finished')
+            self.assertEqual(plain(self.tabs(alert,prefs)), ' 1 │[2 '+fallback+']')
+            self.assertEqual(self.tabs(alert,prefs,count=1), '')
+
+    def test_dynamic_tab_markers_replace_quota_until_status_clears(self):
+        settings = json.loads((views.topology.ROOT/'default/config.json').read_text())['tmux']['settings']
+        prefs = dict(icons={'harness.codex':'slice'}, options=settings,
+                     colors={'indicators.open.inactive':dict(fg='#aabbcc'),
+                             'indicators.plan_idle':dict(fg='#bb00ff'),
+                             'indicators.editor.insert':dict(fg='#123456'),
+                             'indicators.question':dict(fg='#dd0011')})
+        idle = dict(harness='codex', state='idle')
+        finished = dict(idle, attention=True, alert_type='finished')
+        editor = dict(idle, editor='insert', todo=True)
+        question = dict(idle, question=True, state='waiting', subagents=3)
+        for row, label, color in (
+                (finished, '[2 󰄴\u00a0]', 'brightgreen'),
+                (dict(finished, alert_type='plan_ready'), '[2 󰘥\u00a0]', 'yellow'),
+                (dict(question, attention=True), '[2 󰘥\u00a0₃]', '#dd0011'),
+                (question, ' 2 󰘥\u00a0₃ ', '#dd0011'),
+                (dict(idle, todo=True), ' 2 󰄴\u00a0 ', '#aabbcc'),
+                (dict(idle, todo=True, plan=True), ' 2 󰄴\u00a0 ', '#bb00ff'),
+                (editor, ' 2 󰰅\u00a0 ', '#123456')):
+            with self.subTest(row=row):
+                text = self.slice_tabs([editor, row], prefs, lambda *_: self.fail('unexpected quota lookup'))
+                self.assertEqual(plain(text), ' 1 │'+label)
+                start = plain(text).index('\u00a0') - 1
+                self.assertEqual([s['fg'] for _,s in styled_cells(text)[start:start+2]], [color,color])
+        for row in (idle, dict(idle,todo=True,subagents=1)):
+            self.assertEqual(plain(self.tabs(row,prefs)), ' 1 │ 2 ')
+        work = dict(idle, todo=True, state='working', background_wait=True, subagents=1)
+        self.assertEqual(plain(self.slice_tabs([idle, work],prefs,lambda *_:87.5)), ' 1 │ 2 󰪤\u00a0₁ ')
+        settings['indicators']['editor']['enabled'] = False
+        self.assertEqual(plain(self.tabs(editor,prefs)), ' 1 │ 2 ')
 
     def test_count_formats_and_digits(self):
         for template in FORMATS:
@@ -94,17 +207,72 @@ class Markers(unittest.TestCase):
         self.snapshot(*states)
         return self.inner('display-message','-p','#{E:@dots-window-marker}')
 
-    def configure(self, template='none', digits='superscript', codex='', *, window_digits='decimal'):
+    def configure(self, template='none', digits='superscript', codex='', *, window_digits='decimal', modes=None):
         path = self.fx.repo/'default/config.json'
         data = json.loads(path.read_text())
         data['tmux']['settings']['indicators']['subagents'].update(format=template,digits=digits)
+        for state, mode in (modes or {}).items():
+            data['tmux']['settings']['indicators'][state]['icon_mode'] = mode
         data['tmux']['settings']['windows']['digits']=window_digits
         data['tmux']['icons']['harness'].update(codex=codex,claude='',pi='Pi')
         path.write_text(json.dumps(data))
         self.publish()
 
+    def configure_slices(self, modes=None):
+        profile = self.fx.repo/'profiles/termux'
+        (profile/'icons.toml').write_text('[apps.tmux.harness]\ncodex="slice"\nclaude="slice"\npi="slice"\n'
+                                         '[apps.tmux.status]\nthinking="slice"\n')
+        self.configure(modes=modes)
+        # Use fixed job results before attaching any client. No provider is needed.
+        self.inner('set-option','-g','@dots-slice-codex-job','󰪡')
+        self.inner('set-option','-g','@dots-slice-claude-job','󰪥')
+
+    def test_slice_changes_without_republishing(self):
+        self.configure_slices(CLASSIC)
+        # The session-scoped job only expands in an attached client.
+        outer = views.Terminal.attach_view(self)
+        self.fx.await_screen(outer,'view',lambda rows: len(rows)>1 and '󰪡' in rows[1])
+        for glyph in SLICES:
+            self.inner('set-option','-g','@dots-slice-codex-job',glyph)
+            self.assertEqual(plain(self.marker('idle')),glyph+'\u00a0')
+        self.inner('set-option','-g','@dots-slice-codex-job','󰝦')
+        self.assertEqual(plain(self.marker('working','waiting','agents3')), '󰝦  ³')
+        self.assertEqual(plain(self.marker('working','claude','agents2')), '󰪥\u00a0²')
+        self.assertEqual(plain(self.marker('question','pi','agents1')), 'Pi  ¹')
+        self.assertEqual(plain(self.marker('working','thinking','agents2')), 'slice ²')
+        self.inner('set-option','-g','@dots-slice-claude-job','')
+        self.assertEqual(plain(self.marker('working','claude','agents2')), '\u00a0²')
+        self.assertEqual(plain(self.marker('idle','plan')), '󰝦\u00a0')
+        self.inner('set-option','-g','@dots-slice-codex-job','')
+        self.assertEqual(plain(self.marker('question','agents3')), '  ³')
+
+    def test_attached_slice_in_window_and_borrowed_marker(self):
+        self.configure_slices()
+        outer = views.Terminal.attach_view(self)
+        for width in (40,66,80,120):
+            outer('resize-window','-t','view','-x',str(width),'-y','24')
+            for name, tokens, label, glyph, fg in (
+                ('fixture', ('working','plan'), ' │ 󰪡\u00a0', '󰪡', (221,102,204)),
+                ('ai', ('working','agents3'), 'ai 󰪡\u00a0³', '󰪡', (171,205,239)),
+                ('ai', ('idle','claude','attention','finished'), '[ai 󰄴\u00a0]', '󰄴', (85,255,85)),
+                ('ai', ('idle','attention','finished','plan_ready'), '[ai 󰘥\u00a0]', '󰘥', (255,255,0)),
+                ('󰄬', ('idle','todo','todo_label','todo_idle'), ' │ 󰄴\u00a0', '󰄴', (204,221,238)),
+                ('󰄬', ('working','todo','todo_label'), ' │ 󰪡\u00a0', '󰪡', (171,205,239)),
+            ):
+                self.inner('rename-window',name)
+                self.snapshot(*tokens)
+                self.inner('refresh-client','-S')
+                row = self.fx.await_screen(outer,'view',lambda rows: len(rows)>1
+                    and label in self.fx.plain(rows[1]) and self.fx.colors_at(rows[1],glyph)['fg']==fg,
+                    styled=True)[1]
+                self.assertEqual(self.fx.plain(row).count(glyph),1)
+                if 'todo_label' in tokens:
+                    self.assertNotIn('󰄬', self.fx.plain(row))
+                    self.assertEqual(self.inner('display-message','-p','#{window_name}'),name)
+                self.assertEqual(self.fx.colors_at(row,glyph),self.fx.colors_at(row,glyph,1))
+
     def test_personal_and_off(self):
-        self.configure()
+        self.configure(modes=CLASSIC)
         for tokens, label in (((), ''), (('claude',), ''), (('pi',), 'Pi')):
             for state, suffix in (('working',''), ('waiting',' '), ('blocked',''), ('question',' ')):
                 text = self.marker(state,*tokens,'agents112')
@@ -138,9 +306,90 @@ class Markers(unittest.TestCase):
         for pid,color in ((180,'#112233'),(18,'#123abc')):
             self.inner('set-option','-p','@dots-codex-editor',str(pid)+':insert')
             text = self.marker('idle','editing18','editor_normal')
+            self.assertEqual(plain(text), ('󰰔' if pid==180 else '󰰅')+'\u00a0')
             self.assertEqual(styled_cells(text)[0][1]['fg'],color)
         text = self.marker('idle','editing18','editor_normal','attention','finished')
         self.assertNotIn('#123abc',text)
+        self.assertEqual(plain(text),'󰄴\u00a0')
+        for mode, glyph in (('edit','󰣕'),('harness','')):
+            self.configure(modes={'editor':mode})
+            text = self.marker('idle','editing18','editor_normal')
+            self.assertEqual(plain(text),glyph+'\u00a0')
+            self.assertEqual(styled_cells(text)[0][1]['fg'],'#123abc')
+
+    def test_single_dynamic_icon_and_precedence(self):
+        self.configure_slices()
+        for mode,glyph in (('normal','󰰔'),('terminal','󰰦'),('visual','󰰬'),
+                           ('command','󰯳'),('insert','󰰅'),('replace','󰰠')):
+            with self.subTest(mode=mode):
+                self.assertEqual(plain(self.marker('idle','editor_'+mode,'agents3')),glyph+'\u00a0³')
+        for states, glyph in (
+                (('idle','todo','todo_idle'), '󰄴'),
+                (('idle','todo','editor_insert','attention','finished'), '󰄴'),
+                (('idle','attention','finished','plan_ready'), '󰘥'),
+                (('waiting','attention','question'), '󰘥'),
+                (('waiting','question','editor_normal'), '󰘥')):
+            self.assertEqual(plain(self.marker(*states)),glyph+'\u00a0')
+            trace=self.inner('display-message','-vp','#{E:@dots-window-marker}')
+            self.assertNotIn("format '@dots-slice-codex-job' found:",trace)
+        for flag in ('claude','pi'):
+            self.assertEqual(plain(self.marker('question',flag,'agents1')),'󰘥\u00a0¹')
+        self.assertEqual(plain(self.marker('working','waiting','pi')),'Pi')
+        self.configure(modes={'waiting':'wait'})
+        self.assertEqual(plain(self.marker('working','waiting','pi')),'')
+        self.assertEqual(plain(self.marker('blocked','pi')),'Pi')
+
+    def test_hidden_harness_preserves_triggers_and_manual_window_names(self):
+        self.configure(codex='off')
+        self.inner('rename-window','󰄬')
+        def name(*states):
+            self.snapshot(*states)
+            return self.inner('display-message','-p','#{E:@dots-window-name}')
+        self.assertEqual(name('working','todo','todo_label'),'󰄬')
+        self.assertEqual(name('idle','todo','todo_label','todo_idle'),'')
+        self.assertEqual(name('idle','todo','todo_idle'),'󰄬')
+        self.assertEqual(plain(self.marker('question','agents3')),'󰘥\u00a0³')
+        self.assertEqual(plain(self.marker('idle','editor_normal')),'󰰔\u00a0')
+        self.inner('rename-window','renamed')
+        self.assertEqual(name('idle','todo','todo_idle'),'renamed')
+
+    def test_todo_singleton_when_session_cannot_borrow_marker(self):
+        self.inner('rename-window','󰄬')
+        path = self.fx.repo/'default/config.json'
+        data = json.loads(path.read_text())
+        for multiple,left in ((True,['session','windows']), (False,['windows'])):
+            data['tmux']['settings']['session']['multiple'] = multiple
+            data['tmux']['formatting']['main_left'] = left
+            path.write_text(json.dumps(data))
+            self.publish()
+            self.snapshot('idle','todo','todo_label','todo_idle')
+            self.assertEqual(plain(self.inner('display-message','-p','#{E:@dots-window-format}')), ' 󰄴\u00a0 ')
+            self.assertEqual(self.inner('display-message','-p','#{E:@dots-session-marker}'), '')
+
+    def test_custom_dynamic_icons_are_literal_and_keep_state_text(self):
+        path = self.fx.repo/'profiles/termux/icons.toml'
+        path.write_text('[apps.tmux.editor]\ninsert="I"\n'
+                        '[apps.tmux.status]\nquestion="Q"\nquestion_suffix="?"\ncheck="C"\n'
+                        'edit="X,}#(touch BAD)#{pane_id}"\n')
+        self.configure(codex='B')
+        self.assertEqual(plain(self.marker('question')), 'Q')
+        self.assertEqual(plain(self.marker('idle','attention','finished')), 'C')
+        self.assertEqual(plain(self.marker('idle','attention','finished','plan_ready')), 'Q')
+        self.assertEqual(plain(self.marker('idle','editor_insert')), 'I')
+        self.configure(codex='B',modes={'question':'suffix','editor':'edit'})
+        self.assertEqual(plain(self.marker('question')), 'B ?')
+        self.assertEqual(plain(self.marker('idle','editor_insert')), 'X,}#(touch BAD)#{pane_id}')
+        self.assertFalse((self.fx.home/'BAD').exists())
+        path = self.fx.repo/'default/config.json'
+        data = json.loads(path.read_text())
+        for state in ('question','waiting','attention','plan_ready'):
+            data['tmux']['settings']['indicators'][state]['text']=state
+        path.write_text(json.dumps(data))
+        self.configure(codex='B',modes={'question':'question'})
+        self.assertEqual(plain(self.marker('question')), 'question')
+        self.assertEqual(plain(self.marker('waiting')), 'waiting')
+        self.assertEqual(plain(self.marker('idle','attention','finished')), 'attention')
+        self.assertEqual(plain(self.marker('idle','attention','finished','plan_ready')), 'plan_ready')
 
     def test_unfocused_icon_keeps_its_padding_after_window_switch(self):
         self.configure()
@@ -229,18 +478,18 @@ class Markers(unittest.TestCase):
         for name,glyphs in DIGITS.items():
             with self.subTest(style=name):
                 self.configure(window_digits=name)
-                pad = '' if name in ('decimal','superscript','subscript','md-numeric') else '\u00a0'
+                pad = '\u00a0' if name.startswith(('md-numeric-box','md-numeric-circle')) else ''
                 shown = ''.join(glyphs[i]+pad for i in (1,0,0,2))
                 self.assertEqual(render(first,'#{E:@dots-window-number}'),glyphs[0]+pad)
                 self.assertEqual(render(self.window,'#I #{E:@dots-window-number}'),'1002 '+shown)
                 for flags in (('working',),('idle','attention','finished')):
                     self.snapshot(*flags,'agents3')
                     label = plain(render(self.window,'#{E:@dots-window-format}'))
-                    body = shown+' \u00a0³'
+                    body = shown+(' 󰄴\u00a0³' if 'attention' in flags else ' \u00a0³')
                     self.assertEqual(label,'['+body+']' if 'attention' in flags else ' '+body+' ')
 
     def test_attached_label_padding_and_count_at_narrow_widths(self):
-        self.configure('*')
+        self.configure('*',modes=CLASSIC)
         outer = views.Terminal.attach_view(self)
         self.inner('rename-window','ai')
         for width in (40,80,120):

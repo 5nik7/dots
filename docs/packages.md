@@ -281,6 +281,8 @@ Resource paths retain file-type styles. Explicit color modes and `NO_COLOR` stil
 
 On Termux, Linux and WSL, `pkgs install` and `pkgs in` open FZF with the preview visible and installed packages hidden. Press **Ctrl-X** to toggle the preview and **Alt-I** to show or hide installed packages. Run `pkgs in --installed` to start with only installed packages visible. If you supply an exact package name, the command skips the picker.
 
+Type a package name or start with a query such as `pkgs in --query git`. With FZF 0.60 or newer, a single search term gives extra weight to package names, especially prefixes. For example, `git` favors `git`, `git-lfs` and `libgit2` over a package that only mentions Git in its description. You can still search descriptions. Multi-word searches and FZF operators use FZF's usual matching rules. Older FZF versions and non-extended mode favor earlier matches when scores tie.
+
 The install preview opens below the results by default, even if your shell hides FZF previews. Other package pickers inherit FZF's preview visibility. To start with the preview hidden, use `pkgs in --preview 'bottom:hidden:55%:wrap'`. The `--preview` (`-p`) layout overrides the `preview` setting in the native pkgs configuration. Both can override the default visibility and border style without changing global FZF preferences.
 
 | Command | Example row |

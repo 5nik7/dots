@@ -11,11 +11,20 @@
         "auto_location": true
       }
     },
+    "colors": {
+      "windows": {
+        "active": {
+          "number": {
+            "fg": "cyan"
+          }
+        }
+      }
+    },
     "icons": {
       "harness": {
         "claude": "",
         "pi": "Pi",
-        "codex": ""
+        "codex": "slice"
       }
     }
   },

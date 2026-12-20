@@ -210,15 +210,15 @@ class Preview(Isolated):
         colors = {'package': '1;95', 'picker.description': '37', 'picker.muted': '90', 'preview.success': '32', 'preview.warning': '33'}
         with patch('pkgs_lib.presentation.styles', return_value=colors):
             record = ui.row(package, 4, ui.colorizer('always', True), show_installed_marker=True)
-        self.assertEqual(record, '4\t\x1b[1;95m@scope/pkg\x1b[0m\x1b[90m · \x1b[0m'
+        self.assertEqual(record, '4\t\x1b[1;95m@scope/pkg\x1b[0m\t\x1b[90m· \x1b[0m'
                          '\x1b[32m[i]\x1b[0m\x1b[33m[e]\x1b[0m\x1b[90m · \x1b[0m\x1b[37mdémo lib\x1b[0m')
         with patch.dict(os.environ, {'NO_COLOR': '1'}):
             paint = ui.colorizer('auto', True)
-            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=False), '4\t@scope/pkg · [e] · démo lib')
+            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=False), '4\t@scope/pkg\t· [e] · démo lib')
             package.external.clear()
-            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=False), '4\t@scope/pkg · démo lib')
+            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=False), '4\t@scope/pkg\t· démo lib')
             package.description = ' \t\x1b'
-            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=True), '4\t@scope/pkg · [i]')
+            self.assertEqual(ui.row(package, 4, paint, show_installed_marker=True), '4\t@scope/pkg\t· [i]')
             self.assertEqual(ui.row(package, 4, paint, show_installed_marker=False), '4\t@scope/pkg')
 
     def test_color_and_no_color(self):
@@ -269,7 +269,7 @@ class Preview(Isolated):
     def test_picker_raw_identity_and_cleanup(self):
         path = self.fake_fzf(
             "import os\nfrom pathlib import Path\nlines=sys.stdin.read().splitlines()\n"
-            "assert lines == ['0\\tfirst · [i]', '1\\t@scope/name · tabs here']\n"
+            "assert lines == ['0\\tfirst\\t· [i]', '1\\t@scope/name\\t· tabs here']\n"
             "assert (Path(os.environ['PKGS_SESSION']) / 'hide').read_text() == lines[1] + '\\n'\n"
             "print(lines[1])\n")
         with patch('pkgs_lib.ui.which', return_value=path):
@@ -305,7 +305,7 @@ class Preview(Isolated):
                 with patch.dict(os.environ, {'PKGS_SESSION': env['PKGS_SESSION']}):
                     full = io.StringIO()
                     with contextlib.redirect_stdout(full): ui.session('toggle')
-                    self.assertEqual(full.getvalue(), '0\tfirst · [i]\n' + visible)
+                    self.assertEqual(full.getvalue(), '0\tfirst\t· [i]\n' + visible)
                     hidden = io.StringIO()
                     with contextlib.redirect_stdout(hidden): ui.session('toggle')
                     self.assertEqual(hidden.getvalue(), visible)

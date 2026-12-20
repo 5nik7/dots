@@ -136,7 +136,7 @@ else: raise SystemExit('unexpected invocation '+tool)
         self.assertEqual(rows['akgur/cli'].repo, 'akgur')
         for key, label in [('cli', 'main'), ('akgur/cli', 'AKGUR')]:
             rendered = ui.row(rows[key], 0, lambda text, _:text, show_installed_marker=True, show_source=True)
-            self.assertIn(' · '+label+' · ', rendered)
+            self.assertIn('\t· '+label+' · ', rendered)
         p, notice = ui.enrich(rows['akgur/cli'], backend, self.cfg)
         self.assertEqual((p.description, notice), ('Community package',''))
         self.assertEqual(completion.complete(['install','akgur/c'], self.cfg), [('akgur/cli','Community package')])

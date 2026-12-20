@@ -51,6 +51,7 @@ class ProjectGroups(unittest.TestCase):
         # Keep real formats and explicit reconciliation, with deterministic
         # provider outputs and no background workspace updates during assertions.
         layout.fixtures.TmuxStatus.write_theme(self.fx)
+        self.active_number_fg = (85, 255, 85)
         self.inner('source-file', str(self.fx.write_config(workspace_hooks=False)))
         self.inner('set-option', '-gw', 'automatic-rename', 'off')
         self.inner('set-option', '-g', 'renumber-windows', 'off')
@@ -60,10 +61,10 @@ class ProjectGroups(unittest.TestCase):
                             ('termux-daylight','day'), ('termux-battery','80%'), ('termux-numbers','')):
             self.inner('set-option', '-g', '@dots-' + name, value)
 
-    def publish(self, custom=False, providers=False):
+    def publish(self, custom=False, providers=False, *, codex=''):
         path = self.fx.repo / 'default/config.json'
         data = json.loads(path.read_text())
-        data['tmux']['icons']['harness']['codex'] = ''
+        data['tmux']['icons']['harness']['codex'] = codex
         data['tmux']['settings']['indicators']['subagents']['digits'] = 'superscript'
         if custom:
             data['tmux']['formatting']['main_left'] = ['windows', 'session']
@@ -73,6 +74,7 @@ class ProjectGroups(unittest.TestCase):
         self.inner('source-file', str(theme))
         controls = Path(self.fx.env['XDG_STATE_HOME']) / 'dots/current/theme/tmux-controls.conf'
         self.inner('source-file', str(controls))
+        self.active_number_fg = self.fx.active_number_fg
         if providers:
             for key, value in self.provider_formats.items():
                 self.inner('set-option', '-g', key, value)
@@ -131,7 +133,7 @@ class ProjectGroups(unittest.TestCase):
         def settled(rows):
             return (len(rows) > 1 and self.fx.plain(rows[1]).rstrip() == expected
                     and (not active or self.fx.bold_at(rows[1], active))
-                    and (not selected or self.fx.colors_at(rows[1], selected)['fg'] == (85, 255, 85)))
+                    and (not selected or self.fx.colors_at(rows[1], selected)['fg'] == self.active_number_fg))
         return self.fx.await_screen(outer, viewer, settled, styled=True)[1]
 
     def heading(self, row, name, *, active=False, fg=None, bg=None):
@@ -368,20 +370,20 @@ class ProjectGroups(unittest.TestCase):
         head = ' codex-termux │ 1 │ 2 │ dots │ 3 │'
         tail = '│ 5 config'
         for states, label, color in (
-                (('idle','attention','finished'), '[4 \u00a0]', (85,255,85)),
-                (('idle','attention','finished','plan_ready'), '[4 \u00a0]', (255,255,0)),
-                (('question','attention'), '[4  ]', (255,85,85))):
+                (('idle','attention','finished'), '[4 󰄴\u00a0]', (85,255,85)),
+                (('idle','attention','finished','plan_ready'), '[4 󰘥\u00a0]', (255,255,0)),
+                (('question','attention'), '[4 󰘥\u00a0]', (255,85,85))):
             self.snapshot(*states)
             expected = head + label + tail
             row = self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1
                 and self.fx.plain(rows[1]).rstrip() == expected
                 and self.fx.colors_at(rows[1], '[')['fg'] == color, styled=True)[1]
             self.headers(row, 'dots')
-            for cell in ('[', '4', '', ']'):
+            for cell in ('[', '4', label[3], ']'):
                 self.assertEqual(self.fx.colors_at(row, cell)['fg'], color)
         self.snapshot('working', 'plan', 'waiting', 'agents3')
-        row = self.row(outer, head + ' 4   ³ ' + tail)
-        for cell in ('', '', '³'):
+        row = self.row(outer, head + ' 4 \u00a0³ ' + tail)
+        for cell in ('', '³'):
             self.assertEqual(self.fx.colors_at(row, cell)['fg'], (221, 102, 204))
         outer('resize-window', '-t', 'view0', '-x', '40', '-y', '24')
         for index, label, overflow in ((5, ' 5 config', '<'), (1, ' 1 ', '>')):
@@ -480,7 +482,7 @@ class ProjectGroups(unittest.TestCase):
 
     def test_one_status_job_supplies_all_grouped_windows_and_quota(self):
         session = self.example()
-        self.publish()
+        self.publish(codex='slice')
         # Link these windows into a second session without attaching a second client.
         ids = self.inner('list-windows', '-t', session, '-F', '#{window_id}').splitlines()
         for index in range(1, len(ids) + 1):
@@ -491,11 +493,14 @@ class ProjectGroups(unittest.TestCase):
         self.inner('set-option', '-g', '@dots-codex-job',
                    '#(echo $$ >> "$HOME/status-calls" && echo "' + snapshot + '")')
         self.inner('set-option', '-g', '@dots-codex-usage-job', ' QUOTA ')
+        self.inner('set-option', '-g', '@dots-slice-codex-job',
+                   '#(echo $$ >> "$HOME/slice-calls" && echo 󰪡)')
         self.inner('set-option', '-g', '@dots-codex-snapshot', self.provider_formats['@dots-codex-snapshot'])
         outer, _ = self.viewers([session], width=120)
         self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1
-                             and rows[1].count('') == len(ids) and 'QUOTA' in rows[1])
+                             and rows[1].count('󰪡') == len(ids) and 'QUOTA' in rows[1])
         self.assertEqual(len(calls.read_text().splitlines()), 1)
+        self.assertEqual(len((self.fx.home / 'slice-calls').read_text().splitlines()), 1)
 
     def test_lower_row_stays_complete_during_slow_provider_updates(self):
         from test_codex_alerts import alerts
@@ -548,13 +553,18 @@ class ProjectGroups(unittest.TestCase):
         self.publish()
         session = self.example()
         self.snapshot('working', 'agents2')
-        # A plain number has the same exact styles, including the surrounding
-        # spaces, as the full window label. Compare both before measuring.
-        for index in (1, 2):
-            def expand(fmt):
-                return self.inner('display-message', '-p', '-t', f'{session}:{index}', fmt)
-            self.assertEqual(expand('#{E:@dots-window-format}'),
-                             expand('#{E:@dots-window-style} #{E:@dots-window-styled-label} #[default]'))
+        # Both a plain number and a named inactive window must keep the exact
+        # styles of the full label, including the surrounding spaces.
+        for grouped in (False, True):
+            if grouped:
+                self.inner('set-option', '-u', '-t', session + ':', '@dots-grouped')
+            else:
+                self.inner('set-option', '-t', session + ':', '@dots-grouped', '0')
+            for index in (1, 2, 5):
+                def expand(fmt):
+                    return self.inner('display-message', '-p', '-t', f'{session}:{index}', fmt)
+                self.assertEqual(expand('#{E:@dots-window-format}'),
+                                 expand('#{E:@dots-window-style} #{E:@dots-window-styled-label} #[default]'))
         for size in (5, 20):
             if size == 20:
                 for index in range(6, 21):

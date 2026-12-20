@@ -155,7 +155,8 @@ def opener(url):
 
 
 def row(p, index, paint, *, show_installed_marker, show_source=False):
-    fields = [paint(clean(p.name), 'title')]
+    record = str(index) + '\t' + paint(clean(p.name), 'title')
+    fields = []
     markers = ''
     if show_installed_marker and p.installed:
         markers += paint('[i]', 'good')
@@ -168,7 +169,9 @@ def row(p, index, paint, *, show_installed_marker, show_source=False):
     description = clean(p.description or '')
     if description:
         fields.append(paint(description, 'picker.description'))
-    return str(index) + '\t' + paint(' · ', 'picker.muted').join(fields)
+    if fields:
+        record += '\t' + paint('· ', 'picker.muted') + paint(' · ', 'picker.muted').join(fields)
+    return record
 
 
 def pick(rows, backend, cfg, query='', completion=False, *, command=None, installed_only=False):
@@ -191,7 +194,7 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
     with phase('Preparing picker rows'):
         if cfg.get('external_detection'):
             EvidenceCache(backend, cfg).apply(rows)
-    args, env = invocation(fzf)
+    args, env = invocation(fzf, packages=True)
     with tempfile.TemporaryDirectory(prefix='pkgs-') as tmp:
         root = Path(tmp)
         state = {'backend': backend.name, 'global': backend.global_scope, 'cfg': cfg,
@@ -223,7 +226,7 @@ def pick(rows, backend, cfg, query='', completion=False, *, command=None, instal
         # these defaults, which in turn override inherited hidden/one-sided frames.
         window = ('nohidden:' if install else '') + 'border-sharp:' + cfg['preview']
         args += ['--ansi', '--multi', '--cycle', '+e', '--no-hscroll',
-                '--delimiter=\t', '--with-nth=2..', '--preview=' + helper + 'preview {1}',
+                '--delimiter=\t', '--preview=' + helper + 'preview {1}',
                 '--preview-window=' + window, '--query=' + query,
                 '--header=' + header, '--bind=' + ','.join(binds)]
         args += picker_colors(cfg['color'], preview=True)

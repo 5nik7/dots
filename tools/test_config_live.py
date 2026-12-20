@@ -223,6 +223,71 @@ class ConfigLive(unittest.TestCase):
                       '@dots-marker-plan-idle','#111111','#222222','#333333','#666666',"'<'","'P'","'I'","'READY'"):
             self.assertIn(token,fragment)
 
+    def test_independent_numbers_and_status_presets_publish_and_reset(self):
+        from config_cli import ControlPlan
+        self.generation()
+        changes = {
+            'tabs.digits': ('sans', 'decimal'), 'session.digits': ('wide', 'decimal'),
+            'windows.digits': ('roman', 'decimal'),
+            'indicators.subagents.digits': ('tally', 'subscript'),
+            'indicators.finished.icon_mode': ('harness', 'check'),
+            'indicators.todo_idle.icon_mode': ('harness', 'check'),
+            'indicators.question.icon_mode': ('suffix', 'question'),
+            'indicators.plan_ready.icon_mode': ('harness', 'question'),
+            'indicators.waiting.icon_mode': ('suffix', 'harness'),
+            'indicators.editor.icon_mode': ('edit', 'modes'),
+        }
+        for reset in (False, True):
+            before = effective(self.root)
+            plan = ControlPlan(self.root, context(self.root))
+            for key, (value, _) in changes.items():
+                plan.edit('apps.tmux.' + key, None if reset else value, unset=reset)
+            plan.apply('unset' if reset else 'set')
+            self.assertEqual(after_save(self.root, before)['status'], 'complete')
+            new = active(self.state)
+            prefs = json.loads((new/'preferences.json').read_text())['apps']['tmux']
+            for key, values in changes.items():
+                actual = prefs['options']
+                for part in key.split('.'):
+                    actual = actual[part]
+                self.assertEqual(actual, values[reset], key)
+            fragment = (new/'tmux.visual.conf').read_text()
+            for token in ('󰄴', '󰘥', '󰰔', '@dots-marker-todo-idle'):
+                self.assertEqual(token in fragment, reset, token)
+            for token in ('󱂑', '󱫀', '０', '󰣕'):
+                self.assertEqual(token in fragment, not reset, token)
+            # Raw tmux still defines both compatibility icons. Only the
+            # selected suffix presets should insert them into marker text.
+            literals = [line for line in fragment.splitlines() if '@dots-config-literal-' in line]
+            for glyph in ('', ''):
+                self.assertEqual(any(glyph in line for line in literals), not reset, glyph)
+
+    def test_slice_publishes_only_the_selected_harness_and_resets(self):
+        self.path.with_name('config.json').write_text(json.dumps({
+            'schema': 3, 'tmux': {'icons': {'harness': {'claude': ''}}}}))
+        original = self.generation()
+        # Populate the visual renderer fingerprint before checking which
+        # consumers change from the preference alone.
+        self.assertEqual(refresh(self.root)['status'], 'complete')
+        before = effective(self.root)
+        for value in ('slice', None):
+            plan = StylePlan(self.root, context(self.root), 'icons')
+            plan.edit('apps.tmux.harness.codex', value, unset=value is None)
+            plan.apply('set' if value else 'unset')
+            self.assertEqual(after_save(self.root, before)['status'], 'complete')
+            before = effective(self.root)
+            new = active(self.state)
+            self.assertEqual((new/'palette.json').read_bytes(), (original/'palette.json').read_bytes())
+            icons = json.loads((new/'preferences.json').read_text())['apps']['tmux']['icons']
+            self.assertEqual(icons['harness.codex'], value or '')
+            self.assertEqual(icons['harness.claude'], '')
+            for name in ('tmux-controls.conf', 'tmux.visual.conf'):
+                fragment = (new/name).read_text()
+                self.assertEqual('--slice codex' in fragment, bool(value))
+                self.assertNotIn('--slice claude', fragment)
+                self.assertNotIn('--slice pi', fragment)
+            self.assertEqual(self.mock_reload.call_args.args[-1], ['tmux'])
+
     def test_quota_controls_publish_reset_and_preserve_palette(self):
         from config_cli import ControlPlan
         from config_values import Controls

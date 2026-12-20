@@ -24,8 +24,8 @@ from status_styles import preferences
 from widget_cache import Cache
 
 
-def report(value=72.9):
-    return {'providers':{'codex':{'accounts':[
+def report(value=72.9, harness='codex'):
+    return {'providers':{harness:{'accounts':[
         {'active':False,'limits':{'seven_day':{'remaining_percent':99}}},
         {'active':True,'email':'private@example.test','limits':{
             'seven_day':{'remaining_percent':value},'five_hour':{'remaining_percent':1},
@@ -52,13 +52,14 @@ class Quota(unittest.TestCase):
         self.tool.write_text('#!'+sys.executable+'\nfrom pathlib import Path\nimport sys,time\nhome=Path.home()\nwith (home/"calls").open("a") as f:f.write(" ".join(sys.argv[1:])+"\\n")\n'+body+'\n')
         self.tool.chmod(0o700)
 
-    def publish(self,options=None):
+    def publish(self,options=None,icons=None):
         p=self.root/'state/dots/current/theme/preferences.json';p.parent.mkdir(parents=True,exist_ok=True)
-        p.write_text(json.dumps({'schema':1,'apps':{'tmux':{'options':{'codex_usage':options or {}}}}}))
+        prefs={'options':{'codex_usage':options or {}},'icons':icons or {}}
+        p.write_text(json.dumps({'schema':1,'apps':{'tmux':prefs}}))
         preferences.cache_clear()
 
-    def seed(self,value=72,elapsed=0,failed=False):
-        cache=Cache('codex-usage',quota.identity(str(self.tool)))
+    def seed(self,value=72,elapsed=0,failed=False,harness='codex'):
+        cache=Cache(harness+'-usage',codex_quota.identity(str(self.tool),harness))
         with cache.locked():cache.write(dict(value={'remaining_percent':value},updated=time.time()-elapsed,next_at=time.time()+600,failed=failed))
         return cache
 
@@ -110,6 +111,79 @@ class Quota(unittest.TestCase):
             self.assertEqual(quota.main([]),'');schedule.assert_not_called()
         self.assertFalse((self.root/'cache').exists())
 
+    def test_slice_requires_exact_opt_in_and_supported_harness(self):
+        self.publish(icons={'harness.codex': '', 'harness.claude': 'Slice', 'harness.pi': 'slice'})
+        with patch.object(codex_quota.shutil, 'which') as lookup:
+            for name in ('codex', 'claude', 'pi', 'copilot', '../codex', ''):
+                self.assertIsNone(codex_quota.slice_reading(name, preferences()))
+                self.assertEqual(quota.main(['--slice', name]), '')
+                self.assertEqual(quota.main(['--_worker', 'test', '--slice', name]), '')
+            self.publish(icons={'harness.codex': 'slice'})
+            for args in (['--slice'], ['--slice', 'codex', 'extra'], ['--explicit']):
+                self.assertEqual(quota.main(args), '')
+            lookup.assert_not_called()
+            lookup.return_value = None
+            self.assertEqual(quota.main(['--slice', 'codex']), '')
+        self.assertFalse((self.root/'cache').exists())
+        self.assertFalse((self.home/'calls').exists())
+
+    def test_slice_glyph_only_keeps_zero_and_expires_stale_values(self):
+        self.publish({'enabled': False, 'refresh_seconds': 15, 'max_stale_seconds': 30},
+                     {'harness.codex': 'slice', 'harness.claude': 'slice'})
+        self.seed(12.5, harness='claude')
+        self.assertEqual(quota.main([]), '')
+        for value, age, expected in ((0, 0, '󰝦'), (50, 20, '󰪡'), (100, 31, ''), (True, 0, '')):
+            self.seed(value, elapsed=age, failed=True)
+            self.assertEqual(quota.main(['--slice', 'codex']), expected)
+            self.assertEqual(quota.main(['--slice', 'claude']), '󰪞')
+        result = subprocess.run([sys.executable, '-B', str(codex_quota.WORKER), '--slice', 'claude'],
+                                env=self.env, capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual((result.stdout, result.stderr), ('󰪞\n', ''))
+        self.assertFalse((self.home/'calls').exists())
+
+    def test_standalone_widget_without_harness_renderer(self):
+        scripts = self.home/'.config/tmux'
+        scripts.mkdir(parents=True)
+        for filename in ('codex-usage.py', 'codex_quota.py', 'status_styles.py', 'widget_cache.py'):
+            shutil.copy2(ROOT/'config/tmux'/filename, scripts/filename)
+        self.publish(icons={'harness.claude': 'slice'})
+        self.seed(25)
+        for args, expected in (([], '  25%\n'), (['--slice', 'claude'], '\n')):
+            result = subprocess.run([sys.executable, '-B', '-S', str(scripts/'codex-usage.py'), *args],
+                                    cwd=self.home, env=self.env, capture_output=True, text=True,
+                                    timeout=5, check=True)
+            self.assertEqual((re.sub(r'#\[[^]]*\]', '', result.stdout), result.stderr), (expected, ''))
+        self.assertFalse((self.home/'calls').exists())
+
+    def test_slice_refresh_with_widget_disabled_is_shared_by_provider(self):
+        data = report(0)
+        data['providers'].update(report(87.5, 'claude')['providers'])
+        self.response.write_text(json.dumps(data))
+        self.publish({'enabled': False}, {'harness.codex': 'slice', 'harness.claude': 'slice'})
+        prefs = preferences()
+        for name in ('codex', 'claude'):
+            self.assertIsNone(codex_quota.slice_reading(name, prefs))
+        deadline = time.monotonic() + 6
+        while True:
+            values = [codex_quota.slice_reading(name, prefs) for name in ('codex', 'claude')]
+            if None not in values:
+                break
+            self.assertLess(time.monotonic(), deadline, values)
+            time.sleep(.05)
+        self.assertEqual(values, [0, 87.5])
+        self.assertEqual(quota.main(['--slice', 'claude']), '󰪤')
+        self.assertCountEqual((self.home/'calls').read_text().splitlines(), ['usage codex', 'usage claude'])
+        for path in (self.root/'cache/dots/tmux-widgets').glob('*.json'):
+            row = json.loads(path.read_text())
+            self.assertEqual(set(row['value']), {'remaining_percent'})
+            self.assertNotIn('private@', path.read_text())
+        auth = self.home/'.claude/.credentials.json'
+        auth.parent.mkdir()
+        auth.write_text('fixture identity')
+        with patch.object(Cache, 'schedule'):
+            self.assertIsNone(codex_quota.slice_reading('claude', prefs))
+            self.assertEqual(codex_quota.slice_reading('codex', prefs), 0)
+
     def test_retention_only_failure_expiry_and_identity(self):
         for elapsed,failed,expected in ((100,False,'72%'),(100,True,'72%~'),(301,True,'?%')):
             self.seed(elapsed=elapsed,failed=failed)
@@ -134,12 +208,12 @@ class Quota(unittest.TestCase):
 
     def test_provider_timeout_and_obsolete_result(self):
         self.provider('time.sleep(10)');self.publish({'timeout_seconds':1})
-        initial=quota.identity(str(self.tool));cache=Cache('codex-usage',initial)
+        initial=codex_quota.identity(str(self.tool));cache=Cache('codex-usage',initial)
         with cache.locked():cache.write(dict(token='test',lease=0))
         start=time.monotonic();quota.main(['--_worker','test'])
         self.assertLess(time.monotonic()-start,2);self.assertTrue(cache.read()['failed'])
         self.provider('(home/".codex").mkdir(exist_ok=True)\n(home/".codex/auth.json").write_text("new fixture identity")\nprint((home/"response").read_text())')
-        cache=Cache('codex-usage',quota.identity(str(self.tool)))
+        cache=Cache('codex-usage',codex_quota.identity(str(self.tool)))
         with cache.locked():cache.write(dict(token='test',lease=0))
         quota.main(['--_worker','test']);self.assertTrue(cache.read()['failed']);self.assertNotIn('remaining_percent',cache.read().get('value',{}))
 
@@ -149,6 +223,8 @@ class Quota(unittest.TestCase):
 
     def test_terminal_and_tmux_join_one_refresh(self):
         self.provider('time.sleep(.3)\nprint((home/"response").read_text())')
+        self.publish(icons={'harness.codex': 'slice'})
+        self.assertIsNone(codex_quota.slice_reading('codex', preferences()))
         self.assertIn('?%', quota.main([]))
         clients = [subprocess.Popen([str(ROOT/'scripts/codex-usage')], env=self.env,
                                     cwd=self.home, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -157,6 +233,7 @@ class Quota(unittest.TestCase):
             self.assertEqual(client.communicate(timeout=5), ('  72%\n'.encode(), b''))
             self.assertEqual(client.returncode, 0)
         self.assertIn('72%', quota.main([]))
+        self.assertEqual(codex_quota.slice_reading('codex', preferences()), 72.9)
         self.assertEqual(self.cli().stdout, '  72%\n')
         self.assertEqual((self.home/'calls').read_text(), 'usage codex\n')
 
@@ -192,7 +269,7 @@ class Quota(unittest.TestCase):
         result = self.cli()
         self.assertLess(time.monotonic() - start, 2.5)
         self.assertEqual((result.returncode, result.stdout), (1, '  ?%\n'))
-        cache = Cache('codex-usage', quota.identity(str(self.tool)))
+        cache = Cache('codex-usage', codex_quota.identity(str(self.tool)))
         deadline = time.monotonic() + 2
         while cache.read().get('lease'):
             self.assertLess(time.monotonic(), deadline)
@@ -297,6 +374,37 @@ class NativeQuota(GeneratedStatus):
         provider=self.tools/'aistat'
         provider.write_text('#!'+sys.executable+'\nimport json\nfrom pathlib import Path\np=Path.home()\nwith (p/"quota-calls").open("a") as f:f.write("call\\n")\nprint((p/"quota-response").read_text())\n');provider.chmod(0o700)
         (self.home/'quota-response').write_text(json.dumps(report(72)))
+
+    def test_attached_slice_refreshes_with_percentage_widget_disabled(self):
+        # The fixture uses a copied tmux directory. Supply the same shared
+        # renderer the directory link normally finds relative to the helper.
+        self.env['PYTHONPATH'] = str(self.repo/'lib/dots')
+        path = self.repo/'default/config.json'
+        data = json.loads(path.read_text())
+        data['tmux']['icons']['harness'].update(codex='slice', claude='slice')
+        data['tmux']['settings']['codex_usage']['enabled'] = False
+        path.write_text(json.dumps(data))
+        self.write_theme()
+        self.install_provider()
+        data = report(0)
+        data['providers'].update(report(100, 'claude')['providers'])
+        (self.home/'quota-response').write_text(json.dumps(data))
+        inner, base = self.server('slice-inner')
+        inner('source-file', str(self.write_config(workspace_hooks=False)))
+        inner('set-option', '-g', 'status-interval', '1')
+        inner('set-option', '-g', '@dots-git-snapshot', '')
+        first = inner('display-message', '-p', '#{window_id}')
+        second = inner('new-window', '-d', '-P', '-F', '#{window_id}', '-n', 'ai', 'sleep 120')
+        inner('set-option', '-g', '@dots-codex-snapshot',
+              f'|{first}:working|{second}:working|{second}:claude|codex-client|')
+        outer, _ = self.server('slice-view', termux=False)
+        outer('set-option', '-g', 'status', 'off')
+        attach = shlex.join(['env','-u','TMUX','-u','TMUX_PANE',*base,'attach-session','-t','fixture'])
+        outer('new-session', '-d', '-s', 'view', '-x', '80', '-y', '24', attach)
+        rows = self.await_screen(outer, 'view', lambda rows: len(rows)>1
+                                 and '󰝦' in rows[1] and 'ai 󰪥' in rows[1])
+        self.assertNotIn('%', self.plain(rows[1]))
+        self.assertEqual((self.home/'quota-calls').read_text().splitlines(), ['call','call'])
 
     def test_quota_cells_visibility_modes_and_right_placement(self):
         profile=self.repo/'profiles/termux'
@@ -442,6 +550,7 @@ class NativeQuota(GeneratedStatus):
 
 def load_tests(loader,tests,pattern):
     return unittest.TestSuite([loader.loadTestsFromTestCase(Quota),NativeQuota('test_quota_cells_visibility_modes_and_right_placement'),
+        NativeQuota('test_attached_slice_refreshes_with_percentage_widget_disabled'),
         NativeQuota('test_quota_on_two_servers_tracks_the_last_client_outside_tmux'),NativeQuota('test_profile_quota_publication_inheritance_and_icon_sample')])
 
 

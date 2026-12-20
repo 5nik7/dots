@@ -13,6 +13,7 @@ DEFAULTS = dict(enabled=True, refresh_seconds=90, timeout_seconds=15,
                 max_stale_seconds=300, green_at=50, yellow_at=25, orange_at=10)
 COLORS = dict(good='green', medium='yellow', low='colour208', critical='red', unknown='brightblack')
 WORKER = Path(__file__).with_name('codex-usage.py')
+AUTH_FILES = {'codex': '.codex/auth.json', 'claude': '.claude/.credentials.json'}
 
 
 def options_for(prefs):
@@ -43,16 +44,17 @@ def file_identity(path):
         return [str(path), None]
 
 
-def identity(tool):
-    return [str(Path.home()), file_identity(Path(tool)), file_identity(Path.home()/'.codex/auth.json')]
+def identity(tool, harness='codex'):
+    home = Path.home()
+    return [str(home), file_identity(Path(tool)), file_identity(home / AUTH_FILES[harness])]
 
 
 def valid_percent(value):
     return type(value) in (int, float) and 0 <= value <= 100 and math.isfinite(value)
 
 
-def parse(raw):
-    provider = json.loads(raw)['providers']['codex']
+def parse(raw, harness='codex'):
+    provider = json.loads(raw)['providers'][harness]
     accounts = provider.get('accounts', [])
     if not isinstance(accounts, list) or provider.get('error'):
         raise ValueError('quota unavailable')
@@ -107,21 +109,56 @@ def refresh_due(row, options):
         row.get('value', {}).get('remaining_percent'))
 
 
-def schedule(cache, options, explicit=False):
-    return cache.schedule(WORKER, ['--explicit'] if explicit else [],
+def schedule(cache, options, explicit=False, *, slice_harness=None):
+    args = ['--explicit'] if explicit else []
+    if slice_harness:
+        args = ['--slice', slice_harness]
+    return cache.schedule(WORKER, args,
                           timeout=options['timeout_seconds'], due=lambda row: refresh_due(row, options))
 
 
-def work(token, tool, options):
-    initial = identity(tool)
+def snapshot(tool, options, *, slice_harness=None):
+    """Return immediately. All views of one provider share its refresh reservation."""
+    harness = slice_harness or 'codex'
+    cache = Cache(harness + '-usage', identity(tool, harness))
+    row = cache.read()
+    if refresh_due(row, options):
+        schedule(cache, options, slice_harness=slice_harness)
+    return observation(row, options)
+
+
+def slice_enabled(harness, prefs):
+    if not isinstance(harness, str) or harness not in AUTH_FILES:
+        return False
+    icons = prefs.get('icons') if isinstance(prefs, dict) else None
+    return isinstance(icons, dict) and icons.get('harness.' + harness) == 'slice'
+
+
+def slice_reading(harness, prefs):
+    """A visible slice is independent of the optional numeric Codex widget."""
+    if not slice_enabled(harness, prefs):
+        return None
+    try:
+        tool = provider()
+        if tool:
+            value, _ = snapshot(tool, options_for(prefs), slice_harness=harness)
+            return value
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        pass  # Optional quota must never hide a harness marker or the tab strip.
+    return None
+
+
+def work(token, tool, options, harness='codex'):
+    initial = identity(tool, harness)
 
     def acquire(_previous):
         try:
-            value = parse(command([tool, 'usage', 'codex'], options['timeout_seconds'], 1024*1024))
+            raw = command([tool, 'usage', harness], options['timeout_seconds'], 1024*1024)
+            value = parse(raw, harness)
         except (KeyError, TypeError, AttributeError, RecursionError, OverflowError) as error:
             raise ValueError('invalid quota response') from error
-        if identity(tool) != initial:
+        if identity(tool, harness) != initial:
             raise ValueError('quota identity changed')
         return value, options['refresh_seconds']
-    Cache('codex-usage', initial).work(token, acquire, options['refresh_seconds'],
-                                       retry=options['refresh_seconds'])
+    Cache(harness + '-usage', initial).work(token, acquire, options['refresh_seconds'],
+                                            retry=options['refresh_seconds'])

@@ -62,6 +62,8 @@ Keep akg an optional Termux APT frontend. Check `termux_apt.py` for transaction 
 
 Use `colors.pkgs.muted` for FZF shortcuts, including the preview footer. Keep the sharp preview border scoped to package pickers and use the theme's `lighter_background` when available. Install and fuzzy install completion open the preview even if the shell hides it. Apply explicit package layouts last and preserve Ctrl-X. Test with inherited hidden previews and a one-sided border.
 
+Keep [package name priority](../../../docs/packages.md#package-picker-rows) scoped to the full package picker. Test both typed and initial queries against a competing description in real FZF. Preserve description searches, original IDs, selections across edits and the fallback for older FZF.
+
 Keep the PKGS artwork in the shared package renderer. Show it once above help, upgrades, upgrade dry runs and upgrade listings on terminals and in Dots menu captures at least 30 columns wide. Use theme `cyan` or plain text when color is disabled. Keep raw, JSON and redirected output free of artwork. Verify live progress and final scrollback with fixture managers.
 
 Use [command maintenance](../dots-command-maintenance/SKILL.md) for config/menu review and [dots-config](../dots-config/SKILL.md) when exposing Dots settings. Retain native application config ownership. [Plugin maintenance](../dots-plugin-maintenance/SKILL.md) owns command/completion/manual installation and migration; application completion management must respect installed Dots links and receipts.

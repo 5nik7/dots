@@ -253,6 +253,21 @@ class Responsiveness(Isolated):
         self.assertIn('--no-expect',proc.call_args.args[0])
         self.assertNotIn('--expect=',proc.call_args.args[0])
 
+    def test_package_ranking_is_scoped_to_supported_fzf_modes(self):
+        for version, defaults, transform in (('0.48', '', False), ('0.59.1', '', False),
+                                             ('0.60', '--no-sort', True), ('0.76 (devel)', '+x', False)):
+            info = {'supported': True, 'version': version}
+            with self.subTest(version=version), patch.object(fzf, 'details', return_value=info), \
+                    patch.object(fzf, 'which', return_value='fixture'), \
+                    patch.dict(os.environ, FZF_DEFAULT_OPTS=defaults):
+                ordinary, _ = fzf.invocation()
+                args, _ = fzf.invocation(packages=True)
+                self.assertNotIn('--sort', ordinary)
+                self.assertIn('--sort', args)
+                self.assertIn('--tiebreak=begin,chunk,index', args)
+                self.assertEqual(any('transform-search' in arg for arg in args), transform)
+                self.assertEqual('--with-nth=2..' in args, not transform)
+
 class AdditionalRegressions(Isolated):
     def test_move_completion_then_uninstall(self):
         first=self.home/'one';second=self.home/'two'

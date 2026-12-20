@@ -37,22 +37,13 @@ else:
 SPEC = importlib.util.spec_from_file_location('codex_status', HERE / 'codex-status.py')
 status = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(status)
-UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-IDENTITY = re.compile(UUID + r'\Z')
-SHORT_UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{5}[.]{3}'
-SHORT_IDENTITY = re.compile(SHORT_UUID + r'\Z')
-# Codex clips title items to 32 characters: 29 UUID characters plus "...".
-# Transport only a validated final identity field, never the surrounding title.
-TMUX_UUID = '-'.join('[0-9a-f]' * count for count in (8, 4, 4, 4, 12))
-TMUX_SHORT_UUID = '-'.join('[0-9a-f]' * count for count in (8, 4, 4, 4, 5)) + '[.][.][.]'
-TMUX_IDENTITY = '(' + TMUX_UUID + '|' + TMUX_SHORT_UUID + ')'
-THREAD = ('#{?#{m/r:(^|[|] *)' + TMUX_IDENTITY + ' *$,#{pane_title}},'
-          '#{s/^.*' + TMUX_IDENTITY + ' *$/\\1/:pane_title},-}')
-INVENTORY = (status.EXTENDED_INVENTORY + ' ' + THREAD + ' #{session_id} #{session_created} #{pane_active} '
-             + status.BACKGROUND_WAIT + ' ' + status.ACTION_REQUIRED + ' ' + status.EDITOR_FIELD)
+IDENTITY = status.UUID
+SHORT_IDENTITY = status.SHORT_UUID
+INVENTORY = (status.EXTENDED_INVENTORY + ' ' + status.THREAD + ' #{session_id} #{session_created} #{pane_active} '
+             + status.BACKGROUND_WAIT + ' ' + status.ACTION_REQUIRED + ' ' + status.EDITOR_FIELD + status.TODO_FIELD)
 ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01]) (?:([01]) )?(' +
-                 UUID + '|' + SHORT_UUID + r'|-)(?: (\$[0-9]+) ([0-9]+)(?: ([01]) ([01]) ([01])'
-                 r'(?: (-|[1-9][0-9]*:(?:' + status.EDITOR_MODES + r')))?)?)?\Z')
+                 IDENTITY.pattern + '|' + SHORT_IDENTITY.pattern + r'|-)(?: (\$[0-9]+) ([0-9]+)(?: ([01]) ([01]) ([01])'
+                 r'(?: (-|[1-9][0-9]*:(?:' + status.EDITOR_MODES + '))(?: (' + status.TODO + r'))?)?)?)?\Z')
 MAX_INPUT = 262144
 MAX_EVENTS = 4096
 EXPIRE = 600  # Unmatched candidates are not replayed when a session opens later.
@@ -488,13 +479,15 @@ def parse_inventory(raw):
         if not match or len(rows) >= status.MAX_PANES:
             raise ValueError('invalid pane inventory')
         (window, pane, pid, working, waiting, thinking, thread, session, created,
-         active, background, blocked, editor) = match.groups()
+         active, background, blocked, editor, todo) = match.groups()
         background_wait = background == '1' and blocked != '1'
         wait_only = waiting == '1' and not (background_wait and working == '1')
         row = dict(window=window, pane=pane, pid=int(pid), thread=thread,
                    active=active == '1', background_wait=background_wait, editor_marker=editor or '-',
                    thinking=thinking == '1' and working == '1' and not wait_only,
                    state='waiting' if wait_only else 'working' if working == '1' else 'idle')
+        if todo:
+            row['todo_marker'] = todo
         memberships = rows.get(pane, {}).get('sessions', [])
         if pane in rows and {k: v for k, v in rows[pane].items() if k != 'sessions'} != row:
             raise ValueError('conflicting pane inventory')
@@ -591,6 +584,8 @@ def snapshot(socket, deadline=None, topology=None, incoming_thread=None):
         if parent and row['harness'] == 'codex':
             row.update(status.editor_identity(row['editor_marker'], records,
                                               (parent['foreground'], parent['tty'])))
+            if status.todo_identity(socket, row, records, row['thread']):
+                row['todo'] = True
     status.remaining(deadline)
     return resolved
 
@@ -817,7 +812,10 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False, observed_socket=None
     except (OSError, ValueError, KeyError):
         previous = []
     def content(items):
-        return [dict(s, updated=0) for s in items]
+        # A mode switch redraws its own pane immediately. Other tabs can read
+        # the next snapshot without restarting every server's status jobs.
+        return [dict(s, updated=0, panes=[dict(p, editor=True) if p.get('editor') else p
+                                        for p in s.get('panes', ())]) for s in items]
     atomic_document('overview', document)
     if content(previous) != content(document['servers']):
         changed = [s['path'] for s in db.execute('SELECT path FROM sockets')]
@@ -909,12 +907,19 @@ def tick(socket, prefs, deliver=True, *, deadlines=None, schedule=None):
     choosers = {pane for pane, signal in signals.items() if signal == 'plan_ready'} if enabled or observed else None
     graph['tabs'] = termux_tabs()
     graph['choosers'] = [p['thread'] for p in panes if p['pane'] in (choosers or ())]
+    show_editor = any(p.get('editor') for p in panes) and status.indicator_enabled('editor')
     graph['panes'] = [dict(pane=p['pane'], window=p['window'], thread=p['thread'],
                            harness=p.get('harness', 'codex'), active=p.get('active', False),
                            subagents=p.get('subagents', 0), thinking=p.get('thinking', False),
                            background_wait=p.get('background_wait', False),
                            plan=p.get('plan', False) or signals.get(p['pane']) in ('plan', 'plan_ready'),
                            state=p['state'], sessions=p['sessions']) for p in panes]
+    for source, target in zip(panes, graph['panes']):
+        if source.get('editor') and show_editor:
+            target['editor'] = source['editor']
+        # A hidden editor is still editing, never an idle Todo check.
+        if source.get('todo') and (not source.get('editor') or show_editor):
+            target['todo'] = True
     with database() as db:
         # A slow inventory must not overwrite a newer selection hook.
         if key != status.socket_key(socket):

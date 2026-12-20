@@ -171,7 +171,7 @@ class PackageStyles(unittest.TestCase):
             prefs = Styles(self.root, selected={'layers': [{'root': str(profile.parent)}]}, palette=palette)
             with self.subTest(config=config), patch.object(style_config, 'current', return_value=prefs):
                 row = ui.row(package, 0, ui.colorizer('always', True), show_installed_marker=True)
-                self.assertTrue(row.endswith('\x1b[0;38;2;101;67;33m · \x1b[0m\x1b[0;' + expected + 'mdemo\x1b[0m'), row)
+                self.assertTrue(row.endswith('\t\x1b[0;38;2;101;67;33m· \x1b[0m\x1b[0;' + expected + 'mdemo\x1b[0m'), row)
                 preview = ui.render(package, Backend('npm'), 'always', preview=True)
                 self.assertIn('\x1b[0;39mdemo\x1b[0m', preview)
 

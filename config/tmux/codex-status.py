@@ -48,12 +48,26 @@ ACTION_REQUIRED = '#{m/r:(^|[|] *)[[] [!.] []] Action Required( *[|]|$),#{pane_t
 EDITOR_MODES = 'normal|insert|visual|replace|command|terminal'
 EDITOR = '[1-9][0-9]*:(' + EDITOR_MODES + ')'
 EDITOR_FIELD = '#{?#{m/r:^' + EDITOR + '$,#{@dots-codex-editor}},#{@dots-codex-editor},-}'
-VIEW_INVENTORY = (EXTENDED_INVENTORY + ' #{pane_active} ' + BACKGROUND_WAIT + ' ' + ACTION_REQUIRED +
-                  ' ' + EDITOR_FIELD)
-ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01])(?: ([01])'
-                 r'(?: ([01]) ([01]) ([01]) (-|[1-9][0-9]*:(?:' + EDITOR_MODES + r')))?)?\Z')
-STATE_PRIORITY = {'idle': 0, 'waiting': 1, 'thinking': 2, 'working': 3}
+# Accept only a UUID or Codex's exact 29-character clip as the final title field.
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+SHORT_UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{5}[.]{3}')
+TMUX_UUID = '-'.join('[0-9a-f]' * count for count in (8, 4, 4, 4, 12))
+TMUX_SHORT_UUID = '-'.join('[0-9a-f]' * count for count in (8, 4, 4, 4, 5)) + '[.][.][.]'
+TMUX_IDENTITY = '(' + TMUX_UUID + '|' + TMUX_SHORT_UUID + ')'
+THREAD = ('#{?#{m/r:(^|[|] *)' + TMUX_IDENTITY + ' *$,#{pane_title}},'
+          '#{s/^.*' + TMUX_IDENTITY + ' *$/\\1/:pane_title},-}')
+TODO = '[1-9][0-9]*:[1-9][0-9]*:[0-9a-f]+'
+TODO_GUARD = '#{&&:#{@dots-codex-todo},#{m/r:^' + TODO + '$,#{@dots-codex-todo}}}'
+TODO_FIELD = '#{?' + TODO_GUARD + ', #{@dots-codex-todo},}'
+# Compare the automatic label in tmux. Never export a window name to the scanner.
+TODO_VIEW = ('#{?' + TODO_GUARD + ', #{@dots-codex-todo} '
+             '#{==:#{@dots-codex-todo-label},#{@dots-codex-todo}:#{window_name}} ' + THREAD + ',}')
+VIEW_INVENTORY = (EXTENDED_INVENTORY + ' #{pane_active} ' + BACKGROUND_WAIT + ' ' + ACTION_REQUIRED +
+                  ' ' + EDITOR_FIELD + TODO_VIEW)
+ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01])(?: ([01])'
+                 r'(?: ([01]) ([01]) ([01]) (-|[1-9][0-9]*:(?:' + EDITOR_MODES + '))'
+                 r'(?: (' + TODO + ') ([01]) (' + UUID.pattern + '|' + SHORT_UUID.pattern + r'|-))?)?)?\Z')
+STATE_PRIORITY = {'idle': 0, 'waiting': 1, 'thinking': 2, 'working': 3}
 
 # tmux C/r returns only the first matching visible row (one-based), or zero.
 # Codex renders a compact footer at narrow widths and a separate selection
@@ -123,7 +137,8 @@ def parse_inventory(raw):
         match = ROW.fullmatch(row)
         if not match:
             raise ValueError('invalid inventory')
-        window, pane, pid, working, waiting, thinking, active, background, blocked, editor = match.groups()
+        (window, pane, pid, working, waiting, thinking, active, background, blocked, editor,
+         todo, label, thread) = match.groups()
         # Only a background terminal can wait while the harness keeps working.
         # The older inventory lacks that distinction, so retain its precedence.
         state = ('waiting' if waiting == '1' and not (working == background == '1' and blocked == '0')
@@ -134,6 +149,8 @@ def parse_inventory(raw):
             record += (pane,)
         if active is not None:
             record += (active == '1', background == '1' and blocked != '1', blocked == '1', editor)
+        if todo:
+            record += (todo, label == '1', thread)
         if pane in panes and panes[pane] != record:
             raise ValueError('conflicting pane')
         panes[pane] = record  # Linked windows may repeat identical panes.
@@ -331,6 +348,40 @@ def editor_identity(marker, records, foreground):
     return dict(editor=mode, editor_pid=pid)
 
 
+def todo_identity(socket, row, records, thread):
+    """Verify one Todo launcher and its foreground Codex descendant in the existing inventory."""
+    marker = row.get('todo_marker')
+    if (not marker or topology is None or not socket or not UUID.fullmatch(thread)
+            or not re.fullmatch('[1-9][0-9]{0,9}:[1-9][0-9]{0,19}:[0-9a-f]{64}', marker)):
+        return False
+    pid, started, _ = marker.split(':')
+    pid, started = int(pid), int(started)
+    launcher, pane = records.get(pid), records.get(row['pid'])
+    if (not launcher or not pane or launcher['state'] in INACTIVE or launcher.get('starttime') != started
+            or launcher['tty'] != pane['tty'] or not pane['tty'] or launcher['foreground'] != pane['foreground']):
+        return False
+    try:
+        if marker != topology.todo_marker(socket, row['pane'], thread, pid, started):
+            return False
+    except OSError:
+        return False
+
+    def descends(child, ancestor):
+        for _ in range(32):
+            if child == ancestor:
+                return True
+            parent = records.get(child, {}).get('ppid')
+            if not parent:
+                break
+            child = parent
+        return False
+
+    return descends(pid, row['pid']) and any(
+        client != pid and process['name'] == b'codex' and process['state'] not in INACTIVE
+        and process['tty'] == pane['tty'] and process['group'] == pane['foreground'] == process['foreground']
+        and descends(client, pid) for client, process in records.items())
+
+
 def external_panes(socket, rows, records, deadline):
     """Only the optional adapter can attest a Claude or Pi foreground process."""
     if not (HERE / 'harness_events.py').is_file():
@@ -363,8 +414,10 @@ def foreground_panes(panes, records, socket, deadline):
         row.update(harness='codex', thinking=state == 'thinking',
                    state='working' if state == 'thinking' else state)
         if len(identity) > 1:
-            row['background_wait'], row['blocked'], marker = identity[2:]
+            row['background_wait'], row['blocked'], marker = identity[2:5]
             row.update(editor_identity(marker, records, key))
+        if len(identity) > 5:
+            row['todo_marker'], row['todo_label'], row['todo_thread'] = identity[5:]
         detected.append(row)
     if other:
         detected.extend(external_panes(socket, other, records, deadline))
@@ -399,6 +452,12 @@ def activity_tokens(row):
                 yield 'plan_ready'
     if row.get('question'):
         yield 'question'
+    if row.get('todo'):
+        yield 'todo'
+        if row.get('todo_label'):
+            yield 'todo_label'
+        if topology.todo_idle(row):
+            yield 'todo_idle'
 
 
 def render(panes, records, *, socket=None, deadline=None, overview=None):
@@ -424,6 +483,13 @@ def render(panes, records, *, socket=None, deadline=None, overview=None):
         # Resolve every field against the same foreground pane. The worker
         # supplies attention and counts, never a stale title or editor mode.
         saved = (overview or {}).get((window, pane))
+        if row.get('todo_marker'):
+            thread = row['todo_thread']
+            # Only the worker can resolve a clipped ID against known event collisions.
+            if (SHORT_UUID.fullmatch(thread) and saved and saved.get('todo')
+                    and saved['thread'].startswith(thread[:-3])):
+                thread = saved['thread']
+            row['todo'] = todo_identity(socket, row, records, thread)
         if (saved and saved.get('harness', 'codex') == row['harness']
                 and (row['harness'] == 'codex' or row['thread'] == saved['thread'])):
             for field in ('question', 'attention', 'alert_type', 'plan_ready', 'subagents'):

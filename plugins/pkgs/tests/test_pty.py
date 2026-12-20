@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 from test_pkgs import Isolated
-from pkgs_lib import ui
+from pkgs_lib import fzf, ui
 from pkgs_lib.common import Package, which
 from pkgs_lib.backends import Backend
 
@@ -28,7 +28,7 @@ REAL_FZF = which('fzf')
 class RealPicker(Isolated):
     def exercise(self, keys, slow=False, options_file=False, toggles=False, width=140, command='search',
                  installed_only=False, reveal_all_installed=False, completion=False,
-                 inherited_hidden=False, open_preview=False):
+                 inherited_hidden=False, open_preview=False, query='', candidates=None):
         fakebin = self.home/'bin';fakebin.mkdir(exist_ok=True)
         meta = fakebin/'apt-cache'
         pidfile = self.home/'metadata.pid'
@@ -61,7 +61,7 @@ class RealPicker(Isolated):
                             Package('beta', description='test tool', installed=True)]
                     if command == 'install' and not reveal_all_installed:
                         rows.reverse()
-                    selected = ui.pick(rows, Backend('apt'), self.cfg, command=command,
+                    selected = ui.pick(candidates or rows, Backend('apt'), self.cfg, query, command=command,
                                        installed_only=installed_only, completion=completion)
                 print('PICK_RESULT='+json.dumps([p.name for p in selected]),flush=True)
                 os._exit(0)
@@ -130,6 +130,28 @@ class RealPicker(Isolated):
         data=self.exercise(b'\t\t\r')
         self.assertIn(b'PICK_RESULT=["alpha", "beta"]',data)
 
+    def test_package_names_beat_short_descriptions(self):
+        for command, query, keys in (('install', '', b'git\r'), ('uninstall', 'git', b'\r')):
+            with self.subTest(command=command):
+                installed = command == 'uninstall'
+                rows = [Package('a', description='git', installed=installed),
+                        Package('git-lfs', description='large files', installed=installed),
+                        Package('git', description='needle-marker distributed version control', installed=installed)]
+                data = self.exercise(keys, command=command, query=query, candidates=rows)
+                self.assertIn(b'PICK_RESULT=["git"]', data)
+
+    def test_name_substring_and_description_fallback(self):
+        if fzf._version_pair(fzf.details(REAL_FZF)['version']) < (0, 60):
+            self.skipTest('requires fzf field templates')
+        rows = [Package('a', description='git needle-marker'), Package('libgit2')]
+        data = self.exercise(b'\r', command='install', completion=True, query='git', candidates=rows)
+        self.assertIn(b'PICK_RESULT=["libgit2"]', data)
+        self.cfg['color'] = 'never'
+        data = self.exercise(b'git\r', candidates=rows)
+        self.assertIn(b'PICK_RESULT=["libgit2"]', data)
+        data = self.exercise(b'\t\x15needle\t\r', query='git', candidates=rows)
+        self.assertIn(b'PICK_RESULT=["libgit2", "a"]', data)
+
     def test_rows_at_terminal_widths(self):
         for width in (40, 80, 120):
             for command, expected in (('search', 'beta · [i] · test tool'), ('uninstall', 'beta · test tool')):
@@ -137,7 +159,7 @@ class RealPicker(Isolated):
                     data = self.exercise(b'\r', width=width, command=command)
                     self.assert_preview_corners(data)
                     plain = re.sub(rb'\x1b\[[0-9;]*m', b'', data)
-                    self.assertIn(expected.encode(), plain)
+                    self.assertIn(expected.encode(), plain.replace(fzf.NAME_END.encode(), b''))
                     self.assertIn(b'PICK_RESULT=["alpha"]', data)
 
     def test_install_opens_preview_despite_inherited_hidden(self):

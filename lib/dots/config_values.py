@@ -12,6 +12,14 @@ MISSING = object()
 GROUPS = ('formatting', 'apps')
 YAZI_TAB_LABELS = ('auto', 'name', 'number')
 CONFIG_LIST_VIEWS = ('tree', 'classic')
+INDICATOR_MODES = {
+    'finished': ('check', 'harness'),
+    'todo_idle': ('check', 'harness'),
+    'question': ('question', 'harness', 'suffix'),
+    'plan_ready': ('question', 'harness'),
+    'waiting': ('harness', 'wait', 'suffix'),
+    'editor': ('modes', 'edit', 'harness'),
+}
 ENUMS = {'list_type': ('tree', 'regular'), 'indent_style': ('spaces', 'tabs'),
          'list_view': ('short', 'default', 'verbose'),
          'alignment': ('left', 'right', 'center'), 'position': ('top', 'bottom'),
@@ -149,9 +157,13 @@ def style(value):
 def enum_choices(path):
     if path == ('apps', 'tmux', 'windows', 'order'):
         return ('hierarchy', 'manual')
-    if path in (('apps','tmux','indicators','subagents','digits'), ('apps','tmux','windows','digits')):
-        from harness_indicators import DIGITS
-        return tuple(DIGITS)
+    if path[:2] == ('apps', 'tmux'):
+        if path[2:] in (('tabs','digits'), ('session','digits'), ('windows','digits'),
+                        ('indicators','subagents','digits')):
+            from harness_indicators import NUMERAL_STYLES
+            return NUMERAL_STYLES
+        if len(path) == 5 and path[2] == 'indicators' and path[4] == 'icon_mode':
+            return INDICATOR_MODES.get(path[3], ())
     if path == ('apps', 'config', 'list_view'):
         return CONFIG_LIST_VIEWS
     return ENUMS.get(path[-1], ())

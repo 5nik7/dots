@@ -282,6 +282,11 @@ class Layout(unittest.TestCase):
         self.assertEqual(tmux('show-option','-gqv','@dots-codex-git-separator'),'')
 
 class GeneratedStatus(fixtures.TmuxStatus):
+    active_number_fg = (0, 255, 255)
+    inactive_number_fg = (204, 221, 238)
+    inactive_number_dim = True
+    waiting_tab = '[2 ]'
+
     def setUp(self):
         super().setUp()
         # Shared native assertions use an explicit baseline, independent of
@@ -392,21 +397,22 @@ class GeneratedStatus(fixtures.TmuxStatus):
                 for tokens,glyph,color,alert in (
                     (('idle',),'',(119,136,153),False),
                     (('working',),'',(171,205,239),False),
-                    (('waiting',),' ',(171,205,239),False),
-                    (('working','waiting','question'),' ',(255,85,85),False),
-                    (('working','question','attention'),' ',(255,85,85),True),
-                    (('idle','attention','finished'),'',(85,255,85),True)):
+                    (('waiting',),'',(171,205,239),False),
+                    (('working','waiting','question'),'󰘥\u00a0',(255,85,85),False),
+                    (('working','question','attention'),'󰘥\u00a0',(255,85,85),True),
+                    (('idle','attention','finished'),'󰄴\u00a0',(85,255,85),True)):
                     inner('set-option','-g','@dots-codex-snapshot','|'+''.join(window+':'+t+'|' for t in tokens))
                     expected=('[1 agent '+glyph+']') if alert else '1 agent '+glyph
                     for name in ('view','view2'):
                         rows=self.await_screen(outer,name,lambda rows: expected in self.plain(rows[1]) and self.colors_at(rows[1],glyph)['fg']==color,styled=True)
                         row=rows[1];plain=self.plain(row)
-                        self.assertEqual(plain.count(''),1)
+                        self.assertEqual(sum(plain.count(icon) for icon in '󰘥󰄴'),1)
+                        self.assertNotIn('',plain)
                         if alert:
                             for part in ('[','agent',glyph,']'):
                                 self.assertEqual(self.colors_at(row,part)['fg'],color)
                                 self.assertTrue(self.bold_at(row,part))
-                        if glyph.endswith(''):self.assertTrue(self.bold_at(row,glyph))
+                        if glyph.startswith('󰘥'):self.assertTrue(self.bold_at(row,glyph))
 
     def test_component_span_attributes_do_not_leak(self):
         import shlex

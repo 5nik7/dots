@@ -160,6 +160,9 @@ class Completion(unittest.TestCase):
         for shell in ('bash','zsh','fish'):
             if not shutil.which(shell):continue
             for typed, expected in (('fzf.settings.preview_w', 'fzf.settings.preview_window '),
+                                    ('tmux.tabs.digits sans-h', 'tmux.tabs.digits sans-heavy '),
+                                    ('tmux.indicators.editor.icon_mode mod', 'tmux.indicators.editor.icon_mode modes '),
+                                    ('icons.tmux.harness.codex sli', 'icons.tmux.harness.codex slice '),
                                     ('settings.git.view sho', 'settings.git.view short ')):
                 with self.subTest(shell=shell, typed=typed):
                     self.assertEqual(self.capture(shell,'dots config set '+typed+'\t'), 'dots config set '+expected)
@@ -175,6 +178,9 @@ class Completion(unittest.TestCase):
                                     (['config','list','tmux','--cl'],'--classic'),
                                     (['config','list','icons','--tr'],'--tree'),
                                     (['config','set','config.list_view','cla'],'classic'),
+                                    (['config','set','settings.tmux.session.digits','rom'],'roman'),
+                                    (['config','set','tmux.indicators.editor.icon_mode','mod'],'modes'),
+                                    (['config','set','tmux.icons.harness.claude','sli'],'slice'),
                                     (['config','set','settings.git.view','sho'],'short')):
                 with self.subTest(shell=shell, words=words):
                     rows=complete(self.root,shell,['dots',*words])
@@ -238,6 +244,8 @@ class Completion(unittest.TestCase):
                ('dots --color=never config set --profile windows ..',None,'dots --color=never config set --profile windows ..'),
                ('dots config set ',"'icons.navigation.new !colors !cli",'dots config set icons.navigation.new '),
                ('dots config set DOTS_COLOR ',"'never",'dots config set DOTS_COLOR never '),
+               ('dots config set tmux.indicators.subagents.digits ',"'tally",'dots config set tmux.indicators.subagents.digits tally '),
+               ('dots config set icons.tmux.harness.codex ',"'slice",'dots config set icons.tmux.harness.codex slice '),
                ('dots config set colors.todo.field.alias.value.bold ',"'false",'dots config set colors.todo.field.alias.value.bold false '),
                ('dots config set colors.todo.field.alias.value.fg ',"'colors.daylight.day.fg",'dots config set colors.todo.field.alias.value.fg colors.daylight.day.fg '),
                ('dots config set icons.git.branch ',"'fixture-battery",'dots config set icons.git.branch \ue000 ')]
@@ -245,7 +253,9 @@ class Completion(unittest.TestCase):
             target=self.home/'fzf-buffer';target.unlink(missing_ok=True)
             terminal=Terminal(shutil.which('zsh'),dict(self.env,TERM='xterm-256color',_PREVIEW_=str(preview)),self.home)
             try:
-                setup='autoload -Uz compinit; compinit -d "$HOME/.zcompdump"; source "$DOTS/lib/dots/completion/zsh"; source '+shlex.quote(str(plugin/'fzf-tab.plugin.zsh'))
+                # As in capture(), avoid reloading a dump with unquoted system
+                # completion names such as Termux's _uu-[ in later shells.
+                setup='autoload -Uz compinit; compinit -D; source "$DOTS/lib/dots/completion/zsh"; source '+shlex.quote(str(plugin/'fzf-tab.plugin.zsh'))
                 setup+='; source '+shlex.quote(str(Path(__file__).resolve().parents[1]/'shells/zsh/completions.zsh'))
                 setup+='; record_fzf() { printf "%s\\0" "$@" > "$HOME/fzf-args"; command fzf "$@"; }; zstyle ":fzf-tab:complete:__dots_preview_fallback__:" fzf-command record_fzf'
                 setup+='; PROMPT="READY> "; dots() { print BAD > "$HOME/command-executed"; }; cap() { print -rn -- "$BUFFER" > "$HOME/fzf-buffer"; }; zle -N cap; bindkey "^X" cap; print INIT"I"ALIZED\r'

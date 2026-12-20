@@ -1,5 +1,27 @@
 # Tmux battery status and named sessions
 
+## Number styles and status icons (2026-12-20)
+
+**Implemented.** The four [number settings](../docs/configuration.md#choose-number-styles) share 17 presets. The five new digit alphabets and two whole-value styles leave native targets unchanged. The [status choices](../docs/configuration.md#choose-a-status-icon) put one icon in the existing marker by default for Codex, Claude Code and Pi. Each trigger keeps its own setting. The base can use a live slice. Codex Ctrl+G follows Neovim modes. A verified direct or popup Todo launch can show a quiet check in the usual idle color. A visible marker suppresses only an unchanged automatic popup name.
+
+**Delivery.** Updated Config choices, previews, typed completion and the existing Config menu. The Todo launch action and attention delivery controls remain unchanged. The [presentation gate](../docs/presentation.md#acceptance-gate) covers width, focus, palette inheritance, label spacing and literal overrides. Existing adapters and linked configuration require no new command, installer step, Windows destination or root README entry. Bash and PowerShell share the settings and validation. Native Windows has no tmux renderer.
+
+**Verification on Termux.** Private clients at 40, 80 and 120 columns exercised independent number styles and changing markers. Python and tmux agreed across all 17 styles. Tests covered isolated Config publication and reset, literal overrides, synthetic harness events, editor modes, renamed popup windows and stale launch identities. Bash, Zsh, Fish and fzf-tab exercised interactive completion. Nushell, Xonsh and PowerShell used completion data fixtures.
+
+Initial captures showed a second style pass clearing the bold inactive number. A 20-window flat row also shortened during repeated expansions. The compiler now styles each number once and shares the inactive window rendering path for plain and named windows. Two isolated reruns retained complete rows with matching styled labels, including padding. Native Linux, WSL, Windows PowerShell 5.1 and 7, Android font rendering and real harness delivery remain separate acceptance checks. No live server reload or worker replacement was performed.
+
+## Weekly usage slice (2026-12-20)
+
+**Implemented.** The [slice preset](../docs/configuration.md#show-weekly-quota-in-the-harness-icon) shows weekly quota remaining for the active account of the Codex or Claude Code harness that owns the marker. Pi and missing readings show the harness identity. The empty and full circles require exact endpoints. Intermediate values round to the nearest eighth with ties upward. Each provider has a separate cache. Codex shares its refresh reservation with the numeric widget and CLI. A visible slice still works when the numeric widget is disabled.
+
+**Delivery.** Updated Config discovery, the icon picker, labeled static samples and six-shell completion through the existing Config and attention owners. Scalar and JSON output retain the preset name. The [presentation gate](../docs/presentation.md#acceptance-gate) covers activity colors, explicit text, placement, padding, suffixes and counts. The directory-linked adapter needs no new route, installation, README navigation or Windows destination. Bash and PowerShell share preferences. Native Windows has no tmux renderer.
+
+**Verification on Termux.** Private clients at 40, 66, 80 and 120 columns covered window and session markers. Synthetic readings covered all nine glyphs, clipped tabs, provider identity, expiry, coalescing and the disabled numeric widget. With five grouped windows, one working harness and fixed responses, median row expansion took 6.21 ms with a static icon and 6.26 ms with a slice. Config tests covered publication, reset and offline samples. Bash, Zsh including fzf-tab, Fish, Nushell, Xonsh and PowerShell 7 completion returned the preset. The fzf-tab fixture now uses uncached completion initialization to isolate it from a Termux system completion name that broke the generated dump. Native Linux, WSL and Windows PowerShell 5.1 and 7 remain separate checks.
+
+Five linked windows shared one slice job. The 20-window flat comparison with a static icon produced one shorter row in a batch and passed three consecutive isolated reruns. The local Wiki was rebuilt and checked.
+
+**Active on Termux.** Config transaction `4bacbf0e7d094561b475e2a60c49f5bf` changed only the Termux Codex icon from `` to `slice`. Visual refresh `de52be6d7cc240d98c7943d4c6fa23a0` retained the Catppuccin Mocha palette and notified the running tmux server. A read-only client at 53 columns showed `󰪤`, matching the weekly cache. The original client, window and panes remained in place. Only the Yazi notification failed during the refresh. No Yazi process was running and its generated settings were unchanged.
+
 ## Workspace events during command progress
 
 **Implemented on Termux.** On tmux 3.8a, a Dots floating progress reader triggered the same split and exit hooks as an ordinary pane. The reader could disappear between listing pane IDs and reading its directory. The workspace worker returned status 2 and tmux opened an output pager in the command pane. Workspace and picker project discovery now exclude progress readers and read ordinary pane IDs and directories in one call. The hook and explicit error handling are unchanged. The next event loads the corrected Python adapter without a tmux reload.

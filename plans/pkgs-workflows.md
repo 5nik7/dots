@@ -1,5 +1,13 @@
 # Package workflows
 
+## Package name priority in FZF (2026-12-19)
+
+**Implemented menu update** by `dots-pkgs-maintenance`. Both launchers and bundled fuzzy completion use the [same package picker](../docs/packages.md#package-picker-rows). FZF 0.60+ gives extra weight to name matches and prefixes without reloading the catalog on each keystroke. Earlier versions and non-extended mode use position and matched word length to break ties. The original numeric ID still drives preview and selection.
+
+**No configuration integration change needed.** Ranking uses the existing name and description fields. Colors, layout, aliases, help, completion records across all six shells and machine output stay unchanged. The plugin already ships through setup. No Windows destination or root README change is needed because this affects only FZF interaction. Native PowerShell uses Gum or numbered selection. Native Linux and WSL terminal checks remain pending.
+
+**Termux verification.** Under the [presentation gate](README.md#presentation-gate-for-every-plan), private terminals with fixture packages covered typed and initial queries, description matches, multi-selection across edits, installed filtering and cancellation. FZF 0.74.5 and 0.76 development builds exercised ranking. At 40, 80 and 120 columns, `pkgs in`, `dots pkgs un` and `dots pkgs search` put `git` first and a description-only hit last. Older versions have option fixtures only.
+
 ## Termux akg label (2026-12-17)
 
 **Implemented by the `dots-pkgs-maintenance` owner.** Both launchers show `akg (apt)` in package details, progress and compact results. **Menu update.** The existing picker header and preview use the same label. **No configuration integration change needed.** The manager and muted styles already supply both colors. This display change leaves the `apt` ID, JSON, raw output, metadata, aliases and completions intact. It requires no setup, Windows destination or root README changes.

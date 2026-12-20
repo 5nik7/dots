@@ -203,9 +203,11 @@ def value_candidates(root,key,current='',profile=None):
                 accepted.append((value,label))
             rows=accepted
     elif icon:
+        from style_catalog import icon_preset_label
         try:rows=list(glyph_candidates(current))
         except (OSError,ValueError,KeyError):rows=[]
-        presets=[(v,'Harness icon' if v!='off' else 'Hide harness icon') for v in spec.get('presets',()) if v.startswith(current)]
+        presets = [(v, icon_preset_label(key, v, completion=True))
+                   for v in spec.get('presets', ()) if v.startswith(current)]
         return presets+[row for row in rows if row[0] not in spec.get('presets',())]
     else:rows=[(value if isinstance(value,str) else json.dumps(value),'')
                for value in [*spec.get('choices',[]),*spec.get('examples',[])]]

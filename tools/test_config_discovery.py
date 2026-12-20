@@ -306,16 +306,29 @@ class Discovery(unittest.TestCase):
         self.assertIn(('false',''),value_candidates(self.root,keys[0]))
 
     def test_harness_controls_and_presets(self):
-        from config_menu import Inventory,Draft
-        from harness_indicators import PRESETS,DIGITS,FORMATS
+        from config_menu import Inventory,Draft,input_value
+        from harness_indicators import PRESETS,NUMERAL_STYLES,FORMATS
         inventory=Inventory(self.root,self.platform,no_refresh=True)
         for name,presets in PRESETS.items():
             key='icons.tmux.harness.'+name
-            self.assertEqual(inventory.find(key).value,'')
+            row = inventory.find(key)
+            self.assertEqual(row.value,'')
             self.assertTrue(set(presets+('off',)) <= {v for v,_ in value_candidates(self.root,key)})
-            self.assertEqual(Draft(inventory,inventory.find(key)).prepare('off').proposed,'off')
+            self.assertIn('slice', row.constraints['presets'])
+            self.assertIn('only Pi' if name == 'pi' else 'weekly quota remaining', row.constraints['syntax'])
+            for spelling in (key, 'tmux.icons.harness.' + name):
+                suggestions = dict(value_candidates(self.root, spelling, 'sli'))
+                self.assertEqual(suggestions['slice'], 'Pi fallback only' if name == 'pi' else 'Weekly quota remaining')
+            with patch('config_menu.select', return_value='slice') as select:
+                chosen = input_value(row, row.value, None)
+            label = dict(select.call_args.args[1])['slice']
+            self.assertIn('󰪡 50% example', label)
+            self.assertEqual('Pi fallback only' in label, name == 'pi')
+            self.assertEqual(Draft(inventory,row).prepare(chosen).proposed,'slice')
+            self.assertEqual(Draft(inventory,row).prepare('off').proposed,'off')
             self.assertIsNotNone(inventory.find('colors.tmux.harness.'+name+'.plan.fg'))
-        for suffix,values in [('digits',DIGITS),('format',FORMATS)]:
+        self.assertNotIn('slice', dict(value_candidates(self.root, 'icons.tmux.status.open', 'sli')))
+        for suffix,values in [('digits',NUMERAL_STYLES),('format',FORMATS)]:
             key='tmux.indicators.subagents.'+suffix
             self.assertTrue(set(values) <= {v for v,_ in value_candidates(self.root,key)})
         for key,value in [('tmux.indicators.subagents.format',"crew '*' *"),
@@ -328,13 +341,82 @@ class Discovery(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Draft(inventory,inventory.find('tmux.indicators.'+key)).prepare(value)
 
+    def test_slice_listing_is_a_static_example_and_saved_values_are_literal(self):
+        from config_view import icon_sample
+        key, alias = 'tmux.icons.harness.codex', 'icons.tmux.harness.codex'
+        self.run_config('set', alias, 'slice', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, DOTS_COLOR='always', DOTS_ICONS='always').stdout, 'slice\n')
+        detail = json.loads(self.run_config('explain', alias, '--json', native=True).stdout)['consumers'][0]
+        self.assertEqual(detail['value'], 'slice')
+        self.assertIn('slice', detail['constraints']['presets'])
+        data = json.loads(self.run_config('list', 'tmux', 'icons', '--json').stdout)
+        self.assertEqual(data['config']['icons']['harness']['codex'], 'slice')
+        self.assertIn('slice · 󰪡 50% example', self.run_config('list', 'tmux', 'icons', '--tree').stdout)
+        self.assertNotIn('50% example', self.run_config('list', 'tmux', 'icons').stdout)
+        styles = Styles(self.root)
+        with patch('subprocess.Popen', side_effect=AssertionError('preview must stay offline')):
+            for name in ('codex', 'claude', 'pi'):
+                role = 'apps.tmux.harness.' + name
+                sample = icon_sample(styles, role, 'slice')
+                self.assertIn('󰪡 50% example', sample.text)
+                self.assertEqual('Pi fallback only' in sample.text, name == 'pi')
+                self.assertEqual(sample.code, icon_sample(styles, role, 'X').code)
+                self.assertEqual(icon_sample(styles, role, 'Slice').text, 'Slice')
+            for role in ('apps.tmux.status.open', 'apps.tmux.harness.unknown'):
+                self.assertEqual(icon_sample(styles, role, 'slice').text, 'slice')
+        self.run_config('unset', key, '--no-refresh', native=True)
+        self.assertEqual(self.run_config('get', alias).stdout, '\n')
+
+    def test_tmux_numeral_and_indicator_choices(self):
+        from config_menu import Inventory, Draft, input_value
+        from harness_indicators import NUMERAL_STYLES
+        inventory = Inventory(self.root, self.platform, no_refresh=True)
+        self.assertEqual(len(NUMERAL_STYLES), 17)
+        def choose(key, default, choices, value, preview):
+            row = inventory.find(key)
+            self.assertEqual(row.value, default)
+            self.assertEqual(row.constraints['choices'], list(choices))
+            for spelling in (key, 'settings.' + key):
+                self.assertEqual({v for v,_ in value_candidates(self.root,spelling)}, set(choices))
+            with patch('config_menu.select', side_effect=lambda title, items, ctx: next(
+                    v for v, text in items if text.startswith(value+' · ') and preview in text)):
+                selected = input_value(row, row.value, None, styles=inventory.styles)
+            self.assertEqual(Draft(inventory,row).prepare(selected).proposed,value)
+            with self.assertRaises(ValueError):
+                Draft(inventory,row).prepare('invalid')
+        for component in ('tabs','session','windows','indicators.subagents'):
+            key = 'tmux.' + component + '.digits'
+            default = 'subscript' if component == 'indicators.subagents' else 'decimal'
+            choose(key, default, NUMERAL_STYLES, 'roman', '󱂑')
+            choose(key, default, NUMERAL_STYLES, 'sans', '𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟢')
+        for state, choices, value, preview in (
+                ('editor', ['modes','edit','harness'], 'modes', '󰰠'),
+                ('editor', ['modes','edit','harness'], 'edit', '󰣕'),
+                ('question', ['question','harness','suffix'], 'suffix', ''),
+                ('plan_ready', ['question','harness'], 'question', '󰘥'),
+                ('finished', ['check','harness'], 'check', '󰄴'),
+                ('todo_idle', ['check','harness'], 'check', '󰄴'),
+                ('waiting', ['harness','wait','suffix'], 'wait', '')):
+            choose('tmux.indicators.'+state+'.icon_mode', choices[0], choices, value, preview)
+        for role in ('status.check','status.edit','status.question_suffix','editor.normal','editor.replace'):
+            key = 'icons.tmux.' + role
+            row = inventory.find(key)
+            self.assertIn(key, dict(key_candidates(self.root, key)))
+            self.assertEqual(Draft(inventory,row).prepare('X').proposed, 'X')
+        for native in (False,True):
+            key='tmux.indicators.editor.icon_mode'
+            self.run_config('set',key,'edit','--no-refresh',native=native)
+            self.assertEqual(self.run_config('get',key,native=native,DOTS_COLOR='always').stdout,'edit\n')
+            self.run_config('unset',key,'--no-refresh',native=native)
+            self.assertEqual(json.loads(self.run_config('get',key,'--json',native=native).stdout)['value'],'modes')
+
     def test_window_digits_and_focus_styles(self):
         from config_menu import Inventory,Draft
-        from harness_indicators import DIGITS
+        from harness_indicators import NUMERAL_STYLES
         inventory = Inventory(self.root,self.platform,no_refresh=True)
         digits = inventory.find('tmux.windows.digits')
         self.assertEqual(digits.value,'decimal')
-        self.assertTrue(set(DIGITS) <= {v for v,_ in value_candidates(self.root,'tmux.windows.digits')})
+        self.assertTrue(set(NUMERAL_STYLES) <= {v for v,_ in value_candidates(self.root,'tmux.windows.digits')})
         self.assertEqual(Draft(inventory,digits).prepare('md-numeric-box').proposed,'md-numeric-box')
         with self.assertRaises(ValueError):
             Draft(inventory,digits).prepare('invalid')
@@ -350,7 +432,7 @@ class Discovery(unittest.TestCase):
         for native in (False,True):
             key = 'tmux.windows.digits'
             info = json.loads(self.run_config('explain',key,'--json',native=native).stdout)
-            self.assertEqual(info['constraints']['choices'],list(DIGITS))
+            self.assertEqual(info['constraints']['choices'],list(NUMERAL_STYLES))
             self.run_config('set',key,'subscript','--no-refresh','--profile',self.platform,native=native)
             self.assertEqual(self.run_config('get',key,native=native).stdout,'subscript\n')
             self.run_config('unset',key,'--no-refresh','--profile',self.platform,native=native)

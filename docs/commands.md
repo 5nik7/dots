@@ -815,6 +815,8 @@ existing native npm recipes for custom Codex installs, no new controls for these
 routes. Menu review: **add** upgradable report and reviewed cleanup terminal action;
 aliases reuse canonical actions. Owner: `dots-pkgs-maintenance`.
 
+The [FZF package pickers](packages.md#package-picker-rows) in `pkgs` and `dots pkgs` favor package names while keeping descriptions searchable. This applies to typed input, `--query`, `search QUERY` and bundled fuzzy package completion.
+
 `dots blastoff [ARGUMENTS...]` and `dots pkgs [ARGUMENTS...]` expose every bundled application subcommand, with equivalent standalone `blastoff` and `pkgs` entry points. Both routes preserve argument boundaries, stdout/stderr and application exit codes; application help works at any supported position. `dots help blastoff` and `dots help pkgs` expose static Dots metadata without executing the applications. Metadata, the generated command reference and contextual Dots completion derive from the bundled grammars through `tools/generate_bundled_apps.py`.
 
 In terminals and Dots menu readers at least 30 columns wide, `pkgs` and `dots pkgs` show the [PKGS wordmark](packages.md#output) once above application help, upgrades, upgrade dry-runs and upgrade listings.
@@ -887,7 +889,7 @@ For schema-2 file compositions, `dots files edit --platform NAME` edits that bas
 
 `dots config get|set|unset|explain codex.alerts.{regular,finished,plan_ready}.toast.FIELD` and the sibling `vibrate.FIELD` manage [toast](configuration.md#codex-warning-toast) and [vibration](configuration.md#codex-vibration) settings in native TOML. The Config popup and completion expose the same fields. Explain identifies inherited finished values for `plan_ready`. Config saves retain journals and send no alerts.
 
-Use `dots config browse --query tmux.indicators` to edit [Codex indicators](configuration.md#codex-indicators-in-tmux), including Thinking, active and idle Plan mode and the implementation prompt. The `tmux.indicators.plan.enabled` setting controls visible-pane checks. The [harness options](configuration.md#harness-icons-and-subagents) cover icon selection, foregrounds, counts, the selected-window flash duration and editor mode colors.
+Use `dots config browse --query tmux.indicators` to edit [Codex indicators](configuration.md#codex-indicators-in-tmux), including Thinking, active and idle Plan mode and the implementation prompt. The `tmux.indicators.plan.enabled` setting controls visible-pane checks. The [harness options](configuration.md#harness-icons-and-subagents) cover icon selection, foregrounds, counts, the selected-window flash duration and editor mode colors. Use `dots config set icons.tmux.harness.codex slice --profile termux` for a [weekly quota indicator](configuration.md#show-weekly-quota-in-the-harness-icon). Completion and the Config picker offer `slice` on each harness icon key. Use the [status presets](configuration.md#choose-a-status-icon) to choose which triggers replace it. Browse `dots config browse --query digits` for independent [number styles](configuration.md#choose-number-styles) on Termux tabs, tmux sessions, windows and agent counts.
 
 `dots config explain KEY [--app cli|tmux|yazi|fzf|gum|starship|gitmux|nvim|wttr]`
 reports an individual icon/color field’s effective values, sources and supported

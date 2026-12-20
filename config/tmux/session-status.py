@@ -8,6 +8,7 @@ import subprocess
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"lib/dots"))
 import codex_attention
+from harness_indicators import numeral_text
 from status_styles import preferences,style,span,glyph,format_for,cells
 
 
@@ -63,6 +64,7 @@ def render(rows,current,width,prefs=None,attention=None):
             except (ValueError,AttributeError,TypeError):pass
         pieces=[]
         icon=glyph('session.default','',prefs)
+        number=numeral_text(number,cfg.get('digits','decimal')) if number else ''
         for part,text,visible in (('number',number,cfg.get('show_number',True)),('icon',icon,True),('name',name,cfg.get('show_name',True))):
             if not visible or not text:continue
             settings=fmt.get(part,{})

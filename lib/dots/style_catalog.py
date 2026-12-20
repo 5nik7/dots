@@ -111,12 +111,32 @@ def supported(group, name):
     return bool(consumers(group, name))
 
 
+def icon_preset_label(key, value, *, completion=False):
+    """Keep the inserted preset literal and show a static example in human views."""
+    if value == 'slice':
+        pi = key.endswith('.pi')
+        if completion:
+            return 'Pi fallback only' if pi else 'Weekly quota remaining'
+        from harness_indicators import slice_glyph
+        note = 'Pi fallback only · ' if pi else ''
+        return f'slice · {note}{slice_glyph(50)} 50% example'
+    if value == 'off':
+        return 'Hide harness icon' if completion else 'Off · hide harness icon'
+    return 'Harness icon' if completion else value
+
+
 def constraints(group,name):
-    if group=='icons' and split(name)[1].startswith('harness.'):
-        from harness_indicators import PRESETS
-        values=[*PRESETS.get(name.rsplit('.',1)[-1],()),'off']
-        return dict(type='string',presets=values,examples=values,
-                    syntax='Choose a harness glyph or enter literal text. Off, none, null or empty hides only the icon.')
+    if group == 'icons' and name.startswith('apps.tmux.harness.'):
+        from harness_indicators import PRESETS, SLICE_FALLBACK
+        harness = name.removeprefix('apps.tmux.harness.')
+        values = [*PRESETS.get(harness, ()), 'off']
+        syntax = 'Choose a harness glyph or enter literal text. Off, none, null or empty hides only the icon.'
+        if 'slice' in values:
+            fallback = SLICE_FALLBACK[harness]
+            syntax += (f' The slice preset shows only {fallback} because Pi has no weekly quota source.'
+                       if harness == 'pi' else
+                       f' The slice preset shows weekly quota remaining, or {fallback} when unavailable.')
+        return dict(type='string', presets=values, examples=values, syntax=syntax)
     if group=='icons' and split(name)[1].startswith('progress.bar.'):
         part=name.rsplit('.',1)[-1]
         examples={'filled':['━','─','═','█','#','='], 'empty':['-','░','·',' '],

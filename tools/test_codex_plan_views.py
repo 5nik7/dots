@@ -209,10 +209,11 @@ class Terminal(unittest.TestCase):
             self.snapshot(*tokens)
             result = self.inner('display-message','-p','-t',self.window,'#{E:@dots-window-format}')
             cells = topology.styled_cells(result)
-            self.assertEqual([style['fg'] for c,style in cells if c==''], [color])
-            self.assertEqual([style['bold'] for c,style in cells if c==''], [bold])
+            glyph = '󰘥' if 'plan_ready' in tokens else ''
+            self.assertEqual([style['fg'] for c,style in cells if c==glyph], [color])
+            self.assertEqual([style['bold'] for c,style in cells if c==glyph], [bold])
             if 'plan_ready' in tokens:
-                self.assertEqual({style['fg'] for c,style in cells if c!=''}, {'#abcdef'})
+                self.assertEqual({style['fg'] for c,style in cells if c not in (glyph,'\u00a0')}, {'#abcdef'})
 
     def test_plan_idle_inherits_open_and_respects_explicit_overrides(self):
         profile = self.fx.repo/'profiles/termux'
@@ -327,10 +328,10 @@ class Terminal(unittest.TestCase):
                 def flags():
                     return self.inner('display-message','-p','-t',self.window,'#{window_active} #{window_'+native+'_flag}')
                 for tokens, glyph, color in (
-                    (('idle','attention','finished'),'',green),
-                    (('idle','attention','finished','plan_ready'),'',yellow),
-                    (('waiting','attention','question'),' ',red),
-                    (('waiting','attention'),' ',red),
+                    (('idle','attention','finished'),'󰄴\u00a0' if published else '',green),
+                    (('idle','attention','finished','plan_ready'),'󰘥\u00a0' if published else '',yellow),
+                    (('waiting','attention','question'),'󰘥\u00a0' if published else ' ',red),
+                    (('waiting','attention'),'' if published else ' ',red),
                 ):
                     with self.subTest(published=published,native=native,tokens=tokens):
                         self.snapshot()
@@ -429,7 +430,10 @@ class Terminal(unittest.TestCase):
                 self.snapshot('idle')
                 capture('agent ',(204,221,238),bold=False)
                 self.snapshot('waiting','plan')
-                capture('agent  ',(221,102,204),'')
+                if background:
+                    self.assertNotIn('', capture('agent ',(221,102,204)))
+                else:
+                    capture('agent  ',(221,102,204),'')
                 self.snapshot('idle','plan')
                 row = capture('agent ',(221,102,204),bold=False)
                 self.assertEqual(self.fx.colors_at(row,'agent')['fg'],(255,238,221))
@@ -438,11 +442,13 @@ class Terminal(unittest.TestCase):
                 self.assertFalse(self.fx.dim_at(row,'',1))
                 for extra, color in ((('plan_ready',),(255,255,0)),((),(85,255,85))):
                     self.snapshot('idle','plan','attention','finished',*extra)
-                    row = capture('[agent ]',color)
-                    for i in range(len('[agent ]')):
-                        self.assertEqual(self.fx.colors_at(row,'[agent ]',i),{'fg':color,'bg':(1,2,3)})
-                        self.assertTrue(self.fx.bold_at(row,'[agent ]',i))
-                        self.assertFalse(self.fx.dim_at(row,'[agent ]',i))
+                    glyph = ('󰘥\u00a0' if extra else '󰄴\u00a0') if background else ''
+                    label = '[agent '+glyph+']'
+                    row = capture(label,color,glyph)
+                    for i in range(len(label)):
+                        self.assertEqual(self.fx.colors_at(row,label,i),{'fg':color,'bg':(1,2,3)})
+                        self.assertTrue(self.fx.bold_at(row,label,i))
+                        self.assertFalse(self.fx.dim_at(row,label,i))
 
 
 if __name__=='__main__':

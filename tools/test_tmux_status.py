@@ -25,6 +25,12 @@ ANDROID_ICONS = dict(notification='\U000f009a', volume='\U000f0580', location='\
 
 @unittest.skipUnless(BASH, 'Bash unavailable')
 class TmuxStatus(unittest.TestCase):
+    # The raw layout and a published Config profile share the same client checks.
+    active_number_fg = (85, 255, 85)
+    inactive_number_fg = (119, 136, 153)
+    inactive_number_dim = False
+    waiting_tab = '[2  ]'
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='dt-')
         def cleanup():
@@ -672,7 +678,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             self.assertEqual(self.colors_at(rows[1], ' 0 '),
                              {'fg': (85, 255, 85), 'bg': (85, 102, 119)})
             self.assertEqual(self.colors_at(rows[1], '1 shell'),
-                             {'fg': (119, 136, 153), 'bg': (34, 51, 68)})
+                             {'fg': self.inactive_number_fg, 'bg': (34, 51, 68)})
             self.assertTrue(self.bold_at(rows[1], '1 shell'))
             self.assertTrue(self.bold_at(rows[1], 'shell'))
             self.assertTrue(self.dim_at(rows[1], 'shell'))
@@ -953,8 +959,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                          '    return {(901,100,"pts/9999"):dict(state="waiting",attention=True)}, 1\n')
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            lines = self.await_screen(outer, 'view', lambda rows: rows and '[2  ]' in rows[0] and '[ 1]' in rows[0] and '80%' in rows[0])
-            for label in ('[2  ]', '[ 1]'):
+            lines = self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '[ 1]' in rows[0] and '80%' in rows[0])
+            for label in (self.waiting_tab, '[ 1]'):
                 for offset in range(len(label)):
                     self.assertEqual(self.colors_at(lines[0], label, offset), {'fg': (255,85,85), 'bg': (1,2,3)})
                     self.assertTrue(self.bold_at(lines[0], label, offset))
@@ -966,7 +972,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             self.snapshot([tty])
             self.await_screen(outer, 'view', lambda rows: rows and '80%' in rows[0] and '[' not in rows[0] and '' not in rows[0])
             self.snapshot([tty, 'pts/9999'])
-            self.await_screen(outer, 'view', lambda rows: rows and '[2  ]' in rows[0] and '[ 1]' in rows[0])
+            self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '[ 1]' in rows[0])
         (self.home / 'attention-off').touch()
         lines = self.await_screen(outer, 'view', lambda rows: rows and '[2' not in rows[0] and '' not in rows[0] and ' 2 ' in rows[0])
         self.assertNotEqual(self.colors_at(lines[0], ' 2 ')['fg'], (255,85,85))
@@ -1039,14 +1045,14 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             lines = self.await_screen(outer, 'one', lambda rows:
                 len(rows) > 1 and '0 window' in rows[1] and other_label in rows[1])
             self.assertEqual(self.colors_at(lines[1], '0 window'),
-                             {'fg': (85, 255, 85), 'bg': (85, 102, 119)})
+                             {'fg': self.active_number_fg, 'bg': (85, 102, 119)})
             self.assertEqual(self.colors_at(lines[1], other_label),
-                             {'fg': (119, 136, 153), 'bg': (34, 51, 68)})
+                             {'fg': self.inactive_number_fg, 'bg': (34, 51, 68)})
             self.assertEqual(self.colors_at(lines[1], 'other'),
                              {'fg': (119, 136, 153), 'bg': (34, 51, 68)})
             self.assertTrue(self.bold_at(lines[1], 'other'))
             self.assertTrue(self.dim_at(lines[1], 'other'))
-            self.assertFalse(self.dim_at(lines[1], other_label))
+            self.assertEqual(self.dim_at(lines[1], other_label), self.inactive_number_dim)
             x = self.plain(lines[1]).index(other_label) + 1
             time.sleep(.5)  # Separate clicks, not double/triple-click gestures.
             outer('send-keys', '-t', 'one', '-l', f'\x1b[<0;{x};2M\x1b[<0;{x};2m')

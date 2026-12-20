@@ -259,6 +259,10 @@ def style_spelling(group, key):
 
 def description(key):
     key=canonical(key)
+    if key == 'apps.tmux.tabs.digits':
+        return 'Numeral style for Termux tab numbers on the upper row'
+    if key == 'apps.tmux.session.digits':
+        return 'Numeral style for tmux session numbers on the lower row'
     if key == 'apps.tmux.windows.digits':
         return 'Numeral style for tmux window numbers'
     if key == 'apps.tmux.windows.order':
@@ -273,7 +277,13 @@ def description(key):
     if key == 'apps.tmux.indicators.plan.enabled':
         return 'Recognize Plan mode and implementation prompts in foreground harnesses'
     if key.startswith('apps.tmux.indicators.'):
-        label = {'editor.enabled':'Use Neovim mode colors during Codex prompt editing',
+        label = {'editor.enabled':'Follow Neovim modes during Codex prompt editing',
+                 'editor.icon_mode':'Use mode icons, a single edit icon or the harness with mode colors',
+                 'finished.icon_mode':'Icon during a green completion alert',
+                 'todo_idle.icon_mode':'Idle icon for Codex sessions opened through Todo',
+                 'question.icon_mode':'Replace the harness, keep it or append a question mark while input is pending',
+                 'plan_ready.icon_mode':'Icon when a completed plan awaits an implementation decision',
+                 'waiting.icon_mode':'Keep the harness, replace it or append the background wait icon',
                  'finished.seconds':'Seconds to show completion in an already selected window',
                  'subagents.enabled':'Show the number of running subagents when positive',
                  'subagents.format':'Label and count template for running subagents',

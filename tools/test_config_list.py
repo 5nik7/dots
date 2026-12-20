@@ -123,13 +123,18 @@ class ConfigList(unittest.TestCase):
         original=copy.deepcopy(raw)
         status_icons=raw['config']['icons']['tmux']['status']
         self.assertEqual(status_icons['open'], '')
-        self.assertEqual(status_icons['question'], '')
+        self.assertEqual(status_icons['question'], '󰘥')
+        self.assertEqual(status_icons['question_suffix'], '')
+        self.assertEqual(status_icons['check'], '󰄴')
+        self.assertEqual(status_icons['edit'], '󰣕')
+        self.assertEqual(raw['config']['icons']['tmux']['editor']['replace'], '󰰠')
         self.assertTrue({'working','waiting'} <= status_icons.keys())
         for state in ('thinking','plan','plan_idle','plan_ready'):
             self.assertIsNone(status_icons[state])
         inherited=re.sub(r'\x1b\[[0-9;]*m','',run('list','tmux','icons','--tree').stdout)
-        for state,base in (('thinking','working'),('plan','working'),('plan_idle','open'),('plan_ready','open')):
-            self.assertRegex(inherited,rf'\b{state}\s+\s+icons\.tmux\.status\.{base}\b')
+        for state,base in (('thinking','working'),('plan','working'),('plan_idle','open'),('plan_ready','question')):
+            icon = status_icons[base]
+            self.assertRegex(inherited,rf'\b{state}\s+{icon}\s+icons\.tmux\.status\.{base}\b')
         from config_view import icon_tree
         styles=Styles(self.root)
         for width in (40,80,120):
@@ -145,7 +150,7 @@ class ConfigList(unittest.TestCase):
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['open'].annotation)
         self.assertIn('inherited from icons.status.waiting',icons['waiting'].annotation)
         for native in (False,True):
-            for state,glyph in (('open',''),('question',''),('working',''),('waiting','')):
+            for state,glyph in (('open',''),('question','󰘥'),('working',''),('waiting','')):
                 key='icons.tmux.status.'+state
                 self.assertEqual(run('get',key,native=native).stdout.strip(),glyph)
                 explained=json.loads(run('explain',key,'--json',native=native).stdout)

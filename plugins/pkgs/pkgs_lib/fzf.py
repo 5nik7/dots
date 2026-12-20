@@ -9,6 +9,32 @@ from .common import Error, which, run
 PROTOCOL = ['--no-read0', '--no-print0', '--no-print-query', '--no-expect',
             '--bind=enter:accept,esc:abort,ctrl-c:abort']
 
+# Only the display template contains this invisible separator. The original
+# record and the package name returned to the manager never contain it.
+NAME_END = '\u2063'
+
+
+def _version_pair(version):
+    match = re.match(r'(\d+)\.(\d+)', version)
+    return tuple(map(int, match.groups())) if match else (0, 0)
+
+
+def _package_search(transform):
+    args = ['--sort', '--tiebreak=begin,chunk,index']
+    if not transform:
+        return args + ['--with-nth=2..', '--tabstop=1']
+    # FZF sums the scores of AND terms. Keep the original search, then
+    # reward matches before the name boundary and literal prefixes. Each
+    # optional term has a zero-score alternative (no name starts with NAME_END).
+    # Pass extended queries through verbatim, and never evaluate input as code.
+    rank = (
+        'q=$FZF_QUERY; if [[ $q =~ ^[[:alnum:]@._+:/-]+$ ]]; then '
+        f'printf "%s %s{NAME_END} | !^{NAME_END} ^%s | !^{NAME_END}" "$q" "$q" "$q"; '
+        'else printf "%s" "$q"; fi'
+    )
+    return args + ['--with-nth={2}' + NAME_END + ' {3..}',
+                   '--bind=start,change:transform-search:' + rank]
+
 
 def details(executable=None):
     executable = executable or which('fzf')
@@ -18,15 +44,14 @@ def details(executable=None):
         return result
     try:
         version = run([executable, '--version'], timeout=2).strip()
-        match = re.match(r'(\d+)\.(\d+)', version)
-        pair = tuple(map(int, match.groups())) if match else (0, 0)
+        pair = _version_pair(version)
         result.update(version=version, supported=pair >= (0, 48), with_shell=pair >= (0, 51))
     except Error as e:
         result.update(version=str(e), supported=False)
     return result
 
 
-def invocation(executable=None):
+def invocation(executable=None, *, packages=False):
     executable = executable or which('fzf')
     if not executable:
         raise Error('fzf is required for the picker (PATH or ~/.fzf/bin/fzf).')
@@ -59,4 +84,8 @@ def invocation(executable=None):
         args += ['--no-tmux']
     if info.get('with_shell'):
         args += ['--with-shell=' + shlex.join([bash, '--noprofile', '--norc', '-c'])]
+    if packages:
+        # Field templates require FZF 0.60. Respect literal, non-extended mode.
+        templates = _version_pair(info.get('version', '')) >= (0, 60)
+        args += _package_search(templates and not {'+x', '--no-extended'}.intersection(tokens))
     return args, env
