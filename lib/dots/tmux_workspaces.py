@@ -311,15 +311,20 @@ class Workspaces:
         finally:
             os.close(fd)
 
-    def sessions(self):
-        rows = self.read('list-sessions', '-F', '#{session_id}\t#{session_created}').splitlines()
+    def session_inventory(self):
+        """Read attachments and old labels together, once per session in creation order."""
+        fmt = '#{session_id}\t#{session_created}\t#{session_attached}\t#{@dots-session-number}'
         values = []
-        for row in rows:
-            ident, created = row.split('\t')
-            if not SESSION.fullmatch(ident) or not created.isdecimal():
+        for row in self.read('list-sessions', '-F', fmt).splitlines():
+            ident, created, attached, number = row.split('\t')
+            if not SESSION.fullmatch(ident) or not created.isdecimal() or not attached.isdecimal():
                 raise ValueError('invalid session inventory')
-            values.append((ident, int(created)))
-        return [ident for ident, _ in sorted(values, key=lambda value: (value[1], int(value[0][1:])))]
+            values.append((ident, int(created), int(attached), number))
+        values.sort(key=lambda row: (row[1], int(row[0][1:])))
+        return {ident: (attached, number) for ident, _, attached, number in values}
+
+    def sessions(self):
+        return list(self.session_inventory())
 
     def option(self, session, option):
         return self.read('show-options', '-qv', '-t', session + ':', option).removesuffix('\n')
@@ -370,21 +375,23 @@ class Workspaces:
         return data
 
     def renumber(self):
-        from menu_projects import discover, number_group
-        sessions = self.sessions()
-        projects = discover()
-        groups = {}
-        for session in sessions:
-            record = SimpleNamespace(id=session, name=self.name(session))
-            groups.setdefault(number_group(self, record, projects), []).append(session)
-        # Observe every group and previous value before changing any numbers.
-        commands = []
-        for members in groups.values():
-            for index, session in enumerate(members, 1):
-                number = str(index) if len(members) > 1 else ''
-                if self.option(session, '@dots-session-number') != number:
-                    commands.append(['set-option', '-t', session + ':', '@dots-session-number', number])
-        self.batch(commands)
+        inventory = self.session_inventory()
+        attached = [session for session, (clients, _) in inventory.items() if clients]
+        numbers = dict.fromkeys(inventory, '')
+        # With just one attached workspace no project discovery is needed.
+        if len(attached) > 1:
+            from menu_projects import discover, number_group
+            projects = discover()
+            groups = {}
+            for session in attached:
+                record = SimpleNamespace(id=session, name=self.name(session))
+                groups.setdefault(number_group(self, record, projects), []).append(session)
+            for members in groups.values():
+                if len(members) > 1:
+                    numbers.update((session, str(i)) for i, session in enumerate(members, 1))
+        # Clear stale numbers on detached sessions and singletons in the same batch.
+        self.batch([['set-option', '-t', session + ':', '@dots-session-number', number]
+                    for session, number in numbers.items() if inventory[session][1] != number])
 
     def refresh_numbers(self):
         # A bad unrelated observation must not abort creation or a completed

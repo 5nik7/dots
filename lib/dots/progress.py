@@ -2,7 +2,7 @@
 from contextlib import ContextDecorator, contextmanager
 from functools import wraps
 from fractions import Fraction
-from cli_preferences import progress_mode
+from cli_preferences import progress_mode, progress_presets
 import os
 import re
 import shutil
@@ -188,7 +188,7 @@ class Progress(ContextDecorator):
             if styles is not None:
                 if self.marker_style is None: self.marker_style = styles.code('96')
                 if self.label_style is None: self.label_style = styles.code('94')
-            self.appearance = Appearance(styles)
+            self.appearance = Appearance(styles, **progress_presets())
         except (ImportError, OSError, ValueError, KeyError, TypeError):
             self.appearance = Appearance()
         if not isinstance(self.marker_style, str) or not re.fullmatch(r'[0-9;]{1,80}', self.marker_style): self.marker_style = '96'
@@ -257,21 +257,6 @@ class Progress(ContextDecorator):
         completed = min(completed, total) if total else 0
         glyphs, styles = self.appearance.glyphs(icons), self.appearance.colors
         surrounds = len(glyphs['left'] + glyphs['right'])
-        spinner = ('⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' if icons else '|/-\\')[frame % (10 if icons else 4)]
-
-        def bar(value, size):
-            if value is None:
-                point = frame % (2 * (size - 1)) if size > 1 else 0
-                point = min(point, 2 * (size - 1) - point)
-                before, filled, after = point, 1, size-point-1
-            else:
-                before, filled = 0, int(size * value)
-                after = size-filled
-            return [(glyphs['left'], styles['surround']),
-                    (glyphs['empty'] * before, styles['empty']),
-                    (glyphs['filled'] * filled, styles['filled']),
-                    (glyphs['empty'] * after, styles['empty']),
-                    (glyphs['right'], styles['surround'])]
 
         def bounded(parts, limit):
             result, used = [], 0
@@ -295,10 +280,10 @@ class Progress(ContextDecorator):
         whole, tenth = divmod(int(1000 * fraction), 10)
         percent = f'{whole}.{tenth}%' if self.show_tenths and whole < 100 else f'{whole}%'
         size = width-surrounds-1-len(percent)
-        overall = bar(fraction, size)+[(' ', '')] if self.mode in ('bar','both') and size > 0 else []
+        overall = self.appearance.bar(fraction, size, frame, icons)+[(' ', '')] if self.mode in ('bar','both') and size > 0 else []
         overall.append((percent, styles['percentage']))
 
-        prefix = spinner if self.mode in ('spinner','both') else ''
+        prefix = self.appearance.spinner(frame, icons, padded=True) if self.mode in ('spinner','both') else ''
         hint = self.step_hint
         if hint and hint[2]: prefix += (' ' if prefix else '')+f'{hint[1]}/{hint[2]}'
         prefix, prefix_cells = clip(prefix, width)
@@ -319,7 +304,7 @@ class Progress(ContextDecorator):
             size = width-prefix_cells-gap-len(suffix)-surrounds
             if size > 0:
                 if gap: current.append((' ', ''))
-                current += bar(Fraction(completed,total) if total else None, size)
+                current += self.appearance.bar(Fraction(completed,total) if total else None, size, frame, icons)
         current.append((suffix, styles['percentage']))
         return paint(overall), paint(current)
 

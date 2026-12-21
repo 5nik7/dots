@@ -32,6 +32,43 @@ class Layout(unittest.TestCase):
         tmux('source-file',str(path))
         return text
 
+    def test_native_git_slot_survives_reload_while_visible(self):
+        config = str(self.write_config(workspace_hooks=False))
+        for base in (1, 2):
+            tmux, _ = self.server('git-slot-' + str(base), termux=base == 2)
+            for _ in range(2):
+                tmux('source-file', config)
+                slot = tmux('show', '-gqv', 'status-format[' + str(base) + ']')
+                self.assertEqual(slot, '#{E:@dots-gitmux-row}')
+                tmux('set', 'status', str(base + 1))
+
+    def test_separate_git_row_and_animated_codex_only(self):
+        tmux, _ = self.server('dynamic-rows')
+        tmux('source-file', str(self.write_config(workspace_hooks=False)))
+        self.defaults['tmux']['icons']['harness']['codex']='slice'
+        self.publish(tmux)
+        tmux('set','-g','@dots-git-snapshot','HOST|main !1 ?2 +45-4')
+        tmux('set','@dots-git-visible','1')
+        def render(key):
+            return re.sub(r'#\[[^]]*\]', '', tmux('display-message','-p','#{E:'+key+'}'))
+        self.assertEqual(render('status-format[2]'), ' HOST main !1 ?2 +45-4 ')
+        self.assertNotIn('main',render('status-format[1]'))
+        tmux('set','-u','@dots-git-visible')
+        self.assertIn('main',render('status-format[1]'))
+        tmux('set','-g','@dots-codex-frame','')
+        tmux('set','-g','@dots-codex-snapshot','|@0:working|@0:agents2|')
+        self.assertEqual(render('@dots-window-marker'),' 𝟸')
+        for token, expected in (('',True), ('|@0:thinking|',True), ('|@0:claude|',False),
+                                ('|@0:pi|',False), ('|@0:waiting|',False), ('|@0:question|',False)):
+            tmux('set','-g','@dots-codex-snapshot','|@0:working|'+token)
+            self.assertEqual('' in render('@dots-window-marker'), expected, token)
+        self.defaults['tmux']['settings']['agents']['spinner']=False
+        self.defaults['tmux']['settings']['git_row']=False
+        self.publish(tmux)
+        tmux('set','-g','@dots-codex-snapshot','|@0:working|')
+        self.assertNotIn('',render('@dots-window-marker'))
+        self.assertEqual(tmux('show','-gqv','@dots-git-row'),'0')
+
     def test_codex_status_widths_bound_styled_field_expansions(self):
         tmux, _ = self.server('session-widths')
         tmux('source-file', str(self.write_config(workspace_hooks=False)))
@@ -183,7 +220,7 @@ class Layout(unittest.TestCase):
         tmux('set-option','-g','@dots-session-number','9')
         tmux('set-option','-g','@dots-git-snapshot','HOST|BRANCH')
         tmux('rename-window','multi')
-        tmux('set-option','-g','@dots-codex-snapshot','|@0:idle|')
+        tmux('set-option','-g','@dots-codex-snapshot','|@0:idle|@0:named|')
         for multiple in (False,True):
             self.defaults['tmux']['settings']['session']['multiple']=multiple
             for left in (['session','windows'],['windows','session']):
@@ -285,7 +322,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
     active_number_fg = (0, 255, 255)
     inactive_number_fg = (204, 221, 238)
     inactive_number_dim = True
-    waiting_tab = '[2 ]'
+    waiting_tab = '[2 ]'
 
     def setUp(self):
         super().setUp()
@@ -332,7 +369,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
         inner('rename-window','shell')
         pane=inner('new-window','-d','-P','-F','#{pane_id}','-n','agent','sleep 120')
         window=inner('display-message','-p','-t',pane,'#{window_id}')
-        inner('set-option','-g','@dots-codex-snapshot','|'+window+':idle|')
+        inner('set-option','-g','@dots-codex-snapshot',f'|{window}:idle|{window}:named|')
         inner('set-option','-g','@dots-codex-usage','')
         outer,_=self.server('open-view',termux=False)
         outer('set-option','-g','status','off')
@@ -395,9 +432,10 @@ class GeneratedStatus(fixtures.TmuxStatus):
             for width in (40,80,120):
                 for name in ('view','view2'):outer('resize-window','-t',name,'-x',str(width),'-y','24')
                 for tokens,glyph,color,alert in (
-                    (('idle',),'',(119,136,153),False),
+                    (('idle',),'',(119,136,153),False),
+                    (('idle','named'),'',(119,136,153),False),
                     (('working',),'',(171,205,239),False),
-                    (('waiting',),'',(171,205,239),False),
+                    (('waiting',),'',(171,205,239),False),
                     (('working','waiting','question'),'󰘥\u00a0',(255,85,85),False),
                     (('working','question','attention'),'󰘥\u00a0',(255,85,85),True),
                     (('idle','attention','finished'),'󰄴\u00a0',(85,255,85),True)):
@@ -406,7 +444,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
                     for name in ('view','view2'):
                         rows=self.await_screen(outer,name,lambda rows: expected in self.plain(rows[1]) and self.colors_at(rows[1],glyph)['fg']==color,styled=True)
                         row=rows[1];plain=self.plain(row)
-                        self.assertEqual(sum(plain.count(icon) for icon in '󰘥󰄴'),1)
+                        self.assertEqual(sum(plain.count(icon) for icon in '󰘥󰄴'),1)
                         self.assertNotIn('',plain)
                         if alert:
                             for part in ('[','agent',glyph,']'):

@@ -386,19 +386,20 @@ class Discovery(unittest.TestCase):
                 Draft(inventory,row).prepare('invalid')
         for component in ('tabs','session','windows','indicators.subagents'):
             key = 'tmux.' + component + '.digits'
-            default = 'subscript' if component == 'indicators.subagents' else 'decimal'
+            default = 'mono' if component == 'indicators.subagents' else 'decimal'
             choose(key, default, NUMERAL_STYLES, 'roman', '󱂑')
             choose(key, default, NUMERAL_STYLES, 'sans', '𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟢')
         for state, choices, value, preview in (
+                ('open', ['thread','harness'], 'thread', ' named ·  unnamed'),
                 ('editor', ['modes','edit','harness'], 'modes', '󰰠'),
                 ('editor', ['modes','edit','harness'], 'edit', '󰣕'),
                 ('question', ['question','harness','suffix'], 'suffix', ''),
                 ('plan_ready', ['question','harness'], 'question', '󰘥'),
                 ('finished', ['check','harness'], 'check', '󰄴'),
                 ('todo_idle', ['check','harness'], 'check', '󰄴'),
-                ('waiting', ['harness','wait','suffix'], 'wait', '')):
+                ('waiting', ['wait','harness','suffix'], 'wait', '')):
             choose('tmux.indicators.'+state+'.icon_mode', choices[0], choices, value, preview)
-        for role in ('status.check','status.edit','status.question_suffix','editor.normal','editor.replace'):
+        for role in ('status.unnamed','status.check','status.edit','status.question_suffix','editor.normal','editor.replace'):
             key = 'icons.tmux.' + role
             row = inventory.find(key)
             self.assertIn(key, dict(key_candidates(self.root, key)))

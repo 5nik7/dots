@@ -3,6 +3,7 @@
   "hooks": {
     "PreToolUse": [{"matcher": "(^|[.])request_user_input(_async)?$", "hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],
     "PostToolUse": [{"hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],
+    "PostCompact": [{"hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],
     "PermissionRequest": [{"hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],
     "SubagentStart": [{"hooks": [{"type": "command", "command": "@DOTS_CODEX_ALERT_COMMAND@", "timeout": 3}]}],

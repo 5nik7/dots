@@ -283,17 +283,30 @@ class StyleConfig(unittest.TestCase):
         config=fixture.root/'default/config.json';original=config.read_text()
         for shell in ('bash','zsh'):
             if not shutil.which(shell):continue
-            code='source "$DOTS/lib/dots/shell/init.'+shell+'"; printf "%s/%s" "$_DOTS_CLI_PROGRESS" "$_DOTS_GIT_VIEW"'
+            code = ('source "$DOTS/lib/dots/shell/init.' + shell + '"; '
+                    'printf "%s/%s/%s/%s" "$_DOTS_CLI_PROGRESS" "$_DOTS_GIT_VIEW" "$_DOTS_CLI_SPINNER" "$_DOTS_CLI_PROGRESS_BAR"')
             cold=fixture.run_shell(shell,code)
-            self.assertEqual(cold.returncode,0,cold.stderr);self.assertEqual(cold.stdout,'both/default')
-            updated=json.loads(original);updated['apps']['cli']['settings']['progress']='bar';updated['apps']['git']['settings']['view']='short'
+            self.assertEqual(cold.returncode,0,cold.stderr)
+            self.assertEqual(cold.stdout,'both/default/braille/default')
+            updated=json.loads(original)
+            updated['cli']['settings']['spinner']='nerd-font'
+            config.write_text(json.dumps(updated))
+            spinner=fixture.run_shell(shell,code)
+            self.assertEqual(spinner.returncode,0,spinner.stderr)
+            self.assertEqual(spinner.stdout,'both/default/nerd-font/default')
+            updated['cli']['settings']['spinner']='ellipsis'
+            updated['cli']['settings']['progress_bar']='nerd-font'
+            updated['cli']['settings']['progress']='bar'
+            updated['git']['settings']['view']='short'
             config.write_text(json.dumps(updated))
             changed=fixture.run_shell(shell,code)
-            self.assertEqual(changed.returncode,0,changed.stderr);self.assertEqual(changed.stdout,'bar/short')
+            self.assertEqual(changed.returncode,0,changed.stderr)
+            self.assertEqual(changed.stdout,'bar/short/ellipsis/nerd-font')
             commands=fixture.home/('view-shims-'+shell);commands.mkdir()
             shim=commands/'python3';shim.write_text('#!'+shutil.which('sh')+'\nprintf UNEXPECTED_PYTHON >&2\nexit 99\n');shim.chmod(0o700)
             warm=fixture.run_shell(shell,code,PATH=str(commands)+os.pathsep+fixture.env['PATH'])
-            self.assertEqual(warm.returncode,0,warm.stderr);self.assertEqual(warm.stdout,'bar/short')
+            self.assertEqual(warm.returncode,0,warm.stderr)
+            self.assertEqual(warm.stdout,changed.stdout)
             self.assertNotIn('UNEXPECTED_PYTHON',warm.stderr)
             config.write_text(original)
 

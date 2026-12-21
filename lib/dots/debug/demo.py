@@ -25,11 +25,19 @@ KINDS = (*DESCRIPTIONS, 'all')
 ANIMATED = ('progress', 'spinner')
 
 
-def arguments(parser):
-    parser.add_argument('kind', nargs='?', choices=KINDS, help='mock output kind; omit to list demos')
+def arguments(parser, *, action='demo'):
+    if action == 'progress':
+        parser.add_argument('preset', nargs='?', default='all', choices=('all',),
+                            help='preview all spinners and progress bars')
+    elif action != 'demo':
+        parser.add_argument('preset', nargs='?', default='all', metavar='all|ID|NAME',
+                            help='preset number or name (default all)')
+    else:
+        parser.add_argument('kind', nargs='?', choices=KINDS, help='mock output kind; omit to list demos')
     parser.add_argument('--static', action='store_true', help='show immediate snapshots without animation')
-    parser.add_argument('--duration', type=int, help='animation seconds, 1–60 (default: 4)')
-    parser.add_argument('--loop', action='store_true', help='repeat progress or spinner until Ctrl-C')
+    duration = 'seconds per preset family' if action == 'progress' else 'animation seconds'
+    parser.add_argument('--duration', type=int, help=duration + ', 1–60 (default: 4)')
+    parser.add_argument('--loop', action='store_true', help='repeat the animation until Ctrl-C')
 
 
 def samples(kind):
@@ -106,6 +114,7 @@ def list_demos(ui):
     ui.detail('Example', 'dots debug demo progress --duration 4')
     ui.detail('Example', 'dots debug demo all --static')
     ui.detail('Example', 'dots debug demo spinner --loop')
+    ui.detail('All presets', 'dots debug progress')
 
 
 def progress_snapshot(ui, kind, rows, meter=None):

@@ -187,6 +187,80 @@ launch tools, change traps, or print output.
 
 `setup_colors [FD]` initializes shared renderer values lazily; it does not overwrite or make named shell colors readonly. `log_info`, `log_success`, `log_warning`, and `log_error` use the shared message policy. Warnings/errors go to stderr, and information/success go to stdout. `fmt_key`, `fmt_value`, `fmt_cmd`, and `fmt_path` print inline values; `fmt_title`, `fmt_title_underline`, and `fmt_title_border` print title lines. All have plain fallbacks and escape embedded terminal controls.
 
-`spinner [--quiet-child] PID [STYLE [MESSAGE]]` monitors a positive process ID. `run_with_spinner [--quiet-child] [--] COMMAND [STYLE [MESSAGE [SHOW_RESULT]]]` evaluates one trusted shell command string exactly once and returns its status; SHOW_RESULT=1 adds a success/failure message. This legacy string interface is shell code, so do not interpolate untrusted input into it. The command runs in a child shell; for a long-running external job, `exec command ...` makes that job the directly owned process. Arbitrary detached descendants are the command's responsibility.
+### Spinners and progress bars
 
-Animation starts after 500 ms on stderr when both streams are terminals and `TERM` supports cursor movement. `DOTS_PROGRESS=auto` follows the configured progress mode. Explicit `spinner`, `bar`, and `both` select a mode for the invocation. `none`, `never`, invalid values, and missing `sleep` disable the animation. Color and icon controls follow the shared presentation policy. On Termux, these two helpers normally leave the terminal to the child. To animate, pass `--quiet-child` when the cursor starts on a fresh line and the child stays silent on that terminal. For example, `run_with_spinner --quiet-child 'sleep 2' 1 'Waiting'` draws the two live rows and returns the child's exit status. Use `--` before a command string that begins with the literal option name. In tmux, an eligible animation uses a temporary floating pane when supported. Other desktop terminals use the bottom meter. Completion and interruption clear the display; the helper reaps its owned command/rendering processes and restores caller signal traps. Interrupt and terminate return 130 and 143 respectively. The cursor remains visible.
+Dots interactive Bash and Zsh sessions load these functions from `bin/lib/common.sh`.
+In a script, source that file first. Use the [Debug previews](debug.md#preview-spinner-and-bar-presets)
+to compare animations without starting a job.
+
+```sh
+dots debug progress
+spinner --list
+progbar --list
+progbar --style nerd-font --message Packing 3 5
+progress_bar -s 1 -m Downloading 350 500 --exec sleep 10
+run_with_spinner --quiet-child -s 20 -m Waiting --exec sleep 2
+run_with_spinner --quiet-child -s ellipsis -m Waiting --exec sleep 2
+run_with_progress_bar --quiet-child -s nerd-font --show-result --exec sleep 2
+```
+
+| Helper | What it does |
+| --- | --- |
+| `spinner [OPTIONS] PID [STYLE [MESSAGE]]` | Monitor an existing process. The default is style 1, Braille. |
+| `progbar [OPTIONS] VALUE [TOTAL]` | Print one measured row to stdout. The total defaults to 100. |
+| `progbar [OPTIONS] VALUE [TOTAL] --exec COMMAND [ARG ...]` | Show the measured bar before running the command and return its status. |
+| `progbar [OPTIONS] --pid PID` | Monitor a process with an indeterminate bar. |
+| `run_with_spinner [OPTIONS] --exec COMMAND [ARG ...]` | Run literal arguments and return the child status. The default is style 0, ASCII. |
+| `run_with_progbar [OPTIONS] --exec COMMAND [ARG ...]` | Run literal arguments with an indeterminate bar. |
+
+`progress_bar` and `run_with_progress_bar` are the long forms of `progbar` and
+`run_with_progbar`. A PID must be positive. Supply counts as up to nine decimal
+digits each, with a positive total and a value between zero and the total.
+All four bar helpers accept `--exec` with or without counts. Put the counts
+immediately before `--exec`. In the example above, 350 of 500 means 70%.
+The helper prints that row once to stderr before the command starts, leaving
+the terminal to the child. The measurement stays fixed throughout the ten
+seconds. Redirecting either stream suppresses the runner’s display and keeps
+the child output intact. With no count, a moving band shows ongoing work.
+
+`progbar list` (also `progbar --list`) draws every preset at 40% using the selected colors and
+icon policy. The samples extend to the last safe cell of the terminal.
+Use `progbar --list --icons always` to keep the glyphs when piping the list.
+
+Put display options before operands. Bash and Zsh complete the options, preset names
+and numbers, and executable names after `--exec`. Zsh uses your existing FZF-tab settings when enabled.
+
+| Option | Effect |
+| --- | --- |
+| `-s`, `--style`, `--preset` | Select by ID or name. `nerd-font` is spinner 20 and bar 1. |
+| `-m`, `--message` | Set the activity label. |
+| `--color`, `--icons` | Choose `auto`, `always` or `never` independently for this display. |
+| `--mode`, `--progress` | Choose `auto`, `none`, `spinner`, `bar` or `both`. |
+| `--quiet-child` | Allow animation on Termux when the child leaves the terminal silent and the cursor starts on a fresh line. This flag does not redirect output. |
+| `--show-result`, `--no-result` | Enable or disable the runner's final success or failure message. |
+| `--list`, `-h`, `--help` | List the helper's presets or show usage without starting work. |
+
+Both runners also accept `[--] COMMAND [STYLE [MESSAGE [SHOW_RESULT]]]`.
+This form evaluates **one trusted shell string** once in a child shell.
+Use `--` before a string beginning with a dash. Set `SHOW_RESULT` to `1` to
+request a result message. Use `--exec` for filenames, user input and other
+literal arguments. Arguments after `--exec` belong to the command.
+
+The bar helpers use [`cli.progress_bar`](configuration.md#progress-appearance)
+unless you select a style. Spinner styles 0–20 keep their original numbers.
+Style 19 uses Braille to keep the hourglass animation within one cell.
+Style 21 (`ellipsis`) cycles through `.`, `..` and `...` using ASCII periods.
+It reserves three columns so the count and message stay aligned.
+`cli.spinner` selects the animation for shared Dots commands. In automatic
+mode the bar helpers show a bar and the spinner helpers follow the configured
+progress mode. A disabled mode suppresses the display. `DOTS_PROGRESS` and
+an explicit mode can override the configured mode.
+
+Live animation starts on stderr after 500 ms when both streams are terminals
+and `TERM` supports cursor movement. Termux leaves the terminal to the child
+unless you pass `--quiet-child`. In tmux, eligible animations use a temporary
+floating pane when supported. Other desktop terminals use the bottom meter.
+The cursor remains visible. Completion or interruption clears the live rows
+and restores the caller's signal traps. Runners reap the command and renderer
+they started. Detached descendants remain the command's responsibility.
+Invalid arguments return 2, interruption returns 130 and termination returns 143.

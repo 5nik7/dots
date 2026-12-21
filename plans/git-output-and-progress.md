@@ -1,5 +1,118 @@
 # Git output modes and shared progress
 
+## Counted commands and a combined preview
+
+**Implemented and verified on Termux.** The Bash and Zsh bar helpers accept a
+measured value and optional total before `--exec`. On a terminal the helper
+shows the fixed measurement once before starting the command and preserves
+its literal arguments, streams and exit status. Uncounted shell bars sweep
+a band across the track. `progbar list` and `progbar --list` render 40%
+samples across the available width. Debug maintenance owns
+[`dots debug progress`](../docs/debug.md#preview-spinner-and-bar-presets),
+which runs both galleries in order.
+
+- **Update the menu** with a combined terminal preview in Debug → Output
+  demos, also discoverable from Debug help. Keep live shell jobs out of
+  the launcher because their arguments belong to the caller.
+- **No configuration integration change needed.** Use the existing presets,
+  color roles, icon policy and terminal width. The preview fraction is sample
+  data. No separate palette, placement or activation is needed.
+- Verify real arguments, invalid counts, disabled and redirected output,
+  40/80/120 columns, Bash and Zsh completion, FZF-tab, and all six Debug
+  completion providers. Check the shared Python and PowerShell routes,
+  static and JSON output, animation and Ctrl-C. Native Linux, WSL and
+  Windows PowerShell 5.1/7 visual checks remain separate.
+- Update canonical guides and local Wiki. Existing checkout delivery covers
+  these paths, so setup, Windows destinations and README navigation stay intact.
+
+The requested `progress_bar -s 1 -m Downloading 350 500 --exec sleep 10`
+showed a 70% Nerd Font bar while the child ran in both shells. The 47
+helper cases, 17 demo cases, shared row and tmux checks, menu action,
+completion catalog for Debug and real Readline and Zsh FZF-tab checks passed.
+The combined gallery ran in private tmux, resized to 120, 40 and 80 columns
+and cleared on Ctrl-C with status 130. All six completion providers found
+the new route. Bash and PowerShell 7 on Termux emitted identical static
+previews. Command validation, Markdown links and the local Wiki passed.
+
+## Preview and use spinner and bar presets
+
+**Ellipsis spinner implemented.** Style 21 (`ellipsis`) cycles through
+`.`, `..` and `...` using ASCII periods. The shell helpers and shared
+progress rows reserve three columns to keep the activity and bar aligned.
+The Debug gallery fits two spinner samples across at 40 columns.
+
+**Update Config** through the existing `cli.spinner` choices. Braille remains
+the default. The existing Config and Debug menus read the preset table,
+so no menu changes are needed. The same name and ID work in completion,
+the shell settings loader and Debug metadata. Existing installation paths,
+Windows destinations and README navigation cover this preset.
+
+**Ellipsis verification.** The [presentation checks](../docs/presentation.md#operation-progress)
+covered frame order and wraparound in Bash, Zsh and Python, ASCII fallback,
+shell settings after reload and previews at 40, 80 and 120 columns. All six
+completion providers returned `ellipsis`. Bash and PowerShell on Termux showed
+the same static preview. Native Linux, WSL and Windows visual checks remain separate.
+
+**Implemented and verified on Termux.** Debug maintenance owns
+[`dots debug spinner` and `dots debug progbar`](../docs/debug.md#preview-spinner-and-bar-presets).
+Each gallery previews all presets or one name or numeric ID. Both use
+fixed data and the shared two-row display. Static, redirected and JSON
+reports run immediately. The original demos still preview saved preferences.
+
+- **Update Config** to offer named `cli.spinner` and `cli.progress_bar` choices.
+  Keep Braille and the individually configurable bar as defaults. Honor
+  inherited values and reset, compiled settings, plain output and the existing
+  color roles. The two-row renderer owns spacing and placement. Presets need
+  no separate palette, theme publication or layout controls.
+- **Update the menu** under Debug → Output demos. Close the selector before
+  handing off to the two terminal previews. The shell helpers work with live
+  PIDs, literal commands or measured counts, so keep those out of the menu.
+- Extend the Bash/Zsh helpers with options, aliases, list and help, retaining
+  the existing positional forms and exit statuses. Add literal argv execution.
+  Complete the sourceable functions in their two host shells, including Zsh
+  FZF-tab. Use static metadata for both Debug routes in Bash, Zsh, Fish,
+  PowerShell, Nushell and Xonsh. Native PowerShell uses the Python controller.
+- Verify isolated 40/80/120-column displays, ASCII and icon fallback, style
+  parity, profile projection, shell argument safety and completion. Check
+  startup cost, command discovery, canonical guides and the generated Wiki.
+  Native Linux, WSL and Windows PowerShell 5.1/7 terminal checks remain separate.
+  No installation or Windows destination changes are needed because existing
+  checkout paths supply the helpers, tables and routes. The README introduction,
+  first commands and navigation stay unchanged.
+
+**Verification.** The [shell helpers](../docs/shell-utils.md#spinners-and-progress-bars)
+passed 44 Bash/Zsh cases. Bash, Zsh and Python agreed on all 21 spinner
+numbers and names, bar endpoints, partial progress and indeterminate cells.
+Isolated checks covered Config inheritance and reset, cached shell settings,
+fake package downloads and rotation, all six Debug completion providers,
+Bash Readline and real Zsh FZF-tab including startup and reload. Both previews
+resized at 40/80/120 columns in private tmux and cleared on Ctrl-C with status
+130. Command metadata, Bash dispatch, the demo gallery, menu actions, links
+and local Wiki passed. No profile selection, shell activation or publication
+was performed.
+
+PowerShell 7.7.1 on Termux and Bash emitted identical forced-icon snapshots.
+Two unrelated PowerShell tracing cases also failed on `58dfef7`. The isolated
+fixture omits the `dotnet` executable required by the Termux `pwsh` script.
+Both passed with an isolated launcher using the absolute runtime path.
+
+The helper parser now loads on first use. Eight interleaved Termux samples
+put the median for 30 repeated sources at 100 to 88 ms for Bash and 102 to
+76 ms for Zsh before and after this extension. Including shell launch, first
+redirected spinner calls took 20 to 24 ms and 21 to 21 ms respectively.
+First redirected runner calls took 27 to 30 ms and 26 to 36 ms. Device load
+varied, so these measurements describe local costs only.
+
+## Initial shared spinner presets
+
+**Implemented and verified on Termux.** Dots Config adds [`cli.spinner`](../docs/configuration.md#progress-appearance), with `braille` as the shared default and `nerd-font` (``) as the alternative. The selected profile overrides parent and shared defaults on the next invocation. The Bash worker, Python progress and Bash/Zsh utility style 20 share a literal frame table. Existing utility defaults, explicit styles, color and icon policy, layout, timing, cancellation and machine output are preserved. Independent git-it stays unchanged.
+
+Config editor and value completions use shared constraints. This initial change reused the existing Debug demo and menu. The follow-up above adds the galleries and extends preset choices. The table ships in the checkout. No README change needed because setup, first commands and navigation stay the same. Canonical guides and the local Wiki were updated.
+
+Isolated tests passed for frame order and wraparound, disabled icons, byte-oriented shells, all progress modes, inheritance, compiled settings, six completion providers and the native Python controller. Both package launchers displayed all six frames in the Termux emulator with fake managers. A private tmux session showed the [animated preview](../docs/presentation.md#operation-progress) at 40/80/120 columns and Ctrl-C closed the meter with exit 130. Native Linux, WSL and Windows PowerShell 5.1/7 visual checks remain pending. Windows app destinations do not change.
+
+Termux integration startup medians in disposable profiles compared `58dfef7` with this change. The first run with fresh caches took 832 and 819 ms for Bash, 931 and 933 ms for Zsh (six samples each). Warm runs took 84 and 87 ms for Bash, 71 and 61 ms for Zsh (18 samples each). The ranges overlapped and both warm shells reused settings with Python disabled.
+
 ## Compact repository trees and boxed Git plans
 
 The Git family and the bundled standalone git-it share the terminal layout

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# dots:summary=Preview progress bar presets by number or name
+# dots:usage=[all|ID|NAME] [--static] [--duration SECONDS] [--loop] [--json]
+# dots:option=--static||flag|Show partially filled bars without animation
+# dots:option=--duration||string|Seconds per pass from 1 to 60 (default 4)
+# dots:option=--loop||flag|Repeat the preview until Ctrl-C in a terminal
+# dots:option=--json||flag|Print preset numbers and names without animation
+# dots:argument=1|choice:all,0,1,2,default,nerd-font,ascii|Progress bar number or name (default all)
+# dots:example=dots debug progbar
+# dots:example=dots debug progbar nerd-font --duration 6
+# dots:example=dots debug progbar 1 --static
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/debug_cli.py" progbar "$@"

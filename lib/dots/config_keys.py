@@ -259,6 +259,27 @@ def style_spelling(group, key):
 
 def description(key):
     key=canonical(key)
+    if key == 'apps.tmux.git_row':
+        return 'Move Git to a separate left-aligned row in worktrees'
+    if key.startswith('apps.tmux.agents.fields.'):
+        return 'Codex terminal title field ' + key.rsplit('.', 1)[-1].replace('_','-') + ' (auto follows the preset)'
+    if key.startswith('apps.tmux.agents.'):
+        return {'enabled':'Reserve agent status rows using the Dots client on next attachment',
+                'current':'Show details for the focused agent on the first row',
+                'sessions':'Show all verified agents on this tmux server',
+                'overflow':'Continue focused details on the sessions row when space permits',
+                'preset':'Use compact fields or preserve the original Codex title',
+                'spinner':'Animate working Codex window markers with the Nerd Font spinner',
+                'context_color':'Change context color at 25%, 50% and 75% used or use a fixed style',
+                'context_meter':'Fill the context meter with used or remaining capacity',
+                'context_label':'Select a context meter, static icon, ctx or no label',
+                'context_value':'Show positive context usage or the percentage remaining',
+                'model_format':'Separate the model name and version or keep the full identifier',
+                'reasoning_format':'Show reasoning as a short label, icon, letter or full title text',
+                'harness':'Show the agent identity badge',
+                'counts':'Show counts for two or more agents, with a running count when positive',
+                'usage':'Include weekly quota when available',
+                'compactions':'Show observed context compactions for this Codex thread'}.get(key.rsplit('.',1)[-1], 'Agent status rows')
     if key == 'apps.tmux.tabs.digits':
         return 'Numeral style for Termux tab numbers on the upper row'
     if key == 'apps.tmux.session.digits':
@@ -267,6 +288,12 @@ def description(key):
         return 'Numeral style for tmux window numbers'
     if key == 'apps.tmux.windows.order':
         return 'Order windows by directory hierarchy or keep their manual tmux order'
+    if key == 'colors.apps.tmux.agents.bg':
+        return 'Fill unused space on both agent rows'
+    if key.startswith('colors.apps.tmux.agents.compaction_count.'):
+        return 'Style the compaction number over the shared compaction style'
+    if key in ('colors.apps.tmux.agents.current.bg', 'colors.apps.tmux.agents.sessions.bg'):
+        return 'Background behind agent sections and their padding'
     if key == 'colors.apps.tmux.windows.project.parent.fg':
         return 'Parent project foreground when a submodule is selected. Inherits the active project foreground'
     if key == 'colors.apps.tmux.indicators.open.fg':
@@ -274,10 +301,13 @@ def description(key):
     if key in ('colors.apps.tmux.indicators.open.active.fg', 'colors.apps.tmux.indicators.open.inactive.fg'):
         state = 'current' if key.endswith('.active.fg') else 'inactive'
         return 'Idle harness foreground in '+state+' windows when no shared override is set'
+    if key == 'icons.apps.tmux.status.unnamed':
+        return 'Idle Codex window when the terminal title has no thread name'
     if key == 'apps.tmux.indicators.plan.enabled':
         return 'Recognize Plan mode and implementation prompts in foreground harnesses'
     if key.startswith('apps.tmux.indicators.'):
         label = {'editor.enabled':'Follow Neovim modes during Codex prompt editing',
+                 'open.icon_mode':'Show whether an idle Codex window has a thread name or keep the harness icon',
                  'editor.icon_mode':'Use mode icons, a single edit icon or the harness with mode colors',
                  'finished.icon_mode':'Icon during a green completion alert',
                  'todo_idle.icon_mode':'Idle icon for Codex sessions opened through Todo',

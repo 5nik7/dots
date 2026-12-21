@@ -1,12 +1,13 @@
 """Compile literal component preferences into owned tmux options."""
 import re
+from codex_title import TITLE_ITEMS
 from harness_indicators import (HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_parts,
                                 numeral_mapping, template_parts)
 
 ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','reverse':'reverse','strikethrough':'strikethrough'}
 STATES=('active','inactive','alert','finished','plan_ready')
 SPANS=('number','icon','name','surround','spacer')
-ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround'}
+ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround','agents'}
 HEADINGS=('project','directory')
 ROLES.update('window.'+kind+'.'+state for kind in HEADINGS for state in ('active','inactive'))
 ROLES.add('window.project.parent')
@@ -21,12 +22,20 @@ ROLES.update('hosts.'+host for host in ('github','gitlab','bitbucket'))
 ROLES.update('codex_usage'+suffix for suffix in ('', '.good', '.medium', '.low', '.critical', '.unknown', '.icon', '.text', '.surround', '.spacer', '.git_separator'))
 ICONS={'codex_usage','clock.fixed','clock.day','clock.night','clock.unknown','session.default','window.default','status.open','status.question'}
 ICONS.update(('status.thinking','status.plan','status.plan_idle','status.plan_ready'))
-ICONS.update(('status.check','status.question_suffix','status.edit'))
+ICONS.update(('status.check','status.question_suffix','status.edit','status.unnamed'))
 ICONS.update('editor.'+mode for mode in MODES)
 ICONS.update('battery.'+state for state in ('critical','low','normal','charging','unknown'))
 
 
 ICONS.update('harness.'+name for name in HARNESSES)
+EFFORTS=('low','medium','high','xhigh','persistent','max','ultra')
+ICONS.update('agents.'+key for key in ('codex','claude','pi','copilot','gemini','context',
+                                     'compactions','tasks','input','output'))
+ICONS.update('agents.reasoning.'+key for key in EFFORTS)
+ROLES.update('agents.'+key.replace('-','_') for key in TITLE_ITEMS)
+ROLES.update('agents.'+key for key in ('version','separator','model_separator','running','slash','total','usage','harness',
+                                      'context','compactions','compaction_count','current','sessions'))
+ROLES.update('agents.reasoning.'+key for key in EFFORTS)
 FOREGROUNDS={'indicators.subagents', *('indicators.editor.'+mode for mode in MODES)}
 FOREGROUNDS.update(('indicators.open.active','indicators.open.inactive'))
 FOREGROUNDS.update('harness.'+name+'.'+state for name in HARNESSES
@@ -78,9 +87,12 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     fmt=values.get('formatting',{}).get('apps',{}).get('tmux',{})
     original={m[1]:m[2] for line in source.splitlines() if (m:=re.fullmatch(r"\s*set -g ([^ ]+) '(.*)'",line))}
     options={}
+    options['@dots-agent-spinner']='1' if cfg.get('agents',{}).get('spinner',True) else '0'
+    options['@dots-git-row']='1' if cfg.get('git_row',True) else '0'
     # These source-owned predicates also need visual-only refresh on existing
     # servers, without sourcing bindings, hooks or starting workers.
     for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-snapshot','@dots-termux-numbers',
+                '@dots-window-spinning','@dots-agent-wrapped','@dots-gitmux-inline-width',
                 '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
                 '@dots-grouped','@dots-group-window','@dots-group-list','@dots-main-row',
@@ -180,7 +192,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         return choice('#{!=:' + reading + ',}', reading, lit(fallback))
 
     restore='#{E:@dots-window-style}'
-    def marker(name,*layers,suffix=None,editor=None,todo_idle=False):
+    def marker(name,*layers,suffix=None,editor=None,todo_idle=False,named=None):
         state=layers[0]
         if state in ('attention','finished'):
             base='#{E:@dots-window-alert-style}'
@@ -193,20 +205,25 @@ def compile_options(root,selected,source,styles=None,*,native=True):
             if state=='question':base=restore+base
         variants={}
         for harness in ('codex',) if editor or todo_idle else HARNESSES:
-            provider,text=marker_parts(harness,layers,suffix,settings,icons,editor=editor,todo_idle=todo_idle)
+            provider,text=marker_parts(harness,layers,suffix,settings,icons,editor=editor,todo_idle=todo_idle,named=named)
             overlay=''.join(style(styles,'harness.'+harness+'.'+layer) for layer in layers)
             if editor:overlay+=style(styles,'indicators.editor.'+editor)
             variants[harness]=(provider,text,overlay)
-        def render(provider,text,overlay):
+        def render(provider,text,overlay,*,codex=False):
             glyph=slice_icon(provider,text[0])+lit(text[1:]) if provider else lit(text)
+            gap=marker_gap(text)
+            if glyph and codex and state=='working' and not suffix and options['@dots-agent-spinner']=='1':
+                glyph=choice('#{E:@dots-window-spinning}','#{@dots-codex-frame}',glyph)
+                if not gap:
+                    gap=choice('#{E:@dots-window-spinning}',' ')
             if counts.get('enabled',True):
                 number=count_style+'#{E:@dots-agent-count}'
                 if count_style:number+=base+''.join(style(styles,'indicators.'+x) for x in layers)+overlay
                 if not glyph:
                     return choice(agents,indicator(layers,number,base,restore,overlay=overlay))
-                glyph+=choice(agents,marker_gap(text)+number)
+                glyph+=choice(agents,gap+number)
             return indicator(layers,glyph,base,restore,overlay=overlay)
-        body=render(*variants['codex'])
+        body=render(*variants['codex'],codex=True)
         for harness in variants:
             if variants[harness]!=variants['codex']:
                 body=choice('#{E:@dots-window-'+harness+'}',render(*variants[harness]),body)
@@ -222,7 +239,14 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                       choice(thinking,job('thinking','working','thinking'),job('working','working')))
     def waiting(name,suffix):
         return choice(plan,marker('plan-'+name,'waiting','plan',suffix=suffix),marker(name,'waiting',suffix=suffix))
-    idle=choice(plan,marker('plan-idle','open','plan_idle'),marker('open','open'))
+    def open_marker(named=None):
+        prefix='unnamed-' if named is False else ''
+        return choice(plan,marker(prefix+'plan-idle','open','plan_idle',named=named),
+                      marker(prefix+'open','open',named=named))
+    if settings.get('open',{}).get('icon_mode')=='thread':
+        idle=choice('#{m:*|#{window_id}:named|*,#{E:@dots-codex-snapshot}}',open_marker(True),open_marker(False))
+    else:
+        idle=open_marker()
     if settings.get('todo_idle',{}).get('icon_mode')=='check':
         todo=choice(plan,marker('todo-plan-idle','open','plan_idle',todo_idle=True),
                     marker('todo-idle','open',todo_idle=True))
@@ -420,9 +444,12 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     git_content=gitbase+'#[push-default]'+content+'#[pop-default]#[default]'
     # The Git presence check also gates the divider. Custom layouts place the
     # divider themselves when the preceding component is quota.
+    options['@dots-gitmux-row']='#[align=left default]'+choice(git_visible,git_content)
     options['@dots-gitmux-segment']='#[nolist align=right norange default]'+choice(
-        git_visible,'#{E:@dots-codex-git-separator}'+git_content)
-    options['@dots-gitmux-content']='#[nolist norange default]'+choice(git_visible,git_content)
+        '@dots-git-visible','',choice(git_visible,'#{E:@dots-codex-git-separator}'+git_content))
+    options['@dots-gitmux-content']=choice('@dots-git-visible','','#[nolist norange default]'+choice(git_visible,git_content))
+    if not any('git' in fmt.get(side,[]) for side in visible_sides):
+        options['@dots-git-row']='0'
     return options
 
 

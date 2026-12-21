@@ -26,6 +26,7 @@ PKGS_ART = [
     '┃       ┃   ┗┓  ┃     ┃      ┃',
     '╹       ╹    ┗╸ ┗━━━━━┛ ━━━━━┛',
 ]
+NERD_FONT_FRAMES = ''
 
 
 class PackageIntegration(unittest.TestCase):
@@ -300,9 +301,11 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
                 finally:
                     pane.close()
 
-    def check_package_frame(self, job, width):
+    def check_package_frame(self, job, width, preset):
         screen = job.screen
-        pattern = re.compile(r'\[━+-+\] \d+\.\d%$')
+        nerd = preset == 'nerd-font'
+        left, filled, empty, right = '' if nerd else '[━-]'
+        pattern = re.compile((r'++' if nerd else r'\[━+-+\]') + r' \d+\.\d%$')
 
         def matches(rows):
             return any(len(row) == width - 1 and pattern.fullmatch(row)
@@ -312,12 +315,14 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
         bar_row, = (i for i, row in enumerate(rows) if pattern.fullmatch(row))
         top, bottom = rows[bar_row:bar_row + 2]
         bar = screen.styles(bar_row)
-        self.assertEqual(bar[top.index('━')][:2], (0xff123456, 0xff654321))
-        self.assertNotEqual(bar[top.index('━')][2], bar[top.index('-')][2])
-        for char, rgb in [('[', 0xff56789a), (']', 0xff56789a),
-                          ('-', 0xff345678), ('%', 0xff789abc)]:
+        self.assertEqual(bar[top.index(filled)][:2], (0xff123456, 0xff654321))
+        self.assertNotEqual(bar[top.index(filled)][2], bar[top.index(empty)][2])
+        for char, rgb in [(left, 0xff123456 if nerd else 0xff56789a),
+                          (right, 0xff345678 if nerd else 0xff56789a),
+                          (empty, 0xff345678), ('%', 0xff789abc)]:
             self.assertEqual(bar[top.index(char)][0], rgb, top)
         activity = screen.styles(bar_row + 1)
+        self.assertIn(bottom[0], NERD_FONT_FRAMES)
         self.assertEqual(activity[0][0], 0xff13579b)
         self.assertEqual(activity[bottom.index('apt')][0], 0xff2468ac)
         self.assertEqual(activity[bottom.index('Downloading')][0], 0xffbada55)
@@ -346,14 +351,21 @@ assert sys.argv[1:3] == ['tool', 'upgrade'], sys.argv
             '[apps.cli.pkgs.package]\nfg="#c0ffee"\n')
 
         with Emulator(self.base) as screen:
-            for command in list(self.surfaces('pkgs', ['up']))[:2]:
-                with self.subTest(command=command):
+            for preset, command in zip(('default', 'nerd-font'), self.surfaces('pkgs', ['up'])):
+                with self.subTest(command=command, preset=preset):
+                    self.write('profiles/termux/config.json', {
+                        'schema': 3, 'layout': 'split',
+                        'cli': {'settings': {'spinner': 'nerd-font', 'progress_bar': preset}}})
                     for gate in (updated, finish):
                         gate.unlink(missing_ok=True)
                     with EmulatedCommand(screen, command, self.home, self.env, 136, 16) as job:
-                        self.check_package_frame(job, 136)
+                        self.check_package_frame(job, 136, preset)
+                        # The fake download stays active until every frame has been visible.
+                        for glyph in NERD_FONT_FRAMES:
+                            job.wait_for(lambda rows: any(row.startswith(glyph) and 'Downloading' in row
+                                                          for row in rows))
                         job.rotate_during_frame(64, 34)
-                        self.check_package_frame(job, 64)
+                        self.check_package_frame(job, 64, preset)
                         updated.touch()
                         rows = job.wait_for(lambda rows: any('uv-tool' in row for row in rows))
                         row = next(i for i, line in enumerate(rows) if names[-1] in line)

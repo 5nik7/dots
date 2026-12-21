@@ -55,12 +55,16 @@ def style_fields(role, prefs):
             or (field in ATTRS and type(value) is bool)}
 
 
-def style(role,base='',prefs=None):
+def style(role,base='',prefs=None,*,fields=None,fill=False):
     prefs=preferences() if prefs is None else prefs
     values=[]
     for field, value in style_fields(role, prefs).items():
+        if fields is not None and field not in fields:
+            continue
         if field in ('fg','bg'):
             value={'foreground':'default','background':'default','muted':'brightblack'}.get(value,value.replace('bright_','bright'))
+            if fill and field=='bg':
+                values.append('fill='+value)
             values.append(field+'='+value)
         else:
             values.append(('' if value else 'no')+ATTRS[field])

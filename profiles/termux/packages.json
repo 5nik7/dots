@@ -248,7 +248,7 @@
         },
         {
           "name": "cargo-binstall",
-          "observed_version": "1.30.0",
+          "observed_version": "1.31.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -514,7 +514,7 @@
         },
         {
           "name": "fastfetch",
-          "observed_version": "2.73.0",
+          "observed_version": "2.73.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -535,7 +535,7 @@
         },
         {
           "name": "ffmpeg",
-          "observed_version": "9.1-5",
+          "observed_version": "9.1-6",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -745,7 +745,7 @@
         },
         {
           "name": "gopass",
-          "observed_version": "1.18.0",
+          "observed_version": "1.18.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -857,7 +857,7 @@
         },
         {
           "name": "html2text",
-          "observed_version": "1:2.4.0",
+          "observed_version": "1:2.5.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -934,7 +934,7 @@
         },
         {
           "name": "just",
-          "observed_version": "1.59.0",
+          "observed_version": "1.60.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1144,7 +1144,7 @@
         },
         {
           "name": "libnghttp3",
-          "observed_version": "1.19.0",
+          "observed_version": "1.20.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1382,7 +1382,7 @@
         },
         {
           "name": "manpages",
-          "observed_version": "6.20",
+          "observed_version": "6.21",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1424,7 +1424,7 @@
         },
         {
           "name": "mise",
-          "observed_version": "2026.12.12",
+          "observed_version": "2026.12.14",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1445,7 +1445,7 @@
         },
         {
           "name": "mutt",
-          "observed_version": "2.4.3-1",
+          "observed_version": "2.5.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1557,7 +1557,7 @@
         },
         {
           "name": "nushell",
-          "observed_version": "0.117.0-1",
+          "observed_version": "0.118.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1578,14 +1578,14 @@
         },
         {
           "name": "ollama",
-          "observed_version": "0.40.24",
+          "observed_version": "0.40.25",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "onefetch",
-          "observed_version": "3.4.0",
+          "observed_version": "3.5.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1830,7 +1830,7 @@
         },
         {
           "name": "python",
-          "observed_version": "3.14.10-3",
+          "observed_version": "3.14.11",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1984,7 +1984,7 @@
         },
         {
           "name": "rumdl",
-          "observed_version": "0.4.2",
+          "observed_version": "0.4.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2096,7 +2096,7 @@
         },
         {
           "name": "starship",
-          "observed_version": "1.28.0",
+          "observed_version": "1.28.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2579,7 +2579,7 @@
         },
         {
           "name": "vim",
-          "observed_version": "9.2.1509",
+          "observed_version": "9.2.1550",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2790,7 +2790,7 @@
         },
         {
           "name": "xxd",
-          "observed_version": "9.2.1509",
+          "observed_version": "9.2.1550",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2867,7 +2867,7 @@
         },
         {
           "name": "zsh",
-          "observed_version": "5.9.2-3",
+          "observed_version": "5.9.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2888,7 +2888,7 @@
         },
         {
           "name": "bun",
-          "observed_version": "1.4.5",
+          "observed_version": "1.5.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2937,7 +2937,7 @@
         },
         {
           "name": "wezterm-nightly",
-          "observed_version": "20261204+ga8bf87e5-1",
+          "observed_version": "20261218+ge832d45d",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3102,7 +3102,7 @@
         },
         {
           "name": "context-mode",
-          "observed_version": "2.2.22",
+          "observed_version": "2.2.23",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3330,7 +3330,7 @@
         },
         {
           "name": "pylint",
-          "observed_version": "4.2.0",
+          "observed_version": "4.2.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3636,7 +3636,7 @@
         },
         {
           "name": "pyee",
-          "observed_version": "16.1.0",
+          "observed_version": "16.1.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3767,7 +3767,7 @@
         },
         {
           "name": "soupsieve",
-          "observed_version": "4.1.5",
+          "observed_version": "4.1.6",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3908,7 +3908,7 @@
         },
         {
           "name": "astroid",
-          "observed_version": "4.4.1",
+          "observed_version": "4.4.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -4028,7 +4028,7 @@
         },
         {
           "name": "github.com/Gelio/go-global-update",
-          "observed_version": "v0.2.5",
+          "observed_version": "v0.3.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -4133,7 +4133,7 @@
         },
         {
           "name": "github.com/wailsapp/wails/v2/cmd/wails",
-          "observed_version": "v2.17.3",
+          "observed_version": "v2.17.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true

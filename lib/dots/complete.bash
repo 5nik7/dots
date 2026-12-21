@@ -231,6 +231,9 @@ dots_complete() {
       words=(dots debug "${command_name#dots-debug-}" "${words[@]:1}")
       ((cursor+=2))
       command_name=dots ;;
+    spinner|run_with_spinner|progbar|progress_bar|run_with_progbar|run_with_progress_bar)
+      python3 -B "$DOTS_LIB_DIR/progress_completion.py" "$command_name" "${words[@]:1:cursor}"
+      return ;;
     codex-usage|linked|lnkd|cpwd|pathout|dirout|isdir|isfile|fzcmd|fzenv|fzfd|fzfig|fzg|fzopt|fzpyfig|fzrg|fzrg3|cht|httpGet|www)
       local -a utility_completion=()
       [[ $DOTS_DISPLAY_TYPES != 1 ]] || utility_completion+=(--display-types)

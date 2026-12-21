@@ -359,8 +359,13 @@ def main(argv=None):
         if compact_badge:
             args.remove("--compact-badge")
         separator_colors = {}
+        identity = {}
         for arg in args[:]:
-            if arg.startswith(("--separator-fg=", "--separator-bg=", "--alert-fg=", "--alert-bg=")):
+            if arg.startswith(('--client-pid=', '--socket=')):
+                key, value = arg.split('=', 1)
+                identity[key] = value
+                args.remove(arg)
+            elif arg.startswith(("--separator-fg=", "--separator-bg=", "--alert-fg=", "--alert-bg=")):
                 key, value = arg.split("=", 1)
                 if key in separator_colors:
                     raise ValueError("duplicate separator color")
@@ -370,6 +375,13 @@ def main(argv=None):
             width = int(args.pop()[8:])
         if len(args) != 5 or not args[0].startswith("--tty="):
             raise ValueError("invalid arguments")
+        tty = args[0][6:]
+        if identity.get('--socket') and identity.get('--client-pid'):
+            try:
+                from agent_client_identity import original_tty
+                tty = original_tty(identity['--socket'], identity['--client-pid'], tty) or tty
+            except ImportError:
+                pass
         # Directory-linked configs resolve back to the checkout. No PATH search,
         # import of private script internals, or submodule initialization.
         script = Path(__file__).resolve().parents[2] / "profiles/termux/bin/termux-sessions"
@@ -383,12 +395,12 @@ def main(argv=None):
             if split_current or split_badge or compact_badge:
                 raise ValueError('conflicting tab rendering modes')
             states, undisplayed = codex_attention.tab_states(codex_attention.load(), typed=True)
-            output = render_attention_tabs(json.loads(result.stdout), args[0][6:], args[1:], width,
+            output = render_attention_tabs(json.loads(result.stdout), tty, args[1:], width,
                                  separator_colors.get('--separator-fg'), separator_colors.get('--separator-bg'),
                                  states, undisplayed, separator_colors.get('--alert-fg', 'brightred'),
                                  separator_colors.get('--alert-bg', 'black'), slice_reading=weekly_reading)
         else:
-            output = render(json.loads(result.stdout), args[0][6:], args[1:], width,
+            output = render(json.loads(result.stdout), tty, args[1:], width,
                             split_current, split_badge, compact_badge,
                             separator_colors.get("--separator-fg"), separator_colors.get("--separator-bg"))
     except (OSError, ValueError, subprocess.SubprocessError):

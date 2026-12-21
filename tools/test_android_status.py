@@ -198,11 +198,11 @@ class AndroidStatus(unittest.TestCase):
             self.fail('fixture helper descendant survived timeout')
 
     def install_real_scripts_with_fake_providers(self):
-        root = self.fx.repo / 'androidots'
-        shutil.copytree(status.REPO / 'androidots/lib/termux_status', root / 'lib/termux_status',
+        root = self.fx.repo / 'profiles/termux'
+        shutil.copytree(status.REPO / 'profiles/termux/lib/termux_status', root / 'lib/termux_status',
                         ignore=shutil.ignore_patterns('__pycache__'))
         for module, script in self.fx.android_scripts.items():
-            shutil.copyfile(status.REPO / 'androidots/bin' / script.name, script)
+            shutil.copyfile(status.REPO / 'profiles/termux/bin' / script.name, script)
         provider = self.fx.home / 'provider.py'
         provider.write_text('''import os, pathlib, sys
 home = pathlib.Path(os.environ['HOME'])

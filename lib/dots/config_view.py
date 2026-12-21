@@ -11,7 +11,7 @@ from style_config import ATTRS
 
 
 TMUX_CODEX_ICONS = frozenset('status.' + state for state in
-    ('open', 'working', 'thinking', 'plan', 'plan_idle', 'waiting', 'question', 'question_suffix', 'plan_ready', 'check', 'edit'))
+    ('open', 'unnamed', 'working', 'thinking', 'plan', 'plan_idle', 'waiting', 'question', 'question_suffix', 'plan_ready', 'check', 'edit'))
 
 
 ENV_REFERENCE = re.compile(
@@ -191,11 +191,11 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
             state = 'finished'
         elif role in TMUX_CODEX_ICONS:
             from config_list_styles import tmux_indicator_roles
-            name = 'question' if role == 'status.question_suffix' else role.split('.')[1]
+            name = {'status.question_suffix':'question', 'status.unnamed':'open'}.get(role, role.split('.')[1])
             roles=['ui.foreground',*tmux_indicator_roles(name)]
             if role in ('status.working','status.thinking','status.plan','status.plan_ready'):
                 doc['bold']=True
-            state='current window' if role=='status.open' else 'tmux indicator'
+            state='current window' if name=='open' else 'tmux indicator'
         elif role=='git.stashed':
             # Gitmux consumes only the generated foreground token here.
             color=styles.style('ui.muted',app='tmux').get('fg','muted')

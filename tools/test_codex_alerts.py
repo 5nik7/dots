@@ -37,7 +37,7 @@ def fixture_bridge(root):
     shutil.copytree(ROOT/'lib/dots',checkout/'lib/dots',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     target=checkout/'config/tmux'
     target.mkdir(parents=True)
-    for name in ('codex-alerts.py','codex-status.py','status_styles.py'):
+    for name in ('codex-alerts.py','codex-status.py','status_styles.py','codex_compactions.py'):
         shutil.copy2(ROOT/'config/tmux'/name,target/name)
     (target/'codex-alerts.toml').write_text(tomlkit.dumps(fixture_preferences()))
     return str(target/'codex-alerts.py')
@@ -76,6 +76,17 @@ class Portable(unittest.TestCase):
         parsed = setup.tomllib.loads(changed)
         self.assertEqual(parsed['tui']['terminal_title'][-1], 'thread-id')
         self.assertTrue(parsed['features']['hooks'])
+
+    def test_status_title_layout_is_explicit_and_keeps_final_identity(self):
+        from codex_title import RECOMMENDED_ITEMS
+        original = '[tui]\nstatus_line = ["model"]\nterminal_title = ["spinner", "status", "git-branch"]\n'
+        for requested in (False, True):
+            merged = setup.merge_config(original, ['notify'], status_title=requested)
+            tui = setup.tomllib.loads(merged)['tui']
+            self.assertEqual(tui['status_line'], ['model'])
+            self.assertEqual(tui['terminal_title'], list(RECOMMENDED_ITEMS) if requested
+                             else ['spinner', 'status', 'git-branch', 'thread-id'])
+            self.assertEqual(tui['terminal_title'][-1], 'thread-id')
 
 
 @unittest.skipIf(os.name == 'nt', 'private runtime queue is a Unix/tmux adapter')
@@ -395,6 +406,7 @@ class Queue(unittest.TestCase):
         self.assertEqual(marker['previous_notify'], ['old-notifier', '--flag'])
         handlers = json.loads((home / 'hooks.json').read_text())['hooks']['PermissionRequest']
         self.assertEqual(handlers[0], original_hooks['hooks']['PermissionRequest'][0])
+        self.assertNotIn('PostCompact', json.loads((home / 'hooks.json').read_text())['hooks'])
         for name in ('SubagentStart', 'SubagentStop'):
             handler = json.loads((home / 'hooks.json').read_text())['hooks'][name][0]['hooks'][0]
             self.assertEqual(handler['command'], marker['hook_command'])
@@ -403,6 +415,87 @@ class Queue(unittest.TestCase):
         store.apply('codex-notifications-undo', ops, undo_guards, retain=True, catalogs=catalogs)
         self.assertEqual((home / 'config.toml').read_text(), original)
         self.assertFalse((home / 'dots-notifications.json').exists())
+
+    def test_status_title_setup_declares_observer_only_on_request(self):
+        from codex_title import RECOMMENDED_ITEMS
+        home = Path(self.env['CODEX_HOME'])
+        home.mkdir()
+        original = '# preserve\n[tui]\nterminal_title = ["project-name"]\n'
+        (home / 'config.toml').write_text(original)
+        prior = {'hooks': [{'type': 'command', 'command': 'preserved-hook'}]}
+        hooks = json.dumps({'hooks': {'PostCompact': [prior]}})
+        (home / 'hooks.json').write_text(hooks)
+        def run(*args):
+            result = subprocess.run([sys.executable, '-B', str(ROOT/'tools/configure_codex_notifications.py'),
+                                     *args], env=self.env, text=True, capture_output=True, check=True, timeout=15)
+            self.assertNotIn('preserved-hook', result.stdout)
+            return [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertFalse(run('--status-title')[0]['apply'])
+        self.assertEqual((home / 'config.toml').read_text(), original)
+        self.assertEqual((home / 'hooks.json').read_text(), hooks)
+        tx = run('--status-title', '--apply')[1]['id']
+        groups = json.loads((home / 'hooks.json').read_text())['hooks']['PostCompact']
+        marker = json.loads((home / 'dots-notifications.json').read_text())
+        self.assertEqual(groups[0], prior)
+        self.assertEqual(groups[1]['hooks'][0]['command'], marker['hook_command'])
+        self.assertEqual(setup.tomllib.loads((home / 'config.toml').read_text())['tui']['terminal_title'],
+                         list(RECOMMENDED_ITEMS))
+        self.assertEqual(setup.plan(home, status_title=True)[0], [])
+        self.assertEqual(setup.plan(home)[0], [])
+        run('--undo', tx, '--apply')
+        self.assertEqual((home / 'config.toml').read_text(), original)
+        self.assertEqual((home / 'hooks.json').read_text(), hooks)
+
+    def test_post_compact_hook_is_silent_private_and_separate_from_attention(self):
+        import codex_compactions as counts
+        home = Path(self.env['CODEX_HOME'])
+        home.mkdir()
+        marker = dict(schema=1, owner='dots-codex-alerts', bridge=fixture_bridge(self.root))
+        (home / 'dots-notifications.json').write_text(json.dumps(marker))
+        root = alerts.status.alert_root()
+        clipped = THREAD[:29] + '...'
+        self.assertIsNone(counts.count(clipped))
+        self.assertFalse(root.exists())
+        def send(**fields):
+            payload = dict(session_id=THREAD, turn_id='synthetic', hook_event_name='PostCompact',
+                           trigger='manual', transcript_path='NEVER-READ', message='NEVER-STORED')
+            result = subprocess.run([sys.executable, '-B', marker['bridge'], 'hook'],
+                                    input=json.dumps(payload | fields), env=self.env,
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+        send(agent_id=OTHER)
+        send(trigger='unknown')
+        send(session_id=clipped)
+        self.assertFalse(root.exists())
+        send()
+        send(trigger='auto')
+        path = root / 'events.sqlite3'
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        self.assertNotIn(b'NEVER-', path.read_bytes())
+        before = {file: file.stat().st_mtime_ns for file in root.iterdir()}
+        self.assertEqual(counts.count(THREAD), 2)
+        self.assertEqual(counts.count(clipped), 2)
+        for invalid in (THREAD[:28]+'...', THREAD[:29], '', None, '../', OTHER):
+            self.assertIsNone(counts.count(invalid))
+        self.assertEqual({file: file.stat().st_mtime_ns for file in root.iterdir()}, before)
+        with alerts.database() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM events').fetchone()[0], 0)
+            db.execute('INSERT INTO turns VALUES (?,?,1)', (OTHER, 'stopped'))
+        self.assertIsNone(counts.count(clipped))
+        self.assertEqual(counts.count(THREAD), 2)
+        path.chmod(0o644)
+        self.assertIsNone(counts.count(THREAD))
+
+    def test_compaction_counters_are_bounded_by_recent_observations(self):
+        import codex_compactions as counts
+        another = '11111111-2222-4333-a444-555555555555'
+        with patch.object(counts, 'MAX_THREADS', 2):
+            for thread in (THREAD, OTHER, THREAD, another):
+                counts.observe(dict(session_id=thread, hook_event_name='PostCompact', trigger='auto'),
+                               alerts.database)
+        self.assertEqual(counts.count(THREAD), 2)
+        self.assertIsNone(counts.count(OTHER))
+        self.assertEqual(counts.count(another), 1)
 
     def test_setup_guards_drift_and_linked_configs(self):
         home = Path(self.env['CODEX_HOME'])

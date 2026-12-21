@@ -2,6 +2,7 @@
 """Exercise sourceable utilities in disposable Bash/Zsh homes, without startup files."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -24,7 +25,8 @@ class CommonTests(unittest.TestCase):
         shutil.copy2(REPO / 'bin/lib/common.sh', self.repo / 'bin/lib/common.sh')
         (self.repo / 'scripts').mkdir()
         shutil.copy2(REPO / 'scripts/dirout', self.repo / 'scripts/dirout')
-        for name in ('ui.bash', 'progress.bash', 'progress_render.bash', 'tmux_progress.py'):
+        for name in ('ui.bash', 'progress.bash', 'progress_render.bash', 'progress_helpers.bash',
+                     'spinners.tsv', 'progress_bars.tsv', 'tmux_progress.py'):
             shutil.copy2(REPO / 'lib/dots' / name, self.repo / 'lib/dots' / name)
         self.fake = self.root / 'tools'
         self.fake.mkdir()
@@ -363,9 +365,14 @@ before=$(trap)
 source "$DOTS/bin/lib/common.sh"
 [[ $(trap) == "$before" ]]
 [[ ! ${FG+x} && ! ${DOTS_UI_RESET+x} ]]
-for helper in has so color_array fg_array bg_array build_color_arrays setup_colors log_info fmt_title_border spinner run_with_spinner; do
+for helper in has so color_array fg_array bg_array build_color_arrays setup_colors log_info fmt_title_border \
+              spinner run_with_spinner progbar progress_bar run_with_progbar run_with_progress_bar; do
   typeset -f "$helper" >/dev/null
 done
+if typeset -f _dots_progress_helper >/dev/null; then exit 10; fi
+spinner 99999999
+run_with_progbar --exec true
+if typeset -f _dots_progress_init >/dev/null; then exit 11; fi
 ''', PATH='')
 
     def test_arrays_are_exact_global_repeatable_and_do_not_leak_counters(self):
@@ -442,6 +449,151 @@ spinner 99999999 1 quiet
         self.both('run_with_spinner --quiet-child "return 7" 19 completion 1; [[ $? == 7 ]]',
                   stderr='[x] Failed!\n')
 
+    def test_progress_help_and_preset_lists(self):
+        helpers = ('spinner', 'run_with_spinner', 'progbar', 'progress_bar',
+                   'run_with_progbar', 'run_with_progress_bar')
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                for helper in helpers:
+                    help_text = self.run_shell(shell, f'{helper} --help', COLUMNS='40', PATH='')
+                    self.assertEqual((help_text.returncode, help_text.stderr), (0, ''))
+                    self.assertIn(helper, help_text.stdout)
+                    self.assertIn('--style', help_text.stdout)
+                    self.assertIn('--list', help_text.stdout)
+                    self.assertEqual('--exec' in help_text.stdout, helper != 'spinner')
+                    self.assertTrue(all(len(line) <= 40 for line in help_text.stdout.splitlines()), help_text.stdout)
+                rows = [row.split('\t') for row in (self.repo / 'lib/dots/spinners.tsv').read_text().splitlines()]
+                for icons in ('never', 'always'):
+                    result = self.run_shell(shell, f'spinner --list --icons={icons}', PATH='')
+                    self.assertEqual((result.returncode, result.stderr), (0, ''))
+                    self.assertEqual([row.split(maxsplit=2) for row in result.stdout.splitlines()],
+                                     [row if icons == 'always' else row[:2] for row in rows])
+
+    def test_progress_bar_list_previews_every_preset_to_the_last_safe_cell(self):
+        for width in (40, 80, 120):
+            for icons in ('never', 'always'):
+                with self.subTest(width=width, icons=icons):
+                    expected = []
+                    for prefix, glyphs in [('0 default ', '[━-]'), ('1 nerd-font ', ''), ('2 ascii ', '[#-]')]:
+                        left, full, empty, right = glyphs if icons == 'always' else '[#-]'
+                        size = width - len(prefix) - 3
+                        filled = size * 2 // 5
+                        expected.append(prefix + left + full * filled + empty * (size - filled) + right + '\n')
+                    self.both('set -eu; progbar --list; progress_bar list; run_with_progress_bar --list',
+                              COLUMNS=str(width), DOTS_ICONS=icons, PATH='', stdout=''.join(expected)*3)
+        for shell in SHELLS:
+            result = self.run_shell(shell, """source "$DOTS/lib/dots/ui.bash"
+_DOTS_STYLE_ICONS[progress.bar.left]=''
+_DOTS_STYLE_ICONS[progress.bar.right]=''
+_DOTS_STYLE_ICONS[progress.bar.filled]='='
+_DOTS_STYLE_COLORS[progress.filled]=35
+progress_bar --list --icons always --color always""", COLUMNS='40', PATH='')
+            self.assertEqual((result.returncode, result.stderr), (0, ''))
+            self.assertIn('\x1b[35m'+'='*11, result.stdout)
+            self.assertIn('\x1b[35m', result.stdout)
+
+    def test_counted_bar_exec_preserves_literal_arguments_and_status_when_redirected(self):
+        self.both(r'''probe() { printf '<%s>' "$@"; printf child >&2; return 7; }
+for helper in progbar progress_bar run_with_progbar run_with_progress_bar; do
+  "$helper" -s 1 -m Downloading 350 500 --exec probe 'two words' '--exec' '$(false)'
+  [[ $? == 7 ]] || exit 10
+  "$helper" --show-result 70 --exec=printf ok
+done
+''', stdout=('<two words><--exec><$(false)>ok[+] Success!\n')*4, stderr='child'*4, PATH='')
+
+    @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
+    def test_counted_command_prints_measured_bar_before_child_on_termux(self):
+        for shell, executable in SHELLS.items():
+            if not executable: continue
+            with self.subTest(shell=shell):
+                output = self.capture_spinner(shell, 'Downloading', dict(TERM='xterm-256color',
+                    PREFIX='/example/usr', TERMUX_VERSION='fixture', DOTS_ICONS='always', COLUMNS='40'),
+                    expect_frame=False, invocation='probe() { printf CHILD; }; '
+                    'progress_bar -s 1 -m Downloading 350 500 --exec probe')
+                self.assertEqual(output, 'Downloading ' + ''*14 + ''*7 + ' 70%\r\nCHILDDONE')
+
+    def test_progress_bar_snapshots_presets_config_and_overrides(self):
+        for width in (40, 80, 120):
+            with self.subTest(width=width):
+                half = (width - 7) // 2
+                self.both('''set -eu
+_DOTS_CLI_PROGRESS_BAR=nerd-font
+progbar --icons always 0
+progress_bar --style=1 --icons=always 04 08
+progbar -s nerd-font --icons always 100
+progbar --preset ascii --icons always 50
+progbar --mode none 5
+progbar --progress=bar --icons never 50
+''', COLUMNS=str(width), PATH='', stdout=(
+                    '' + '' * (width - 6) + ' 0%\n' +
+                    '' + '' * half + '' * (width - 7 - half) + ' 50%\n' +
+                    '' + '' * (width - 8) + ' 100%\n' +
+                    ('[' + '#' * half + '-' * (width - 7 - half) + '] 50%\n') * 2))
+        self.both(r'''progbar --message $'safe\e' --color never --icons never -- 1 4''',
+                  COLUMNS='29', PATH='', stdout='safe\\u001b [##---------] 25%\n')
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                result = self.run_shell(shell, '''_DOTS_CLI_SPINNER=nerd-font
+progbar --mode both --icons always --color always -m Message 50
+progbar --mode spinner --icons always 50
+printf '%s/%s' "$DOTS_COLOR" "$DOTS_ICONS"''', PATH='', DOTS_PROGRESS='never')
+                self.assertEqual((result.returncode, result.stderr), (0, ''))
+                self.assertIn('\x1b[96m', result.stdout)
+                self.assertIn('Message', result.stdout)
+                self.assertTrue(result.stdout.endswith(' 50%\nnever/never'), result.stdout)
+
+    def test_progress_exec_forwards_literal_arguments_and_command_status(self):
+        self.both(r'''probe() {
+  printf '<%s>' "$@"
+  printf 'err' >&2
+  return 7
+}
+trap ':' INT TERM WINCH
+before=$(trap)
+run_with_progbar --preset=nerd-font --color never --icons never --show-result --exec probe \
+  '' '--style' 'two words' '$HOME' '$(printf unsafe)' 'ü'
+[[ $? == 7 && $(trap) == "$before" ]] || exit 10
+run_with_progress_bar --quiet-child --no-result -- 'printf trusted' 1 saved 1
+run_with_progbar --no-result -- 'return 2'
+[[ $? == 2 ]] || exit 11
+run_with_spinner --show-result -s 20 -m 'message' --exec=printf ':%s' '$(false)'
+''', stdout='<><--style><two words><$HOME><$(printf unsafe)><ü>trusted:$(false)[+] Success!\n',
+                  stderr='err[x] Failed!\n', PATH='')
+
+    def test_progress_rejects_bad_inputs_before_starting_work(self):
+        self.both(r'''set -eu
+reject() { if "$@" 2>/dev/null; then exit 30; else [[ $? == 2 ]] || exit 31; fi; }
+work() { printf ran > "$HOME/ran"; }
+reject run_with_spinner --preset unknown --exec work
+reject run_with_progbar --preset 20 work
+reject run_with_progbar --mode magic work
+reject run_with_spinner --color invalid work
+reject run_with_progress_bar --icons bogus work
+reject run_with_spinner --exec
+reject run_with_spinner --show-result=work
+reject run_with_spinner --pid 1 work
+reject run_with_progbar work 2 label bogus
+reject spinner --exec work
+reject spinner 0
+reject progbar --pid -1
+reject progress_bar --pid=1 10
+reject progbar 101
+reject progbar --pid 1 --exec work
+reject progbar --show-result 10
+reject progbar 2 1 --exec work
+reject progbar 1 0 --exec work
+reject progbar 1 2 --exec
+reject progbar 1 2 3 --exec work
+reject progbar 'a[$(work)]' 10 --exec work
+reject run_with_progbar 101 --exec work
+reject progbar 1 0
+reject progbar '1+1'
+reject progbar 'a[$(work)]'
+reject progbar 1 100000000000000000000
+[[ ! -e $HOME/ran ]]
+progbar --style unknown 100
+''', code=2, stderr='progbar received invalid arguments. Try progbar --help.\n', PATH='')
+
     def test_shared_progress_rows_fill_width_and_resolve_custom_spans_without_tools(self):
         self.both('''set -eu
 source "$DOTS/lib/dots/ui.bash"
@@ -493,7 +645,8 @@ _dots_progress_rows 39 both 0 / 0 1 3 1 1 "$REPLY"
 [[ ${#_dpr_bottom_plain} == 39 ]]
 ''', PATH='')
 
-    def capture_spinner(self, shell, label, settings, *, expect_frame):
+    def capture_spinner(self, shell, label, settings, *, expect_frame, style=19, frames=1,
+                        invocation='run_with_spinner "$3" "$4" "$1"'):
         import errno
         import pty
         from concurrent.futures import ThreadPoolExecutor
@@ -514,20 +667,19 @@ _dots_progress_rows 39 both 0 / 0 1 3 1 1 "$REPLY"
                 if not chunk:
                     break
                 data.extend(chunk)
-                if expect_frame and b'\x1b8' in data and not release.exists():
+                if expect_frame and data.count(b'\x1b8') >= frames and not release.exists():
                     release.touch()
             return visible_rows(bytes(data)).decode()
 
         command = 'while [[ ! -f $finish ]]; do sleep .03; done' if expect_frame else 'sleep .8'
-        script = ('source "$DOTS/bin/lib/common.sh"; finish=$2; '
-                  'run_with_spinner "$3" 19 "$1"; printf DONE')
+        script = ('source "$DOTS/bin/lib/common.sh"; finish=$2; ' + invocation + ' && printf DONE')
         flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
         try:
             with ThreadPoolExecutor(max_workers=1) as reader:
                 capture = reader.submit(read_output)
                 try:
                     result = subprocess.run([SHELLS[shell], *flags, script, 'spinner-fixture',
-                                             label, str(release), command], cwd=self.root,
+                                             label, str(release), command, str(style)], cwd=self.root,
                                             env=self.env | settings, stdout=slave, stderr=slave, timeout=10)
                 finally:
                     os.close(slave)
@@ -545,7 +697,8 @@ marker=━
 typeset -A _dpr_symbols _dpr_colors
 _dpr_live=1 _dpr_width=39 _dpr_height=24
 _dots_progress_init 0 1
-_dots_progress_rows 39 both 0 ⠋ 500000 1 2 1 3 Waiting
+_dots_progress_spinner "$DOTS/lib/dots" nerd-font
+_dots_progress_rows 39 both 0 "${REPLY:0:1}" 500000 1 2 1 3 Waiting
 _dots_progress_footer
 printf '%s %d' "$LC_ALL" "${#marker}"
 '''
@@ -566,7 +719,7 @@ printf '%s %d' "$LC_ALL" "${#marker}"
                     text = visible_rows(result.stderr).decode('utf-8')
                     if result.stdout == b'C 1':
                         self.assertIn('━', text)
-                        self.assertIn('⠋ 1/3 · Waiting', text)
+                        self.assertIn(' 1/3 · Waiting', text)
                     else:
                         self.assertEqual(result.stdout, b'C 3')
                         self.assertTrue(result.stderr.isascii())
@@ -606,6 +759,56 @@ for _dpr_layout in inline bottom; do
     done
   fi
 done''')
+
+    @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
+    def test_live_bar_runner_and_pid_monitor_use_the_same_presets(self):
+        (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
+        settings = dict(TERM='xterm-256color', COLUMNS='80')
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            for invocation in (
+                'run_with_progbar --quiet-child --icons always -s 1 -m "$1" -- "$3"',
+                'quiet() { while [[ ! -f $finish ]]; do sleep .03; done; }; '
+                'run_with_progress_bar --mode both --icons=always --style nerd-font --message="$1" --exec quiet',
+                '(while [[ ! -f $finish ]]; do sleep .03; done) & job=$!; '
+                'progbar --pid="$job" --icons always --preset=nerd-font -m "$1" && wait "$job"',
+            ):
+                with self.subTest(shell=shell, invocation=invocation):
+                    output = self.capture_spinner(shell, 'waiting', settings, expect_frame=True,
+                                                  frames=2, invocation=invocation)
+                    self.assertIn('waiting ', output)
+                    self.assertIn('waiting ', output)
+                    self.assertEqual('⠋' in output, '--mode both' in invocation)
+                    self.assertTrue(output.endswith('DONE'))
+
+    @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
+    def test_ellipsis_spinner_cycles_by_id_and_name(self):
+        (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
+        settings = dict(DOTS_PROGRESS='spinner', TERM='xterm-256color', DOTS_ICONS='always')
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            for selector in (21, 'ellipsis'):
+                with self.subTest(shell=shell, selector=selector):
+                    output = self.capture_spinner(shell, 'working', settings, expect_frame=True,
+                                                  style=selector, frames=4)
+                    self.assertEqual(re.findall(r'(\.+ *) 1/1', output)[:4], ['.  ', '.. ', '...', '.  '], output)
+
+    @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
+    def test_nerd_font_style_cycles_and_respects_icon_policy(self):
+        (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
+        settings = dict(DOTS_PROGRESS='spinner', TERM='xterm-256color', DOTS_ICONS='always')
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            with self.subTest(shell=shell):
+                output = self.capture_spinner(shell, 'working', settings, expect_frame=True, style=20, frames=7)
+                self.assertEqual(''.join(c for c in output if c in '')[:7], '')
+                plain = self.capture_spinner(shell, 'working', dict(settings, DOTS_ICONS='never'),
+                                             expect_frame=True, style=20)
+                self.assertIn('/ 1/1', plain)
+                self.assertNotIn('', plain)
 
     @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
     def test_spinner_terminal_animation_and_disabled_fallback(self):

@@ -114,11 +114,49 @@ dots debug demo all --json
 
 The gallery renders fixed fictional data using the current shared progress, package, Git, resource, message and help renderers. Kinds are `progress`, `spinner`, `pkgs`, `git`, `files`, `messages`, `help` and `all`; omitting the kind lists descriptions and examples. No real package manager, Git query, network provider, hook, alert or settings mutation runs. Paths, package names and failures are samples, not observations of your machine.
 
-`progress` demonstrates overall sequence completion alongside an independent download percentage. `spinner` shows unknown work. Each explicitly selects its demonstration mode for this invocation, even when saved progress is `none`; colors and icons still follow current preferences. Defaults are four seconds of animation. `--duration SECONDS` accepts integers 1–60 for progress/spinner/all; `all` splits that total between its two animated sections. `--loop` repeats only progress or spinner until Ctrl-C and requires usable stdout/stderr terminals. Appearance is resolved at invocation start; restart a demo to inspect changed preferences.
+`progress` demonstrates overall sequence completion alongside an independent download percentage. `spinner` previews the selected [`cli.spinner` animation](configuration.md#progress-appearance) during work of unknown duration. Each explicitly selects its demonstration mode for this invocation, even when saved progress is `none`; colors and icons still follow current preferences. Defaults are four seconds of animation. `--duration SECONDS` accepts integers 1–60 for progress/spinner/all; `all` splits that total between its two animated sections. `--loop` repeats only progress or spinner until Ctrl-C and requires usable stdout/stderr terminals. Appearance is resolved at invocation start; restart a demo to inspect changed preferences.
 
 `--static`, redirected output or `TERM=dumb` produces immediate snapshots with no sleep. `--json` emits version 1 inert fixture data (`mock: true`) without decoration or delay. Looping cannot combine with static or JSON output. Mock failures still exit 0; invalid arguments exit 2 and interruption exits 130 after clearing the transient rows. Finite demos show a final static sample after animation.
 
 The Dots launcher has **Debug → Output demos**. Static package, Git, file, message, help and gallery samples open in its output reader. Progress and spinner entries close the selector and hand off the terminal for animation. Both Bash and native PowerShell route to the same Python controller. These previews reuse [progress and manager preferences](configuration.md#progress-appearance); there is no separate demo configuration.
+
+## Preview spinner and bar presets
+
+Run **`dots debug progress`** to animate every spinner followed by every
+progress bar. The launcher has the same test under **Debug → Output demos →
+all spinners and progress bars**. For a single family, use `dots debug spinner`
+or `dots debug progbar`.
+
+```sh
+dots debug progress
+dots debug progress --loop
+dots debug progress all --static
+dots debug spinner
+dots debug spinner 20 --loop
+dots debug spinner ellipsis
+dots debug spinner dots --duration 2
+dots debug progbar all
+dots debug progbar nerd-font --static
+dots debug progbar 1 --json
+```
+
+Omitting the selector shows all presets. Choose one by name or number
+on the single-family commands. A pass lasts four seconds per family by
+default, eight seconds total for `dots debug progress`. `--duration` accepts
+1 to 60 whole seconds per family. The live two-row display pages through the selection
+and adapts to resizing. A finite preview leaves a list of spinner frames or
+bars filled to 60% in scrollback. Use Ctrl-C to stop `--loop`.
+
+`--static`, redirection and dumb terminals give immediate snapshots.
+Use `dots --icons=always debug spinner --static` to include glyphs in a
+redirected listing. With icons disabled, the previews show ASCII fallbacks.
+The `nerd-font` presets require a font with the corresponding glyphs.
+`--json` lists string IDs and names in a version 1 mock document without
+animation or styling. A loop requires a usable terminal and cannot be
+combined with `--static` or `--json`. Invalid arguments exit 2 and Ctrl-C exits 130.
+
+Previews leave [your settings](configuration.md#progress-appearance) unchanged.
+Use `dots debug demo progress` to check the saved bar and spinner together.
 
 ## Test Codex alerts
 

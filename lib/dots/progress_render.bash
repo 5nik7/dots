@@ -3,6 +3,30 @@
 # uses shell builtins only and never queries configuration.
 # Caller-local associative arrays carry the resolved spans.
 # shellcheck disable=SC2034,SC2004
+_dots_progress_preset() {
+  # Resolve a name or a legacy number once, outside the redraw loop.
+  local table=$1 preset=$2 number name cells
+  [[ -r $table ]] || return 1
+  while IFS=$'\t' read -r number name cells; do
+    if [[ $name == "$preset" || $number == "$preset" ]]; then
+      [[ -n $cells && $cells != *[[:cntrl:]]* ]] || return 1
+      if [[ $cells == - ]]; then REPLY=$name; else REPLY=$cells; fi
+      return 0
+    fi
+  done < "$table"
+  return 1
+}
+
+_dots_progress_spinner() {
+  REPLY="|/-\\"
+  _dots_progress_preset "$1/spinners.tsv" "$2"
+}
+
+_dots_progress_bar_preset() {
+  REPLY=default
+  _dots_progress_preset "$1/progress_bars.tsv" "$2"
+}
+
 _dots_progress_clean() {
   local text=$1 char code i
   REPLY=''
@@ -60,12 +84,17 @@ _dots_progress_display() {
 
 _dots_progress_init() {
   local name key value fallback code icons=$2 marker='━'
+  local preset=${_dpr_bar_preset:-} REPLY
   [[ -n ${_dpr_layout:-} ]] || _dots_progress_layout
   _dpr_color=$1
   # C locales and Zsh's MULTIBYTE option differ across hosts. Test the
   # indexing used by the frame writer, without changing the caller's locale.
   _dpr_unicode=1
   if (( ${#marker} != 1 )); then _dpr_unicode=0; icons=0; fi
+  if [[ -z $preset && ${_DOTS_CLI_PROGRESS_BAR:-default} != default && -n ${3:-} ]]; then
+    _dots_progress_bar_preset "$3" "$_DOTS_CLI_PROGRESS_BAR" || :
+    preset=$REPLY
+  fi
   typeset -gA _DOTS_STYLE_ICONS _DOTS_STYLE_COLORS
   for name in filled empty left right; do
     case $name in filled) fallback='━' ;; empty) fallback='-' ;; left) fallback='[' ;; right) fallback=']' ;; esac
@@ -91,6 +120,18 @@ _dots_progress_init() {
     fi
     _dpr_symbols[$name]=$value
   done
+  # Each preset supplies empty left/middle/right, then full left/middle/right.
+  # The caller declares _dpr_symbols as an associative array in both shells.
+  # shellcheck disable=SC2154
+  {
+    _dpr_symbols[full_left]='' _dpr_symbols[full_right]=''
+    if [[ $preset == ascii || ( -n $preset && $preset != default && $icons != 1 ) ]]; then
+      _dpr_symbols[left]='[' _dpr_symbols[empty]='-' _dpr_symbols[right]=']' _dpr_symbols[filled]='#'
+    elif [[ ${#preset} == 6 ]]; then
+      _dpr_symbols[left]=${preset:0:1} _dpr_symbols[empty]=${preset:1:1} _dpr_symbols[right]=${preset:2:1}
+      _dpr_symbols[full_left]=${preset:3:1} _dpr_symbols[filled]=${preset:4:1} _dpr_symbols[full_right]=${preset:5:1}
+    fi
+  }
   for name in filled empty surround percentage marker label; do
     case $name in
       filled|percentage|marker) fallback=${_DOTS_STYLE_COLORS[96]:-96} ;;
@@ -142,26 +183,57 @@ _dots_progress_bar() {
   local value=$1 size=$2 frame=$3 denominator=${4:-1000000} filled=0 point=0 before='' middle='' after=''
   ((size>0)) || return 0
   if ((value<0)); then
-    if ((size>1)); then
+    filled=1
+    if [[ ${_dpr_indeterminate:-0} == 1 ]]; then
+      # An uncounted shell bar sweeps a band across the track. The general
+      # operation renderer keeps its compact moving marker.
+      filled=$(((size+3)/4))
+      point=$((frame%(size-filled+1)))
+    elif ((size>1)); then
       point=$((frame%(2*(size-1)))); ((point<size)) || point=$((2*(size-1)-point))
     fi
-    printf -v before '%*s' "$point" ''
-    middle=${_dpr_symbols[filled]}
-    printf -v after '%*s' "$((size-point-1))" ''
   else
     filled=$((size*value/denominator))
-    printf -v middle '%*s' "$filled" ''
-    middle=${middle// /"${_dpr_symbols[filled]}"}
-    printf -v after '%*s' "$((size-filled))" ''
   fi
-  _dots_progress_piece "${_dpr_symbols[left]}" "${_dpr_colors[surround]}"
+  printf -v before '%*s' "$point" ''
+  printf -v middle '%*s' "$filled" ''
+  middle=${middle// /"${_dpr_symbols[filled]}"}
+  printf -v after '%*s' "$((size-point-filled))" ''
+  local left=${_dpr_symbols[left]} right=${_dpr_symbols[right]} left_role=surround right_role=surround
+  if [[ -n ${_dpr_symbols[full_left]} ]]; then
+    left_role=empty right_role=empty
+    if ((value>0)); then left=${_dpr_symbols[full_left]}; left_role=filled; fi
+    if ((value==denominator)); then right=${_dpr_symbols[full_right]}; right_role=filled; fi
+  fi
+  _dots_progress_piece "$left" "${_dpr_colors[$left_role]}"
   _dots_progress_piece "${before// /"${_dpr_symbols[empty]}"}" "${_dpr_colors[empty]}"
   _dots_progress_piece "$middle" "${_dpr_colors[filled]}"
   _dots_progress_piece "${after// /"${_dpr_symbols[empty]}"}" "${_dpr_colors[empty]}"
-  _dots_progress_piece "${_dpr_symbols[right]}" "${_dpr_colors[surround]}"
+  _dots_progress_piece "$right" "${_dpr_colors[$right_role]}"
 }
 
-# Arguments: available cells, mode, frame, spinner, overall millionths,
+# Compact presets use one glyph per frame. Pad longer ASCII frames once
+# per meter so the count, activity and bar keep the same starting columns.
+_dots_progress_pack_frames() {
+  local rest="$1 " part longest=1 packed
+  local -a parts=()
+  while [[ -n $rest ]]; do
+    part=${rest%% *}
+    rest=${rest#* }
+    parts+=("$part")
+    (( ${#part} <= longest )) || longest=${#part}
+  done
+  printf -v packed "%-${longest}s" "${parts[@]}"
+  # The caller declares _dpr_symbols as an associative array in both shells.
+  # shellcheck disable=SC2154
+  {
+    _dpr_symbols[sequence]=$1
+    _dpr_symbols[packed]=$packed
+    _dpr_symbols[frame_width]=$longest
+  }
+}
+
+# Arguments: available cells, mode, frame, spinner sequence, overall millionths,
 # current completed/total, current step/steps, sanitized activity.
 _dots_progress_rows() {
   local width=$1 mode=$2 frame=$3 spinner=$4 overall=$5 completed=$6 total=$7 step=$8 steps=$9
@@ -170,8 +242,7 @@ _dots_progress_rows() {
   local _dpr_plain='' _dpr_painted='' _dpr_piece_index=0 initial_style=''
   local step_separator=' · '
   if (( !_dpr_unicode )); then
-    local ascii_frames="|/-\\"
-    spinner=${ascii_frames:$((frame%4)):1}
+    spinner="|/-\\"
     step_separator=' - '
   fi
   ((width>0)) || width=1
@@ -186,14 +257,22 @@ _dots_progress_rows() {
   _dots_progress_piece "${percent:0:$width}" "${_dpr_colors[percentage]}"
   _dpr_top=$initial_style$_dpr_painted _dpr_top_plain=$_dpr_plain
   _dpr_plain='' _dpr_painted=''
-  if [[ $mode == spinner || $mode == both ]]; then prefix=$spinner; fi
+  if [[ $mode == spinner || $mode == both ]]; then
+    local stride=1
+    if [[ $spinner == *' '* ]]; then
+      [[ ${_dpr_symbols[sequence]:-} == "$spinner" ]] || _dots_progress_pack_frames "$spinner"
+      spinner=${_dpr_symbols[packed]}
+      stride=${_dpr_symbols[frame_width]}
+    fi
+    prefix=${spinner:$((frame*stride%${#spinner})):$stride}
+  fi
   if ((steps>0)); then
     [[ -z $prefix ]] || prefix+=' '
     prefix+="$step/$steps"; separator=$step_separator
   elif [[ -n $prefix ]]; then separator=' '; fi
   ((total<=0)) || { current=$completed; suffix=" $((100*completed/total))%"; }
   prefix=${prefix:0:$width}
-  if [[ $mode == bar || ( $mode == both && $total -gt 0 ) ]]; then
+  if [[ $mode == bar || ( $mode == both && ( $total -gt 0 || ${_dpr_indeterminate:-0} == 1 ) ) ]]; then
     wants_bar=1; reserve=$((8+surrounds+1))
   fi
   budget=$((width-${#prefix}-${#separator}-${#suffix}-reserve)); ((budget>=0)) || budget=0

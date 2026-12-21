@@ -6,7 +6,7 @@ import test_codex_plan_views as views
 from harness_indicators import DIGITS, FORMATS, SLICES, count_text, slice_glyph
 from test_codex_attention import attention, styled_cells, tabs as termux_tabs
 
-CLASSIC = dict(finished='harness', todo_idle='harness', question='suffix', plan_ready='harness',
+CLASSIC = dict(open='harness', finished='harness', todo_idle='harness', question='suffix', plan_ready='harness',
                waiting='suffix', editor='harness')
 
 
@@ -98,7 +98,8 @@ class Groups(unittest.TestCase):
 
     def test_dynamic_tab_markers_replace_quota_until_status_clears(self):
         settings = json.loads((views.topology.ROOT/'default/config.json').read_text())['tmux']['settings']
-        prefs = dict(icons={'harness.codex':'slice'}, options=settings,
+        settings['indicators']['subagents']['digits'] = 'subscript'
+        prefs = dict(icons={'harness.codex':'slice','status.waiting':''}, options=settings,
                      colors={'indicators.open.inactive':dict(fg='#aabbcc'),
                              'indicators.plan_idle':dict(fg='#bb00ff'),
                              'indicators.editor.insert':dict(fg='#123456'),
@@ -123,7 +124,7 @@ class Groups(unittest.TestCase):
         for row in (idle, dict(idle,todo=True,subagents=1)):
             self.assertEqual(plain(self.tabs(row,prefs)), ' 1 │ 2 ')
         work = dict(idle, todo=True, state='working', background_wait=True, subagents=1)
-        self.assertEqual(plain(self.slice_tabs([idle, work],prefs,lambda *_:87.5)), ' 1 │ 2 󰪤\u00a0₁ ')
+        self.assertEqual(plain(self.slice_tabs([idle, work],prefs,lambda *_:self.fail('unexpected lookup'))), ' 1 │ 2  ₁ ')
         settings['indicators']['editor']['enabled'] = False
         self.assertEqual(plain(self.tabs(editor,prefs)), ' 1 │ 2 ')
 
@@ -236,7 +237,7 @@ class Markers(unittest.TestCase):
             self.inner('set-option','-g','@dots-slice-codex-job',glyph)
             self.assertEqual(plain(self.marker('idle')),glyph+'\u00a0')
         self.inner('set-option','-g','@dots-slice-codex-job','󰝦')
-        self.assertEqual(plain(self.marker('working','waiting','agents3')), '󰝦  ³')
+        self.assertEqual(plain(self.marker('working','waiting','agents3')), '󰝦  ³')
         self.assertEqual(plain(self.marker('working','claude','agents2')), '󰪥\u00a0²')
         self.assertEqual(plain(self.marker('question','pi','agents1')), 'Pi  ¹')
         self.assertEqual(plain(self.marker('working','thinking','agents2')), 'slice ²')
@@ -251,6 +252,18 @@ class Markers(unittest.TestCase):
         outer = views.Terminal.attach_view(self)
         for width in (40,66,80,120):
             outer('resize-window','-t','view','-x',str(width),'-y','24')
+            for name, tokens, label in (
+                ('fixture', ('idle',), ' │  '),
+                ('fixture', ('idle','named'), ' │  '),
+                ('ai', ('idle','named','plan'), 'ai  '),
+                ('ai', ('idle','agents3'), 'ai  ³'),
+                ('ai', ('waiting',), 'ai  '),
+                ('ai', ('working','waiting','agents2'), 'ai  ²'),
+            ):
+                self.inner('rename-window',name)
+                self.snapshot(*tokens)
+                self.inner('refresh-client','-S')
+                self.fx.await_screen(outer,'view',lambda rows: len(rows)>1 and label in rows[1])
             for name, tokens, label, glyph, fg in (
                 ('fixture', ('working','plan'), ' │ 󰪡\u00a0', '󰪡', (221,102,204)),
                 ('ai', ('working','agents3'), 'ai 󰪡\u00a0³', '󰪡', (171,205,239)),
@@ -274,20 +287,20 @@ class Markers(unittest.TestCase):
     def test_personal_and_off(self):
         self.configure(modes=CLASSIC)
         for tokens, label in (((), ''), (('claude',), ''), (('pi',), 'Pi')):
-            for state, suffix in (('working',''), ('waiting',' '), ('blocked',''), ('question',' ')):
+            for state, suffix in (('working',''), ('waiting',' '), ('blocked',''), ('question',' ')):
                 text = self.marker(state,*tokens,'agents112')
                 gap = '\u00a0' if not suffix and label != 'Pi' else ' '
                 self.assertEqual(plain(text),label+suffix+gap+'¹¹²')
                 self.assertEqual(len({style.get('fg') for c,style in styled_cells(text) if c!=' '}),1)
         text = self.marker('working','plan','waiting','agents3')
-        self.assertEqual(plain(text),'  ³')
+        self.assertEqual(plain(text),'  ³')
         self.assertEqual({s['fg'] for _,s in styled_cells(text)}, {'#dd66cc'})
         self.assertEqual(plain(self.marker('idle','attention','finished','plan_ready')),'\u00a0')
         self.assertEqual(plain(self.marker('idle','claude')),'\u00a0')
         self.assertEqual(plain(self.marker('idle','pi')),'Pi')
         self.configure("custom '*' *,}#(touch BAD)#{pane_id}",'subscript','off')
         self.assertEqual(plain(self.marker('idle')),'')
-        self.assertEqual(plain(self.marker('waiting')),'')
+        self.assertEqual(plain(self.marker('waiting')),'')
         self.assertEqual(plain(self.marker('question','agents2')),' custom * ₂,}#(touch BAD)#{pane_id}')
         self.assertFalse((self.fx.home/'BAD').exists())
 
@@ -334,9 +347,13 @@ class Markers(unittest.TestCase):
             self.assertNotIn("format '@dots-slice-codex-job' found:",trace)
         for flag in ('claude','pi'):
             self.assertEqual(plain(self.marker('question',flag,'agents1')),'󰘥\u00a0¹')
+        for tokens, glyph in ((('idle',),''), (('idle','named'),''), (('idle','plan'),''),
+                              (('waiting',),''), (('working','waiting'),'')):
+            self.assertEqual(plain(self.marker(*tokens)), glyph)
+            trace = self.inner('display-message','-vp','#{E:@dots-window-marker}')
+            self.assertNotIn("format '@dots-slice-codex-job' found:",trace)
+        self.configure(modes={'waiting':'harness'})
         self.assertEqual(plain(self.marker('working','waiting','pi')),'Pi')
-        self.configure(modes={'waiting':'wait'})
-        self.assertEqual(plain(self.marker('working','waiting','pi')),'')
         self.assertEqual(plain(self.marker('blocked','pi')),'Pi')
 
     def test_hidden_harness_preserves_triggers_and_manual_window_names(self):

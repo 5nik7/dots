@@ -1,5 +1,66 @@
 # Tmux battery status and named sessions
 
+## Context usage, compactions and tokens (2026-12-21)
+
+**Implemented.** Compact rows show `` and positive context usage. Colors change
+at 25%, 50% and 75% used independently of the weekly quota thresholds. Observed
+compactions use `light_foreground` with only the number bold. The existing Config
+menu and completion expose the count style through the shared catalog. This
+display change reuses the Bash and PowerShell controllers, linked tmux files
+and installation paths. It adds no command, Windows destination or setup step
+and leaves README navigation unchanged.
+
+Both footer presets omit zero input and output token counts independently.
+The renderer retains the separate total and the original parsed title data.
+Existing field visibility settings still apply to positive counts.
+
+Tests cover both title inputs, zero usage, mixed token counts, boundary values and field overrides.
+Private tmux captures at 40, 53, 80 and 120 columns confirmed context color,
+compaction styling and row backgrounds. Native desktop Linux, WSL and Windows
+acceptance remains separate.
+
+## Codex window icons (2026-12-21)
+
+**Implemented and applied on Termux.** The winning foreground Codex pane
+supplies only a name-presence flag for the idle window marker. The new
+`tmux.indicators.open.icon_mode` defaults to `thread`, using the open dot
+for named threads and `icons.tmux.status.unnamed` for missing names.
+Background terminal waits default to `wait` with `icons.tmux.status.waiting`.
+Existing editor, Todo, Plan and alert priority, counts and quota remain.
+
+**Config and verification.** Updated the existing Config choices and icon
+controls with profile inheritance, menu previews, completion, Bash and
+PowerShell controllers and visual refresh. No new command, installer path,
+Windows destination or README navigation is needed. Private tmux tests
+covered windows and borrowed markers at 40, 80 and 120 columns, synthetic
+titles, missing fields, state transitions and custom settings. The running
+server loaded the new controls. Native desktop Linux, WSL and Windows
+acceptance remains separate.
+
+## Number attached sessions only (2026-12-21)
+
+**Implemented and activated on Termux.** This supersedes the October rule that included detached sessions. One attached Dots workspace shows `dots`, even if other Dots workspaces are detached. Two or more attached sessions in the same project or logical label group receive numbers in creation order. Each session counts once across clients. The workspace controller refreshes the existing session option on attachment, switch and detach under its server lock. The picker inventory, agent totals, tab numbers, native window indices and detached processes remain intact.
+
+**Verification.** The [presentation gate](../docs/presentation.md#acceptance-gate) covered private clients at 40, 80 and 120 columns, shared sessions, project headings, switching, failed inventories and unchanged writes. With both agent rows visible, detaching the older workspace changed `2 dots │ 1 │ 2 │ 3` to `dots │ 1 │ 2 │ 3`. The same rule held with the rows hidden. Only the two new hooks and session numbers were applied to the running server. Its active label read `dots` and both sessions remained available.
+
+One inventory collects attachment counts and previous numbers. A single attached session skips project discovery. In a private four-session fixture the median of five numbering passes fell from 471.5 to 17.8 ms with one attached session and from 748.3 to 144.7 ms with two. These local measurements exclude hook startup. Existing tmux styles and digit preferences apply. No command, data output, menu, Config, bootstrap or README change is needed because this only changes when tmux displays its existing numbers. Bash and Zsh share the controller. Native Windows PowerShell has no tmux consumer or destination. Native Linux and WSL visual checks remain pending.
+
+## Git and agent rows (2026-12-21)
+
+**Footer revision implemented.** The Codex badge and server count move together between the focused row and bottom summary. The badge and run state follow the selected window marker, including verified editor modes. Other windows use the quota color for the Codex badge. The compact layout shows context before the model and reasoning label. The shared `colors.tmux.agents.bg` fills both rows with `background`. Section contents and padding use `dark_background`. Both footer rows use `┃` in the `background` color by default. The top rows keep their existing dividers. Counts appear only with multiple agents. A bold accent running count and `dark_foreground` slash precede the bold `foreground` total when any agent is working. The Config browser and completion choices include short reasoning labels, separate divider strings and independent count styles. Profile overrides retain precedence. No new CLI route, menu action, installation step or README navigation is needed for this display change.
+
+**Footer verification.** Private captures at 40, 53, 80 and 120 columns checked section padding and unused cells through the last column, divider and count styles, transitions between one and two agents, focus changes, insert mode and stale editor rejection. Fixtures also covered linked panes, alert priority, idle totals, narrow overflow, exact title text and configurable reasoning formats. Refresh published preferences and reattach the Dots client to load the changed renderer. Device font appearance, native Linux, WSL and PowerShell remain separate acceptance checks.
+
+**Implemented.** The system and window rows stay at the top. Git gets its own left-aligned row while the selected pane is in a worktree. The installed tmux supports one status edge per session. The selected private client wrapper reserves up to two lines below the workspace without adding selectable panes to it. The focused harness appears above the aggregate. Narrow screens can move compact fields down. Ordinary unwrapped clients retain inline quota. Verified working Codex windows use the shared Nerd Font spinner while higher-priority alerts and editor markers keep their own icons.
+
+**Config and delivery.** Update the existing Config browser, completion and visual projection for Git placement, wrapper and row toggles, title fields, reasoning, context, separators, icons and per-span styles. Preserve profile over parent over shared defaults. Reuse the linked tmux directory, Termux launcher and existing session picker. No new public CLI, picker action, bootstrap dependency, Windows destination or root README navigation is needed. Bash and PowerShell share validation. Tmux runs on Termux, Linux and WSL. Native Windows has no tmux renderer.
+
+**Acceptance.** Use the [presentation gate](../docs/presentation.md#acceptance-gate), private clients at 40, 80 and 120 columns, synthetic titles and provider data, verified foreground processes, linked panes, focus changes, reloads, clipping, injection attempts and teardown. Check Config discovery, publication and inherited reset. Keep title data ephemeral and preserve the attention bridge's final thread identity. Leave live reload, trust, setup, native Linux, WSL, Windows PowerShell and real device appearance as separate checks.
+
+**Delivery.** Updated the existing Config menu and external session picker attachment. The optional `--status-title` transaction updates the Codex title and attention bridge, including the compaction observer. It preserves the Codex status line. The [setup guide](../docs/tmux.md#agent-rows) covers review, activation and undo. No live configuration, trust or server changes were applied.
+
+**Verification.** Private tmux clients displayed all five rows at 40, 80 and 120 columns. Tests covered a visible Git row during reload, independent clients, key and mouse forwarding, animation, session totals, narrow overflow and reclaiming space. Config checks covered typed completion, preview, publication and reset. The wrapper adds a PTY and processes. Synthetic attachment timings varied from roughly 0.54 to 1.19 seconds, too widely to infer a speed difference. An isolated Codex session exercised title emission and manual compaction. Task ratios used fixtures. Live task delivery, automatic compaction, device fonts and native Linux, WSL and Windows PowerShell checks remain open.
+
 ## Number styles and status icons (2026-12-20)
 
 **Implemented.** The four [number settings](../docs/configuration.md#choose-number-styles) share 17 presets. The five new digit alphabets and two whole-value styles leave native targets unchanged. The [status choices](../docs/configuration.md#choose-a-status-icon) put one icon in the existing marker by default for Codex, Claude Code and Pi. Each trigger keeps its own setting. The base can use a live slice. Codex Ctrl+G follows Neovim modes. A verified direct or popup Todo launch can show a quiet check in the usual idle color. A visible marker suppresses only an unchanged automatic popup name.

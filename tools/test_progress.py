@@ -114,6 +114,126 @@ class ProgressTests(unittest.TestCase):
                         self.python("with progress.Progress('Fast'): pass\nprint('done')")]:
             self.assertEqual(self.terminal(command), (0, b'done\r\n'))
 
+    def test_configured_spinner_cycles_in_both_workers_with_forced_mode(self):
+        from test_profile_config import ProfileConfig
+        fixture = ProfileConfig()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        shutil.copytree(PROJECT / 'default', fixture.root / 'default')
+        env = dict(self.env | fixture.env, TERM='xterm-256color', DOTS_ICONS='always',
+                   DOTS_COLOR='never', DOTS_PROGRESS='spinner', LC_ALL='C.UTF-8')
+        for preset, cycle in (('nerd-font', list('')), ('ellipsis', ['.  ', '.. ', '...', '.  '])):
+            fixture.path.with_name('config.json').write_text(json.dumps({
+                'schema': 3, 'cli': {'settings': {'progress': 'bar', 'spinner': preset}}}))
+            for command in (self.bash('dots::progress_start Checking; sleep 1.55; dots::progress_stop'),
+                            self.python("with progress.Progress('Checking'): time.sleep(1.55)")):
+                with self.subTest(command=command[0], preset=preset):
+                    code, data = self.terminal(command, env, width=40)
+                    self.assertEqual(code, 0, data)
+                    frames = re.findall(r'(\.+ *|[-]) Checking', data.decode())
+                    self.assertEqual(frames[:len(cycle)], cycle, data)
+                    self.assertNotRegex(data, SGR)
+
+    def test_spinner_presets_preserve_braille_ascii_and_bar_only(self):
+        sys.path.insert(0, str(LIB))
+        from progress import Progress
+        from progress_preferences import Appearance, valid_symbol
+        meter = Progress('Working', marker_style='96', label_style='94')
+        for preset, expected in (('braille', '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'), ('nerd-font', ''),
+                                 ('ellipsis', '. .. ...')):
+            meter.appearance = Appearance(spinner=preset)
+            self.assertEqual(meter.appearance.frames, expected)
+            for columns in (40, 80, 120):
+                meter.mode = 'both'
+                frames = expected.split() if preset == 'ellipsis' else list(expected)
+                for icons, cycle in ((True, frames), (False, list('|/-\\'))):
+                    for frame, glyph in enumerate(cycle + cycle[:1]):
+                        self.assertEqual(meter.appearance.spinner(frame, icons), glyph)
+                        text, width = meter.lines(frame, columns - 1, False, icons)[1]
+                        self.assertTrue(text.startswith(glyph.ljust(max(map(len, cycle))) + ' Working'), text)
+                        self.assertLess(width, columns)
+                meter.mode = 'bar'
+                self.assertTrue(meter.lines(0, columns - 1, False, True)[1][0].startswith('Working'))
+        self.assertFalse(valid_symbol('filled', ''))
+
+    def test_every_spinner_name_and_legacy_number_resolves_to_the_same_frames(self):
+        sys.path.insert(0, str(LIB))
+        from progress_preferences import Appearance, presets
+        names = presets('spinner')
+        self.assertEqual(list(names), list(map(str, range(22))))
+        self.assertEqual(len(set(names.values())), len(names))
+        commands = ['source ' + shlex.quote(str(LIB / 'progress_render.bash'))]
+        expected = []
+        for number, name in names.items():
+            frames = Appearance(spinner=name).frames
+            self.assertEqual(Appearance(spinner=number).frames, frames)
+            for selector in (number, name):
+                commands.append(f'_dots_progress_spinner "$1" {shlex.quote(selector)} || exit 1')
+                commands.append('printf "%s\\n" "$REPLY"')
+                expected.append(frames)
+        for shell in ('bash', 'zsh'):
+            if not shutil.which(shell): continue
+            flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+            result = subprocess.run([shell, *flags, '\n'.join(commands), 'fixture', str(LIB)],
+                                    cwd=self.home, env=dict(self.env, LC_ALL='C.UTF-8'),
+                                    text=True, capture_output=True, timeout=10)
+            self.assertEqual((result.returncode, result.stderr), (0, ''))
+            self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_nerd_font_bar_caps_and_colors_match_across_renderers(self):
+        from fractions import Fraction
+        sys.path.insert(0, str(LIB))
+        from progress import Progress
+        from progress_preferences import Appearance
+        meter = Progress('Work', marker_style='96', label_style='94')
+        meter.mode = 'bar'
+        meter.appearance = appearance = Appearance(progress_bar='nerd-font')
+        for count, pattern in [(0, ''), (1, ''), (4, ''), (None, '')]:
+            value = None if count is None else Fraction(count, 4)
+            self.assertEqual(''.join(t for t, _ in appearance.bar(value, 4, 2, True)), pattern)
+        self.assertEqual(''.join(t for t, _ in appearance.bar(Fraction(1, 2), 4, 0, False)), '[##--]')
+        commands = ['source ' + shlex.quote(str(LIB / 'progress_render.bash')),
+                    'typeset -A _dpr_colors _dpr_symbols', '_DOTS_CLI_PROGRESS_BAR=nerd-font']
+        expected = []
+        for icons in (False, True):
+            for color in (False, True):
+                commands.append(f'_dots_progress_init {int(color)} {int(icons)} {shlex.quote(str(LIB))}')
+                for width in (7, 39, 79, 119):
+                    for count in (0, 1, 4):
+                        meter.overall = (Fraction(count, 4), 'step', 1, 1)
+                        for total in (0, 4):
+                            meter.state = ('Work', count, total)
+                            rows = meter.lines(2, width, color, icons)
+                            self.assertTrue(all(cells <= width for _, cells in rows))
+                            expected.extend(row[0] for row in rows)
+                            commands += [f'_dots_progress_rows {width} bar 2 / {count*250000} {count} {total} 0 0 Work',
+                                         'printf "%s\\n%s\\n" "$_dpr_top" "$_dpr_bottom"']
+        for shell in ('bash', 'zsh'):
+            if not shutil.which(shell): continue
+            flags = ['--noprofile', '--norc', '-c'] if shell == 'bash' else ['-dfc']
+            result = subprocess.run([shell, *flags, '\n'.join(commands)], env=dict(self.env, LC_ALL='C.UTF-8'),
+                                    cwd=self.home, text=True, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, '')
+            self.assertEqual(result.stdout.splitlines(), expected, shell)
+
+    def test_configured_bar_reaches_forced_bar_mode_in_both_workers(self):
+        from test_profile_config import ProfileConfig
+        fixture = ProfileConfig()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        shutil.copytree(PROJECT / 'default', fixture.root / 'default')
+        fixture.path.with_name('config.json').write_text(json.dumps({
+            'schema': 3, 'cli': {'settings': {'progress': 'none', 'progress_bar': 'nerd-font'}}}))
+        env = dict(self.env | fixture.env, TERM='xterm-256color', DOTS_ICONS='always',
+                   DOTS_COLOR='never', DOTS_PROGRESS='bar', LC_ALL='C.UTF-8')
+        for command in (self.bash('dots::progress_start Work; dots::progress_update Work 1 2; sleep 1; dots::progress_stop'),
+                        self.python("with progress.Progress('Work'): progress.report('Work',1,2); time.sleep(1)")):
+            with self.subTest(command=command[0]):
+                code, data = self.terminal(command, env, width=40)
+                self.assertEqual(code, 0, data)
+                self.assertRegex(data.decode(), r'Work ++ 50%')
+
     def test_python_bash_and_zsh_rows_match_at_full_and_tiny_widths(self):
         # Exercise the inert renderers directly: no sleeps, configuration reads,
         # native commands or terminal state are needed for layout parity.

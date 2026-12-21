@@ -146,11 +146,13 @@ class ConfigList(unittest.TestCase):
             self.assertIn('inheritedfromicons.status.working',''.join(plain.replace('│', '').split()))
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
         self.assertEqual(raw,original)
-        icons=icon_tree({'open':'','working':'','waiting':''},styles,('apps','tmux','status'))
+        icons=icon_tree({'open':'','unnamed':'','working':'','waiting':''},styles,('apps','tmux','status'))
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['open'].annotation)
-        self.assertIn('inherited from icons.status.waiting',icons['waiting'].annotation)
+        self.assertIn('colors.tmux.indicators.open.active.fg',icons['unnamed'].annotation)
+        self.assertIn('icons.tmux.status.waiting',icons['waiting'].annotation)
+        self.assertIn('inherited from icons.status.working',icons['working'].annotation)
         for native in (False,True):
-            for state,glyph in (('open',''),('question','󰘥'),('working',''),('waiting','')):
+            for state,glyph in (('open',''),('unnamed',''),('question','󰘥'),('working',''),('waiting','')):
                 key='icons.tmux.status.'+state
                 self.assertEqual(run('get',key,native=native).stdout.strip(),glyph)
                 explained=json.loads(run('explain',key,'--json',native=native).stdout)

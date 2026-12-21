@@ -18,7 +18,7 @@ fi
 # Default to the Git worktree's name/root; explicit names retain the caller's cwd.
 # Inside tmux switch the current client instead of nesting another client.
 t() {
-  local name=${1-Work} directory=$PWD project result
+  local name=${1-Work} directory=$PWD project result wrapper=${DOTS:-}/config/tmux/agent-client.py
   if (($# > 1)) || [[ -z $name || $name == *[[:cntrl:].:]* ]]; then
     printf 'Usage: t [session-name] (nonempty; no control characters, colon or dot)\n' >&2
     return 2
@@ -34,7 +34,7 @@ t() {
     name=${name//[[:cntrl:].:]/-}
     name=${name:-Work}
   fi
-  if [[ -z ${TMUX:-} ]]; then
+  if [[ -z ${TMUX:-} ]] && { [[ -z ${DOTS:-} || ! -r $wrapper || ! -t 0 || ! -t 1 ]] || ! command -v python3 >/dev/null 2>&1; }; then
     command tmux new-session -A -s "$name" -c "$directory"
     return $?
   fi
@@ -49,7 +49,11 @@ t() {
       command tmux has-session -t "=$name" 2> /dev/null || return "$result"
     fi
   fi
-  command tmux switch-client -t "=$name"
+  if [[ -z ${TMUX:-} ]]; then
+    command python3 -B "$wrapper" tmux attach-session -t "=$name"
+  else
+    command tmux switch-client -t "=$name"
+  fi
 }
 
 # Create a new worktree and branch from within current git directory.

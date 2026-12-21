@@ -20,6 +20,52 @@ class Values(fixtures.ProfileConfig):
         self.environ=patch.dict(os.environ,self.env,clear=True);self.environ.start();self.addCleanup(self.environ.stop)
         current.cache_clear();self.addCleanup(current.cache_clear)
 
+    def test_tmux_agent_choices_and_projection(self):
+        from config_completion import key_candidates, value_candidates
+        from config_menu import Inventory
+        from config_refresh import effective
+        key = 'tmux.agents.fields.thread_id'
+        self.assertIn(key, dict(key_candidates(self.root, 'tmux.agents.fields.thr')))
+        self.assertEqual([v for v, _ in value_candidates(self.root, key)], ['auto','show','hide'])
+        self.assertEqual(Inventory(self.root, self.platform).find('tmux.agents.preset').constraints['choices'],
+                         ['compact','codex'])
+        self.assertEqual([v for v, _ in value_candidates(self.root, 'tmux.agents.reasoning_format')],
+                         ['labels', 'icons', 'letters', 'full'])
+        self.assertIn('colors.tmux.agents.slash.fg', dict(key_candidates(self.root,'colors.tmux.agents.slash.')))
+        self.assertIn('colors.tmux.agents.compaction_count.bold',
+                      dict(key_candidates(self.root, 'colors.tmux.agents.compaction_count.')))
+        self.assertEqual(self.run_config('get', 'colors.tmux.agents.compactions.fg').stdout, 'light_foreground\n')
+        fill = 'colors.tmux.agents.bg'
+        self.assertIn(fill, dict(key_candidates(self.root, 'colors.tmux.agents.b')))
+        self.assertEqual(self.run_config('get', fill).stdout, 'background\n')
+        self.assertEqual(self.run_config('get', 'tmux.agents.reasoning_format').stdout, 'labels\n')
+        self.assertEqual(self.run_config('get', 'tmux.agents.context_label').stdout, 'icon\n')
+        self.assertEqual(self.run_config('get', 'formatting.tmux.agents.separator').stdout, ' ┃ \n')
+        self.run_config('set', key, 'always', '--no-refresh', code=1)
+        self.run_config('set', key, 'show', '--defaults', '--no-refresh')
+        self.run_config('set', key, 'hide', '--profile', self.platform, '--no-refresh')
+        self.run_config('set', 'colors.tmux.agents.version.italic', 'true', '--no-refresh')
+        self.run_config('set', 'icons.tmux.agents.reasoning.ultra', 'Z', '--no-refresh')
+        self.run_config('set', 'formatting.tmux.agents.separator', ' | ', '--no-refresh')
+        self.run_config('set', 'formatting.tmux.agents.model_separator', ' ~ ', '--no-refresh')
+        self.run_config('set', 'colors.tmux.agents.slash.fg', '#123456', '--no-refresh')
+        self.run_config('set', fill, '#334455', '--profile', self.platform, '--no-refresh')
+        prefs = effective(self.root)['apps']['tmux']
+        self.assertEqual(prefs['colors']['agents']['bg'], '#334455')
+        self.run_config('unset', fill, '--profile', self.platform, '--no-refresh')
+        self.assertEqual(self.run_config('get', fill).stdout, 'background\n')
+        self.assertEqual(prefs['options']['agents']['fields']['thread_id'], 'hide')
+        self.assertEqual(prefs['options']['agents']['context_value'], 'used')
+        self.assertEqual(prefs['icons']['agents.context'], '')
+        self.assertTrue(prefs['colors']['agents.compaction_count']['bold'])
+        self.assertEqual(prefs['formatting']['agents']['separator'], ' | ')
+        self.assertEqual(prefs['formatting']['agents']['model_separator'], ' ~ ')
+        self.assertEqual(prefs['colors']['agents.slash']['fg'], '#123456')
+        self.assertTrue(prefs['colors']['agents.version']['italic'])
+        self.assertEqual(prefs['icons']['agents.reasoning.ultra'], 'Z')
+        self.run_config('unset', key, '--profile', self.platform, '--no-refresh')
+        self.assertEqual(self.run_config('get', key).stdout, 'show\n')
+
     def test_nvim_color_groups_layering_projection_and_reset(self):
         from config_refresh import effective
         self.run_config('set', 'color_groups.nvim.borders.fg', '#123456', '--defaults', '--no-refresh')
@@ -72,6 +118,80 @@ class Values(fixtures.ProfileConfig):
             self.assertEqual(json.loads(self.run_config('explain',key,'--json').stdout)['activation'],'next invocation')
             self.run_config('set',key,'null','--json-value','--no-refresh')
             self.assertEqual(self.run_config('get',key).stdout,default+'\n')
+
+    def test_spinner_preset_choices_review_and_activation(self):
+        from config_completion import key_candidates, value_candidates
+        from config_menu import Draft, Inventory
+
+        key = 'cli.spinner'
+        from progress_preferences import presets
+        choices = list(presets('spinner').values())
+        self.assertEqual(len(choices), 22)
+        self.assertEqual(choices[21], 'ellipsis')
+        self.assertIn('dots', choices)
+        self.assertIn(key, dict(key_candidates(self.root, 'cli.spin')))
+        self.assertEqual([v for v, _ in value_candidates(self.root, key)], choices)
+        self.assertEqual([v for v, _ in value_candidates(self.root, 'cli.settings.spinner', 'nerd')], ['nerd-font'])
+        self.run_config('set', key, 'both', '--no-refresh', code=1)
+        self.run_config('set', key, '20', '--json-value', '--no-refresh', code=1)
+
+        inventory = Inventory(self.root, self.platform)
+        row = inventory.find(key)
+        self.assertEqual(row.value, 'braille')
+        self.assertEqual(row.constraints['choices'], choices)
+        draft = Draft(inventory, row).prepare('nerd-font')
+        self.assertIn('next invocation', draft.review())
+        self.assertEqual(self.run_config('get', key).stdout, 'braille\n')
+        with patch('config_refresh.refresh', side_effect=AssertionError('spinner must not publish')):
+            saved = draft.save()
+        self.assertEqual(saved['refresh']['consumers'], [dict(app='cli', status='next invocation')])
+        self.assertEqual(self.run_config('get', key, native=True, DOTS_ICONS='always').stdout, 'nerd-font\n')
+        self.assertEqual(self.run_config('get', 'cli.progress').stdout, 'both\n')
+        explained = json.loads(self.run_config('explain', key, '--json').stdout)
+        self.assertEqual((explained['value'], explained['consumer'], explained['activation']),
+                         ('nerd-font', 'cli', 'next invocation'))
+        self.assertEqual(explained['constraints']['choices'], choices)
+
+    def test_spinner_preset_inheritance_and_reset(self):
+        key = 'cli.spinner'
+        leaf = self.root / 'profiles/linux/distros/fixture'
+        leaf.mkdir(parents=True)
+        (leaf / 'profile.json').write_text(json.dumps(dict(schema=1, id='linux/fixture', files=[])))
+        self.run_config('set', key, 'nerd-font', '--profile', 'linux', '--no-refresh')
+        child = ('--profile', 'linux/fixture')
+        self.assertEqual(self.run_config('get', key, *child).stdout, 'nerd-font\n')
+        self.run_config('set', key, 'braille', *child, '--no-refresh')
+        self.assertEqual(self.run_config('get', key, *child, native=True).stdout, 'braille\n')
+        self.run_config('set', key, 'null', '--json-value', *child, '--no-refresh')
+        inherited = json.loads(self.run_config('explain', key, *child, '--json').stdout)
+        self.assertEqual(inherited['value'], 'nerd-font')
+        self.assertEqual(inherited['source'], str(self.root / 'profiles/linux/config.json'))
+        self.run_config('unset', key, '--profile', 'linux', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, *child).stdout, 'braille\n')
+
+    def test_progress_bar_config_review_inheritance_and_reset(self):
+        from config_completion import value_candidates
+        from config_menu import Draft, Inventory
+        key = 'cli.progress_bar'
+        choices = ['default', 'nerd-font', 'ascii']
+        self.assertEqual([v for v, _ in value_candidates(self.root, key)], choices)
+        self.assertEqual(self.run_config('get', key).stdout, 'default\n')
+        self.run_config('set', key, 'braille', '--no-refresh', code=1)
+        inventory = Inventory(self.root, self.platform)
+        row = inventory.find(key)
+        self.assertEqual(row.constraints['choices'], choices)
+        draft = Draft(inventory, row).prepare('nerd-font')
+        self.assertIn('next invocation', draft.review())
+        with patch('config_refresh.refresh', side_effect=AssertionError('must not publish')):
+            saved = draft.save()
+        self.assertEqual(saved['refresh']['consumers'], [dict(app='cli', status='next invocation')])
+        self.assertEqual(self.run_config('get', 'cli.settings.progress_bar', native=True).stdout, 'nerd-font\n')
+        self.run_config('set', key, 'nerd-font', '--defaults', '--no-refresh')
+        self.run_config('set', key, 'ascii', '--profile', 'linux', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, '--profile', 'linux').stdout, 'ascii\n')
+        self.run_config('unset', key, '--profile', 'linux', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, '--profile', 'linux').stdout, 'nerd-font\n')
+        self.assertEqual(self.run_config('get', 'cli.spinner').stdout, 'braille\n')
 
     def test_cleanup_preference_validation_reset_and_consumer(self):
         import io

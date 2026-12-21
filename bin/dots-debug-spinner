@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# dots:summary=Preview spinner presets by number or name
+# dots:usage=[all|ID|NAME] [--static] [--duration SECONDS] [--loop] [--json]
+# dots:option=--static||flag|Show the frame sequences without animation
+# dots:option=--duration||string|Seconds per pass from 1 to 60 (default 4)
+# dots:option=--loop||flag|Repeat the preview until Ctrl-C in a terminal
+# dots:option=--json||flag|Print preset numbers and names without animation
+# dots:argument=1|choice:all,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,ascii,braille,pulse,arrows,blocks,quadrants,box,triangles,square,circle,halves,braille-ring,dots,stars,braille-dot,waves,corners,arcs,diamonds,hourglass,nerd-font,ellipsis|Spinner number or name (default all)
+# dots:example=dots debug spinner
+# dots:example=dots debug spinner 20 --loop
+# dots:example=dots debug spinner ellipsis
+# dots:example=dots debug spinner nerd-font --static
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/debug_cli.py" spinner "$@"

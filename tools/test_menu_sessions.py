@@ -97,7 +97,8 @@ class SessionContracts(MenuFixture):
     def test_attach_literal_id_and_status_no_detach(self):
         with patch.object(sessions.Server, 'read', side_effect=['456\n', '$12\t123\n']), patch('menu_sessions.terminal', return_value=True), patch('subprocess.call', return_value=7) as call:
             self.assertEqual(self.server.select(self.record), 7)
-        self.assertEqual(call.call_args.args[0], ['/fixture/tmux', '-u', '-N', '-S', '/fixture/socket', 'attach-session', '-t', '$12'])
+        self.assertEqual(call.call_args.args[0], [sys.executable, '-B', str(ROOT / 'config/tmux/agent-client.py'),
+            '/fixture/tmux', '-u', '-N', '-S', '/fixture/socket', 'attach-session', '-t', '$12'])
 
     def test_inherited_context_consumed_and_client_mismatch_refused(self):
         server = Mock(socket=self.server.socket); server.sessions.return_value = (self.record,)

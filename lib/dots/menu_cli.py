@@ -170,6 +170,9 @@ FAMILIES = {
     'debug/demo': (
         *tuple(Action(name, name + ' animation', ('debug', 'demo'), (name,), kind='terminal')
                for name in ('progress', 'spinner')),
+        Action('progress-presets', 'all spinners and progress bars', ('debug', 'progress'), kind='terminal'),
+        Action('spinner-presets', 'spinner presets', ('debug', 'spinner'), kind='terminal'),
+        Action('progbar-presets', 'progress bar presets', ('debug', 'progbar'), kind='terminal'),
         *tuple(Action('sample-help' if name == 'help' else name, name + ' snapshot', ('debug', 'demo'), (name, '--static'))
                for name in ('pkgs', 'git', 'files', 'messages', 'help', 'all')),
         Action('progress-static', 'progress snapshot', ('debug', 'demo'), ('progress', '--static')),

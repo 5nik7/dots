@@ -178,6 +178,8 @@ class Completion(unittest.TestCase):
                                     (['config','list','tmux','--cl'],'--classic'),
                                     (['config','list','icons','--tr'],'--tree'),
                                     (['config','set','config.list_view','cla'],'classic'),
+                                    (['config','set','cli.spinner','ner'],'nerd-font'),
+                                    (['config','set','cli.progress_bar','ner'],'nerd-font'),
                                     (['config','set','settings.tmux.session.digits','rom'],'roman'),
                                     (['config','set','tmux.indicators.editor.icon_mode','mod'],'modes'),
                                     (['config','set','tmux.icons.harness.claude','sli'],'slice'),
@@ -213,6 +215,8 @@ class Completion(unittest.TestCase):
                     ('dots config set DOTS_INIT_COMPLETION\t','dots config set DOTS_INIT_COMPLETION '),
                     ('dots config set profile..\t','dots config set profile.alias '),
                     ('dots config set DOTS_COLOR nev\t','dots config set DOTS_COLOR never '),
+                    ('dots config set cli.spinner ner\t','dots config set cli.spinner nerd-font '),
+                    ('dots config set cli.progress_bar ner\t','dots config set cli.progress_bar nerd-font '),
                     ('dots config set colors.todo.field.alias.value.bold tru\t','dots config set colors.todo.field.alias.value.bold true '),
                     ('dots config set wttr.units met\t','dots config set wttr.units metric ')):
                 with self.subTest(shell=shell,typed=typed):self.assertEqual(self.capture(shell,typed),expected)

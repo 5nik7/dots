@@ -13,11 +13,12 @@ GROUPS = ('formatting', 'apps')
 YAZI_TAB_LABELS = ('auto', 'name', 'number')
 CONFIG_LIST_VIEWS = ('tree', 'classic')
 INDICATOR_MODES = {
+    'open': ('thread', 'harness'),
     'finished': ('check', 'harness'),
     'todo_idle': ('check', 'harness'),
     'question': ('question', 'harness', 'suffix'),
     'plan_ready': ('question', 'harness'),
-    'waiting': ('harness', 'wait', 'suffix'),
+    'waiting': ('wait', 'harness', 'suffix'),
     'editor': ('modes', 'edit', 'harness'),
 }
 ENUMS = {'list_type': ('tree', 'regular'), 'indent_style': ('spaces', 'tabs'),
@@ -155,8 +156,20 @@ def style(value):
 
 
 def enum_choices(path):
+    if path in (('apps', 'cli', 'spinner'), ('apps', 'cli', 'progress_bar')):
+        from cli_preferences import preset_choices
+        return preset_choices(path[-1])
     if path == ('apps', 'tmux', 'windows', 'order'):
         return ('hierarchy', 'manual')
+    if path[:3] == ('apps', 'tmux', 'agents'):
+        if len(path) == 5 and path[3] == 'fields':
+            return ('auto', 'show', 'hide')
+        return {'preset': ('compact', 'codex'), 'model_format': ('compact', 'full'),
+                'reasoning_format': ('labels', 'icons', 'letters', 'full'),
+                'context_label': ('dynamic', 'icon', 'compact', 'none'),
+                'context_value': ('remaining', 'used'),
+                'context_meter': ('used', 'remaining'),
+                'context_color': ('dynamic', 'fixed')}.get(path[-1], ())
     if path[:2] == ('apps', 'tmux'):
         if path[2:] in (('tabs','digits'), ('session','digits'), ('windows','digits'),
                         ('indicators','subagents','digits')):
@@ -497,6 +510,8 @@ def activation(key):
     path=parts(internal(key))
     if path[:3] == ('apps', 'fzf', 'previewers'):
         return 'fzf', 'next preview'
+    if path[:3] == ('apps', 'tmux', 'agents') and path[-1] != 'spinner':
+        return 'tmux', 'visual publication and next wrapped client poll or Dots attachment'
     app=path[1] if path[0]=='apps' else path[2] if path[:2]==('formatting','apps') else ''
     return (app, {'tmux':'visual publication; verified tmux servers receive owned controls',
                   'yazi':'next Yazi launch',

@@ -158,7 +158,11 @@ class Server:
             return 0
         if not terminal():
             raise ValueError('attaching a tmux session requires terminal input and output')
-        return status(subprocess.call(self.command('attach-session', '-t', session.id)))
+        command = self.command('attach-session', '-t', session.id)
+        wrapper = Path(__file__).resolve().parents[2] / 'config/tmux/agent-client.py'
+        if wrapper.is_file():
+            command[:0] = [sys.executable, '-B', str(wrapper)]
+        return status(subprocess.call(command))
 
 
 @dataclass(frozen=True)

@@ -292,7 +292,7 @@ def refresh(root=None, *, dry=False, before=None, retry=True):
     templates=[root/'default/themed'/name for name in ('tmux.conf.tpl','fzf.sh.tpl','gum_env.sh.tpl')]
     from config_values import Controls
     inputs=[*Controls(root,selected).paths,LIB/'preference_files.py',*NVIM_INPUTS,*style.paths,*[Path(x['root'])/'profile.json' for x in selected['layers']],*templates,
-            root/'config/tmux/tmux.conf',root/'default/config.json',LIB/'config_values.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',LIB/'harness_indicators.py',LIB/'config_keys.py',LIB/'fzf_config.py',LIB/'style_config.py',LIB/'style_catalog.py',LIB/'theme_styles.py',Path(__file__),root/'config/gitmux/gitmux.conf']
+            root/'config/tmux/tmux.conf',root/'default/config.json',LIB/'config_values.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',LIB/'harness_indicators.py',LIB/'codex_title.py',LIB/'config_keys.py',LIB/'fzf_config.py',LIB/'style_config.py',LIB/'style_catalog.py',LIB/'theme_styles.py',Path(__file__),root/'config/gitmux/gitmux.conf']
     guards={str(p):digest(p) for p in inputs}
     stamp=hashlib.sha256(json.dumps({str(p):guards[str(p)] for p in inputs if p not in style.paths and p.name!='profile.json'},sort_keys=True).encode()).hexdigest()
     metadata=generation/'visual.json'
@@ -332,6 +332,9 @@ def refresh(root=None, *, dry=False, before=None, retry=True):
                 transaction=transaction,generation=generation.name,consumers=results)
 
 
+CLI_INVOCATION_OPTIONS = ('tagline', 'progress', 'spinner', 'progress_bar', 'markdown_viewer')
+
+
 def invocation_visuals_only(before, after):
     """These CLI-owned preferences are read at invocation, even in a batch."""
     def remaining(doc):
@@ -340,7 +343,7 @@ def invocation_visuals_only(before, after):
                     colors={k:v for k,v in cli.get('colors',{}).items()
                             if not k.startswith(('progress.', 'help.', 'pkgs.'))},
                     icons={k:v for k,v in cli.get('icons',{}).items() if not k.startswith(('progress.bar.', 'git.status.'))},
-                    options={k:v for k,v in cli.get('options',{}).items() if k not in ('tagline','progress','markdown_viewer')})
+                    options={k:v for k,v in cli.get('options',{}).items() if k not in CLI_INVOCATION_OPTIONS})
     return affected(before, after) == ['cli'] and remaining(before) == remaining(after)
 
 
@@ -359,7 +362,7 @@ def after_save(root, before):
             return dict(schema=1,status='complete',consumers=[dict(app='cli',status='next invocation')])
         def without_help(doc):
             return dict(doc,colors={k:v for k,v in doc.get('colors',{}).items() if not k.startswith('help.')},
-                        options={k:v for k,v in doc.get('options',{}).items() if k not in ('tagline','progress','markdown_viewer')})
+                        options={k:v for k,v in doc.get('options',{}).items() if k not in CLI_INVOCATION_OPTIONS})
         if changed==['cli'] and without_help(old_cli)==without_help(new_cli):
             return dict(schema=1,status='complete',consumers=[dict(app='cli',status='next invocation')])
         def without_pkgs_styles(doc):
@@ -445,7 +448,7 @@ def preview_save(root, plan):
                 return dict(schema=1, status='preview', consumers=['yazi'], reason='Next Yazi launch')
             if 'yazi' not in changes:
                 changes.append('yazi')
-        immediate = ('apps.cli.progress','apps.cli.markdown_viewer','apps.git.view',
+        immediate = ('apps.cli.progress','apps.cli.spinner','apps.cli.progress_bar','apps.cli.markdown_viewer','apps.git.view',
                      'apps.files','apps.files.list_view','apps.files.group_by_status','apps.config','apps.config.list_view')
         if plan.items and all(item.get('key') in immediate for item in plan.items):
             return dict(schema=1,status='preview',consumers=changes,reason='Next invocation or popup; no theme publication or reload')

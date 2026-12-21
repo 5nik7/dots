@@ -551,20 +551,23 @@ def snapshot(socket, deadline=None, topology=None, incoming_thread=None):
     panes = status.inventory(socket, deadline, INVENTORY, parse_inventory)
     records = status.processes(Path('/proc'), deadline) if panes else {}
     clients = bounded(['tmux', '-S', socket, 'list-clients', '-F',
-                       '#{client_control_mode} #{client_flags} #{pane_id} #{session_id} #{client_tty} #{window_id}'],
+                       '#{client_control_mode} #{client_flags} #{pane_id} #{session_id} #{client_tty} #{window_id} #{client_pid}'],
                       timeout=status.remaining(deadline)).decode('ascii').splitlines()
     focused, selected, attached = set(), set(), []
     for line in clients:
         parts = line.split()
         if parts and parts[0] == '1':
             continue  # Control clients can have no tty or selected pane.
-        if (len(parts) != 6 or parts[0] != '0' or not re.fullmatch('%[0-9]+', parts[2])
+        if (len(parts) not in (6, 7) or parts[0] != '0' or not re.fullmatch('%[0-9]+', parts[2])
                 or not re.fullmatch('@[0-9]+', parts[5])):
             raise ValueError('invalid client inventory')
         selected.add(parts[5])
         if parts[0] == '0' and 'focused' in parts[1].split(','):
             focused.add(parts[2])
         tty = parts[4].removeprefix('/dev/')
+        if len(parts) == 7 and (HERE / 'agent_client_identity.py').is_file():
+            from agent_client_identity import original_tty
+            tty = original_tty(socket, parts[6], parts[4]).removeprefix('/dev/') or tty
         if parts[0] == '0' and attention.ID.fullmatch(parts[3]) and attention.TTY.fullmatch(tty):
             attached.append(dict(session=parts[3], tty=tty))
     if conservative(preferences()):
@@ -1189,6 +1192,15 @@ def main():
             if len(raw) > MAX_INPUT:
                 return
             payload = json.loads(raw)
+            if (args.mode == 'hook' and isinstance(payload, dict)
+                    and payload.get('hook_event_name') == 'PostCompact'):
+                if os.name != 'nt' and prefs['enabled']:
+                    try:
+                        from codex_compactions import observe
+                    except ImportError:
+                        return
+                    observe(payload, database)
+                return
             try:
                 record(payload, prefs)
             except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):

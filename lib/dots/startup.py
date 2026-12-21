@@ -175,7 +175,8 @@ class Compiler:
                 else: self.missing_inputs.add(path)
         from cli_preferences import rows as cli_rows
         setting_rows += ['\t'.join(row) for row in cli_rows(controls)]
-        self.inputs.add(LIB/'cli_preferences.py')
+        self.inputs.update((LIB/'cli_preferences.py', LIB/'progress_preferences.py',
+                            LIB/'spinners.tsv', LIB/'progress_bars.tsv'))
         self.inputs.update((LIB/'config_values.py',LIB/'row_layout.py',LIB/'help_presentation.py'))
         defaults=self.root/'default/config.json'
         if defaults.is_file(): self.inputs.add(defaults)

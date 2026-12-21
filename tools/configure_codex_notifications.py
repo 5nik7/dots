@@ -30,7 +30,7 @@ def read(path):
     return path.read_text(encoding='utf-8')
 
 
-def merge_config(text, notify):
+def merge_config(text, notify, *, status_title=False, fields=None):
     try:
         import tomlkit
     except ImportError as error:
@@ -48,11 +48,15 @@ def merge_config(text, notify):
         titles = []
     if not isinstance(titles, list) or any(not isinstance(item, str) for item in titles):
         raise ValueError('invalid terminal title configuration')
-    titles = [item for item in titles if item != 'thread-id']
-    for item in ('activity', 'run-state'):
-        if item not in titles:
-            titles.append(item)
-    titles.append('thread-id')  # The bridge accepts only the final title field.
+    if status_title:
+        from codex_title import status_items
+        titles = status_items(fields or {})
+    else:
+        titles = [item for item in titles if item != 'thread-id']
+        for item, alias in (('activity', 'spinner'), ('run-state', 'status')):
+            if item not in titles and alias not in titles:
+                titles.append(item)
+        titles.append('thread-id')  # The bridge accepts only the final title field.
     doc['tui']['terminal_title'] = titles
     output = tomlkit.dumps(doc)
     after = tomllib.loads(output)
@@ -72,7 +76,7 @@ def merge_config(text, notify):
     return output
 
 
-def plan(home, repo=ROOT):
+def plan(home, repo=ROOT, *, status_title=False):
     home, repo = Path(home), Path(repo).resolve()
     if not home.is_absolute():
         raise ValueError('CODEX_HOME must be absolute')
@@ -100,29 +104,47 @@ def plan(home, repo=ROOT):
     if not isinstance(hooks, dict) or not isinstance(hooks.get('hooks', {}), dict):
         raise ValueError('invalid hook configuration')
     hooks.setdefault('hooks', {})
-    owned = {command, old.get('hook_command')}
+    owned = {command, old.get('hook_command')} - {None}
+    observe_compactions = status_title
     for event, groups in list(hooks['hooks'].items()):
         cleaned = []
         for group in groups:
             group = copy.deepcopy(group)
-            group['hooks'] = [handler for handler in group['hooks']
+            handlers = group['hooks']
+            group['hooks'] = [handler for handler in handlers
                               if not (handler.get('type') == 'command' and handler.get('command') in owned)]
+            if event == 'PostCompact' and len(group['hooks']) != len(handlers):
+                observe_compactions = True
             if group['hooks']:
                 cleaned.append(group)
         hooks['hooks'][event] = cleaned
     for event, groups in template['hooks'].items():
+        if event == 'PostCompact' and not observe_compactions:
+            continue
         for group in groups:
             for handler in group['hooks']:
                 handler['command'] = command
         hooks['hooks'].setdefault(event, []).extend(groups)
     marker = dict(schema=1, owner='dots-codex-alerts', bridge=str(bridge), hook_command=command,
                   notify=notify, previous_notify=previous_notify)
-    desired = [merge_config(original[0], notify), json.dumps(hooks, ensure_ascii=False, indent=2) + '\n',
+    fields = {}
+    if status_title:
+        from config_values import Controls
+        controls = Controls(repo)
+        fields = controls.values['apps']['tmux']['agents']['fields']
+    desired = [merge_config(original[0], notify, status_title=status_title, fields=fields),
+               json.dumps(hooks, ensure_ascii=False, indent=2) + '\n',
                json.dumps(marker, ensure_ascii=False, indent=2) + '\n']
     operations = [{'path': str(path), 'text': text} for path, old_text, text in zip(paths, original, desired)
                   if old_text != text]
     guards = {str(path): digest(path) for path in paths}
-    for source in (bridge, template_path, repo / 'config/tmux/codex-alerts.toml', repo / 'config/tmux/codex-status.py'):
+    sources = [bridge, template_path, repo / 'config/tmux/codex-alerts.toml', repo / 'config/tmux/codex-status.py']
+    if observe_compactions:
+        sources.append(repo / 'config/tmux/codex_compactions.py')
+    if status_title:
+        sources.append(repo / 'lib/dots/codex_title.py')
+        sources.extend(controls.paths)
+    for source in sources:
         guards[str(source)] = digest(source)
         if guards[str(source)] is None:
             raise ValueError('missing notification source')
@@ -133,8 +155,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true', help='apply the guarded preview with retained recovery')
     parser.add_argument('--dry-run', action='store_true', help='preview only, including when --apply is present')
+    parser.add_argument('--status-title', action='store_true',
+                        help='use tmux status title fields including thread name and ID and add the PostCompact observer')
     parser.add_argument('--undo', metavar='TRANSACTION', help='preview/apply undo of this helper\'s setup')
     args = parser.parse_args()
+    if args.status_title and args.undo:
+        parser.error('--status-title cannot be combined with --undo')
     if os.name == 'nt':
         parser.exit(2, 'Codex attention setup has no native Windows tmux/Termux destination.\n')
     try:
@@ -144,7 +170,8 @@ def main():
                 raise ValueError('not a notification setup transaction')
             operations, guards, catalogs = store.inverse(args.undo)
         else:
-            operations, guards = plan(Path(os.environ.get('CODEX_HOME', Path.home() / '.codex')))
+            operations, guards = plan(Path(os.environ.get('CODEX_HOME', Path.home() / '.codex')),
+                                      status_title=args.status_title)
             catalogs = ()
         # Never print configuration bodies, existing command arguments or secrets.
         print(json.dumps({'action': 'undo' if args.undo else 'setup',

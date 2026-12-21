@@ -103,6 +103,86 @@ class CompletionCatalog(unittest.TestCase):
             self.assertIn('only_in_debug_alias', result.stdout, shell + result.stderr)
         self.assertFalse((self.home/'called').exists())
 
+    def test_progress_functions_presets_and_literal_arguments(self):
+        sentinel = self.root/'bin/progress-test-child'
+        sentinel.write_text('#!/bin/sh\ntouch "$HOME/child-was-run"\n')
+        sentinel.chmod(0o755)
+        def records(*words):
+            base = [str(self.root/'bin/dots'), '__complete', 'zsh', str(len(words)-1)]
+            result = subprocess.run([*base, '--display-types', '--', *words], env=self.debug_environment(),
+                                    cwd=self.home, capture_output=True, text=True, timeout=15, check=True)
+            self.assertEqual(result.stderr, '')
+            self.assertNotIn('\x1b', result.stdout)
+            return [line.split('\t') for line in result.stdout.splitlines()]
+
+        for name in ('spinner', 'run_with_spinner', 'progbar', 'progress_bar',
+                     'run_with_progbar', 'run_with_progress_bar'):
+            with self.subTest(name=name):
+                flags = {row[1] for row in records(name, '--') if row[3] == 'option'}
+                self.assertTrue({'--style', '--preset', '--icons', '--color', '--mode', '--list'} <= flags)
+                self.assertEqual('--pid' in flags, name in ('progbar', 'progress_bar'))
+                self.assertEqual({'--exec', '--show-result', '--no-result'} <= flags, name != 'spinner')
+                self.assertEqual(records(name, '-m', '--exec', '--style', 'nerd'),
+                                 [['candidate', 'nerd-font', 'Style ' + ('20' if name.endswith('spinner') else '1'), 'value']])
+        self.assertEqual(records('progress_bar', '--color=al'), [['candidate', '--color=always', 'Force on', 'value']])
+        self.assertEqual([row[1] for row in records('progbar', '--list', '--')], ['--color', '--icons'])
+        self.assertEqual(records('progbar', 'li'), [['candidate', 'list', 'Preview all progress bars', 'command']])
+        self.assertEqual([row[1] for row in records('progress_bar', 'list', '--')], ['--color', '--icons'])
+        self.assertEqual([row[1] for row in records('spinner', '--list', '--icons', '')], ['auto', 'always', 'never'])
+        self.assertEqual([row[1] for row in records('spinner', '--progress', 'b')], ['bar', 'both'])
+        self.assertEqual(records('spinner', '123', '20'), [['candidate', '20', 'nerd-font', 'value']])
+        self.assertEqual(records('spinner', '123', '21'), [['candidate', '21', 'ellipsis', 'value']])
+        self.assertEqual(records('run_with_spinner', '-s', 'ell'), [['candidate', 'ellipsis', 'Style 21', 'value']])
+        self.assertEqual([row[1] for row in records('run_with_progbar', '--', '--quiet-child', 'nerd')], ['nerd-font'])
+        self.assertEqual([row[1] for row in records('run_with_spinner', 'true', '0', 'Label', '')], ['0', '1'])
+        self.assertEqual(records('run_with_progbar', '--exec', 'progress-test-'),
+                         [['candidate', sentinel.name, 'PATH executable', 'command']])
+        self.assertEqual(records('run_with_spinner', '--exec=./prog'), [['file', '--exec=', '']])
+        for name in ('progbar', 'progress_bar', 'run_with_progbar', 'run_with_progress_bar'):
+            with self.subTest(name=name):
+                line = (name, '-s', '1', '-m', 'Downloading', '350', '500')
+                self.assertEqual([row[1] for row in records(*line, '--')], ['--exec'])
+                self.assertEqual(records(*line, '--exec', 'progress-test-'),
+                                 [['candidate', sentinel.name, 'PATH executable', 'command']])
+        self.assertEqual([row[1] for row in records('progbar', '25', '')], ['--exec'])
+        self.assertEqual(records('progress_bar', '--show-result', '25', '--exec=progress-test-'),
+                         [['candidate', '--exec=' + sentinel.name, 'PATH executable', 'command']])
+        self.assertEqual(records('run_with_progbar', '25', '500', '--exec', './prog'), [['file', '', '']])
+        self.assertEqual(records('progbar', '--exec=./prog'), [['file', '--exec=', '']])
+        self.assertEqual(records('run_with_progbar', '--', '25', 'nerd'),
+                         [['candidate', 'nerd-font', 'Style 1', 'value']])
+        for words in (('spinner', '--message', '--'), ('progbar', '--pid', ''),
+                      ('progbar', '--pid', '123', '--ex'), ('progbar', '25', '--style', ''),
+                      ('progbar', '25', '100', '--exec', sentinel.name, '--'),
+                      ('run_with_progress_bar', '25', '--exec=' + sentinel.name, '--'),
+                      ('run_with_spinner', '--exec', sentinel.name, '--')):
+            self.assertEqual(records(*words), [])
+        self.assertFalse((self.home/'child-was-run').exists())
+
+    def test_bash_progress_helper_registration_and_tab(self):
+        from bash_dots_pty import Terminal
+        terminal = Terminal(shutil.which('bash'), self.debug_environment(), self.home)
+        try:
+            terminal.send(r'''source "$DOTS/lib/dots/completion/bash"; PS1='READY> '
+for name in spinner run_with_spinner progbar progress_bar run_with_progbar run_with_progress_bar; do
+  [[ $(complete -p "$name") == *' -F _dots_complete_bash '* ]] || exit 2
+done
+spinner() { printf 'VALUE(%s)\n' "$2"; }
+run_with_progbar() { printf 'VALUE(%s)\n' "${!#}"; }
+progress_bar() { printf 'VALUE(%s)\n' "${!#}"; }
+printf 'INIT%s\n' IALIZED
+''')
+            terminal.wait(b'INITIALIZED\r\n')
+            for start, expected in (('spinner 123 ner', 'nerd-font'),
+                                    ('run_with_progbar --preset=ner', '--preset=nerd-font'),
+                                    ('run_with_progbar --show-r', '--show-result'),
+                                    ('progress_bar -s 1 -m Downloading 350 500 --ex', '--exec'),
+                                    ('run_with_progbar 35 --exec=dots-debug-progb', '--exec=dots-debug-progbar')):
+                terminal.send(start+'\t\r')
+                terminal.wait(f'VALUE({expected})\r\n'.encode())
+        finally:
+            terminal.close()
+
     def test_all_routes_options_and_static_choices(self):
         # Match an initialized shell's pre-resolved command roots. Profiles in
         # this fixture have no extra bins; do not parse the same profile for

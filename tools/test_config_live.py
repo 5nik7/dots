@@ -229,12 +229,15 @@ class ConfigLive(unittest.TestCase):
         changes = {
             'tabs.digits': ('sans', 'decimal'), 'session.digits': ('wide', 'decimal'),
             'windows.digits': ('roman', 'decimal'),
-            'indicators.subagents.digits': ('tally', 'subscript'),
+            'indicators.subagents.digits': ('tally', 'mono'),
+            'git_row': (False, True), 'agents.spinner': (False, True),
+            'agents.preset': ('codex', 'compact'), 'agents.fields.thread_id': ('show', 'auto'),
+            'indicators.open.icon_mode': ('harness', 'thread'),
             'indicators.finished.icon_mode': ('harness', 'check'),
             'indicators.todo_idle.icon_mode': ('harness', 'check'),
             'indicators.question.icon_mode': ('suffix', 'question'),
             'indicators.plan_ready.icon_mode': ('harness', 'question'),
-            'indicators.waiting.icon_mode': ('suffix', 'harness'),
+            'indicators.waiting.icon_mode': ('suffix', 'wait'),
             'indicators.editor.icon_mode': ('edit', 'modes'),
         }
         for reset in (False, True):
@@ -252,15 +255,17 @@ class ConfigLive(unittest.TestCase):
                     actual = actual[part]
                 self.assertEqual(actual, values[reset], key)
             fragment = (new/'tmux.visual.conf').read_text()
+            for option in ('@dots-git-row', '@dots-agent-spinner'):
+                self.assertIn(f"set -g {option} '{int(reset)}'", fragment)
             for token in ('󰄴', '󰘥', '󰰔', '@dots-marker-todo-idle'):
                 self.assertEqual(token in fragment, reset, token)
             for token in ('󱂑', '󱫀', '０', '󰣕'):
                 self.assertEqual(token in fragment, not reset, token)
-            # Raw tmux still defines both compatibility icons. Only the
-            # selected suffix presets should insert them into marker text.
+            # The background wait glyph is shared by the replacement and suffix.
             literals = [line for line in fragment.splitlines() if '@dots-config-literal-' in line]
-            for glyph in ('', ''):
-                self.assertEqual(any(glyph in line for line in literals), not reset, glyph)
+            self.assertTrue(any('' in line for line in literals))
+            self.assertEqual(any('' in line for line in literals), not reset)
+            self.assertEqual(any('' in line for line in literals), reset)
 
     def test_slice_publishes_only_the_selected_harness_and_resets(self):
         self.path.with_name('config.json').write_text(json.dumps({

@@ -150,14 +150,18 @@ class WorkspacesTest(unittest.TestCase):
                     self.assertEqual(rows[1].count('󰊤 main'), 1)
                     self.assertNotIn(workspace_ids[index], rows[1])
                 time.sleep(.04)
-        # A second alpha workspace adds a group-local number only to alpha.
+        # Only a second attached alpha workspace should number the group.
         duplicate = self.w.create(str(self.alpha))
-        self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith(' 1 alpha '))
-        # Both tabs view the same tmux workspace: top highlights differ, lower numbers agree.
+        self.assertEqual(self.w.option(first, '@dots-session-number'), '')
+        self.inner('switch-client', '-c', terminals[1], '-t', duplicate)
+        for index in range(2):
+            self.fx.await_screen(outer, 'view' + str(index), lambda rows:
+                len(rows) > 1 and rows[1].startswith(f' {index + 1} alpha '))
+        # Both tabs now view one workspace. Neither should display a number.
         self.inner('switch-client', '-c', terminals[1], '-t', first)
         for index in range(2):
             self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                len(rows) > 1 and rows[1].startswith(' 1 ') and 'main' in rows[1])
+                len(rows) > 1 and rows[1].startswith(' alpha ') and 'main' in rows[1])
         # Slow provider refreshes retain the last successful result in each client.
         provider = self.fx.tmux_config / 'gitmux-status.py'
         observed = self.fx.home / 'slow-provider'
@@ -173,12 +177,12 @@ class WorkspacesTest(unittest.TestCase):
                 rows = frame(index)
                 self.assertIn('main', rows[1],self.inner('display-message','-p','-c',terminals[index],
                     '#{client_width}|#{E:@dots-git-snapshot}|#{E:@dots-gitmux-segment}'))
-                self.assertTrue(rows[1].startswith(' 1 '))
+                self.assertTrue(rows[1].startswith(' alpha '))
             time.sleep(.04)
         provider.write_text('print("|")\n')
         for index in range(2):
             self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                len(rows) > 1 and rows[1].startswith(' 1 ') and 'alpha' in rows[1] and '' not in rows[1])
+                len(rows) > 1 and rows[1].startswith(' alpha ') and '' not in rows[1])
         self.inner('kill-session', '-t', duplicate)
         self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith(' alpha '))
         outer('kill-session', '-t', 'view1')
@@ -188,6 +192,23 @@ class WorkspacesTest(unittest.TestCase):
         # Failed background hooks open a tmux output pager; even a readable
         # status row must not hide that lifecycle failure.
         self.assertEqual(set(self.inner('list-panes', '-a', '-F', '#{pane_in_mode}').splitlines()), {'0'})
+
+    def test_number_disappears_when_older_workspace_detaches(self):
+        self.config()
+        older, current = (self.w.create(str(self.alpha)) for _ in range(2))
+        self.inner('rename-window', '-t', current + ':', 'alpha')
+        for _ in range(2):
+            self.inner('new-window', '-d', '-t', current, '-c', str(self.alpha), '-n', 'alpha', 'sleep 120')
+        self.w.reconcile(session=current)
+        outer, terminals = self.viewers((current, older))
+        self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith(' 2 alpha │'))
+        self.inner('detach-client', '-t', terminals[1])
+        self.wait(lambda: self.w.option(older, '@dots-session-number') == '')
+        for width in (40, 80, 120):
+            outer('resize-window', '-t', 'view0', '-x', str(width), '-y', '24')
+            self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith(' alpha │ 1 │ 2 │ 3 '))
+        self.assertEqual(self.w.option(current, '@dots-session-number'), '')
+        self.assertIn(older, self.w.sessions())
 
     def test_group_numbers_match_picker_and_preserve_failed_inventory(self):
         from menu_projects import associate, discover
@@ -200,6 +221,9 @@ class WorkspacesTest(unittest.TestCase):
         third = self.w.create(str(alias))
         def numbers():
             return [self.w.option(x, '@dots-session-number') for x in (first, second, third, beta, same_name)]
+        self.assertEqual(numbers(), ['', '', '', '', ''])
+        _, terminals = self.viewers((third, first, second, beta, same_name))
+        self.w.renumber()
         self.assertEqual(numbers(), ['1', '2', '3', '', ''])
         groups = [associate(self.w, SimpleNamespace(id=x), discover()).root
                   for x in (first, second, third, beta, same_name)]
@@ -208,10 +232,12 @@ class WorkspacesTest(unittest.TestCase):
         with patch.object(self.w, 'batch', wraps=self.w.batch) as batch:
             self.w.renumber()
         self.assertEqual(batch.call_args.args[0], [])
-        # A detached session still counts; project moves update both groups.
-        self.assertEqual(self.inner('display-message', '-p', '-t', second, '#{session_attached}'), '0')
+        self.inner('detach-client', '-t', terminals[1])
+        self.w.renumber()
+        self.assertEqual(numbers(), ['', '1', '2', '', ''])
+        # A project move updates both groups while the first session stays detached.
         self.cd(self.pane(second), self.beta)
-        self.assertEqual(numbers(), ['1', '1', '2', '2', ''])
+        self.assertEqual(numbers(), ['', '1', '', '2', ''])
         previous = numbers()
         saved = self.w.option(same_name, '@dots-workspace-data')
         self.inner('set-option', '-t', same_name + ':', '@dots-workspace-data', 'broken')
@@ -219,14 +245,15 @@ class WorkspacesTest(unittest.TestCase):
             self.w.renumber()
         self.assertEqual(numbers(), previous)
         self.inner('set-option', '-t', same_name + ':', '@dots-workspace-data', saved)
-        self.inner('kill-session', '-t', third)
+        self.inner('kill-session', '-t', beta)
         self.w.renumber()
-        self.assertEqual(self.w.option(first, '@dots-session-number'), '')
+        self.assertEqual(self.w.option(second, '@dots-session-number'), '')
 
     def test_queued_number_worker_keeps_its_observation_budget(self):
         import fcntl
         import hashlib
         first = self.w.create(str(self.alpha)); second = self.w.create(str(self.alpha))
+        self.viewers((first, second))
         key = hashlib.sha256(f'{self.w.socket}:{self.w.pid}'.encode()).hexdigest()
         lock = self.fx.root / 'run' / f'dots-tmux-workspaces-{os.getuid()}' / key
         with lock.open('r+') as stream:
@@ -249,6 +276,8 @@ class WorkspacesTest(unittest.TestCase):
 
     def test_default_multi_and_manual_label_groups(self):
         first = self.w.create(str(self.fx.home)); second = self.w.create(str(self.fx.home))
+        self.viewers((first, second))
+        self.w.renumber()
         def numbers():
             return [self.w.option(x, '@dots-session-number') for x in (first, second)]
         self.assertEqual(numbers(), ['1', '2'])
@@ -323,6 +352,8 @@ class WorkspacesTest(unittest.TestCase):
         self.assertEqual(project_root(worktree), worktree)
         main_session = self.w.create(str(self.alpha))
         linked_session = self.w.create(str(worktree))
+        self.viewers((main_session, linked_session))
+        self.w.renumber()
         self.assertEqual(self.w.option(main_session, '@dots-session-number'), '')
         self.assertEqual(self.w.option(linked_session, '@dots-session-number'), '')
 

@@ -111,7 +111,11 @@ def ensure_session(tmux, name):
 def attach(tmux, target, auto):
     # Tmux renders directly to the client's tty. Its stdout contains completion
     # messages, separate from pane output; both normal exit and detach return 0.
-    process = subprocess.Popen([tmux, "attach-session", "-t", target], stdout=subprocess.PIPE)
+    command = [tmux, "attach-session", "-t", target]
+    wrapper = Path(__file__).resolve().parents[3] / 'config/tmux/agent-client.py'
+    if wrapper.is_file():
+        command[:0] = [sys.executable, '-B', str(wrapper)]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE)
     output = b""
     try:
         while chunk := process.stdout.read(4096):

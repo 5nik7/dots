@@ -353,140 +353,17 @@ fmt_title_border() {
   printf '%s%s%s%s%s%s\n' "$DOTS_UI_BLUE" "$DOTS_UI_BOLD" "$_common_bl" "$_common_rule" "$_common_br" "$DOTS_UI_RESET"
 }
 
-# Restore only the signals this invocation temporarily owns.
-_dots_common_restore_traps() {
-  if [[ -z ${ZSH_VERSION:-} ]]; then
-    trap - INT TERM WINCH
-    eval "$_common_saved_traps"
+# Parsing and rendering are needed only when a progress helper is called.
+_dots_common_progress() {
+  if ! typeset -f _dots_progress_helper >/dev/null 2>&1; then
+    # shellcheck source=lib/dots/progress_helpers.bash
+    source "${_DOTS_COMMON_UI%/*}/progress_helpers.bash" || return 1
   fi
+  _dots_progress_helper "$@"
 }
-
-# A brace body keeps an asynchronous caller's $! attached to the actual worker.
-# Foreground calls restore caller traps before returning; the cursor stays visible.
-spinner() {
-  local _dpr_child_output=1
-  if [[ ${1-} == --quiet-child ]]; then _dpr_child_output=0; shift; fi
-  [[ $# -ge 1 && $1 =~ ^[0-9]+$ ]] || return 2
-  local _common_pid=$1 _common_style=${2:-1} REPLY _common_chars _common_index=0 _common_size_dirty=1
-  (( _common_pid > 0 )) || return 2
-  [[ -t 1 && -t 2 && ${TERM:-dumb} != dumb ]] || return 0
-  command -v sleep >/dev/null 2>&1 || return 0
-  setup_colors 2
-  local _common_progress_mode=${DOTS_PROGRESS:-auto} _common_frame=0 _common_label _common_color=0 _common_icons=0
-  local _dpr_color _dpr_unicode _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
-  # The monitored command may write directly to both streams or leave an
-  # unterminated line. Keep its append cursor even on a native Termux TTY.
-  local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1 _dpr_layout
-  local _dpr_fresh=$((1-_dpr_child_output)) _dpr_tmux_helper=${_DOTS_COMMON_UI%/*}/tmux_progress.py
-  local -A _dpr_symbols _dpr_colors
-  local -a _dpr_piece_keys=() _dpr_piece_wires=()
-  [[ $_common_progress_mode != auto ]] || _common_progress_mode=${_DOTS_CLI_PROGRESS:-both}
-  case $_common_progress_mode in spinner|bar|both) ;; *) return 0 ;; esac
-  [[ -r ${_DOTS_COMMON_UI%/*}/progress_render.bash ]] || return 0
-  # shellcheck source=lib/dots/progress_render.bash
-  source "${_DOTS_COMMON_UI%/*}/progress_render.bash" || return 0
-  _dots_progress_layout
-  # Match Bash operation progress: escaped transient labels have stable cells
-  # even when names contain wide/combining characters or terminal controls.
-  _dots_progress_clean "${3:-Working...}"
-  _common_label=$REPLY
-  [[ -z $DOTS_UI_RESET ]] || _common_color=1
-  [[ $DOTS_UI_OK == '[+]' ]] || _common_icons=1
-  _dots_progress_init "$_common_color" "$_common_icons"
-  case $_common_style in
-    1) _common_chars='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' ;;
-    2) _common_chars='▁▂▃▄▅▆▇█▇▆▅▄▃▂' ;;
-    3) _common_chars='←↖↑↗→↘↓↙' ;;
-    4) _common_chars='▉▊▋▌▍▎▏▎▍▌▋▊▉' ;;
-    5) _common_chars='▖▘▝▗' ;;
-    6) _common_chars='┤┘┴└├┌┬┐' ;;
-    7) _common_chars='◢◣◤◥' ;;
-    8) _common_chars='◰◳◲◱' ;;
-    9) _common_chars='◴◷◶◵' ;;
-    10) _common_chars='◐◓◑◒' ;;
-    11) _common_chars='⣾⣽⣻⢿⡿⣟⣯⣷' ;;
-    12) _common_chars='•●○' ;;
-    13) _common_chars='✶✸✹✺✹✸' ;;
-    14) _common_chars='⠁⠂⠄⡀⢀⠠⠐⠈' ;;
-    15) _common_chars='≈≋≋≈≈≋≋≈' ;;
-    16) _common_chars='⌜⌝⌟⌞' ;;
-    17) _common_chars='◜◝◞◟' ;;
-    18) _common_chars='⬖⬘⬗⬙' ;;
-    # The legacy hourglass frames occupy two cells. Use the shared single-cell
-    # animation so an otherwise full-width row cannot wrap.
-    19) _common_chars='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' ;;
-    *) _common_chars='/-\|' ;;
-  esac
-  [[ $DOTS_UI_OK != '[+]' ]] || _common_chars='/-\|'
-  local _common_saved_traps _common_signal_status=0
-  if [[ -n ${ZSH_VERSION:-} ]]; then
-    setopt localoptions localtraps
-  else
-    _common_saved_traps=$(trap -p INT TERM WINCH)
-  fi
-  trap '_common_signal_status=130' INT
-  trap '_common_signal_status=143' TERM
-  trap '_common_size_dirty=1' WINCH
-  command sleep 0.5 || :
-  _dots_progress_display _dots_common_spinner_frames
-  _dots_progress_clear_footer
-  _dots_common_restore_traps
-  return "$_common_signal_status"
-}
-
-_dots_common_spinner_frames() {
-  while (( ! _common_signal_status )) && kill -0 "$_common_pid" 2>/dev/null; do
-    if [[ $_dpr_layout != quiet ]]; then
-      if (( _common_size_dirty || _common_frame%5==0 )); then _dots_progress_geometry; _common_size_dirty=0; fi
-      _dots_progress_rows "$_dpr_width" "$_common_progress_mode" "$_common_frame" "${_common_chars:_common_index:1}" 0 0 0 1 1 "$_common_label"
-      _dots_progress_footer
-      ((_common_frame+=1))
-      _common_index=$(((_common_index+1)%${#_common_chars}))
-    fi
-    command sleep 0.1 || break
-  done
-}
-
-_dots_common_stop_children() {
-  if [[ $_common_spinner_pid ]]; then
-    kill "$_common_spinner_pid" 2>/dev/null || :
-    wait "$_common_spinner_pid" 2>/dev/null || :
-    _common_spinner_pid=''
-  fi
-  if [[ $_common_command_pid ]]; then
-    kill "$_common_command_pid" 2>/dev/null || :
-    wait "$_common_command_pid" 2>/dev/null || :
-    _common_command_pid=''
-  fi
-}
-
-# The legacy command-string interface evaluates trusted shell code once.
-run_with_spinner() {
-  local -a _common_spinner_flags=()
-  if [[ ${1-} == --quiet-child ]]; then _common_spinner_flags=(--quiet-child); shift; fi
-  # A command named like an option can still be passed literally after --.
-  if [[ ${1-} == -- && $# -gt 1 ]]; then shift; fi
-  (($#)) || return 2
-  local _common_cmd=$1 _common_style=${2:-0} _common_message=${3:-Working...} _common_show=${4:-0}
-  local _common_command_pid='' _common_spinner_pid='' _common_rc=0 _common_saved_traps _common_signal_status=0
-  if [[ -n ${ZSH_VERSION:-} ]]; then
-    setopt localoptions localtraps
-  else
-    _common_saved_traps=$(trap -p INT TERM WINCH)
-  fi
-  trap '_common_signal_status=130; _dots_common_stop_children' INT
-  trap '_common_signal_status=143; _dots_common_stop_children' TERM
-  (eval -- "$_common_cmd") &
-  _common_command_pid=$!
-  spinner "${_common_spinner_flags[@]}" "$_common_command_pid" "$_common_style" "$_common_message" &
-  _common_spinner_pid=$!
-  wait "$_common_command_pid" || _common_rc=$?
-  _common_command_pid=''
-  _dots_common_stop_children
-  _dots_common_restore_traps
-  (( ! _common_signal_status )) || return "$_common_signal_status"
-  if [[ $_common_show == 1 ]]; then
-    if (( _common_rc == 0 )); then log_success 'Success!'; else log_error 'Failed!'; fi
-  fi
-  return "$_common_rc"
-}
+spinner() { _dots_common_progress spinner "$@"; }
+run_with_spinner() { _dots_common_progress run_with_spinner "$@"; }
+progbar() { _dots_common_progress progbar "$@"; }
+progress_bar() { _dots_common_progress progress_bar "$@"; }
+run_with_progbar() { _dots_common_progress run_with_progbar "$@"; }
+run_with_progress_bar() { _dots_common_progress run_with_progress_bar "$@"; }

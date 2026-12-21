@@ -38,13 +38,26 @@ NONCLIENT_COMMANDS = frozenset(b'app-server app-server-proxy exec-server mcp-ser
                                b'login logout mcp plugin completion update doctor sandbox debug '
                                b'apply a queue archive delete migrate-rollouts migrate-nfs-db '
                                b'unarchive features help'.split())
-# Reduce untrusted titles to flags inside tmux; never transport their text.
-INVENTORY = ('#{window_id} #{pane_id} #{pane_pid} '
-             '#{m/r:(^|[|] *)(Working|Thinking)([.]*|…)( *[|]|$),#{pane_title}} '
-             '#{m/r:(^|[|] *)(Waiting([.]*|…)|[[] [!.] []] Action Required)( *[|]|$),#{pane_title}}')
-EXTENDED_INVENTORY = INVENTORY + ' #{m/r:(^|[|] *)Thinking([.]*|…)( *[|]|$),#{pane_title}}'
-BACKGROUND_WAIT = '#{m/r:(^|[|] *)Waiting([.]*|…)( *[|]|$),#{pane_title}}'
-ACTION_REQUIRED = '#{m/r:(^|[|] *)[[] [!.] []] Action Required( *[|]|$),#{pane_title}}'
+ACTION_PATTERN = '[[] [!.] []] Action Required'
+WAIT_PATTERN = 'Waiting([.]*|…)'
+
+
+# The window-marker command emits flags only. Full titles stay local to
+# a separate query restricted to verified foreground Codex panes.
+def title_match(pattern):
+    return '#{m/r:(^|[|] *)' + pattern + '( *[|]|$),#{pane_title}}'
+
+
+def inventory_format(wait):
+    return ('#{window_id} #{pane_id} #{pane_pid} ' + title_match('(Working|Thinking)([.]*|…)')
+            + ' ' + title_match('(' + wait + '|' + ACTION_PATTERN + ')'))
+
+
+THINKING = title_match('Thinking([.]*|…)')
+INVENTORY = inventory_format(WAIT_PATTERN)
+EXTENDED_INVENTORY = INVENTORY + ' ' + THINKING
+BACKGROUND_WAIT = title_match(WAIT_PATTERN)
+ACTION_REQUIRED = title_match(ACTION_PATTERN)
 EDITOR_MODES = 'normal|insert|visual|replace|command|terminal'
 EDITOR = '[1-9][0-9]*:(' + EDITOR_MODES + ')'
 EDITOR_FIELD = '#{?#{m/r:^' + EDITOR + '$,#{@dots-codex-editor}},#{@dots-codex-editor},-}'
@@ -62,8 +75,13 @@ TODO_FIELD = '#{?' + TODO_GUARD + ', #{@dots-codex-todo},}'
 # Compare the automatic label in tmux. Never export a window name to the scanner.
 TODO_VIEW = ('#{?' + TODO_GUARD + ', #{@dots-codex-todo} '
              '#{==:#{@dots-codex-todo-label},#{@dots-codex-todo}:#{window_name}} ' + THREAD + ',}')
-VIEW_INVENTORY = (EXTENDED_INVENTORY + ' #{pane_active} ' + BACKGROUND_WAIT + ' ' + ACTION_REQUIRED +
-                  ' ' + EDITOR_FIELD + TODO_VIEW)
+# The longer label is a display state only. Keep the alert worker's input
+# and acknowledgement signals independent of this descriptive title.
+DISPLAY_WAIT = 'Waiting( for background terminal)?([.]*|…)'
+DISPLAY_INVENTORY = inventory_format(DISPLAY_WAIT) + ' ' + THINKING
+ACTIVITY = ' '.join((DISPLAY_INVENTORY, '#{pane_active}',
+                     title_match(DISPLAY_WAIT), ACTION_REQUIRED, EDITOR_FIELD))
+VIEW_INVENTORY = ACTIVITY + TODO_VIEW
 ROW = re.compile(r'(@[0-9]+) (%[0-9]+) ([1-9][0-9]*) ([01]) ([01])(?: ([01])'
                  r'(?: ([01]) ([01]) ([01]) (-|[1-9][0-9]*:(?:' + EDITOR_MODES + '))'
                  r'(?: (' + TODO + ') ([01]) (' + UUID.pattern + '|' + SHORT_UUID.pattern + r'|-))?)?)?\Z')
@@ -430,6 +448,8 @@ def activity_tokens(row):
     if state == 'waiting' and (row.get('blocked') or row.get('background_wait') is False):
         state = 'blocked'
     yield state
+    if row.get('named'):
+        yield 'named'
     if state == 'working' and row.get('thinking'):
         yield 'thinking'
     if row.get('plan'):
@@ -502,6 +522,12 @@ def render(panes, records, *, socket=None, deadline=None, overview=None):
                     not row.get('thinking'), row['active'])
         if window not in windows or rank > windows[window][0]:
             windows[window] = rank, row
+    if socket:
+        idle = {row['pane']: row for _, row in windows.values()
+                if row['harness'] == 'codex' and row['state'] == 'idle' and row['pane']
+                and not (row.get('editor') or row.get('attention') or row.get('question'))}
+        if idle:
+            _mark_named_threads(socket, deadline, idle)
     tokens = [window + ':' + token
               for window in sorted(windows, key=lambda value: int(value[1:]))
               for token in activity_tokens(windows[window][1])]
@@ -514,6 +540,177 @@ def overview_for(socket):
             if server['socket'] == socket:
                 return {(row['window'], row['pane']): row for row in server['panes']}
     return None
+
+
+# The in-process bars need session membership even for ordinary shell panes.
+# Reject control characters in paths in tmux so a path cannot inject another row.
+PANE_PATH = '#{?#{m/r:[[:cntrl:]],#{pane_current_path}},,#{pane_current_path}}'
+AGENT_LAYOUT = ('#{session_id} #{session_attached} #{window_id} #{window_active} '
+                '#{window_width} #{window_height} #{pane_id} #{pane_active} #{pane_pid}\t' + PANE_PATH)
+LAYOUT_ROW = re.compile(rb'(\$[0-9]+) ([0-9]+) (@[0-9]+) ([01]) ([0-9]+) ([0-9]+) '
+                        rb'(%[0-9]+) ([01]) ([1-9][0-9]*)\t(/[^\x00-\x1f\x7f]*)?')
+AGENT_NAMES = {b'codex': 'codex', b'claude': 'claude', b'pi': 'pi', b'pi-MainThread': 'pi',
+               b'copilot': 'copilot', b'gemini': 'gemini'}
+NODE_SCRIPTS = {b'/@google/gemini-cli/dist/index.js': 'gemini', b'/@google/gemini-cli/bundle/gemini.js': 'gemini',
+                b'/@github/copilot/index.js': 'copilot', b'/@anthropic-ai/claude-code/cli.js': 'claude',
+                b'/@earendil-works/pi-coding-agent/dist/cli.js': 'pi',
+                b'/@mariozechner/pi-coding-agent/dist/cli.js': 'pi'}
+
+
+def _agent_layout(raw):
+    memberships, panes = {}, {}
+    for line in raw.splitlines():
+        match = LAYOUT_ROW.fullmatch(line)
+        if not match or len(memberships) >= MAX_PANES:
+            raise ValueError('invalid pane layout')
+        session, attached, window, selected, width, height, pane, active, pid, cwd = match.groups()
+        session, window, pane = session.decode(), window.decode(), pane.decode()
+        if pane in panes and (panes[pane]['window'], panes[pane]['pid']) != (window, int(pid)):
+            raise ValueError('conflicting pane')
+        panes[pane] = dict(window=window, pane=pane, pid=int(pid), harness='', state='unknown',
+                           thinking=False, subagents=None, thread='', title='', tty=0)
+        memberships[session, pane] = dict(session=session, session_attached=int(attached),
+                                          window_width=int(width), window_height=int(height),
+                                          active=active == b'1', focused=selected == active == b'1',
+                                          cwd=os.fsdecode(cwd or b''))
+    return panes, memberships
+
+
+def _agent_name(process, proc_root):
+    """Inspect only candidate entry points. Never forward command lines or prompts."""
+    name = process['name']
+    if name in AGENT_NAMES and name != b'codex':
+        return AGENT_NAMES[name]
+    if name not in (b'codex', b'node', b'node-MainThread'):
+        return ''
+    try:
+        with (proc_root / str(process['pid']) / 'cmdline').open('rb') as stream:
+            if os.fstat(stream.fileno()).st_uid != os.getuid():
+                return ''
+            raw = stream.read(MAX_ROLE_BYTES + 1)
+    except OSError:
+        return ''
+    executable, _, arguments = raw.partition(b'\0')
+    if name == b'codex':
+        # A named wrapper can own the TTY. Exclude a known service or helper.
+        if executable.rsplit(b'/', 1)[-1] == b'codex' and not client_invocation(raw):
+            return ''
+        return 'codex'
+    script, end, _ = arguments.partition(b'\0')
+    if not end or not script.startswith(b'/'):
+        return ''
+    entry = script.rsplit(b'/', 1)[-1]
+    if entry == b'codex' and not client_invocation(arguments):
+        return ''
+    return AGENT_NAMES.get(entry) or next(
+        (agent for suffix, agent in NODE_SCRIPTS.items() if script.endswith(suffix)), '')
+
+
+def agent_owners(socket, deadline, panes, records, proc_root):
+    """Index one same-user procfs pass by foreground group and controlling TTY."""
+    groups = {}
+    for proc in records.values():
+        if ((proc['name'] in AGENT_NAMES or proc['name'] in (b'node', b'node-MainThread'))
+                and proc['tty'] and proc['group'] == proc['foreground'] > 0 and proc['state'] not in INACTIVE):
+            groups.setdefault((proc['group'], proc['tty']), []).append(proc)
+    # Prefer attested Pi / Claude lifecycle data, including opaque session IDs.
+    if socket:
+        for row in external_panes(socket, panes.values(), records, deadline):
+            panes[row['pane']].update(row, tty=records[row['pid']]['tty'])
+    for row in panes.values():
+        remaining(deadline)
+        parent = records.get(row['pid'])
+        if row['harness'] or not parent or parent['state'] in INACTIVE:
+            continue
+        for proc in groups.get((parent['foreground'], parent['tty']), ()):
+            current = proc
+            for _ in range(32):
+                if current['pid'] == parent['pid']:
+                    agent = _agent_name(proc, proc_root)
+                    if agent:
+                        row.update(harness=agent, tty=parent['tty'])
+                    break
+                current = records.get(current['ppid'])
+                if not current:
+                    break
+            if row['harness']:
+                break
+
+
+def _verified_titles(socket, deadline, codex):
+    """One filtered query, restricted to verified, still-live Codex pane identities."""
+    targets = '|'.join(f"{row['pane']} {row['window']} {row['pid']}" for row in codex.values())
+    guard = '#{m/r:^(' + targets + ') 0$,#{pane_id} #{window_id} #{pane_pid} #{pane_dead}}'
+    fmt = ACTIVITY + '\t#{?#{m/r:[[:cntrl:]],#{pane_title}},,#{pane_title}}'
+    raw = query(socket, deadline, ['list-panes', '-a', '-f', guard, '-F', fmt])
+    for line in raw.splitlines():
+        fields, title = line.split(b'\t')
+        activity, = parse_inventory(fields)
+        window, pid, _, pane = activity[:4]
+        row = codex.get(pane)
+        if not row or (window, pid) != (row['window'], row['pid']):
+            raise ValueError('unexpected pane')
+        yield row, activity, title.decode('utf-8', 'replace')
+
+
+def _mark_named_threads(socket, deadline, idle):
+    """Only an unambiguous name in the winning pane's title counts."""
+    try:
+        from codex_title import configured_items, parse_title
+        items = configured_items()
+        if not ('thread' in items or 'thread-title' in items):
+            return
+        end = time.monotonic() + .2
+        if deadline is not None:
+            end = min(end, deadline - .025)
+        for row, activity, text in _verified_titles(socket, end, idle):
+            if activity[2] == 'idle':
+                fields = parse_title(text, items, raw=True)
+                row['named'] = bool(fields.get('thread') or fields.get('thread-title'))
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+        pass  # A missing title must not clear the window's existing status.
+
+
+def _agent_titles(socket, deadline, codex, records):
+    overview = overview_for(socket) or {}
+    for row, activity, text in _verified_titles(socket, deadline, codex):
+        window, pid, state, pane, _, waiting, blocked, marker = activity
+        identity = text.rsplit('|', 1)[-1].strip()
+        saved = overview.get((window, pane), {})
+        thread = saved.get('thread', '')
+        if (SHORT_UUID.fullmatch(identity) and saved.get('harness', 'codex') == 'codex'
+                and UUID.fullmatch(thread) and thread.startswith(identity[:-3])):
+            identity = thread  # Only the worker resolves an unambiguous clipped identity.
+        row.update(title=text, thread=identity if UUID.fullmatch(identity) else '',
+                   thinking=state == 'thinking', state='working' if state == 'thinking' else state,
+                   background_wait=waiting, blocked=blocked)
+        row.update(editor_identity(marker, records, (records[pid]['foreground'], row['tty'])))
+        if row['thread'] and row['thread'] == thread and saved.get('harness', 'codex') == 'codex':
+            for field in ('subagents', 'question', 'attention', 'alert_type', 'plan_ready', 'plan'):
+                if field in saved:
+                    row[field] = saved[field]
+
+
+def agent_inventory(socket, proc_root=Path('/proc')):
+    """Return ephemeral per-session pane rows. Never serialize or log titles or paths.
+
+    Focus denotes the session's selected pane, including for detached sessions.
+    A linked pane appears once per session. Count distinct panes by pane ID.
+    """
+    try:
+        deadline = time.monotonic() + TIMEOUT
+        panes, memberships = inventory(socket, deadline, AGENT_LAYOUT, _agent_layout)
+        if not panes:
+            return []
+        records = processes(proc_root, deadline)
+        agent_owners(socket, deadline, panes, records, proc_root)
+        codex = {pane: row for pane, row in panes.items() if row['harness'] == 'codex'}
+        if codex:
+            _agent_titles(socket, deadline, codex, records)
+        remaining(deadline)
+        return [dict(panes[pane], **membership) for (_, pane), membership in memberships.items()]
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return []
 
 
 def alert_root():

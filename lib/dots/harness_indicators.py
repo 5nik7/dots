@@ -104,7 +104,7 @@ def count_text(options, count):
     return number.join(template_parts(options.get('format', 'none')))
 
 
-def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, todo_idle=False):
+def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, todo_idle=False, named=None):
     """Return the optional slice provider and a complete, padded fallback marker.
 
     Only the leading identity glyph is dynamic. A literal state override or
@@ -123,7 +123,9 @@ def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, tod
         identity = ''
     else:
         primary = 'open' if layers[0] == 'open' else 'working'
-        if identity == GENERIC:
+        if named is not None and harness == 'codex' and identity in (GENERIC, None):
+            identity = override('open', GENERIC if named else '', 'open' if named else 'unnamed')
+        elif identity == GENERIC:
             identity = override(primary, identity)
         elif indicators.get(primary, {}).get('text') is not None:
             identity = indicators[primary]['text']

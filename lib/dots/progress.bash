@@ -4,10 +4,9 @@
 dots::progress_enabled() {
   [[ ${DOTS_PROGRESS_HUMAN:-0} == 1 && -t 1 && -t 2 && ${TERM:-dumb} != dumb ]] || return 1
   DOTS_PROGRESS_MODE=${DOTS_PROGRESS-auto}
-  if [[ $DOTS_PROGRESS_MODE == auto ]]; then
-    if declare -F dots::settings >/dev/null; then dots::settings || return 1; fi
-    DOTS_PROGRESS_MODE=${_DOTS_CLI_PROGRESS:-both}
-  fi
+  case $DOTS_PROGRESS_MODE in auto|spinner|bar|both) ;; *) return 1 ;; esac
+  if declare -F dots::settings >/dev/null; then dots::settings || return 1; fi
+  [[ $DOTS_PROGRESS_MODE != auto ]] || DOTS_PROGRESS_MODE=${_DOTS_CLI_PROGRESS:-both}
   case $DOTS_PROGRESS_MODE in spinner|bar|both) return 0 ;; *) return 1 ;; esac
 }
 
@@ -28,7 +27,7 @@ dots::progress_clean() {
 dots::progress_worker() {
   local parent=$1 line='' ticks=0 frame=0 status geometry_dirty=1
   local label='' completed=0 total=0 overall=0 unit=step group=1 groups=1 step=0 steps=0
-  local glyphs="|/-\\" spinner color=0 icons=0
+  local glyphs="|/-\\" color=0 icons=0 REPLY
   local _dpr_tmux_helper=${BASH_SOURCE[0]%/*}/tmux_progress.py _dpr_fresh=${_dots_progress_fresh_line:-0} stopping=0
   local _dpr_width=79 _dpr_height=24 _dpr_drawn=0 _dpr_live=1
   local _dpr_color _dpr_unicode _dpr_top _dpr_bottom _dpr_top_plain _dpr_bottom_plain
@@ -36,8 +35,12 @@ dots::progress_worker() {
   local -a _dpr_piece_keys=() _dpr_piece_wires=()
   exec 8>&- 9>&-
   if [[ ${DOTS_COLOR:-auto} == always || ( ${DOTS_COLOR:-auto} == auto && -z ${NO_COLOR:-} ) ]]; then color=1; fi
-  if [[ ${DOTS_ICONS:-auto} == auto || ${DOTS_ICONS:-auto} == always ]]; then glyphs='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; icons=1; fi
-  _dots_progress_init "$color" "$icons"
+  if [[ ${DOTS_ICONS:-auto} == auto || ${DOTS_ICONS:-auto} == always ]]; then icons=1; fi
+  _dots_progress_init "$color" "$icons" "${BASH_SOURCE[0]%/*}"
+  if [[ $icons == 1 && $_dpr_unicode == 1 && $DOTS_PROGRESS_MODE != bar ]]; then
+    _dots_progress_spinner "${BASH_SOURCE[0]%/*}" "${_DOTS_CLI_SPINNER:-braille}" || :
+    glyphs=$REPLY
+  fi
   trap '_dots_progress_clear_footer' EXIT
   trap 'stopping=1' TERM HUP
   trap 'geometry_dirty=1' WINCH
@@ -67,8 +70,7 @@ dots::_progress_frames() {
     # Background process groups may miss WINCH. Refresh periodically while
     # visible and immediately on a delivered resize, never on shell startup.
     if ((geometry_dirty || frame%5==0)); then _dots_progress_geometry; geometry_dirty=0; fi
-    spinner=${glyphs:frame%${#glyphs}:1}
-    _dots_progress_rows "$_dpr_width" "$DOTS_PROGRESS_MODE" "$frame" "$spinner" "$overall" "$completed" "$total" "$step" "$steps" "$label"
+    _dots_progress_rows "$_dpr_width" "$DOTS_PROGRESS_MODE" "$frame" "$glyphs" "$overall" "$completed" "$total" "$step" "$steps" "$label"
     _dots_progress_footer
     ((frame+=1))
   done

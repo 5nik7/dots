@@ -122,6 +122,7 @@ class LauncherContracts(MenuFixture):
             'anodize': [(n,'anodize '+n,'--interactive --logo=text --logo-layout=base' if n in ('preview','extract') else '--interactive','document' if n in ('preview','extract') else 'terminal') for n in ('create','extract','patina','edit','preview','apply')]+[('list','anodize list','','output')],
             'debug': [(n,'debug '+n,'','output') for n in ('check','startup','path','cache')]+[('demos','debug demo','','submenu')],
             'debug/demo': [(n,'debug demo',n,'terminal') for n in ('progress','spinner')]+[
+                (n+'-presets','debug '+n,'','terminal') for n in ('progress','spinner','progbar')]+[
                 ('sample-help' if n=='help' else n,'debug demo',n+' --static','output') for n in ('pkgs','git','files','messages','help','all')]+[
                 (n+'-static','debug demo',n+' --static','output') for n in ('progress','spinner')],
             'profile': [(n,'profile '+n,'','output') for n in ('show','list','paths','layers','files','commands','env','check')]+[('check-all','profile check','--all','output')],

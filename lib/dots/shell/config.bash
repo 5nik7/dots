@@ -67,7 +67,7 @@ _dots_config_load() {
     _DOTS_STYLE_ICONS=() _DOTS_STYLE_COLORS=() _DOTS_FORMATTING=() _DOTS_HELP_STYLES=()
     typeset -ga _DOTS_COMPLETION_SETTING_ROWS=()
     typeset -g _DOTS_HELP_TAGLINE='Manage your dotfiles and more...'
-    typeset -g _DOTS_CLI_PROGRESS=both _DOTS_GIT_VIEW=default
+    typeset -g _DOTS_CLI_PROGRESS=both _DOTS_CLI_SPINNER=braille _DOTS_CLI_PROGRESS_BAR=default _DOTS_GIT_VIEW=default
     settings=("${_DOTS_PROFILE_SETTING_ROWS[@]}")
   fi
   unset _dots_early_settings_generation _dots_early_option_rows
@@ -79,6 +79,15 @@ _dots_config_load() {
       __completion.*) _DOTS_COMPLETION_SETTING_ROWS+=("$line"); continue ;;
       __cli.progress)
         case $value in none|spinner|bar|both) _DOTS_CLI_PROGRESS=$value ;; *) return 1 ;; esac
+        continue ;;
+      __cli.spinner)
+        case $value in
+          ascii|braille|pulse|arrows|blocks|quadrants|box|triangles|square|circle|halves|braille-ring|dots|stars|braille-dot|waves|corners|arcs|diamonds|hourglass|nerd-font|ellipsis) _DOTS_CLI_SPINNER=$value ;;
+          *) return 1 ;;
+        esac
+        continue ;;
+      __cli.progress_bar)
+        case $value in default|nerd-font|ascii) _DOTS_CLI_PROGRESS_BAR=$value ;; *) return 1 ;; esac
         continue ;;
       __git.view)
         case $value in default|short|verbose) _DOTS_GIT_VIEW=$value ;; *) return 1 ;; esac

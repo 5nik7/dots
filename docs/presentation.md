@@ -190,9 +190,22 @@ The private capture context selects a human layout independently of color/icons;
 
 Slow human views use a shared transient display on stderr. Animation starts after 500 ms; fast work remains quiet. Both stdout and stderr must be terminals, and `TERM` must not be `dumb`. `cli.progress` controls existing consumers, independently of colors and icons, and defaults to `both`.
 
+For modes with a spinner, [`cli.spinner`](configuration.md#progress-appearance) selects the shared animation. Advance one frame per tick and wrap at the end of the sequence. Reserve the width of the longest frame to keep the count, activity and bar aligned. Keep the marker color independent of the animation. Use ASCII frames with icons disabled or when the shell indexes text by byte.
+
 In direct Termux, the meter appears below the latest result. When Dots has finished a line, the meter reuses the empty line beneath it. An uncertain cursor position, such as after a child prompt, can add one blank line to protect unfinished text. A rotation during a redraw can also leave blank space. Both live rows refit to the available width.
 
 In tmux, a temporary borderless pane draws the meter over the bottom of the command’s pane. Keyboard input and scrollback stay with the command. Animation pauses for prompts and hides when Dots cannot verify ownership of the pane, the pane is too small, or tmux lacks floating panes. Outside tmux and Termux, the indicator uses the bottom of the terminal.
+
+The [bar preset](configuration.md#progress-appearance) applies to both rows.
+The default keeps individual glyph overrides and the surround style. The
+Nerd Font bar uses matching empty and filled ends in the corresponding
+track and fill colors. The left end fills above zero and the right end at
+100%. Indeterminate bars keep empty ends. Shared operations move one interior
+cell. Uncounted Bash and Zsh bar helpers sweep a filled band across the
+track. With measured counts before `--exec`, the helpers print the fixed
+measurement once before the child starts.
+The ASCII preset uses fixed brackets, hash and dash cells. Keep the
+percentage style independent in every preset.
 
 The first row shows only a full-width bar and overall percentage, such as `[━━--------] 27%`. The second row orders the spinner, bare current-step count (`1/2`), activity, bar and measured percentage. It omits the `Overall` label, root manager/repository counts and count unit words. Equal sibling managers, repositories or groups receive equal shares; known steps divide their parent's reserved share. Totals are fixed before crediting work. Later discovery happens inside a reserved step, so it cannot reset or expand the overall denominator.
 

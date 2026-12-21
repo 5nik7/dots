@@ -9,6 +9,9 @@ from debug.inspect import health,path_report,command_report,cache_report
 from debug.startup import run,shell_choice
 
 
+PREVIEWS = ('progress','spinner','progbar')
+
+
 def render(data, action, view='tree', args=None):
     from debug.presentation import render as show
     show(data, action, view, args)
@@ -22,11 +25,11 @@ def parser():
     from help_adapters import HelpArgumentParser
     p=HelpArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest='action')
-    for name in ('check','startup','path','command','cache','test','record','alert','demo'):
+    for name in ('check','startup','path','command','cache','test','record','alert','demo',*PREVIEWS):
         s=sub.add_parser(name);s.add_argument('--json',action='store_true')
-        if name=='demo':
+        if name=='demo' or name in PREVIEWS:
             from debug.demo import arguments
-            arguments(s)
+            arguments(s, action=name)
         if name=='alert':s.add_argument('--type',choices=('regular','finished','plan-ready'),default='regular')
         if name=='check':s.add_argument('--only',choices=('platform','profiles','commands','startup','environment'))
         if name=='path':
@@ -80,6 +83,9 @@ def main(argv=None):
     if args.action=='demo':
         from debug.demo import run as run_demo
         return run_demo(args,p,root)
+    if args.action in PREVIEWS:
+        from debug.presets import run as run_presets
+        return run_presets(args,p)
     if not args.action:
         from files.catalog import Presentation
         from command_metadata import catalog, roots, read

@@ -134,6 +134,8 @@ class Inventory:
                                  'Root usage logo gradient; next invocation, no theme refresh' if key=='apps.cli.logo_gradient' else
                                  'Root help tagline; empty hides the line; next invocation, no theme refresh' if key=='apps.cli.tagline' else
                                  'Shared terminal progress mode; next invocation, no theme refresh' if key=='apps.cli.progress' else
+                                 'Shared progress animation. The nerd-font preset requires a compatible font.' if key=='apps.cli.spinner' else
+                                 'Shared progress bar. Use default for individual bar icons or nerd-font for shaped ends.' if key=='apps.cli.progress_bar' else
                                  'Git terminal/popup view; explicit flags override; next invocation' if key=='apps.git.view' else
                                  'Popup appearance; reopen the popup to apply' if key.startswith('apps.menu.popup.') else
                                  'Fonts display; next invocation or reopened popup, no font activation' if key.startswith('apps.fonts.') else
@@ -354,7 +356,7 @@ class Draft:
               '; next Fonts invocation or popup' if key.startswith('apps.fonts.') else
               '; next dots files list invocation' if key == 'apps.files' or key.startswith('apps.files.') else
               '; next dots config list invocation' if key == 'apps.config.list_view' else
-              '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.')) else
+              '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.cli.spinner','apps.cli.progress_bar','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.')) else
               '; next popup' if key.startswith('apps.menu.popup.') else '; refresh: '+(', '.join(effect['consumers']) or 'no active change') if effect else '')),
             ('Recovery', 'Retained transaction; undo command shown after saving')], ui=ui)
 
@@ -642,6 +644,8 @@ def choice_label(key, value, styles):
             return styles.icon(role, app='tmux') or '(empty)'
         if value == 'harness':
             sample = 'Configured harness icon'
+        elif value == 'thread':
+            sample = icon('status.open') + ' named · ' + icon('status.unnamed') + ' unnamed'
         elif value == 'modes':
             sample = ' '.join(icon('editor.' + mode) for mode in MODES)
         elif value == 'suffix':

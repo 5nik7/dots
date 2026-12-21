@@ -230,7 +230,7 @@ class Themes:
         preference_inputs = [*sorted(Styles(self.checkout).preference_inputs()), LIB.parent/'style_config.py', LIB.parent/'theme_styles.py', LIB.parent/'style_catalog.py', LIB.parent/'config_values.py', LIB.parent/'tmux_config.py', self.checkout/'config/tmux/tmux.conf', LIB.parent/'resources.tsv', self.checkout/'config/gitmux/gitmux.conf']
         from theme_styles import NVIM_INPUTS
         preference_inputs.extend(NVIM_INPUTS)
-        preference_inputs.extend(LIB.parent/name for name in ('tmux_controls.py','config_keys.py','config_namespace.py','preference_files.py'))
+        preference_inputs.extend(LIB.parent/name for name in ('tmux_controls.py','codex_title.py','config_keys.py','config_namespace.py','preference_files.py'))
         for path in [*styles().input_paths(identity, self.directory(identity)), *preference_inputs]:
             digest.update(str(path).encode())
             if path.exists(): digest.update(regular(path))

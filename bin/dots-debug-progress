@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# dots:summary=Preview every spinner and progress bar preset
+# dots:usage=[all] [--static] [--duration SECONDS] [--loop] [--json]
+# dots:option=--static||flag|Show frame sequences and partially filled bars without animation
+# dots:option=--duration||string|Seconds per preset family from 1 to 60 (default 4)
+# dots:option=--loop||flag|Repeat both preset families until Ctrl-C in a terminal
+# dots:option=--json||flag|Print both lists of preset numbers and names without animation
+# dots:argument=1|choice:all|Preview all spinners followed by all progress bars (default)
+# dots:example=dots debug progress
+# dots:example=dots debug progress all --static
+# dots:example=dots debug progress --duration 6 --loop
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/debug_cli.py" progress "$@"

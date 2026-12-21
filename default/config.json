@@ -321,6 +321,8 @@
     "settings": {
       "markdown_viewer": "leaf",
       "progress": "both",
+      "spinner": "braille",
+      "progress_bar": "default",
       "logo_gradient": "installer",
       "tagline": "Manage your dotfiles and more..."
     },
@@ -691,13 +693,14 @@
           "digits": "mono"
         },
         "waiting": {
-          "icon_mode": "harness",
+          "icon_mode": "wait",
           "text": null
         },
         "attention": {
           "text": null
         },
         "open": {
+          "icon_mode": "thread",
           "text": null
         },
         "question": {
@@ -713,6 +716,52 @@
         "green_at": 50,
         "yellow_at": 25,
         "orange_at": 10
+      },
+      "git_row": true,
+      "agents": {
+        "enabled": true,
+        "current": true,
+        "sessions": true,
+        "spinner": true,
+        "overflow": true,
+        "preset": "compact",
+        "model_format": "compact",
+        "reasoning_format": "labels",
+        "context_label": "icon",
+        "context_value": "used",
+        "context_meter": "used",
+        "context_color": "dynamic",
+        "harness": true,
+        "counts": true,
+        "usage": true,
+        "compactions": true,
+        "fields": {
+          "app_name": "auto",
+          "project_name": "auto",
+          "current_dir": "auto",
+          "activity": "auto",
+          "run_state": "auto",
+          "thread": "auto",
+          "thread_title": "auto",
+          "git_branch": "auto",
+          "context_remaining": "auto",
+          "context_used": "auto",
+          "five_hour_limit": "auto",
+          "weekly_limit": "auto",
+          "codex_version": "auto",
+          "used_tokens": "auto",
+          "total_input_tokens": "auto",
+          "total_output_tokens": "auto",
+          "thread_credits": "auto",
+          "estimated_thread_cost": "auto",
+          "thread_id": "auto",
+          "fast_mode": "auto",
+          "daybreak": "auto",
+          "model": "auto",
+          "model_with_reasoning": "auto",
+          "reasoning": "auto",
+          "task_progress": "auto"
+        }
       }
     },
     "formatting": {
@@ -871,6 +920,22 @@
         "git_separator": " ·",
         "width": 0,
         "alignment": "right"
+      },
+      "agents": {
+        "before": " ",
+        "after": " ",
+        "separator": " ┃ ",
+        "model_separator": " · ",
+        "spacer": " ",
+        "reasoning": {
+          "low": "L",
+          "medium": "m",
+          "high": "H",
+          "xhigh": "X",
+          "persistent": "P",
+          "max": "M",
+          "ultra": "U"
+        }
       }
     },
     "colors": {
@@ -1043,6 +1108,86 @@
             "dim": true
           }
         }
+      },
+      "agents": {
+        "bg": "background",
+        "current": {
+          "bg": "dark_background"
+        },
+        "sessions": {
+          "bg": "dark_background"
+        },
+        "separator": {
+          "fg": "background"
+        },
+        "model": {
+          "fg": "yellow"
+        },
+        "version": {
+          "fg": "yellow",
+          "bold": true
+        },
+        "reasoning": {
+          "low": {
+            "fg": "muted"
+          },
+          "medium": {
+            "fg": "muted"
+          },
+          "high": {
+            "fg": "yellow"
+          },
+          "xhigh": {
+            "fg": "orange"
+          },
+          "persistent": {
+            "fg": "orange",
+            "bold": true
+          },
+          "max": {
+            "fg": "red"
+          },
+          "ultra": {
+            "fg": "bright_red",
+            "bold": true
+          }
+        },
+        "running": {
+          "fg": "colors.ui.accent.fg",
+          "bold": true
+        },
+        "slash": {
+          "fg": "dark_foreground",
+          "bold": false
+        },
+        "total": {
+          "fg": "foreground",
+          "bold": true
+        },
+        "thread": {
+          "fg": "blue"
+        },
+        "thread_title": {
+          "fg": "blue"
+        },
+        "thread_id": {
+          "fg": "muted"
+        },
+        "total_input_tokens": {
+          "fg": "cyan"
+        },
+        "total_output_tokens": {
+          "fg": "magenta"
+        },
+        "compactions": {
+          "fg": "light_foreground"
+        },
+        "compaction_count": {
+          "bold": true
+        },
+        "task_progress": {
+          "fg": "green"
+        }
       }
     },
     "icons": {
@@ -1059,6 +1204,8 @@
       },
       "status": {
         "open": "",
+        "unnamed": "",
+        "waiting": "",
         "check": "󰄴",
         "question": "󰘥",
         "question_suffix": "",
@@ -1071,6 +1218,27 @@
         "command": "󰯳",
         "insert": "󰰅",
         "replace": "󰰠"
+      },
+      "agents": {
+        "codex": "R",
+        "claude": "",
+        "pi": "Pi",
+        "copilot": "",
+        "gemini": "✦",
+        "context": "",
+        "compactions": "󰑐",
+        "tasks": "󰄬",
+        "input": "↑",
+        "output": "↓",
+        "reasoning": {
+          "low": "󰰎",
+          "medium": "󰰑",
+          "high": "",
+          "xhigh": "󰅙",
+          "persistent": "󰰙",
+          "max": "󰰐",
+          "ultra": "󰰨"
+        }
       }
     },
     "icon": ""

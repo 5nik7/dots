@@ -234,8 +234,9 @@ class Terminal(unittest.TestCase):
             return ''.join(char for char,_ in cells), dict(cells)
 
         self.publish()
-        text, styles = marker('idle','plan')
+        text, styles = marker('idle','named','plan')
         self.assertEqual(text,'(O)!')
+        self.assertEqual(marker('idle','plan')[0],'()!')
         self.assertEqual((styles['O']['fg'],styles['O']['dim'],styles['O']['bold']),('#dd66cc',False,False))
         indicators = data['tmux']['settings']['indicators']
         indicators['open']['text']='base'
@@ -275,7 +276,7 @@ class Terminal(unittest.TestCase):
         outer = self.attach_view()
 
         def capture(state, *, dim=False):
-            self.snapshot(state,'plan')
+            self.snapshot(state,'plan','named')
             bold = state=='working'
             lines = self.fx.await_screen(outer,'view',lambda rows:
                 len(rows)>1 and '1 agent ' in self.fx.plain(rows[1])
@@ -331,7 +332,7 @@ class Terminal(unittest.TestCase):
                     (('idle','attention','finished'),'󰄴\u00a0' if published else '',green),
                     (('idle','attention','finished','plan_ready'),'󰘥\u00a0' if published else '',yellow),
                     (('waiting','attention','question'),'󰘥\u00a0' if published else ' ',red),
-                    (('waiting','attention'),'' if published else ' ',red),
+                    (('waiting','attention'),'',red),
                 ):
                     with self.subTest(published=published,native=native,tokens=tokens):
                         self.snapshot()
@@ -339,7 +340,7 @@ class Terminal(unittest.TestCase):
                         # The same real native alert still belongs to ordinary windows.
                         capture('[1 agent]','[1 agent]',red)
                         self.assertEqual(flags(),'0 1')
-                        self.snapshot('idle')
+                        self.snapshot('idle','named')
                         capture(' 1 agent  ','',(119,136,153))
                         self.assertEqual(flags(),'0 1')
                         self.snapshot(*tokens)
@@ -417,7 +418,7 @@ class Terminal(unittest.TestCase):
                 self.snapshot('working','thinking','plan')
                 row = capture(hidden,(221,102,204))
                 self.assertEqual(self.fx.colors_at(row,'',1)['fg'],(85,255,255))
-                self.snapshot('idle','plan')
+                self.snapshot('idle','named','plan')
                 row = capture(hidden,(221,102,204),bold=False)
                 self.assertEqual(self.fx.colors_at(row,'',1)['fg'],(85,255,255))
                 self.assertTrue(self.fx.bold_at(row,'',1))
@@ -427,14 +428,11 @@ class Terminal(unittest.TestCase):
                 self.snapshot('working','plan')
                 row = capture('agent ',(221,102,204))
                 self.assertEqual(self.fx.colors_at(row,'agent')['fg'],(255,238,221))
-                self.snapshot('idle')
+                self.snapshot('idle','named')
                 capture('agent ',(204,221,238),bold=False)
                 self.snapshot('waiting','plan')
-                if background:
-                    self.assertNotIn('', capture('agent ',(221,102,204)))
-                else:
-                    capture('agent  ',(221,102,204),'')
-                self.snapshot('idle','plan')
+                self.assertNotIn('', capture('agent ',(221,102,204),''))
+                self.snapshot('idle','named','plan')
                 row = capture('agent ',(221,102,204),bold=False)
                 self.assertEqual(self.fx.colors_at(row,'agent')['fg'],(255,238,221))
                 self.assertEqual(self.fx.colors_at(row,'',1)['fg'],(85,255,85))

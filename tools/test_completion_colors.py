@@ -289,6 +289,29 @@ print -r -- "REMOVED:${_DOTS_COMPLETION_STYLES[command]}"
         finally:terminal.close()
 
     @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_progress_helper_presets_and_options_insert_only_the_literal(self):
+        for width, headings, typed, choice, color, description in (
+                (40, 'none', 'spinner --style ', 'nerd-font', b'32', b'Style 20'),
+                (80, 'brief', 'run_with_progress_bar --', '--exec', b'33', b'Run literal arguments'),
+                (120, 'full', 'progbar --preset=', '--preset=nerd-font', b'32', b'Style 1'),
+                (80, 'none', 'progress_bar -s 1 -m Downloading 350 500 --exec dots-debug-',
+                 'dots-debug-spinner', b'34', b'PATH executable')):
+            with self.subTest(width=width):
+                terminal = self.terminal(width)
+                try:
+                    self.command(terminal, "zstyle ':fzf-tab:*' show-group " + headings)
+                    terminal.send(typed+'\t')
+                    terminal.wait(b'\x1b[?1000h')
+                    self.drain(terminal)
+                    data = (self.home/'menu-data').read_bytes()
+                    self.assertIn(b'\x1b[0;'+color+b'm', data)
+                    self.assertIn(description, data)
+                    self.assertEqual(self.filtered_menu(description.decode()).returncode, 1)
+                    self.finish(terminal, "'" + choice, typed[:typed.rfind(' ')+1] + choice + ' ')
+                finally:
+                    terminal.close()
+
+    @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
     def test_standalone_plugin_menus_and_shared_preferences(self):
         # Only completion sources/controllers are copied; no engine or package
         # backend is needed and every config/state path remains test-owned.
@@ -445,9 +468,13 @@ add-zle-hook-widget line-init fixture_ready
             def menu():
                 target=self.home/'menu-data'
                 target.unlink(missing_ok=True)
+                start=len(terminal.output)
                 terminal.send('\t')
                 deadline=time.monotonic()+10
-                while not target.exists() or not target.stat().st_size:
+                # The capture file is written before fzf owns the terminal.
+                # Typing early can send the query straight to ZLE under load.
+                while (not target.exists() or not target.stat().st_size
+                       or b'\x1b[?1000h' not in terminal.output[start:]):
                     self.assertLess(time.monotonic(),deadline,terminal.output[-2000:])
                     self.drain(terminal,.05)
                 self.drain(terminal,.3)
@@ -476,6 +503,10 @@ add-zle-hook-widget line-init fixture_ready
             terminal.send('dots debug ');self.drain(terminal,.2);menu()
             self.assertIn(b'\x1b[0;34m',(self.home/'menu-data').read_bytes())
             self.finish(terminal,"'startup",'dots debug startup ')
+            terminal.send('\x03');self.drain(terminal)
+            terminal.send('progress_bar --style ');self.drain(terminal,.2);menu()
+            self.assertIn(b'Style 1', (self.home/'menu-data').read_bytes())
+            self.finish(terminal, "'nerd-font", 'progress_bar --style nerd-font ')
         finally:terminal.close()
 
     @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')

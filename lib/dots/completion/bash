@@ -102,6 +102,7 @@ _dots_complete_bash() {
   done < <(command dots __complete bash "$((${#words[@]}-1))" -- "${words[@]}" 2>/dev/null)
 }
 complete -F _dots_complete_bash dots theme todo fonts nf bak dots-bak whch pth path dots-debug-path dots-debug-command gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
+complete -F _dots_complete_bash spinner run_with_spinner progbar progress_bar run_with_progbar run_with_progress_bar
 if [[ ${DOTS_PLATFORM:-} == termux ]] && ! complete -p akg &>/dev/null; then
   complete -F _dots_complete_bash akg
 fi

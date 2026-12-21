@@ -70,6 +70,16 @@ retain their normal review. JSON, raw icon formats and exact paths remain data.
 
 `codex-usage` prints the active account’s remaining weekly quota as a one-line terminal widget. Use `codex-usage --help` for usage. See [quota readings, output and configuration](tmux.md#codex-weekly-quota).
 
+## Bash and Zsh progress helpers
+
+`spinner` monitors a PID. `progbar` (also `progress_bar`) prints a measured
+snapshot or monitors a PID with `--pid`. `progbar list` or `progbar --list` shows each bar at 40%.
+All four bar helpers accept `[VALUE [TOTAL]] --exec COMMAND [ARG ...]`.
+With counts, a single measured row precedes the command. Use `run_with_spinner` or
+`run_with_progbar` (also `run_with_progress_bar`) with `--exec COMMAND [ARG ...]`
+to run literal arguments. Each function supports `--list`, `--help`, named or
+numbered styles and per-call display options. See [shell progress helpers](shell-utils.md#spinners-and-progress-bars).
+
 ## System clipboard shortcuts
 
 `cpy [--] [TEXT...]` copies arguments or stdin to the current system clipboard; `pst` prints its text. These standalone scripts and native PowerShell adapters share platform selection, help and error behavior. They add no `dots` dispatcher routes or completion metadata. See [clipboard usage and providers](shell-utils.md#system-clipboard-commands).
@@ -525,7 +535,7 @@ chain, theme generators, or the general-purpose `bin/lib/common.sh` helper. Comm
 
 Global help renders the optional `$DOTS/logo.txt` using `cli.logo_gradient`: `classic` (default) retains the vertical blue-to-cyan gradient; `installer` uses the horizontal theme hint/info/accent gradient shared with setup. `dots config set cli.logo_gradient installer` applies on the next invocation without a theme refresh. Bash and native PowerShell use the shared core renderer when Python is available and retain a builtin classic fallback for basic help without Python. Artwork and plain redirected output are preserved; JSON, scalar and completion output bypass branding. Configuration review: **add** the finite gradient choice through normal profile inheritance and Config editors/completion. Menu review: **unchanged**; existing Config editing exposes both values, and root help adds no action. Command maintenance owns the root renderer; Config owns the preference.
 
-`cli.progress` controls the [operation progress display](presentation.md#operation-progress), independently of color/icons: `none`, `spinner`, `bar` or `both` (default). `DOTS_PROGRESS=auto` or unset follows Config; explicit modes override it, `never` aliases `none`, and invalid values disable progress. There is no new route, flag or completion token. Human terminal work can animate after 500 ms, including read-only scans and `--yes` operations. Two live rows show overall completion and current-step activity. They follow the latest result in direct Termux. In tmux, a temporary floating pane shows the meter when supported and keeps the command’s transcript and input separate from the animation. Permanent results stay in normal scrollback. Known managers, repositories and nested steps divide reserved shares; downloads remain local measurements. The overall row contains only a bar and percentage; the current row orders spinner, bare count such as `1/2`, activity, bar and measured percentage. Bars fill available width, reserving one terminal column. Glyphs and four color roles use [Config](configuration.md#progress-appearance); unknown work holds its overall position. Data, dry-run and redirected modes bypass the display even with forced decoration.
+`cli.progress` controls the [operation progress display](presentation.md#operation-progress), independently of color/icons: `none`, `spinner`, `bar` or `both` (default). `DOTS_PROGRESS=auto` or unset follows Config; explicit modes override it, `never` aliases `none`, and invalid values disable progress. Use `dots config set cli.spinner nerd-font` for the [six-frame animation](configuration.md#progress-appearance) or `dots config set cli.spinner ellipsis` for the three ASCII frames `.`, `..`, `...`. The default is `braille`. `cli.progress_bar` selects `default`, `nerd-font` or `ascii`. Human terminal work can animate after 500 ms, including read-only scans and `--yes` operations. Two live rows show overall completion and current-step activity. They follow the latest result in direct Termux. In tmux, a temporary floating pane shows the meter when supported and keeps the command’s transcript and input separate from the animation. Permanent results stay in normal scrollback. Known managers, repositories and nested steps divide reserved shares; downloads remain local measurements. The overall row contains only a bar and percentage; the current row orders spinner, bare count such as `1/2`, activity, bar and measured percentage. Bars fill available width, reserving one terminal column. Glyphs and four color roles use [Config](configuration.md#progress-appearance); unknown work holds its overall position. Data, dry-run and redirected modes bypass the display even with forced decoration.
 
 Theme and file human views share this presentation policy. Terminal listings use
 headings, status colors/icons, counts and readable paths; forced color or icons also
@@ -771,6 +781,20 @@ The static `debug startup --json` plan lists candidate early, tracked and privat
 `-e|--edit NAME` opens its known writable source file. See [examples and shell shortcuts](debug.md#short-path-listings-and-command-sources).
 `dots debug alert [--type regular|finished|plan-ready] [--json]` sends a real test toast and configured vibration on Termux, including with `--json`. It defaults to regular settings. Use `--type plan-ready` to test the implementation prompt. The command reports each API result without creating a Codex event. It stays outside curated self-tests and the read-only Debug launcher. See [the alert test](debug.md#test-codex-alerts).
 
+`dots debug progress [all]` runs the spinner gallery followed by the bar
+gallery. It accepts the same switches as the individual galleries.
+`--duration` applies to each family and `--loop` repeats both. The combined
+JSON document uses `kind` of `progress` and groups the two preset arrays
+under `presets.spinner` and `presets.progbar`.
+
+`dots debug spinner [all|ID|NAME]` and `dots debug progbar [all|ID|NAME]`
+[preview presets](debug.md#preview-spinner-and-bar-presets). Both default
+to all and accept `--static`, `--duration SECONDS` (1–60, default 4),
+`--loop` and `--json`. The JSON document carries `version` 1, `mock` true,
+`kind` and a `presets` array of string `id` and `name` values. Both previews
+use the same terminal eligibility, exit statuses and appearance controls
+as the animated demos. The Debug menu hands off the terminal for each.
+
 `dots debug demo [progress|spinner|pkgs|git|files|messages|help|all] [--static] [--duration SECONDS] [--loop] [--json]` previews fictional output through the real renderers and current preferences. Bare `demo` lists examples. Animation defaults to four seconds; duration accepts integers 1–60 for progress/spinner/all, with `all` sharing the total budget. Looping is limited to progress/spinner in usable terminals. Static/redirected/dumb-terminal views render immediately; JSON is versioned inert fixture data. No operation, discovery, hook, alert or settings mutation occurs. Exit statuses are 0 for completed mock views (including mock errors), 2 for invalid arguments and 130 for interruption. Debug → Output demos provides static readers and terminal handoffs for animation. Configuration assessment: reuse current presentation preferences; no separate demo settings. Installer assessment: existing checkout-linked bin/shared Python delivery covers both native frontends. Owner: `dots-debug-maintenance`. See [the gallery](debug.md#mock-output-gallery).
 
 File selectors use `termux:NAME` and `windows:NAME`, with `--repo termux|windows` for source filters. Legacy `androidots`/`windots` CLI names are rejected with a replacement hint; historical receipts remain recoverable. See [platform file identities](specification.md#canonical-platform-file-identities).
@@ -888,6 +912,8 @@ For schema-2 file compositions, `dots files edit --platform NAME` edits that bas
 ### Effective visual configuration
 
 `dots config get|set|unset|explain codex.alerts.{regular,finished,plan_ready}.toast.FIELD` and the sibling `vibrate.FIELD` manage [toast](configuration.md#codex-warning-toast) and [vibration](configuration.md#codex-vibration) settings in native TOML. The Config popup and completion expose the same fields. Explain identifies inherited finished values for `plan_ready`. Config saves retain journals and send no alerts.
+
+Use `dots config browse --query tmux.agents` for [agent rows and Codex title fields](configuration.md#tmux-agent-rows). `tmux.git_row` controls the worktree row. The [optional status title setup](tmux.md#agent-rows) adds `--status-title` to the existing Codex notification maintenance helper. Config edits alone leave Codex's native settings and hooks unchanged.
 
 Use `dots config browse --query tmux.indicators` to edit [Codex indicators](configuration.md#codex-indicators-in-tmux), including Thinking, active and idle Plan mode and the implementation prompt. The `tmux.indicators.plan.enabled` setting controls visible-pane checks. The [harness options](configuration.md#harness-icons-and-subagents) cover icon selection, foregrounds, counts, the selected-window flash duration and editor mode colors. Use `dots config set icons.tmux.harness.codex slice --profile termux` for a [weekly quota indicator](configuration.md#show-weekly-quota-in-the-harness-icon). Completion and the Config picker offer `slice` on each harness icon key. Use the [status presets](configuration.md#choose-a-status-icon) to choose which triggers replace it. Browse `dots config browse --query digits` for independent [number styles](configuration.md#choose-number-styles) on Termux tabs, tmux sessions, windows and agent counts.
 

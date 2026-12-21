@@ -86,6 +86,6 @@ def layout(root,selected,styles=None):
     result+=['set -g '+key+' '+literal(value) for key,value in component_options]
     result+=['set -g @dots-config-row'+str(i)+' '+literal(rows[i] if i<len(rows) else '') for i in (0,1)]
     # Existing servers can apply the fragment without sourcing hooks/key bindings.
-    result.append("if-shell -F '#{&&:#{!=:#{@dots-tmux-row},},#{||:#{!=:#{@dots-config-platform},termux},#{!=:#{TERMUX_VERSION},}}}' { set -gF status '#{@dots-config-status}' ; set -gF status-position '#{@dots-config-position}' ; set -gF status-format[0] '#{@dots-config-row0}' ; set -gF status-format[1] '#{@dots-config-row1}' }")
+    result.append("if-shell -F '#{&&:#{!=:#{@dots-tmux-row},},#{||:#{!=:#{@dots-config-platform},termux},#{!=:#{TERMUX_VERSION},}}}' { set -gF status '#{@dots-config-status}' ; set -gF status-position '#{@dots-config-position}' ; set -gF status-format[0] '#{@dots-config-row0}' ; set -gF status-format[1] '#{@dots-config-row1}' ; set -g status-format["+str(count)+"] '#{E:@dots-gitmux-row}' }")
     from tmux_controls import fragment
     return fragment(root,selected,source.read_text(),styles,native=native)+'\n'.join(result)+'\n'
