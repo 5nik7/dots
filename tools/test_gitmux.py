@@ -270,9 +270,9 @@ class Gitmux(unittest.TestCase):
         self.inner('rename-session', 'dots')
         self.inner('rename-window', 'dots')
         def with_host(label):
-            return lambda row: bool(re.fullmatch(re.escape(label) + r' +󰊤 main *', row))
+            return lambda row: bool(re.fullmatch(re.escape('▏'+label+'▕') + r' +▏󰊤 main▕ *', row))
 
-        row = self.await_row(with_host(' dots'))
+        row = self.await_row(with_host('dots'))
         self.assertEqual(self.fixture.colors_at(row, '󰊤'), {'fg': (171, 205, 239), 'bg': (17, 34, 51)})
         self.assertNotEqual(self.fixture.colors_at(row, '󰊤', 1)['fg'], (171, 205, 239))
         self.assertEqual(self.fixture.colors_at(row, 'main')['fg'], (187, 0, 187))
@@ -284,12 +284,12 @@ class Gitmux(unittest.TestCase):
         self.inner('set-option', '-t', 'dots', '@dots-session-number', '1')
         for width in (40, 70, 80, 120):
             self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            row = self.await_row(with_host(' 1 dots'))
+            row = self.await_row(with_host('1 dots'))
             self.assertFalse(self.fixture.dim_at(row, 'main'))
             self.assertFalse(self.fixture.underline_at(row, '1 dots'))
-            self.assertNotIn('│', self.fixture.plain(row))
+            self.assertNotIn('┃', self.fixture.plain(row))
             self.inner('set-option', '-g', '@dots-termux-default', '1')
-            self.await_row(with_host(' 1'))
+            self.await_row(with_host('1'))
             self.inner('set-option', '-gu', '@dots-termux-default')
         self.fixture.snapshot([tty])
         self.inner('kill-session', '-t', other)
@@ -352,31 +352,34 @@ class Gitmux(unittest.TestCase):
         for width in (40, 48, 80, 120):
             with self.subTest(width=width):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-                row = self.await_row(lambda row: bool(re.search(r'fixture +main',row)))
+                row = self.await_row(lambda row: bool(re.search(r'▏fixture▕ +▏main▕',row)))
                 self.assertEqual(self.fixture.colors_at(row, 'main')['fg'], (187, 0, 187))
                 self.assertFalse(self.fixture.bold_at(row, 'main'))
                 self.assertNotIn('✔', self.fixture.plain(row))
                 self.assertEqual(self.fixture.colors_at(row, 'main')['bg'], (17, 34, 51))
+                for offset in (0, len('▏main')):
+                    self.assertEqual(self.fixture.colors_at(row, '▏main▕', offset),
+                                     {'fg': (17, 34, 51), 'bg': (17, 34, 51)})
         # Rendered styles inside gitmux output follow tmux options without regenerating YAML.
         self.inner('set-option', '-g', '@dots-gitmux-branch', 'reset')
         row = self.await_row(lambda row: 'main' in row)
         self.assertEqual(self.fixture.colors_at(row, 'main')['fg'], (238, 238, 238))
         self.inner('set-option', '-g', '@dots-termux-default', '1')
         row = self.await_row(lambda row: 'main' in row and 'fixture' not in row)
-        self.assertNotIn('│', self.fixture.plain(row))
+        self.assertNotIn('┃', self.fixture.plain(row))
         # Only the current number remains when its project name is hidden.
         tty = self.inner('list-clients', '-F', '#{client_tty}').splitlines()[0]
         self.fixture.snapshot([tty, 'pts/9999'])
         self.inner('new-session', '-d', '-s', 'other', 'sleep 120')
         # Pin the formatting input; project-group numbering has its own suite.
         self.inner('set-option', '-t', 'fixture', '@dots-session-number', '1')
-        row = self.await_row(lambda row: bool(re.search(r' 1 +main',row)))
+        row = self.await_row(lambda row: bool(re.search(r'▏1▕ +▏main▕',row)))
         # Long content clips by visible cells, never the bytes of its style directives.
         self.git('branch', '-m', 'very-long-feature-' + 'x' * 40)
         for width, bound in ((40, 20), (80, 40), (120, 48)):
             self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            row = self.await_row(lambda row: 'very-' in row and len(row.split('',1)[1].rstrip()) < bound)
-            visible = self.fixture.plain(row).split('', 1)[1].rstrip()
+            row = self.await_row(lambda row: 'very-' in row and len(row.split('',1)[1].rstrip().removesuffix('▕')) < bound)
+            visible = self.fixture.plain(row).split('', 1)[1].rstrip().removesuffix('▕')
             self.assertLessEqual(len('' + visible), bound)
             self.assertNotIn('#[', self.fixture.plain(row))
         self.outer('resize-window', '-t', 'view', '-x', '120', '-y', '24')
@@ -430,7 +433,7 @@ class Gitmux(unittest.TestCase):
         self.await_row(lambda row: 'main' in row)
         original_pane = self.inner('display-message', '-p', '#{pane_id}')
         self.inner('split-window', '-h', '-c', str(self.fixture.home), 'sleep 120')
-        self.await_row(lambda row: '' not in row and '│' not in row)
+        self.await_row(lambda row: '' not in row and '┃' not in row)
         self.inner('select-pane', '-t', original_pane)
         self.await_row(lambda row: 'main' in row)
         self.inner('resize-pane', '-Z')
@@ -443,8 +446,12 @@ class Gitmux(unittest.TestCase):
         row = self.await_row(lambda row: all(text in row for text in ('main', 'COPY', 'PREFIX', 'ZOOM')))
         self.assertEqual(self.fixture.colors_at(row, 'PREFIX')['bg'], (171, 205, 239))
         self.assertEqual(self.fixture.colors_at(row, 'PREFIX')['fg'], (1, 2, 3))
-        for label in ('COPY', 'ZOOM'):
-            self.assertEqual(self.fixture.colors_at(row, label)['bg'], (0, 255, 0))
+        for label in ('COPY', 'PREFIX', 'ZOOM'):
+            bg = (171, 205, 239) if label == 'PREFIX' else (0, 255, 0)
+            self.assertEqual(self.fixture.colors_at(row, label)['bg'], bg)
+            for offset in (0, len(label) + 1):
+                self.assertEqual(self.fixture.colors_at(row, '▏' + label + '▕', offset),
+                                 {'fg': bg, 'bg': bg})
         self.inner('switch-client', '-c', tty, '-T', 'root')
         self.inner('send-keys', '-X', '-t', original_pane, 'cancel')
         # Stall the actual provider; Gitmux need not invoke a PATH Git binary.
@@ -548,7 +555,7 @@ class GitmuxThemes(unittest.TestCase):
                 colors = json.loads((out / 'colors.json').read_text())['colors']
                 for option, role in (('current', 'bright_foreground'), ('inactive', 'dark_foreground'), ('codex', 'foreground')):
                     self.assertIn(f'set -g @dots-window-name-{option}-fg "{colors[role]}"', raw)
-                for option, role in (('window-name-current-bg', 'selection_background'), ('window-number-inactive-fg', 'dark_foreground'), ('separator-bg', 'dark_background'), ('termux-tab-current-fg', 'bright_foreground'), ('termux-inactive-bg', 'dark_background'), ('termux-inactive-fg', 'dark_foreground'), ('window-number-codex-fg', 'dark_foreground')):
+                for option, role in (('window-name-current-bg', 'selection_background'), ('window-number-inactive-fg', 'dark_foreground'), ('separator-fg', 'background'), ('separator-bg', 'darker_background'), ('termux-tab-current-fg', 'bright_foreground'), ('termux-inactive-bg', 'dark_background'), ('termux-inactive-fg', 'dark_foreground'), ('window-number-codex-fg', 'dark_foreground')):
                     self.assertIn(f'set -g @dots-{option} "{colors[role]}"', raw)
                 for role in ('branch', 'staged', 'modified', 'untracked', 'conflict', 'clean', 'added', 'deleted', 'ahead', 'behind'):
                     self.assertIn(f'set -g @dots-gitmux-{role} "{colors["git"][role]}"', raw)

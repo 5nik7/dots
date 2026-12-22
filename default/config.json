@@ -787,49 +787,31 @@
       ],
       "clock": {
         "format": "%-I:%M",
-        "before": " ",
-        "after": " ",
+        "before": "▏",
+        "after": "▕",
         "spacer": " "
       },
       "tabs": {
-        "before": " ",
-        "after": " ",
-        "separator": "│",
+        "before": "▏",
+        "after": "▕",
+        "separator": "┃",
         "spacer": " ",
         "alert": {
-          "before": "[",
-          "after": "]"
+          "before": "▏",
+          "after": "▕"
         }
       },
       "battery": {
-        "before": " ",
+        "before": "▏",
         "after": "",
         "spacer": " ",
         "width": 3
       },
       "session": {
-        "before": " ",
-        "after": " ",
+        "before": "▏",
+        "after": "▕",
         "spacer": " ",
-        "separator": "│",
-        "number": {
-          "before": "",
-          "after": ""
-        },
-        "icon": {
-          "before": "",
-          "after": ""
-        },
-        "name": {
-          "before": "",
-          "after": ""
-        }
-      },
-      "windows": {
-        "before": " ",
-        "after": " ",
-        "spacer": " ",
-        "separator": "│",
+        "separator": "┃",
         "number": {
           "before": "",
           "after": ""
@@ -843,28 +825,50 @@
           "after": ""
         },
         "alert": {
-          "before": "[",
-          "after": "]"
+          "before": "▏",
+          "after": "▕"
+        }
+      },
+      "windows": {
+        "before": "▏",
+        "after": "▕",
+        "spacer": " ",
+        "separator": "┃",
+        "number": {
+          "before": "",
+          "after": ""
+        },
+        "icon": {
+          "before": "",
+          "after": ""
+        },
+        "name": {
+          "before": "",
+          "after": ""
+        },
+        "alert": {
+          "before": "▏",
+          "after": "▕"
         }
       },
       "git": {
-        "before": " ",
-        "after": " "
+        "before": "▏",
+        "after": "▕"
       },
       "indicators": {
         "copy": {
-          "before": " ",
-          "after": " ",
+          "before": "▏",
+          "after": "▕",
           "spacer": ""
         },
         "prefix": {
-          "before": " ",
-          "after": " ",
+          "before": "▏",
+          "after": "▕",
           "spacer": ""
         },
         "zoom": {
-          "before": " ",
-          "after": " ",
+          "before": "▏",
+          "after": "▕",
           "spacer": ""
         },
         "working": {
@@ -914,7 +918,7 @@
         }
       },
       "codex_usage": {
-        "before": " ",
+        "before": "▏",
         "after": "",
         "spacer": " ",
         "git_separator": " ·",
@@ -922,9 +926,9 @@
         "alignment": "right"
       },
       "agents": {
-        "before": " ",
-        "after": " ",
-        "separator": " ┃ ",
+        "before": "▏",
+        "after": "▕",
+        "separator": "▕┃▏",
         "model_separator": " · ",
         "spacer": " ",
         "reasoning": {
@@ -1117,9 +1121,6 @@
         "sessions": {
           "bg": "dark_background"
         },
-        "separator": {
-          "fg": "background"
-        },
         "model": {
           "fg": "yellow"
         },
@@ -1188,6 +1189,11 @@
         "task_progress": {
           "fg": "green"
         }
+      },
+      "ui": {
+        "separator": {
+          "bg": "darker_background"
+        }
       }
     },
     "icons": {
@@ -1198,12 +1204,12 @@
         "unknown": ""
       },
       "harness": {
-        "codex": "",
+        "codex": "",
         "claude": "",
         "pi": ""
       },
       "status": {
-        "open": "",
+        "open": "",
         "unnamed": "",
         "waiting": "",
         "check": "󰄴",
@@ -1239,6 +1245,9 @@
           "max": "󰰐",
           "ultra": "󰰨"
         }
+      },
+      "navigation": {
+        "separator": "┃"
       }
     },
     "icon": ""

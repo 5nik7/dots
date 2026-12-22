@@ -55,6 +55,68 @@ def style_fields(role, prefs):
             or (field in ATTRS and type(value) is bool)}
 
 
+def tmux_color(value):
+    return {'foreground':'default','background':'default','muted':'brightblack'}.get(value,value.replace('bright_','bright'))
+
+
+def edge_style(text, prefs, *roles, background=None):
+    """Blend the default edge into its section before explicit surround styles."""
+    if text not in ('▏', '▕'):
+        return ''
+    for role in reversed(roles):
+        value = style_fields(role, prefs).get('bg')
+        if value:
+            background = value
+            break
+    if background in (None, 'default', 'background', 'foreground'):
+        background = prefs.get('background')
+    color = tmux_color(background) if isinstance(background, str) and COLOR.fullmatch(background) else 'black'
+    if color == 'default':
+        color = 'black'
+    return f'#[fg={color},bg={color},nobold,nodim,noreverse,nounderscore]'
+
+
+def divider(role, text, prefs, base=''):
+    """Isolate each divider from the adjacent labels and overflow markers."""
+    if not text:
+        return ''
+    color = style(role, style('ui.separator', base, prefs), prefs)
+    return '#[default]' + color + literal(text) + '#[default]'
+
+
+def surrounds(component, state, base, prefs, *roles, background=None):
+    """Draw the same normal and typed alert edges on session and tab labels."""
+    fmt = format_for(component, prefs)
+    alert = state in ('alert', 'finished', 'plan_ready')
+    if alert:
+        fmt = fmt.get('alert', {})
+    spans = [component + '.surround']
+    if state == 'plan_ready':
+        spans.append(component + '.finished.surround')
+    spans.append(component + '.' + state + '.surround')
+    def edge(side, default):
+        text = fmt.get(side, default)
+        if not text:
+            return ''
+        color = '' if alert or text != default else edge_style(text, prefs, *roles, *spans, background=background)
+        result = color or base
+        for role in spans:
+            result = style(role, result, prefs)
+        return '#[default]' + result + literal(text) + '#[default]'
+    return edge('before', '▏'), edge('after', '▕')
+
+
+def alert_badge(component, kind, text, base, prefs, width):
+    """Keep the warning visible even when configured surrounds cannot fit."""
+    state = kind if kind in ('finished', 'plan_ready') else 'alert'
+    before, after = surrounds(component, state, base, prefs)
+    if cells(before + text + after) > width:
+        text = '!'
+        if cells(before + text + after) > width:
+            before = after = ''
+    return before + base + text + '#[default]' + after
+
+
 def style(role,base='',prefs=None,*,fields=None,fill=False):
     prefs=preferences() if prefs is None else prefs
     values=[]
@@ -62,7 +124,7 @@ def style(role,base='',prefs=None,*,fields=None,fill=False):
         if fields is not None and field not in fields:
             continue
         if field in ('fg','bg'):
-            value={'foreground':'default','background':'default','muted':'brightblack'}.get(value,value.replace('bright_','bright'))
+            value=tmux_color(value)
             if fill and field=='bg':
                 values.append('fill='+value)
             values.append(field+'='+value)

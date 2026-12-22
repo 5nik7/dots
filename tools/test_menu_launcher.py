@@ -47,6 +47,15 @@ class LauncherContracts(MenuFixture):
         self.assertTrue(next(e for e in native.entries if e.id == 'help').available)
         self.assertTrue(all(e.available == (e.id in ('help','manifest','configuration')) for e in native.entries))
 
+    def test_zsh_history_review_is_distinct_from_cleanup_receipts(self):
+        actions = {action.id: action for action in menu_cli.actions('cleanup')}
+        self.assertEqual(actions['history'].route, ('cleanup', 'history'))
+        review = actions['zsh-history']
+        self.assertEqual((review.route, review.kind), (('zsh', 'history', 'clean'), 'terminal'))
+        with patch('subprocess.run', side_effect=AssertionError('history controller executed')):
+            self.assertTrue(menu_cli.entry(self.root, review, windows=False).available)
+            self.assertFalse(menu_cli.entry(self.root, review, windows=True).available)
+
     def test_data_is_fixed_static_and_never_executes_providers_or_fzf(self):
         with patch('subprocess.run', side_effect=AssertionError('provider executed')), patch('menu_cli.terminal', return_value=False):
             for mode in ([], ['--print'], ['--json']):

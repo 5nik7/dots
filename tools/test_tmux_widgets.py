@@ -110,6 +110,49 @@ class Widgets(unittest.TestCase):
             value=f'\x1b[32m󰁹 {pct}%\x1b[0m'
             self.assertEqual(cells(battery.render(value,args[1:],True,{},False)),cells(battery.render(value,args[1:],True,{},True)))
 
+    def test_battery_slot_ambient_background_and_missing_python(self):
+        from test_codex_attention import styled_cells
+        args=['--slot','red','yellow','green','brightblack','#aabbcc']
+        with patch.object(Cache,'schedule'):
+            text=battery.main(args)
+            self.assertEqual(battery.main(args[:-1]+['red]BAD']), '')
+        fallback=subprocess.run([shutil.which('bash'),ROOT/'config/tmux/battery-status.sh',*args],
+                                env={**self.env,'PATH':str(self.bin)},capture_output=True,
+                                text=True,check=True,timeout=2)
+        for rendered in (text, fallback.stdout.rstrip('\n')):
+            cells=styled_cells(rendered)
+            self.assertEqual(''.join(c for c,_ in cells),'▏󰂑 ?%   ')
+            self.assertEqual((cells[0][1]['fg'],cells[0][1]['bg']),('#aabbcc','#aabbcc'))
+            self.assertEqual(cells[1][1]['fg'],'brightblack')
+
+    def test_tab_session_and_alert_edges_with_overrides(self):
+        from test_codex_attention import styled_cells
+        prefs=dict(background='#333333', colors={
+            'ui.separator':dict(fg='#222222',bg='#111111'),
+            'tabs.inactive':dict(bg='#444444'), 'session.inactive':dict(bg='#444444'),
+            'tabs.active.surround':dict(fg='blue'), 'session.active.surround':dict(fg='blue'),
+            'session.alert':dict(fg='red',bg='black')})
+        sessions=module('session')
+        tabs=module('termux')
+        records=[('$1','one','one','', '', '{}'),('$2','two','two','', '', '{}')]
+        snapshot=dict(count=2, sessions=[dict(pid=i,tty=f'pts/{i}') for i in (1,2)])
+        for attention in (False,True):
+            row=sessions.render(records,'$1',40,prefs,{'$2':'regular'} if attention else {})
+            states={(2,20,'pts/2'):dict(attention=True,state='idle')} if attention else {}
+            strip=tabs.render_attention_tabs(snapshot,'pts/1',['black','white','#333333','white'],
+                40,'green','blue',states,0,'red','black',prefs)
+            for text in (row,strip):
+                cells=styled_cells(text)
+                positions=[(c,s['fg'],s['bg']) for c,s in cells if c in '▏▕┃']
+                fg,bg=('red','black') if attention else ('#444444','#444444')
+                self.assertEqual(positions,[('▏','blue','#333333'),('▕','blue','#333333'),
+                                            ('┃','#222222','#111111'),('▏',fg,bg),('▕',fg,bg)])
+        prefs['formatting']={'session':dict(alert=dict(before='#[',after=']'))}
+        row=sessions.render(records,'$1',40,prefs,{'$2':'regular'})
+        self.assertEqual(''.join(c for c,_ in styled_cells(row)), '▏one▕┃#[two]')
+        short=sessions.render(records,'$1',3,prefs,{'$2':'regular'})
+        self.assertEqual(''.join(c for c,_ in styled_cells(short)), '!')
+
     def test_real_battery_worker_and_fast_warm_reads(self):
         tool=self.home/'repos/battery/battery';tool.parent.mkdir(parents=True)
         tool.write_text('printf "call\\n" >> "$HOME/calls"\nprintf "\\033[32m󰁹 80%%\\033[0m"\n')
@@ -303,6 +346,7 @@ class Widgets(unittest.TestCase):
         class Styles:
             root=ROOT;selected={};defaults={};values={'icons':{},'colors':{}}
             def icon_names(self):return self.values['icons'].keys()
+            def color(self,name):return '#123456'
             def resolve(self,*args):return {'source':None}
         controls={'apps':{'tmux':{'clock':{'auto_location':True}},'nvim':{}}}
         self.assertTrue(snapshot({},styles=Styles(),controls=controls)['apps']['tmux']['options']['clock']['auto_location'])

@@ -18,6 +18,71 @@ and optional tools together with profile overrides in
 `profiles/<id>/shells/<shell>/local.<ext>`. Shared application and editor defaults
 belong to the environment registry. An explicit hook in another rc loads only Dots.
 
+## Review Zsh history
+
+On Termux, Linux and WSL, start with a private summary of `~/.zsh_history`.
+
+```bash
+dots zsh history
+dots zsh history --ignore-trailing-whitespace
+dots zsh history clean
+```
+
+The first two commands only count entries. `clean` opens the reviewer, also
+available from **Dots menu → Cleanup → review Zsh history**. Use
+`dots zsh history clean --ignore-trailing-whitespace` to apply the optional
+comparison during review. This option groups single-line commands differing
+only in final spaces or tabs, skipping a potentially escaped ending.
+The last matching entry stays exactly as stored, including any spaces.
+
+Dots reads whole multiline commands and Zsh's own byte escapes. It ignores
+timestamp and duration headers when comparing commands, keeps the last copy
+in file order and preserves the original bytes of retained records. The
+reviewer also preselects blank and control-only records, embedded ESC, invisible
+formatting characters, Unicode whitespace, and entries consisting of punctuation,
+symbols or private-use glyphs. **Review the selections.** A punctuation alias
+such as `..`, a nonbreaking space in a quoted string or a joiner in an emoji
+can be intentional. Other embedded controls, paste markers, unusual punctuation
+and standalone Unicode text are suggestions for manual review. Dots never runs
+the commands or tries to infer whether they succeeded.
+
+| In the masked picker | Action |
+| --- | --- |
+| Type a reason or record number | Filter the candidates |
+| Tab | Toggle the current record |
+| Ctrl-G | Toggle every record with the current reason, including hidden matches |
+| Ctrl-R | Reveal one escaped command on the terminal until Enter |
+| Enter | Review the total before a separate confirmation |
+| Esc or Ctrl-C | Cancel without changing history |
+
+Without FZF, type a record number to toggle it, `g duplicate` to toggle a
+listed reason, `r 42` to reveal record 42, Enter to review or `q` to cancel.
+Reveal needs a full-screen terminal. It may expose secrets to someone watching
+or recording the terminal. Selection alone never confirms a write.
+
+Keep other Zsh panes idle during cleanup and recovery. If another shell
+writes during review, start again. Reopen existing shells afterward to drop
+their old in-memory entries. A private backup contains **all** original commands
+in plaintext, including removed entries. It stays in the Dots state directory.
+
+```bash
+dots zsh history backups
+dots zsh history undo ID
+dots zsh history recover ID
+```
+
+Substitute the full transaction ID. Use `undo` for completed changes and
+`recover` for interrupted changes. Run recovery from Bash with Zsh idle
+so the recovery command itself cannot change the Zsh file. Recovery checks
+the entire file for drift. Undo preserves complete later appends
+when the same file still begins with the exact cleaned bytes. A rewrite,
+truncation or damaged backup can prevent undo. See [history safeguards](safety.md#zsh-history).
+
+The Dots Zsh defaults share history across shells and omit older duplicates
+on automatic rewrites. Explicit review remains useful between rewrites.
+No hook filters commands as you type. Deja and other suggestion databases
+are independent of this file.
+
 ## Understand environment variables
 
 Start with `dots env` for managed settings, application environment, PATH contributions and hook provenance. `dots profile` identifies the active platform/profile, `dots profile layers` explains inheritance, and `dots profile env` includes generated path namespaces. Use `dots config explain KEY` for a saved preference's source and activation rule.

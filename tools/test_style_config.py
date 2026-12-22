@@ -96,7 +96,8 @@ class StyleConfig(unittest.TestCase):
         self.assertEqual(self.run_config('get','icons.git.branch',native=True).stdout,'BR\n')
         self.assertEqual(self.run_config('get','icons.git.branch','--defaults').stdout,'\n')
         later = [json.loads(self.run_config('set',key,value,'--json').stdout)['transaction'] for key,value in (
-            ('colors.ui.heading.bold','false'), ('colors.apps.tmux.ui.heading.fg','#aabbcc'))]
+            ('colors.ui.heading.bold','false'), ('colors.tmux.ui.separator.bg','#aabbcc'))]
+        self.assertEqual(self.run_config('get','tmux.colors.ui.separator.bg',native=True).stdout,'#aabbcc\n')
         self.run_config('check',native=True)
         with patch.dict(os.environ,self.env,clear=True):
             store=Store(Path(self.env['XDG_STATE_HOME'])/'dots')
@@ -106,6 +107,7 @@ class StyleConfig(unittest.TestCase):
                 ops,guards,catalogs=store.inverse(transaction)
                 store.apply('undo',ops,guards,retain=True,catalogs=catalogs)
         self.assertFalse(path.exists())
+        self.assertEqual(self.run_config('get','colors.tmux.ui.separator.bg').stdout,'darker_background\n')
         self.run_config('set','icons.git.branch','D','--defaults')
         self.assertEqual(self.run_config('get','icons.git.branch').stdout,'D\n')
         self.run_config('set','icons.git.branch','P')
@@ -260,8 +262,8 @@ class StyleConfig(unittest.TestCase):
             cold=fixture.run_shell(shell,code)
             self.assertEqual(cold.returncode,0,cold.stderr)
             self.assertTrue(cold.stdout.startswith('Manage your dotfiles and more...\n'),cold.stdout)
-            updated=json.loads(original_config);updated['apps']['cli']['settings']['tagline']='A literal ü tagline'
-            updated['apps']['cli']['colors']['help']['argument']['fg']='#123456'
+            updated=json.loads(original_config);updated['cli']['settings']['tagline']='A literal ü tagline'
+            updated['cli']['colors']['help']['argument']['fg']='#123456'
             config.write_text(json.dumps(updated))
             changed=fixture.run_shell(shell,code)
             self.assertEqual(changed.returncode,0,changed.stderr)

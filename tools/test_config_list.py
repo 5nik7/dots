@@ -122,7 +122,7 @@ class ConfigList(unittest.TestCase):
         raw=json.loads(run('list','icons','--json').stdout)
         original=copy.deepcopy(raw)
         status_icons=raw['config']['icons']['tmux']['status']
-        self.assertEqual(status_icons['open'], '')
+        self.assertEqual(status_icons['open'], '')
         self.assertEqual(status_icons['question'], '󰘥')
         self.assertEqual(status_icons['question_suffix'], '')
         self.assertEqual(status_icons['check'], '󰄴')
@@ -146,13 +146,13 @@ class ConfigList(unittest.TestCase):
             self.assertIn('inheritedfromicons.status.working',''.join(plain.replace('│', '').split()))
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
         self.assertEqual(raw,original)
-        icons=icon_tree({'open':'','unnamed':'','working':'','waiting':''},styles,('apps','tmux','status'))
+        icons=icon_tree({'open':'','unnamed':'','working':'','waiting':''},styles,('apps','tmux','status'))
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['open'].annotation)
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['unnamed'].annotation)
         self.assertIn('icons.tmux.status.waiting',icons['waiting'].annotation)
         self.assertIn('inherited from icons.status.working',icons['working'].annotation)
         for native in (False,True):
-            for state,glyph in (('open',''),('unnamed',''),('question','󰘥'),('working',''),('waiting','')):
+            for state,glyph in (('open',''),('unnamed',''),('question','󰘥'),('working',''),('waiting','')):
                 key='icons.tmux.status.'+state
                 self.assertEqual(run('get',key,native=native).stdout.strip(),glyph)
                 explained=json.loads(run('explain',key,'--json',native=native).stdout)
@@ -160,7 +160,7 @@ class ConfigList(unittest.TestCase):
             run('set','icons.tmux.status.open','O','--json',native=native)
             self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'O')
             run('unset','icons.tmux.status.open','--json',native=native)
-            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'')
+            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'')
         self.assertEqual(json.loads(run('list','icons','--json').stdout),original)
 
     def test_categories_json_errors_and_frontend_completion(self):
@@ -643,10 +643,10 @@ class ConfigList(unittest.TestCase):
             self.assertIn(guide + '││ ', output)
             self.assertIn(guide + '│└', output)
             self.assertIn('├ ', output)
-            # The tmux separator icon also uses │ and keeps its own style.
+            # The tmux separator icon keeps its own style, independent of the tree.
             rest = re.sub(re.escape(guide) + r'[│┌┐└┘─├ ]+\x1b\[0m', '', output)
-            self.assertEqual(re.findall(r'[│┌┐└┘─├]', rest), ['│'])
-            self.assertRegex(rest, r'separator[^\n]*│')
+            self.assertNotRegex(rest, r'[│┌┐└┘─├]')
+            self.assertRegex(rest, r'separator[^\n]*┃')
             self.assertIn('Profile', rest)
 
     def test_filtered_human_views_keep_keys_and_widths_and_json_stays_declared(self):

@@ -40,7 +40,7 @@ class Values(fixtures.ProfileConfig):
         self.assertEqual(self.run_config('get', fill).stdout, 'background\n')
         self.assertEqual(self.run_config('get', 'tmux.agents.reasoning_format').stdout, 'labels\n')
         self.assertEqual(self.run_config('get', 'tmux.agents.context_label').stdout, 'icon\n')
-        self.assertEqual(self.run_config('get', 'formatting.tmux.agents.separator').stdout, ' ┃ \n')
+        self.assertEqual(self.run_config('get', 'formatting.tmux.agents.separator').stdout, '▕┃▏\n')
         self.run_config('set', key, 'always', '--no-refresh', code=1)
         self.run_config('set', key, 'show', '--defaults', '--no-refresh')
         self.run_config('set', key, 'hide', '--profile', self.platform, '--no-refresh')

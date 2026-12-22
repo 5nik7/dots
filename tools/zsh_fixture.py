@@ -54,6 +54,14 @@ def fixture(source=REPO, plugins=True):
     for original in [source / 'bin/anodize', *(source / 'bin').glob('dots-anodize*')]:
         if original.is_file():
             shutil.copy2(original, repo / 'bin' / original.name)
+    # The standalone completion check invokes the plugin through bin/anodize.
+    for original in (source / 'plugins/anodize').glob('*.py'):
+        dest = repo / original.relative_to(source)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(original, dest)
+    if (source / 'plugins/anodize/completion').is_dir():
+        copy_public_tree(source / 'plugins/anodize/completion', repo / 'plugins/anodize/completion',
+                         repo=source, fixture=repo, aliases=(REPO,))
     if (source / 'profiles').is_dir():
         for original in (source / 'profiles').glob('*/profile.json'):
             dest = repo / original.relative_to(source)

@@ -1,5 +1,5 @@
 # User preferences: preserve these when maintaining Codex/tmux integration.
-# Brackets cover the whole label; tmux's shared alert style supplies bold
+# Both edges and the full label use the shared bold tmux alert style
 # regular bright_red / finished bright_green / plan_ready yellow on darker_background.
 schema = 1
 enabled = true

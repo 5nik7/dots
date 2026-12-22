@@ -85,6 +85,7 @@ FAMILIES = {
                 Action('checkpoints', 'review old checkpoints', ('cleanup', 'run'),
                        ('--group','project-checkpoints','--group','sensitive-checkpoints','--group','unclassified-checkpoints'), kind='terminal'),
                 Action('history', 'cleanup history', ('cleanup', 'history')),
+                Action('zsh-history', 'review Zsh history', ('zsh', 'history', 'clean'), kind='terminal'),
                 Action('report', 'latest report', ('cleanup', 'report')),
                 Action('configuration', 'configuration', ('config','browse'), ('--query','cleanup'), kind='popup')),
     'clipboard': (Action('browse','history',('clipboard','browse'),kind='popup'),
@@ -205,6 +206,8 @@ def entry(root, action, *, windows=None):
     tool = action.tool or ('git' if action.route[0] == 'git' else '')
     if windows and tool == 'tmux':
         reason = 'Tmux menus are unavailable on native Windows'
+    elif windows and action.route[0] == 'zsh':
+        reason = 'Zsh history maintenance requires Termux, Linux or WSL'
     elif windows and action.route[0] == 'pkgs' and not action.submenu and action.id != 'manifest' and not shutil.which('winget.exe'):
         reason = 'WinGet is unavailable; install Windows App Installer explicitly'
     elif tool and not shutil.which(tool):

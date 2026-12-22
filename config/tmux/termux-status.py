@@ -19,9 +19,8 @@ COLOR = re.compile(r"(?:#[0-9a-fA-F]{6}|default|(?:bright)?(?:black|red|green|ye
 TTY = re.compile(r"pts/[0-9]+\Z")
 
 
-def render(snapshot, tty, colors, width=None, split_current=False, split_badge=False,
-           compact_badge=False, separator_fg=None, separator_bg=None, dim_inactive=True):
-    """Preserve discovery order; never forward process names or arbitrary styles."""
+def validate_tabs(snapshot, colors, width, compact_badge, separator_fg, separator_bg):
+    """Share validation between the status strip and legacy split records."""
     if len(colors) != 4 or not all(COLOR.fullmatch(color) for color in colors):
         raise ValueError("invalid colors")
     if not isinstance(snapshot, dict) or type(snapshot.get("count")) is not int:
@@ -31,17 +30,12 @@ def render(snapshot, tty, colors, width=None, split_current=False, split_badge=F
         raise ValueError("invalid session count")
     if width is not None and (type(width) is not int or width < 0):
         raise ValueError("invalid width")
-    if sum((split_current, split_badge, compact_badge)) > 1:
-        raise ValueError("conflicting split modes")
     if compact_badge and (not isinstance(separator_fg, str) or not COLOR.fullmatch(separator_fg)):
         raise ValueError("invalid separator color")
     if separator_bg is not None and (not isinstance(separator_bg, str) or not COLOR.fullmatch(separator_bg)):
         raise ValueError("invalid separator color")
-    split = split_current or split_badge or compact_badge
     terminals, pids = set(), set()
-    entries = []
-    tty = tty.removeprefix("/dev/")
-    for number, session in enumerate(sessions, 1):
+    for session in sessions:
         if not isinstance(session, dict):
             raise ValueError("invalid session")
         terminal, pid = session.get("tty"), session.get("pid")
@@ -50,7 +44,20 @@ def render(snapshot, tty, colors, width=None, split_current=False, split_badge=F
             raise ValueError("invalid session identity")
         terminals.add(terminal)
         pids.add(pid)
-        current = terminal == tty
+    return sessions
+
+
+def render(snapshot, tty, colors, width=None, split_current=False, split_badge=False,
+           compact_badge=False, separator_fg=None, separator_bg=None, dim_inactive=True):
+    """Preserve discovery order; never forward process names or arbitrary styles."""
+    if sum((split_current, split_badge, compact_badge)) > 1:
+        raise ValueError("conflicting split modes")
+    sessions = validate_tabs(snapshot, colors, width, compact_badge, separator_fg, separator_bg)
+    split = split_current or split_badge or compact_badge
+    entries = []
+    tty = tty.removeprefix("/dev/")
+    for number, session in enumerate(sessions, 1):
+        current = session['tty'] == tty
         bg, fg = colors[2:] if current else colors[:2]
         focus = "focus" if current else "on"
         directive = f"list={focus}," if width is None and not split else ""
@@ -141,16 +148,6 @@ def compact(entries, background, foreground, width):
     return "|".join((group(before), number, group(after)))
 
 
-def render_tabs(snapshot, tty, colors, width, separator_fg, separator_bg):
-    """Independent upper-row tab strip; singleton tabs emit no style or padding."""
-    before, current, after = render(snapshot, tty, colors, width, compact_badge=True,
-                                   separator_fg=separator_fg, separator_bg=separator_bg, dim_inactive=False).split('|')
-    divider = f'#[bg={separator_bg},fg={separator_fg},nobold,nounderscore,noreverse,nodim]│#[default]'
-    selected = (f'#[bg={colors[2]},fg={colors[3]},bold,nounderscore,noreverse,nodim] {current} #[default]'
-                if current else '')
-    return divider.join(part for part in (before, selected, after) if part)
-
-
 def tab_marker(value, kind, preferences):
     """Match the window indicator cascade and suppress ordinary idle tabs."""
     indicators = preferences.get('options', {}).get('indicators', {})
@@ -197,21 +194,17 @@ def weekly_reading(harness, prefs):
 def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_bg,
                           states, undisplayed, alert_fg, alert_bg, preferences=None, *, slice_reading=None):
     """Whole numeric labels, a reserved orphan badge, and alerted overflow."""
-    # Keep all legacy discovery/color validation and plain-strip behavior.
-    ordinary = render_tabs(snapshot, tty, colors, width, separator_fg, separator_bg)
+    sessions = validate_tabs(snapshot, colors, width, True, separator_fg, separator_bg)
     # A singleton strip is hidden even when the worker has pending attention.
     # This affects presentation only, never delivery or acknowledgement.
-    if snapshot['count'] <= 1:
+    if len(sessions) <= 1 or width == 0:
         return ''
-    from status_styles import preferences as published,style,span,format_for,cells
+    from status_styles import alert_badge, divider, preferences as published, style, span, surrounds, format_for, cells
     preferences=published() if preferences is None else preferences
     settings=format_for('tabs',preferences)
     digits=preferences.get('options',{}).get('tabs',{}).get('digits','decimal')
     badge_type=undisplayed.get('alert_type') if isinstance(undisplayed,dict) else 'regular'
     undisplayed=undisplayed.get('count',0) if isinstance(undisplayed,dict) else undisplayed
-    customized=any(k.startswith('tabs.') for k in preferences.get('colors',{})) or any(settings.get(k,v)!=v for k,v in {'before':' ','after':' ','separator':'│','spacer':' ','alert':{'before':'[','after':']'}}.items())
-    if digits == 'decimal' and not states and not undisplayed and not customized:
-        return ordinary
     if not all(COLOR.fullmatch(c) for c in (alert_fg, alert_bg)):
         raise ValueError('invalid attention colors')
     tty = tty.removeprefix('/dev/')
@@ -224,10 +217,11 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
     def group_style(entries):
         kind=codex_attention.alert_type(e[2] for e in entries)
         return alert_style(kind) if kind else '#[default]'
-    divider = span('tabs.spacer',settings.get('separator','│'),f'#[bg={separator_bg},fg={separator_fg},nobold,nounderscore,noreverse,nodim]',preferences)
-    divider_width=cells(divider)
+    divider_base = f'#[bg={separator_bg or colors[0]},fg={separator_fg},nobold,nounderscore,noreverse,nodim]'
+    separator = divider('tabs.spacer', settings.get('separator','┃'), preferences, divider_base)
+    divider_width=cells(separator)
     entries = []
-    for i, tab in enumerate(snapshot['sessions'], 1):
+    for i, tab in enumerate(sessions, 1):
         value = next((v for (pid, _, terminal), v in states.items()
                       if pid == tab['pid'] and terminal == tab['tty']), {})
         current = tab['tty'] == tty
@@ -249,9 +243,8 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
             if state == 'plan_ready':
                 parent = style('tabs.finished.'+part, parent, preferences)
             return span('tabs.'+state+'.'+part, text, parent, preferences)
-        fmt=dict(settings,**settings.get('alert',{})) if active else settings
-        before=fmt.get('before','[' if active else ' ');after=fmt.get('after',']' if active else ' ')
-        text=tab_span('surround',before)+tab_span('number',numeral_text(i,digits))
+        before,after=surrounds('tabs',state,base,preferences,'tabs.'+state,background=bg)
+        text=before+tab_span('number',numeral_text(i,digits))
         if marker or count:
             markerbase = base
             if layers[0] in ('working', 'waiting'):
@@ -294,24 +287,22 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
                 countbase = style('tabs.'+state+'.icon', countbase, preferences)
                 text+=span('indicators.subagents', marker_gap(marker)+count, countbase, preferences)
             text+=marker_span('after')+marker_span('spacer')+base
-        text+=tab_span('surround',after)+'#[default]'
+        text+=after+'#[default]'
         entries.append((text, cells(text), kind, slot))
-    if len(entries) == 1 and not entries[0][2]:
-        entries = []
-    badge = '[' + glyph('navigation.codex','') + f' {undisplayed}]' if undisplayed else ''
-    width = width if width is not None else 30
-    if width <= 0:
-        return ''
-    if badge and len(badge) > width:
-        return alert_style(badge_type) + ('!' if width < 3 else '[!]') + '#[default]'
-    budget = width - (cells(badge) + divider_width*bool(entries) if badge else 0)
-    selected = next((i for i, tab in enumerate(snapshot['sessions']) if tab['tty'] == tty), 0)
-    if not entries or entries[selected][1] > budget:
+    if width is None:
+        width = 30 if states or undisplayed else sum(e[1] for e in entries) + divider_width * (len(entries)-1)
+    badge = ''
+    if undisplayed:
+        label = glyph('navigation.codex','') + f' {undisplayed}'
+        badge = alert_badge('tabs',badge_type,label,alert_style(badge_type),preferences,width)
+    budget = width - (cells(badge) + divider_width if badge else 0)
+    selected = next((i for i, tab in enumerate(sessions) if tab['tty'] == tty), 0)
+    if entries[selected][1] > budget:
         # Keep a visible attention signal even when the tab label cannot fit.
-        parts = [alert_style(badge_type) + badge + '#[default]'] if badge else []
-        if not parts and any(e[2] for e in entries):
-            parts = [group_style(entries) + ('[!]' if width >= 3 else '!') + '#[default]']
-        return ''.join(parts)
+        kind = codex_attention.alert_type(e[2] for e in entries)
+        if badge or not kind:
+            return badge
+        return alert_badge('tabs',kind,'!',alert_style(kind),preferences,width)
     left, right = selected, selected + 1
     def used(a, b):
         return sum(e[1] for e in entries[a:b]) + divider_width*(b - a - 1) + (divider_width+1) * ((a > 0) + (b < len(entries)))
@@ -337,8 +328,8 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
     if right < len(entries) and spare >= divider_width+1:
         parts.append(group_style(entries[right:]) + '>#[default]')
     if badge:
-        parts.append(alert_style(badge_type) + badge + '#[default]')
-    return divider.join(parts)
+        parts.append(badge)
+    return separator.join(parts)
 
 
 def main(argv=None):

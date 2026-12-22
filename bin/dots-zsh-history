@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# dots:summary=Preview Zsh history cleanup without showing commands
+# dots:usage=[COMMAND] [OPTIONS]
+# dots:option=--json||flag|Print redacted schema-1 counts
+# dots:option=--ignore-trailing-whitespace||flag|Group single-line commands differing only in trailing spaces or tabs
+# dots:example=dots zsh history clean
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/zsh_history_cli.py" history "$@"

@@ -1,5 +1,7 @@
 # Implementation Plans
 
+- [Zsh history maintenance](zsh-history.md) — private review, shared history, cleanup and recovery.
+
 - [Menu navigation and Markdown viewing](menu-markdown.md): cyclic selectors,
   home-relative project labels, shared Wiki browsing and CLI renderer preferences.
 

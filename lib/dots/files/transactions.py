@@ -152,6 +152,9 @@ def discard(path):
 
 
 class Store:
+    recovery_command = 'dots files recover'
+    private_records = False
+
     def __init__(self, state, observer=None, *, directory_mode=0o700):
         self.state = Path(state)
         self.directory_mode = directory_mode
@@ -201,7 +204,7 @@ class Store:
             del record
         if pending:
             _, identity, action = min(pending)
-            command = 'dots files recover ' + identity
+            command = self.recovery_command + ' ' + identity
             if action.startswith('fonts-system-'):
                 raise ValueError(f'unfinished machine font transaction: in an Administrator PowerShell with '
                                  f'XDG_STATE_HOME set to {self.state.parent}, run {command}')
@@ -244,7 +247,19 @@ class Store:
                 handle.close()
 
     def save(self, doc):
-        atomic_json(self.root / doc['id'] / 'journal.json', doc)
+        atomic_json(self.root / doc['id'] / 'journal.json', doc, private=self.private_records)
+
+    def replace_private(self, entry, expected):
+        """Publish an existing private regular file without a missing-name window."""
+        path = Path(entry['path'])
+        parents_safe(path)
+        prepared = entry['after'] if expected == entry['before'] else entry['before']
+        if digest(entry['temp']) != prepared:
+            raise ValueError('private staging file changed before replacement')
+        if digest(path) != expected:
+            raise ValueError('private file changed before replacement')
+        os.replace(entry['temp'], path)
+        sync_dir(path.parent)
 
     @contextlib.contextmanager
     def publication_locked(self, operations, enabled=True):
@@ -263,7 +278,7 @@ class Store:
 
     @tracked('Checking file operation inputs')
     def apply(self, action, operations, guards, retain=False, catalogs=(), identity=None, publication_locked=False):
-        """Operations are {path, source|link|data|delete}; guards bind preview inputs."""
+        """Operations are {path, source|link|data|text|private_bytes|delete} with preview guards."""
         with sequence('File transaction', 4) as stages, contextlib.ExitStack() as progress_stack:
             if not operations:
                 return {'schema': 1, 'status': 'unchanged', 'operations': []}
@@ -323,6 +338,17 @@ class Store:
                                 entry[kind] = spec
                             if exists(entry['old']) or exists(entry['temp']):
                                 raise ValueError('transaction sibling already exists')
+                            if 'private_bytes' in op:
+                                if (set(op) != {'path', 'private_bytes'} or not retain or not self.private_records
+                                        or os.name != 'posix' or path.is_symlink() or not path.is_file()
+                                        or stat.S_IMODE(path.stat().st_mode) != 0o600):
+                                    raise ValueError('private replacement requires a retained owner-only file')
+                                # Journal both payload slots before copying any sensitive bytes.
+                                content = op['private_bytes']
+                                entry.update(private=True, size=len(content),
+                                             sha256=hashlib.sha256(content).hexdigest())
+                                doc['operations'].append(entry)
+                                self.save(doc)
                             if before is not None:
                                 copy_object(path, self.payload(identity, i, 'before', entry))
                                 if path.is_symlink():
@@ -331,7 +357,12 @@ class Store:
                                 elif 'data' in op:
                                     entry['before_data'] = read_json(path, (1,2,3))
                             after = self.payload(identity, i, 'after', entry)
-                            if 'source' in op:
+                            if 'private_bytes' in op:
+                                with os.fdopen(open_nofollow(after, os.O_WRONLY | os.O_CREAT | os.O_EXCL), 'wb') as f:
+                                    f.write(content)
+                                    f.flush()
+                                    os.fsync(f.fileno())
+                            elif 'source' in op:
                                 copy_object(op['source'], after)
                             elif 'link' in op:
                                 try:
@@ -347,7 +378,8 @@ class Store:
                                 if path.exists():
                                     os.chmod(after, stat.S_IMODE(path.stat().st_mode))
                             entry['after'] = digest(after)
-                            doc['operations'].append(entry)
+                            if not entry.get('private'):
+                                doc['operations'].append(entry)
                             self.save(doc)
                             if before is not None:
                                 self.notify('Recovery copy', path, self.payload(identity, i, 'before', entry),
@@ -385,9 +417,14 @@ class Store:
                                 raise ValueError(f'changed before replacement: {path}')
                             if entry['after'] is not None:
                                 copy_object(self.payload(identity, i, 'after', entry), entry['temp'])
+                            if entry.get('private'):
+                                staged = os.lstat(entry['temp'])
+                                entry['published_file'] = [staged.st_dev, staged.st_ino]
                             entry['phase'] = 'replacing'
                             self.save(doc)
-                            if entry.get('create_only'):
+                            if entry.get('private'):
+                                self.replace_private(entry, entry['before'])
+                            elif entry.get('create_only'):
                                 try:
                                     publish_new_file(entry['temp'], path)
                                 except FileExistsError as error:
@@ -405,7 +442,9 @@ class Store:
                             entry['phase'] = 'done'
                             self.save(doc)
                             op = operations[i]
-                            if 'link' in op:
+                            if entry.get('private'):
+                                self.notify('Updated', path)
+                            elif 'link' in op:
                                 source = op['link'] if os.path.isabs(op['link']) else os.path.abspath(path.parent / op['link'])
                                 if op.get('verify_link') and (digest(path) != entry['after'] or not path.exists()):
                                     raise ValueError('installed link did not resolve to its prepared source: '+str(path))
@@ -423,7 +462,8 @@ class Store:
                         parents_safe(self.backups / identity)
                         private_directory(self.backups, self.directory_mode)
                         atomic_json(self.backups / (identity + '.json'), {'schema': 1, 'id': identity,
-                                    'transaction': identity, 'created': doc['created'], 'action': action, 'objects': [e for e in doc['operations'] if e['before'] is not None]})
+                                    'transaction': identity, 'created': doc['created'], 'action': action, 'objects': [e for e in doc['operations'] if e['before'] is not None]},
+                                    private=self.private_records)
                     doc['status'] = 'complete'
                     self.save(doc)
                 except BaseException:
@@ -508,10 +548,13 @@ class Store:
                         copy_object(payload, entry['temp'])
                         if digest(entry['temp']) != entry['before']:
                             raise ValueError('recovery copy changed during verification')
-                    discard(path)
-                    if entry['before'] is not None:
-                        os.rename(entry['temp'], path)
-                    sync_dir(path.parent)
+                    if entry.get('private'):
+                        self.replace_private(entry, current)
+                    else:
+                        discard(path)
+                        if entry['before'] is not None:
+                            os.rename(entry['temp'], path)
+                        sync_dir(path.parent)
                     entry['phase'] = 'rolled-back'
                     self.save(doc)
                     self.notify('Rolled back', path, reason='original restored' if entry['before'] is not None else 'created object removed')

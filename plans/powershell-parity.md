@@ -28,6 +28,10 @@ Bash, MSYS2 or WSL dependencies on Windows.
 
 ## Delivery and acceptance
 
+For [Zsh history](zsh-history.md), verify discovery and completion in native
+PowerShell 5.1 and 7 and the explicit Windows refusal without PSReadLine
+or WSL access. No Windows app destinations change.
+
 For [app-scoped Config List](config-discovery.md#app-scoped-config-list), exercise the positional app, `--app NAME`, combined types, shell completion and JSON in Windows PowerShell 5.1 and PowerShell 7. The report reads the selected profile's existing configuration locations. The Termux native-controller fixture exercises the shared route and leaves native console acceptance pending.
 
 For [Config List layouts](config-discovery.md#config-list-display), check `--tree`, `--classic`, the `--view` choices, and a profile-specific `apps.config.list_view` in both Windows PowerShell engines. Compare console output at 40, 80 and 120 columns, an ordinary pipe, an explicitly requested plain tree and JSON.

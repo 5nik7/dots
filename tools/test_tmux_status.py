@@ -19,7 +19,6 @@ from unittest.mock import patch
 REPO = Path(__file__).resolve().parents[1]
 BASH = shutil.which('bash')
 TMUX = shutil.which('tmux')
-INDICATORS = '#[fg=#{@dots-indicator-fg},bg=#{@dots-indicator-bg},bold]#{?pane_in_mode, COPY ,}#[default]#[fg=#{@dots-prefix-fg},bg=#{@dots-prefix-bg},bold]#{?client_prefix, PREFIX ,}#[default]#[fg=#{@dots-indicator-fg},bg=#{@dots-indicator-bg},bold]#{?window_zoomed_flag, ZOOM ,}'
 ANDROID_ICONS = dict(notification='\U000f009a', volume='\U000f0580', location='\U000f0f08', wifi='\U000f0928', cell='\U000f08fa')
 
 
@@ -29,7 +28,7 @@ class TmuxStatus(unittest.TestCase):
     active_number_fg = (85, 255, 85)
     inactive_number_fg = (119, 136, 153)
     inactive_number_dim = False
-    waiting_tab = '[2  ]'
+    waiting_tab = '▏2  ▕'
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='dt-')
@@ -397,7 +396,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         config = (REPO / 'config/tmux/tmux.conf').read_text()
         left = next(line for line in config.splitlines() if line.startswith('set -g status-left '))
         right = next(line for line in config.splitlines() if line.startswith('set -g status-right '))
-        self.assertIn(INDICATORS, right)
+        for name in ('COPY','PREFIX','ZOOM'):
+            self.assertIn(name, right)
         self.assertNotIn('battery', right)
         self.assertNotIn('%', left)
         self.assertLess(config.index('source-file -q -F'), config.index(left))
@@ -495,7 +495,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         self.assertIn('termux-status.py', tmux('show-option', '-gqv', '@dots-termux-numbers'))
         self.assertNotIn('OLD_LAYOUT', tmux('display-message', '-p', '#{E:@dots-tmux-row}'))
         self.assertNotIn('OLD_LEFT', tmux('show-option', '-gqv', 'status-left'))
-        clock = re.search(r'%[^ ]+', tmux('show-option', '-gqv', 'status-format[0]')).group()
+        clock = tmux('show-option', '-gqv', '@dots-config-clock-time')
         for hour, minute, expected in [(0, 0, '12:00'), (6, 30, '6:30'),
                                        (12, 0, '12:00'), (18, 30, '6:30')]:
             self.assertEqual(datetime(2026, 10, 14, hour, minute).strftime(clock), expected)
@@ -580,7 +580,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                     self.assertLess(time.monotonic(), deadline, rows)
                     time.sleep(.1)
                 top = self.plain(rows[0])
-                self.assertRegex(top, r'^ (?:[1-9]|1[0-2]):[0-5][0-9] ')
+                self.assertRegex(top, r'^▏(?:[1-9]|1[0-2]):[0-5][0-9]▕')
                 self.assertEqual(self.colors_at(rows[0], ':')['bg'], (34,51,68))
                 self.assertLessEqual(len(top), width)
                 self.assertNotIn('PRIVATE', '\n'.join(rows))
@@ -622,16 +622,16 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         attach = shlex.join(['env', '-u', 'TMUX', '-u', 'TMUX_PANE', *base, 'attach-session', '-t', 'fixture'])
         outer('new-session', '-d', '-s', 'view', '-x', '80', '-y', '24', attach)
         lines = self.await_screen(outer, 'view', lambda rows:
-            len(rows) > 1 and ' 1 │ 2 ' in rows[0] and 'fixture' in rows[1] and 'window' in rows[1])
+            len(rows) > 1 and '▏1▕┃▏2▕' in rows[0] and 'fixture' in rows[1] and 'window' in rows[1])
         self.assertEqual(calls.read_text(), 'call\n')
-        self.assertRegex(self.plain(lines[1]), r'^ fixture │ window *$')
-        self.assertNotIn(' 1 ', self.plain(lines[1]))
-        self.assertNotIn(' 2 ', self.plain(lines[1]))
-        self.assertFalse(self.underline_at(lines[0], ' 1 '))
-        self.assertEqual(self.colors_at(lines[0], ' 1 '), {'fg': (255, 238, 221), 'bg': (85, 102, 119)})
-        self.assertEqual(self.colors_at(lines[0], ' 2 '), {'fg': (119, 136, 153), 'bg': (34, 51, 68)})
-        self.assertTrue(self.bold_at(lines[0], ' 2 '))
-        self.assertFalse(self.dim_at(lines[0], ' 2 '))
+        self.assertRegex(self.plain(lines[1]), r'^▏fixture▕┃▏window▕ *$')
+        self.assertNotIn('▏1▕', self.plain(lines[1]))
+        self.assertNotIn('▏2▕', self.plain(lines[1]))
+        self.assertFalse(self.underline_at(lines[0], '▏1▕', 1))
+        self.assertEqual(self.colors_at(lines[0], '▏1▕', 1), {'fg': (255, 238, 221), 'bg': (85, 102, 119)})
+        self.assertEqual(self.colors_at(lines[0], '▏2▕', 1), {'fg': (119, 136, 153), 'bg': (34, 51, 68)})
+        self.assertTrue(self.bold_at(lines[0], '▏2▕', 1))
+        self.assertFalse(self.dim_at(lines[0], '▏2▕', 1))
         self.assertFalse(self.underline_at(lines[1], 'fixture'))
 
     @staticmethod
@@ -668,17 +668,20 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             # The lower row can render before the asynchronous daylight job.
             deadline = time.monotonic() + 8
             while True:
-                rows = row_equals(' 1 dots │ 0 │ 1 shell ')
+                rows = row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
                 if self.colors_at(rows[0], ':').get('fg') == (255, 255, 0):
                     break
                 self.assertLess(time.monotonic(), deadline, rows)
                 time.sleep(.1)
             self.assertEqual(self.colors_at(rows[1], '1 dots'),
                              {'fg': (85, 255, 255), 'bg': (85, 102, 119)})
-            self.assertEqual(self.colors_at(rows[1], ' 0 '),
-                             {'fg': (85, 255, 85), 'bg': (85, 102, 119)})
+            self.assertEqual(self.colors_at(rows[1], '▏0▕', 1),
+                             {'fg': self.active_number_fg, 'bg': (85, 102, 119)})
             self.assertEqual(self.colors_at(rows[1], '1 shell'),
                              {'fg': self.inactive_number_fg, 'bg': (34, 51, 68)})
+            for label, bg in (('▏1 dots▕', (85,102,119)), ('▏0▕', (85,102,119)), ('▏1 shell▕', (34,51,68))):
+                for offset in (0, len(label)-1):
+                    self.assertEqual(self.colors_at(rows[1], label, offset), {'fg': bg, 'bg': bg})
             self.assertTrue(self.bold_at(rows[1], '1 shell'))
             self.assertTrue(self.bold_at(rows[1], 'shell'))
             self.assertTrue(self.dim_at(rows[1], 'shell'))
@@ -695,50 +698,50 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                 self.assertFalse(self.bold_at(rows[1], label, 1))
                 self.assertFalse(self.dim_at(rows[1], label, 1))
                 self.assertFalse(self.underline_at(rows[1], label, 1))
-            plain = self.plain(rows[1]);first_divider = plain.index('│')
-            for match in re.finditer('│', plain):
+            plain = self.plain(rows[1]);first_divider = plain.index('┃')
+            for match in re.finditer('┃', plain):
                 offset = match.start() - first_divider
-                self.assertEqual(self.colors_at(rows[1], '│', offset),
-                                 {'fg': (17, 34, 51), 'bg': (34, 51, 68)})
-                self.assertFalse(self.bold_at(rows[1], '│', offset))
-                self.assertFalse(self.underline_at(rows[1], '│', offset))
+                self.assertEqual(self.colors_at(rows[1], '┃', offset),
+                                 {'fg': (17, 34, 51), 'bg': (1, 2, 3)})
+                self.assertFalse(self.bold_at(rows[1], '┃', offset))
+                self.assertFalse(self.underline_at(rows[1], '┃', offset))
             # Termux tab changes never change the independent tmux badge.
             self.snapshot([tty, 'pts/99999', 'pts/99998'])
-            row_equals(' 1 dots │ 0 │ 1 shell ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             self.snapshot(['pts/99999', tty, 'pts/99998'])
-            row_equals(' 1 dots │ 0 │ 1 shell ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             self.snapshot(['pts/99999', 'pts/99998'])
-            row_equals(' 1 dots │ 0 │ 1 shell ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             self.snapshot([tty, 'pts/99999'])
             inner('select-window', '-t', 'dots:1')
-            rows = row_equals(' 1 dots │ 0 │ 1 shell ')
+            rows = row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             self.assertEqual(self.colors_at(rows[1], 'shell'),
                              {'fg': (255, 238, 221), 'bg': (85, 102, 119)})
             self.assertFalse(self.dim_at(rows[1], 'shell'))
             self.assertTrue(self.bold_at(rows[1], 'shell'))
             inner('rename-window', '-t', 'dots:0', 'Dots')
-            row_equals(' 1 dots │ 0 Dots │ 1 shell ')
+            row_equals('▏1 dots▕┃▏0 Dots▕┃▏1 shell▕')
             inner('set-option', '-t', 'dots', '@dots-termux-default', '1')
-            row_equals(' 1 │ 0 Dots │ 1 shell ')
+            row_equals('▏1▕┃▏0 Dots▕┃▏1 shell▕')
             inner('rename-window', '-t', 'dots:0', 'dots')
-            row_equals(' 1 │ 0 │ 1 shell ')
+            row_equals('▏1▕┃▏0▕┃▏1 shell▕')
             inner('set-option', '-u', '-t', 'dots', '@dots-termux-default')
             inner('select-window', '-t', 'dots:0')
             for _ in range(2):
                 inner('source-file', str(config))
                 inner('set-option', '-g', 'status-interval', '1')
-                row_equals(' 1 dots │ 0 │ 1 shell ')
+                row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             inner('source-file', str(self.write_theme()))
-            row_equals(' 1 dots │ 0 │ 1 shell ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕')
             # Interior dividers expose both ends of inactive sections.
             inner('set-option', '-g', 'renumber-windows', 'off')
             inner('new-window', '-d', '-t', 'dots:2', '-n', 'tools', 'sleep 120')
-            row_equals(' 1 dots │ 0 │ 1 shell │ 2 tools ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕┃▏2 tools▕')
             inner('select-window', '-t', 'dots:1')
-            row_equals(' 1 dots │ 0 │ 1 shell │ 2 tools ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1 shell▕┃▏2 tools▕')
             inner('select-window', '-t', 'dots:0')
             inner('rename-window', '-t', 'dots:1', ' shell ')
-            row_equals(' 1 dots │ 0 │ 1  shell  │ 2 tools ')
+            row_equals('▏1 dots▕┃▏0▕┃▏1  shell ▕┃▏2 tools▕')
             inner('rename-window', '-t', 'dots:1', 'shell')
             inner('kill-window', '-t', 'dots:2')
         outer('resize-window', '-t', 'view', '-x', '120', '-y', '24')
@@ -746,17 +749,17 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         for name in ('猫项目', 'a|b', 'a│b', 'a,b', '#[fg=red]', '#{pane_id}', '#(touch BAD)', '$(touch BAD)'):
             inner('rename-session', '-t', session_id, '#{l:' + name + '}')
             inner('rename-window', '-t', session_id + ':0', '#{l:' + name + '}')
-            row_equals(f' 1 {name} │ 0 │ 1 shell ')
+            row_equals(f'▏1 {name}▕┃▏0▕┃▏1 shell▕')
             self.assertFalse((self.home / 'BAD').exists())
             inner('rename-window', '-t', session_id + ':1', '#{l:' + name + '}')
-            row_equals(f' 1 {name} │ 0 │ 1 ')
+            row_equals(f'▏1 {name}▕┃▏0▕┃▏1▕')
             inner('rename-window', '-t', session_id + ':1', 'shell')
         inner('rename-session', '-t', session_id, 'project-long-name-that-will-be-clipped')
         inner('rename-window', '-t', session_id + ':0', 'project-long-name-that-will-be-clipped')
         outer('resize-window', '-t', 'view', '-x', '40', '-y', '24')
-        row_equals(' 1 projec │ 0 │ 1 shell ')
+        row_equals('▏1 projec▕┃▏0▕┃▏1 shell▕')
         inner('set-option', '-g', '@dots-termux-badge-width', '3')
-        row_equals(' 1 │ 0 │ 1 shell ')
+        row_equals('▏1▕┃▏0▕┃▏1 shell▕')
 
     @unittest.skipUnless(TMUX, 'native tmux unavailable')
     def test_native_singletons_and_alerts(self):
@@ -775,35 +778,43 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         tty = outer('display-message', '-p', '-t', 'view', '#{pane_tty}')
         self.snapshot([tty])
 
-        def row_equals(expected):
-            return self.await_screen(outer, 'view', lambda rows:
-                len(rows) > 1 and rows[1].rstrip() == expected.rstrip())
+        def row_equals(expected, alert=None):
+            def ready(rows):
+                if len(rows)<2 or self.plain(rows[1]).rstrip()!=expected:
+                    return False
+                if alert is None:
+                    return True
+                bg = self.colors_at(rows[1], expected, len(expected)-1)['bg']
+                return bg == ((1,2,3) if alert else (85,102,119))
+            return self.await_screen(outer, 'view', ready, styled=True)
 
-        for width in (40, 80, 120):
+        for width in (40, 53, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            row_equals(' dots ')
+            row_equals('▏dots▕')
             inner('rename-window', '-t', ':0', 'shell')
-            row_equals(' dots │ shell ')
+            row_equals('▏dots▕┃▏shell▕')
             inner('set-option', '-t', 'dots', '@dots-termux-default', '1')
-            row_equals(' shell ')
+            row_equals('▏shell▕')
             inner('rename-window', '-t', ':0', 'dots')
             row_equals('')
             inner('set-option', '-u', '-t', 'dots', '@dots-termux-default')
             self.snapshot([tty, 'pts/99999'])
-            row_equals(' dots ')
-            self.await_screen(outer, 'view', lambda rows: ' 1 │ 2 ' in rows[0])
+            row_equals('▏dots▕')
+            self.await_screen(outer, 'view', lambda rows: '▏1▕┃▏2▕' in rows[0])
             self.snapshot([tty])
-            row_equals(' dots ')
+            row_equals('▏dots▕')
             # Inject an alert on a selected singleton: actual tmux normally
             # acknowledges it immediately, so test format precedence explicitly.
             inner('set-option', '-w', '-t', ':0', '@dots-window-alert', '1')
-            rows = row_equals(' dots │[dots]')
-            self.assertEqual(self.colors_at(rows[1], '[dots]'),
-                             {'fg': (255, 85, 85), 'bg': (1, 2, 3)})
-            self.assertTrue(self.bold_at(rows[1], '[dots]'))
-            self.assertFalse(self.underline_at(rows[1], '[dots]'))
+            alert = '▏dots▕┃▏dots▕'
+            rows = row_equals(alert, True)
+            for offset in (7, len(alert)-1):
+                self.assertEqual(self.colors_at(rows[1], alert, offset),
+                                 {'fg': (255, 85, 85), 'bg': (1, 2, 3)})
+            self.assertTrue(self.bold_at(rows[1], alert, 7))
+            self.assertFalse(self.underline_at(rows[1], alert, 7))
             inner('set-option', '-uw', '-t', ':0', '@dots-window-alert')
-            row_equals(' dots ')
+            row_equals('▏dots▕')
 
         for kind in ('bell', 'activity', 'silence'):
             with self.subTest(alert=kind):
@@ -812,30 +823,30 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                 inner('set-option', '-w', '-t', ':1', 'monitor-activity', 'on' if kind == 'activity' else 'off')
                 inner('set-option', '-w', '-t', ':1', 'monitor-silence', '1' if kind == 'silence' else '0')
                 inner('send-keys', '-t', ':1', 'ready', 'Enter')
-                rows = row_equals(' dots │ 0 │[1 shell]')
+                rows = row_equals('▏dots▕┃▏0▕┃▏1 shell▕', True)
                 self.assertEqual(inner('display-message', '-p', '-t', ':1', '#{window_' + kind + '_flag}'), '1')
-                self.assertEqual(self.colors_at(rows[1], '[1 shell]'),
+                self.assertEqual(self.colors_at(rows[1], '▏1 shell▕'),
                                  {'fg': (255, 85, 85), 'bg': (1, 2, 3)})
-                self.assertTrue(self.bold_at(rows[1], '[1 shell]'))
-                self.assertFalse(self.underline_at(rows[1], '[1 shell]'))
+                self.assertTrue(self.bold_at(rows[1], '▏1 shell▕'))
+                self.assertFalse(self.underline_at(rows[1], '▏1 shell▕'))
                 for offset in (2,):
-                    self.assertFalse(self.dim_at(rows[1], '[1 shell]', offset))
-                    self.assertFalse(self.bold_at(rows[1], '[1 shell]', offset))
-                    self.assertFalse(self.underline_at(rows[1], '[1 shell]', offset))
-                    self.assertEqual(self.colors_at(rows[1], '[1 shell]', offset),
+                    self.assertFalse(self.dim_at(rows[1], '▏1 shell▕', offset))
+                    self.assertFalse(self.bold_at(rows[1], '▏1 shell▕', offset))
+                    self.assertFalse(self.underline_at(rows[1], '▏1 shell▕', offset))
+                    self.assertEqual(self.colors_at(rows[1], '▏1 shell▕', offset),
                                      {'fg': (34, 51, 68), 'bg': (1, 2, 3)})
-                self.assertTrue(self.bold_at(rows[1], '[1 shell]', 3))
-                self.assertEqual(self.colors_at(rows[1], '[1 shell]', 3),
+                self.assertTrue(self.bold_at(rows[1], '▏1 shell▕', 3))
+                self.assertEqual(self.colors_at(rows[1], '▏1 shell▕', 3),
                                  {'fg': (255, 85, 85), 'bg': (1, 2, 3)})
-                # A matching name keeps the numeric alert label and both brackets.
+                # A matching name keeps the numeric alert label and both edges.
                 inner('rename-window', '-t', ':1', 'dots')
-                row_equals(' dots │ 0 │[1]')
+                row_equals('▏dots▕┃▏0▕┃▏1▕', True)
                 inner('select-window', '-t', ':1')
-                rows = row_equals(' dots │ 0 │ 1 ')
-                self.assertEqual(self.colors_at(rows[1], ' 1 '),
-                                 {'fg': (85, 255, 85), 'bg': (85, 102, 119)})
+                rows = row_equals('▏dots▕┃▏0▕┃▏1▕', False)
+                self.assertEqual(self.colors_at(rows[1], '▏1▕', 1),
+                                 {'fg': self.active_number_fg, 'bg': (85, 102, 119)})
                 inner('kill-window', '-t', ':1')
-                row_equals(' dots ')
+                row_equals('▏dots▕')
 
     @staticmethod
     def style_prefix(text, needle, offset=0):
@@ -959,8 +970,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                          '    return {(901,100,"pts/9999"):dict(state="waiting",attention=True)}, 1\n')
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            lines = self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '[ 1]' in rows[0] and '80%' in rows[0])
-            for label in (self.waiting_tab, '[ 1]'):
+            lines = self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '▏ 1▕' in rows[0] and '80%' in rows[0])
+            for label in (self.waiting_tab, '▏ 1▕'):
                 for offset in range(len(label)):
                     self.assertEqual(self.colors_at(lines[0], label, offset), {'fg': (255,85,85), 'bg': (1,2,3)})
                     self.assertTrue(self.bold_at(lines[0], label, offset))
@@ -970,12 +981,12 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
             self.snapshot([tty])
-            self.await_screen(outer, 'view', lambda rows: rows and '80%' in rows[0] and '[' not in rows[0] and '' not in rows[0])
+            self.await_screen(outer, 'view', lambda rows: rows and '80%' in rows[0] and '┃' not in rows[0] and '' not in rows[0])
             self.snapshot([tty, 'pts/9999'])
-            self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '[ 1]' in rows[0])
+            self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab in rows[0] and '▏ 1▕' in rows[0])
         (self.home / 'attention-off').touch()
-        lines = self.await_screen(outer, 'view', lambda rows: rows and '[2' not in rows[0] and '' not in rows[0] and ' 2 ' in rows[0])
-        self.assertNotEqual(self.colors_at(lines[0], ' 2 ')['fg'], (255,85,85))
+        lines = self.await_screen(outer, 'view', lambda rows: rows and self.waiting_tab not in rows[0] and '' not in rows[0] and '▏2▕' in rows[0])
+        self.assertNotEqual(self.colors_at(lines[0], '▏2▕', 1)['fg'], (255,85,85))
 
     @unittest.skipUnless(TMUX, 'native tmux unavailable')
     def test_native_two_clients_widths_colors_and_failure_clearing(self):
@@ -999,24 +1010,27 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         while len(inner('list-clients', '-F', '#{client_tty}').splitlines()) != 2:
             self.assertLess(time.monotonic(), deadline, 'both fixture clients must finish attaching')
             time.sleep(.05)
-        for width in [40, 48, 80, 120]:
+        for width in [40, 48, 53, 80, 120]:
             for index, name in enumerate(['one', 'two'], 2):
                 badge_name = 'fixture'[:min(width // 4, 30) - 2]
                 outer('resize-window', '-t', name, '-x', str(width), '-y', '24')
                 inner('refresh-client', '-S')
                 lines = self.await_screen(outer, name, lambda rows:
-                    len(rows) > 1 and rows[1].rstrip() == f' {badge_name} │ window' and '80%' in rows[0]
-                    and f' {index} ' in rows[0])
+                    len(rows) > 1 and rows[1].rstrip() == f'▏{badge_name}▕┃▏window▕' and '80%' in rows[0]
+                    and f'▏{index}▕' in rows[0])
                 top, bottom = map(self.plain, lines[:2])
-                self.assertRegex(top, r'^ (?:[1-9]|1[0-2]):[0-5][0-9] ')
-                self.assertRegex(top, r' (?:[1-9]|1[0-2]):[0-5][0-9] ')
-                self.assertIn(f' {index} ', top)
-                self.assertEqual(self.colors_at(lines[0], f' {index} '),
+                self.assertRegex(top, r'^▏(?:[1-9]|1[0-2]):[0-5][0-9]▕')
+                self.assertRegex(top, r'▏(?:[1-9]|1[0-2]):[0-5][0-9]▕')
+                self.assertIn(f'▏{index}▕', top)
+                self.assertEqual(self.colors_at(lines[0], f'▏{index}▕', 1),
                                  {'fg': (255, 238, 221), 'bg': (85, 102, 119)})
-                first_divider = top.index('│')
-                for match in re.finditer('│', top):
-                    self.assertEqual(self.colors_at(lines[0], '│', match.start() - first_divider),
-                                     {'fg': (17, 34, 51), 'bg': (34, 51, 68)})
+                first_divider = top.index('┃')
+                for match in re.finditer('┃', top):
+                    self.assertEqual(self.colors_at(lines[0], '┃', match.start() - first_divider),
+                                     {'fg': (17, 34, 51), 'bg': (1, 2, 3)})
+                for label, bg in ((f'▏{index}▕',(85,102,119)), ('▏1▕',(34,51,68))):
+                    for offset in (0, len(label)-1):
+                        self.assertEqual(self.colors_at(lines[0], label, offset), {'fg':bg, 'bg':bg})
                 self.assertNotIn('80%', bottom)
                 self.assertNotIn(self.android_text(), top)
                 self.assertNotIn(self.android_text(), bottom)
@@ -1032,7 +1046,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                 self.assertFalse(self.underline_at(lines[1], 'window'))
                 inner('set-option', '-t', '=fixture:', '@dots-termux-default', '1')
                 self.await_screen(outer, name, lambda rows:
-                    len(rows) > 1 and rows[1].rstrip() == ' window' and '80%' in rows[0])
+                    len(rows) > 1 and rows[1].rstrip() == '▏window▕' and '80%' in rows[0])
                 inner('set-option', '-u', '-t', '=fixture:', '@dots-termux-default')
         # Verify native mouse targets beside the number strip and badge.
         # The fixture predates config loading and starts at window zero.
@@ -1069,7 +1083,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             outer('resize-window', '-t', 'one', '-x', str(width), '-y', '24')
             label = long_name[:min(width // 4, 30) - 2]
             lines = self.await_screen(outer, 'one', lambda rows:
-                len(rows) > 1 and label + ' ' in rows[1] and 'window' in rows[1]
+                len(rows) > 1 and label + '▕' in rows[1] and 'window' in rows[1]
                 and long_name[:len(label)+1] not in rows[1])
             self.assertLessEqual(len(self.plain(lines[1])), width)
         inner('rename-session', '-t', long_name, 'fixture')
@@ -1080,10 +1094,10 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             self.assertNotIn(label, self.plain(lines[0]))
             expected = ({'fg': (1, 2, 3), 'bg': (171, 205, 239)} if label == 'PREFIX'
                         else {'fg': (1, 2, 3), 'bg': (0, 255, 0)})
-            padded = ' ' + label + ' '
+            padded = '▏' + label + '▕'
             self.assertIn(padded, self.plain(lines[1]))
-            self.assertEqual(self.colors_at(lines[1], padded),
-                             expected)
+            for offset in (0, len(padded)-1):
+                self.assertEqual(self.colors_at(lines[1], padded, offset), dict.fromkeys(('fg','bg'), expected['bg']))
             self.assertEqual(self.colors_at(lines[1], label),
                              expected)
             self.assertTrue(self.bold_at(lines[1], label))
@@ -1122,21 +1136,21 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                       [f'pts/{11000+i}' for i in range(30)])
         outer('resize-window', '-t', 'one', '-x', '40', '-y', '24')
         lines = self.await_screen(outer, 'one', lambda rows:
-            len(rows) > 1 and ' fixture ' in rows[1] and '80%' in rows[0] and rows[1].rstrip() == ' fixture │ window')
+            len(rows) > 1 and '▏fixture▕' in rows[1] and '80%' in rows[0] and rows[1].rstrip() == '▏fixture▕┃▏window▕')
         self.assertLessEqual(len(self.plain(lines[0])), 40)
         # Both independent selections survive simultaneous number/window overflow.
         for index in range(1, 8):
             inner('new-window', '-d', '-t', f'fixture:{index}', '-n', f'window{index}', 'sleep 120')
         inner('select-window', '-t', 'fixture:7')
         lines = self.await_screen(outer, 'one', lambda rows:
-            len(rows) > 1 and ' fixture ' in rows[1] and '7 window7' in rows[1]
+            len(rows) > 1 and '▏fixture▕' in rows[1] and '7 window7' in rows[1]
             and ('<' in rows[1] or '>' in rows[1]))
         for index in range(7, 0, -1):
             inner('kill-window', '-t', f'fixture:{index}')
         self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and 'window' in rows[1])
         # Theme-only refresh changes the full top-row background without replacing rows.
         inner('source-file', str(self.write_theme(background='#334455')))
-        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and ' fixture ' in rows[1])
+        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and '▏fixture▕' in rows[1])
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline:
             colored = outer('capture-pane', '-p', '-e', '-t', 'one').splitlines()[0]
@@ -1144,10 +1158,10 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                 break
             time.sleep(.1)
         self.assertIn('48;2;51;68;85', colored)
-        for width in [40, 48, 80, 120]:
+        for width in [40, 48, 53, 80, 120]:
             outer('resize-window', '-t', 'one', '-x', str(width), '-y', '24')
             lines = self.await_screen(outer, 'one', lambda rows:
-                len(rows) > 1 and ' fixture' in rows[1] and '󰁹 80%' in rows[0]
+                len(rows) > 1 and '▏fixture▕' in rows[1] and '󰁹 80%' in rows[0]
                 and rows[0].index('󰁹') == width - 8)
             top = self.plain(lines[0])
             self.assertTrue(all(icon not in top for icon in ANDROID_ICONS.values()))
@@ -1182,16 +1196,16 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
             self.assertFalse((self.home / (module + '-calls')).exists())
         (self.home / 'sessions.json').write_text('broken')
         self.await_screen(outer, 'one', lambda rows:
-            len(rows) > 1 and not re.search(r' 3[12] ', rows[0]) and '80%' in rows[0])
+            len(rows) > 1 and not re.search(r'▏3[12]▕', rows[0]) and '80%' in rows[0])
         self.snapshot([terminals[0]])
-        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and ' fixture ' in rows[1] and '80%' in rows[0])
+        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and '▏fixture▕' in rows[1] and '80%' in rows[0])
         self.snapshot(terminals)
-        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and ' fixture ' in rows[1] and ' 1 │ 2 ' in rows[0])
+        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and '▏fixture▕' in rows[1] and '▏1▕┃▏2▕' in rows[0])
         # Missing Python leaves an unknown slot without another Android call.
         python_stub = self.tools / 'python3'
         python_stub.write_text('#!' + BASH + '\nexit 127\n')
         python_stub.chmod(0o700)
-        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and ' fixture ' in rows[1] and ' 1 │ 2 ' not in rows[0]
+        self.await_screen(outer, 'one', lambda rows: len(rows) > 1 and '▏fixture▕' in rows[1] and '▏1▕┃▏2▕' not in rows[0]
                           and all(ANDROID_ICONS[m] not in rows[0] for m in ('wifi', 'cell')) and '?%' in rows[0])
         # Outside Termux the only visible row is the tmux session/window row.
         inner('set-environment', '-gu', 'TERMUX_VERSION')

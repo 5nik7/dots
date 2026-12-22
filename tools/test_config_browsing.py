@@ -234,6 +234,23 @@ class Browsing(unittest.TestCase):
         window=icon_sample(styles,'apps.tmux.window.default','W')
         self.assertIn('colors.tmux.windows.active.fg',window.annotation)
 
+    def test_tmux_divider_preview_uses_both_resolved_fields(self):
+        from config_view import icon_sample
+        from style_config import Styles
+        palette = {'background': '#123456', 'darker_background': '#654321'}
+        def sample():
+            styles = Styles(self.root, palette=palette)
+            return icon_sample(styles, 'apps.tmux.navigation.separator',
+                               styles.icon('navigation.separator', app='tmux'))
+        divider = sample()
+        self.assertEqual(divider.text, '┃')
+        self.assertEqual(divider.code, '0;38;2;18;52;86;48;2;101;67;33')
+        self.assertIn('colors.ui.separator.fg, colors.tmux.ui.separator.bg', divider.annotation)
+        (self.path.parent/'colors.toml').write_text('[apps.tmux.ui.separator]\nfg="#ffeedd"\nbg="#112233"\nbold=true\n')
+        divider = sample()
+        self.assertEqual(divider.code, '0;38;2;255;238;221;48;2;17;34;51')
+        self.assertIn('colors.tmux.ui.separator.fg, colors.tmux.ui.separator.bg', divider.annotation)
+
     def test_menu_icon_samples_match_menu_style_and_unstyled_icons_have_no_annotation(self):
         from config_view import icon_sample,tree
         from style_config import Styles

@@ -719,7 +719,7 @@ assert(require("anodize").get_palette().metadata.id == "nord")
                                              ("window-codex-plan-fg", "magenta"), ("window-plan-ready-fg", "yellow"),
                                              ("window-finished-fg", "bright_green"),
                                              ("window-alert-bg", "darker_background"), ("separator-fg", "background"),
-                                             ("separator-bg", "dark_background"), ("label-separator-fg", "dark_background")):
+                                             ("separator-bg", "darker_background"), ("label-separator-fg", "dark_background")):
                             value = self.run_command(command + ["show-options", "-gv", "@dots-" + option]).stdout.strip()
                             self.assertEqual(value, colors[role])
                         for termux in (False, True):

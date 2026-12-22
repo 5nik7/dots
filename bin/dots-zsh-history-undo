@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# dots:summary=Undo a Zsh history change, preserving verified later appends
+# dots:usage=ID
+# dots:argument=1|string|Full transaction ID from dots zsh history backups
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/zsh_history_cli.py" history undo "$@"

@@ -5,11 +5,11 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from status_styles import preferences,style,span,glyph,format_for
+from status_styles import edge_style,preferences,style,span,glyph,format_for
 from widget_cache import Cache, age, command
 
 
-def render(output,colors,slot=False,prefs=None,stale=False):
+def render(output,colors,slot=False,prefs=None,stale=False,*,background=None):
     prefs=preferences() if prefs is None else prefs
     match=re.fullmatch(r'\x1b\[(31|32|33)m([^\s\x00-\x1f#]+) ([0-9]{1,3})%\x1b\[0m(?: ([A-Z_]+))?\s*',output)
     if (not match or int(match[3])>100 or len(match[2])>4) and not slot:return ''
@@ -21,16 +21,20 @@ def render(output,colors,slot=False,prefs=None,stale=False):
     base=style('battery.'+state,'#[fg='+color+']',prefs)
     fmt=format_for('battery',prefs)
     icon=glyph('battery.'+state,icon,prefs)
+    before=fmt.get('before','▏' if slot else '')
+    if not slot and before=='▏':before=' '
     width=fmt.get('width',4) if slot else 0
     percent=percent.ljust(width)+('~' if stale else ' ') if slot else percent
-    custom=any(k.startswith('battery.') and k.split('.')[-1] in ('icon','text','surround','spacer') for k in prefs.get('colors',{}))
-    if not custom and all(fmt.get(k,v)==v for k,v in {'before':'','after':'','spacer':' ','width':4}.items()):
+    if not slot and not fmt and not any(k.startswith('battery.') for k in prefs.get('colors',{})):
         from status_styles import literal
-        return base+literal(icon)+' '+percent.ljust(width)+'#[default]'
+        return base+literal(icon)+' '+percent+'#[default]'
     body=span('battery.'+state+'.icon',icon,style('battery.icon',base,prefs),prefs)
     if icon:body+=span('battery.spacer',fmt.get('spacer',' '),base,prefs)
-    body+=span('battery.'+state+'.text',percent.ljust(width),style('battery.text',base,prefs),prefs)
-    return span('battery.surround',fmt.get('before',''),base,prefs)+body+span('battery.surround',fmt.get('after',''),base,prefs)+'#[default]'
+    body+=span('battery.'+state+'.text',percent,style('battery.text',base,prefs),prefs)
+    def edge(text):
+        color = edge_style(text, prefs, 'battery.surround', background=background) if slot else ''
+        return span('battery.surround', text, base + color, prefs) if text else ''
+    return edge(before)+body+edge(fmt.get('after',''))+'#[default]'
 
 
 def acquire(options):
@@ -53,7 +57,8 @@ def main(argv):
     slot=bool(argv and argv[0]=='--slot')
     colors=argv[1:] if slot else ['red','yellow','green','brightblack']
     from status_styles import COLOR
-    if len(colors)!=4 or any(not COLOR.fullmatch(c) for c in colors):return ''
+    if len(colors) not in (4,5) or any(not COLOR.fullmatch(c) for c in colors):return ''
+    background=colors.pop() if len(colors)==5 else None
     prefs=preferences();options=prefs.get('options',{}).get('battery',{})
     output=''
     if not slot:
@@ -69,7 +74,8 @@ def main(argv):
     if elapsed<=300 and isinstance(row.get('value',{}).get('output'),str):
         output=row['value']['output']
     cache.schedule(__file__,argv,timeout=5)
-    return render(output,colors,True,prefs,stale=bool(output) and (row.get('failed',False) or elapsed>35))
+    return render(output,colors,True,prefs,stale=bool(output) and (row.get('failed',False) or elapsed>35),
+                  background=background)
 
 
 if __name__=='__main__':

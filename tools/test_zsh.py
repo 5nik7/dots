@@ -65,8 +65,10 @@ prepath "$HOME/missing" && exit 3
         self.shell('''source "$XDG_CACHE_HOME/dots/startup/zsh-termux-termux/previous/bundle"
 for choice in off on; do
   if [[ $choice == on ]]; then setopt localoptions; else unsetopt localoptions; fi
+  setopt incappendhistory incappendhistorytime
   source "$DOTS/shells/zsh/options.zsh"
-  [[ $options[localoptions] == $choice && -o sharehistory && -o incappendhistory ]] || exit 1
+  [[ $options[localoptions] == $choice && -o sharehistory && -o histsavenodups &&
+     ! -o incappendhistory && ! -o incappendhistorytime ]] || exit 1
   (( ! ${+functions[setopt_if_exists]} && ! ${+_dots_zsh_option} )) || exit 2
 done
 setopt_if_exists() { print personal; }

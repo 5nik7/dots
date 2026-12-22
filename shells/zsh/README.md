@@ -24,6 +24,13 @@ Run `dots-zsh-plugins setup` in an integrated interactive Zsh to prepare missing
 
 ## Personal keybindings and history search
 
+Use [Zsh history maintenance](../../docs/shell-environment.md#review-zsh-history)
+for a masked review of `~/.zsh_history`. Dots sets `SHARE_HISTORY` and
+`HIST_SAVE_NO_DUPS` and clears `INC_APPEND_HISTORY` and `INC_APPEND_HISTORY_TIME`
+on reload. [Zsh's history options](https://zsh.sourceforge.io/Doc/Release/Options.html#History)
+cover shared appends and duplicate removal on automatic rewrites. The existing
+100,000-entry limits and late profile overrides remain in effect.
+
 [`keys.zsh`](keys.zsh) owns personal ZLE settings and bindings. It selects vi editing once per shell, retains `KEYTIMEOUT=1`, and keeps beam/block cursor handling with the vi-mode plugin or additive native ZLE hooks. History storage options remain in `options.zsh`; the Termux local hook owns platform clipboard/open commands and plugin loading.
 
 Up/Down search command history in insert and normal mode; normal-mode `k`/`j` search backward/forward. Both ordinary and application-mode arrow sequences and available terminfo sequences are supported. Searches match a contiguous substring anywhere in the command, ignore case, and return unique results. `HISTORY_SUBSTRING_SEARCH_GLOBBING_FLAGS='i'` and `HISTORY_SUBSTRING_SEARCH_ENSURE_UNIQUE=1` select these preferences; `HISTORY_SUBSTRING_SEARCH_FUZZY=''` and `HISTORY_SUBSTRING_SEARCH_PREFIXED=''` disable fuzzy/prefix-only matching. These switches treat any nonempty value as enabled, including `0`. The highlight timeout remains one second. Empty queries browse history; multiline results retain the plugin's within-command navigation.

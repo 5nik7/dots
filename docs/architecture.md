@@ -165,6 +165,12 @@ PowerShell enters through `shells/powershell/profile.ps1`. The native backend lo
 
 ## Existing Zsh Configuration
 
+The `dots zsh history` Bash and native frontends use `lib/dots/zsh_history_cli.py`.
+The `zsh_history` package owns record parsing, masked review and the
+Zsh lock. The shared Files Store handles private, journaled replacement
+under a separate state root. Help and completion only read static headers.
+The maintenance controller is absent from the shell startup path.
+
 `shells/zsh/zshrc` resolves the linked rc and starts `lib/dots/shell/startup.bash`. The compiler reads `interactive.zsh` for ordering. Personal preferences live in `options.zsh`, `keys.zsh`, `completions.zsh` and `plugins.zsh`. The shell backend owns platform detection, generated caches, compinit and tool activation. See the [Zsh guide](../shells/zsh/README.md).
 
 ## Local Development Worktree Tooling

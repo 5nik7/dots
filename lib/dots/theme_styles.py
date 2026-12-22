@@ -25,6 +25,9 @@ def snapshot(palette, root=None, *, styles=None,controls=None):
                 target['icons'][key] = styles.icon(key, app=app)
         if app=='tmux':
             from tmux_controls import ICONS
+            # A tmux foreground of "default" is the terminal text color. The
+            # status adapters need the row background for matching cell edges.
+            target['background'] = styles.color('background')
             for key in ICONS:
                 resolved=styles.resolve('icons',key,app)
                 if resolved['source']:target['icons'][key]=resolved['value']
@@ -74,7 +77,8 @@ def tmux_literal(value):
 def tokens(palette, root=None):
     doc = snapshot(palette, root)
     semantic = palette.get('colors',palette)
-    result = {}
+    # Older preference layouts may predate the tmux separator background.
+    result = {'tmux_ui_separator_bg': semantic.get('darker_background', 'default')}
     for app in APPS:
         for role, fields in doc['apps'][app]['colors'].items():
             for field, value in fields.items():

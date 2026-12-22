@@ -229,8 +229,9 @@ class ProfileConfig(unittest.TestCase):
                 reader, writer = pty.openpty()
                 try:
                     fcntl.ioctl(writer,termios.TIOCSWINSZ,struct.pack('HHHH',24,width,0,0))
+                    # Measure the finished rows without counting cursor motion from live progress.
                     process=subprocess.Popen([shutil.which('bash'),str(self.root/'bin/dots'),'config','list'],
-                                             env=dict(self.env,TERM='xterm-256color',COLUMNS=str(width),DOTS_COLOR='auto',DOTS_ICONS='auto'),
+                                             env=dict(self.env,TERM='xterm-256color',COLUMNS=str(width),DOTS_COLOR='auto',DOTS_ICONS='auto',DOTS_PROGRESS='never'),
                                              stdout=writer,stderr=writer)
                     os.close(writer); writer=None
                     chunks=[]

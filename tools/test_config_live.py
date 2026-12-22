@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -150,7 +151,7 @@ class ConfigLive(unittest.TestCase):
         reset=StylePlan(self.root,context(self.root),'colors');reset.edit('apps.tmux.indicators.open.fg',None,unset=True);reset.apply('unset')
         after_save(self.root,before)
         prefs=json.loads((active(self.state)/'preferences.json').read_text())['apps']['tmux']
-        self.assertEqual(prefs['icons']['status.open'],'')
+        self.assertEqual(prefs['icons']['status.open'],'')
         self.assertNotIn('fg',prefs['colors']['indicators.open'])
         for focus in ('active','inactive'):
             self.assertEqual(prefs['colors']['indicators.open.'+focus]['fg'],'#aabbcc')
@@ -225,6 +226,7 @@ class ConfigLive(unittest.TestCase):
 
     def test_independent_numbers_and_status_presets_publish_and_reset(self):
         from config_cli import ControlPlan
+        self.icon.write_text('[apps.tmux.status]\nunnamed="UNNAMED"\n')
         self.generation()
         changes = {
             'tabs.digits': ('sans', 'decimal'), 'session.digits': ('wide', 'decimal'),
@@ -265,7 +267,7 @@ class ConfigLive(unittest.TestCase):
             literals = [line for line in fragment.splitlines() if '@dots-config-literal-' in line]
             self.assertTrue(any('' in line for line in literals))
             self.assertEqual(any('' in line for line in literals), not reset)
-            self.assertEqual(any('' in line for line in literals), reset)
+            self.assertEqual(any('UNNAMED' in line for line in literals), reset)
 
     def test_slice_publishes_only_the_selected_harness_and_resets(self):
         self.path.with_name('config.json').write_text(json.dumps({
@@ -284,7 +286,7 @@ class ConfigLive(unittest.TestCase):
             new = active(self.state)
             self.assertEqual((new/'palette.json').read_bytes(), (original/'palette.json').read_bytes())
             icons = json.loads((new/'preferences.json').read_text())['apps']['tmux']['icons']
-            self.assertEqual(icons['harness.codex'], value or '')
+            self.assertEqual(icons['harness.codex'], value or '')
             self.assertEqual(icons['harness.claude'], '')
             for name in ('tmux-controls.conf', 'tmux.visual.conf'):
                 fragment = (new/name).read_text()
@@ -325,6 +327,34 @@ class ConfigLive(unittest.TestCase):
         self.assertTrue(Controls(self.root).values['apps']['tmux']['codex_usage']['enabled'])
         from config_keys import description
         self.assertEqual(description('icons.apps.tmux.codex_usage'),'tmux · codex usage')
+
+    def test_separator_overrides_and_reset_reach_template_and_status_adapters(self):
+        # Keep the profile file in place on reset, isolating the two fields.
+        self.path.with_name('config.json').write_text(json.dumps({
+            'schema': 3, 'tmux': {'icons': {'harness': {'claude': ''}}}}))
+        old = self.generation()
+        refresh(self.root)
+        for reset in (False, True):
+            before = effective(self.root)
+            plan = StylePlan(self.root, context(self.root), 'colors')
+            for field, value in [('fg', '#778899'), ('bg', '#010203')]:
+                plan.edit('apps.tmux.ui.separator.' + field, None if reset else value, unset=reset)
+            plan.apply('unset' if reset else 'set')
+            self.assertEqual(after_save(self.root, before)['status'], 'complete')
+            self.assertEqual(self.mock_reload.call_args.args[-1], ['tmux'])
+            new = active(self.state)
+            self.assertEqual((new/'palette.json').read_bytes(), (old/'palette.json').read_bytes())
+            apps = json.loads((new/'preferences.json').read_text())['apps']
+            self.assertEqual(apps['tmux']['background'], '#112233')
+            self.assertEqual(apps['tmux']['icons']['navigation.separator'], '┃')
+            self.assertEqual(apps['cli']['icons']['navigation.separator'], '│')
+            expected = dict(fg='#112233', bg='#aabbcc') if reset else dict(fg='#778899', bg='#010203')
+            self.assertEqual(apps['tmux']['colors']['ui.separator'], expected)
+            for name in ('tmux.conf', 'tmux.visual.conf'):
+                fragment = (new/name).read_text()
+                for field, color in expected.items():
+                    self.assertIn(f'set -g @dots-separator-{field} "{color}"', fragment)
+                self.assertIn('set -g @dots-icon-navigation-separator "┃"', fragment)
 
     def test_publish_preserves_palette_and_unrelated_bytes_and_undo(self):
         old=self.generation();palette=(old/'palette.json').read_bytes()
@@ -371,7 +401,7 @@ class ConfigLive(unittest.TestCase):
         for name in ('tmux.conf','tmux.visual.conf'):
             with (old/name).open('a') as stream:
                 stream.write("set -g status-right '"+broken+"'\n")
-        command=[shutil.which('tmux'),'-S',str(self.home/'indicators.sock')]
+        command=[shutil.which('tmux'),'-u','-S',str(self.home/'indicators.sock')]
         def tmux(*args):
             return subprocess.check_output(command+list(args),env=self.env,text=True,stderr=subprocess.PIPE).rstrip('\n')
         tmux('-f','/dev/null','new-session','-d','-s','fixture',shutil.which('sleep')+' 90')
@@ -394,17 +424,11 @@ class ConfigLive(unittest.TestCase):
         indicators=Controls(self.root).values['apps']['tmux']['indicators']
         labels={k:indicators[k]['text'] for k in ('copy','prefix','zoom')}
         tmux('copy-mode','-t','fixture:0')
-        text=rendered()
-        self.assertIn(' '+labels['copy']+' ',text)
-        self.assertNotIn(' '+labels['prefix']+' ',text)
-        self.assertNotIn(' '+labels['zoom']+' ',text)
+        self.assertEqual(re.sub(r'#\[[^]]*\]', '', rendered()), '▏'+labels['copy']+'▕')
         tmux('send-keys','-X','-t','fixture:0','cancel')
         tmux('split-window','-d','-t','fixture:0',shutil.which('sleep')+' 90')
         tmux('resize-pane','-Z','-t','fixture:0.0')
-        text=rendered()
-        self.assertIn(' '+labels['zoom']+' ',text)
-        self.assertNotIn(' '+labels['copy']+' ',text)
-        self.assertNotIn(' '+labels['prefix']+' ',text)
+        self.assertEqual(re.sub(r'#\[[^]]*\]', '', rendered()), '▏'+labels['zoom']+'▕')
         tmux('resize-pane','-Z','-t','fixture:0.0')
         self.assertEqual(rendered(),'')
         self.assertEqual(refresh(self.root,retry=False)['status'],'unchanged')
@@ -494,9 +518,30 @@ class ConfigLive(unittest.TestCase):
         before=listing()
         hooks=run('show-hooks','-g')
         server=Server(workspace.executable,socket,workspace.pid)
+        def refresh_server():
+            result=config_refresh.reload_consumers(self.root,context(self.root),self.state,active(self.state),['tmux'])
+            self.assertEqual(result[0]['status'],'notified')
+        heading = '@dots-workspace-group-before-0'
+        self.assertNotIn('-before}', workspace.option('$0', heading))
         with patch('config_refresh.tmux_servers',return_value=([(server,socket_key(socket))],[])):
-            results=config_refresh.reload_consumers(self.root,context(self.root),self.state,active(self.state),['tmux'])
-        self.assertEqual(results[0]['status'],'notified')
+            # Simulate a legacy layout with a deferred hierarchy sort. A style
+            # refresh must update the heading without moving a window.
+            for previous in ('hierarchy', None):
+                run('set-option','-gu','@dots-project-active-before')
+                if previous:
+                    run('set-option','-g','@dots-window-order',previous)
+                else:
+                    run('set-option','-gu','@dots-window-order')
+                run('set-option','-t','$0:','@dots-workspace-order-pending','1')
+                refresh_server()
+                self.assertIn('@dots-directory-active-before}', workspace.option('$0', heading))
+                self.assertEqual(workspace.option('$0', '@dots-workspace-order-pending'), '1')
+                self.assertEqual(listing(),before)
+            with patch.object(Workspaces, 'backfill_groups', side_effect=AssertionError('already upgraded')):
+                refresh_server()
+            # Deliberately changing the order setting still applies the sort.
+            run('set-option','-g','@dots-window-order','manual')
+            refresh_server()
         self.assertEqual(listing(),before[::-1])
         self.assertEqual(run('show-hooks','-g'),hooks)
 

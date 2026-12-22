@@ -32,6 +32,32 @@ class Layout(unittest.TestCase):
         tmux('source-file',str(path))
         return text
 
+    def test_editor_padding_and_literal_window_overrides(self):
+        tmux, _ = self.server('edges')
+        tmux('source-file', str(self.write_config(workspace_hooks=False)))
+        tmux('set', '-gw', 'automatic-rename', 'off')
+        tmux('set', '-g', 'renumber-windows', 'off')
+        tmux('rename-session', 'dots')
+        tmux('rename-window', 'dots')
+        tmux('move-window', '-s', 'dots:0', '-t', 'dots:1')
+        for index in ('2', '3'):
+            tmux('new-window', '-d', '-t', 'dots:' + index, '-n', 'dots', 'sleep 120')
+        tmux('set', '-g', '@dots-codex-snapshot', '|@0:editor_insert|')
+        tmux('set', '-g', '@dots-codex-usage', '')
+        tmux('set', '-g', '@dots-git-snapshot', '')
+
+        def row():
+            self.publish(tmux)
+            rendered = tmux('display-message', '-p', '#{E:status-format[1]}')
+            # tmux expands both overflow markers, then hides them when the list fits.
+            rendered = rendered.replace('#[list=left-marker]<#[list=right-marker]>', '')
+            return re.sub(r'#\[[^]]*\]', '', rendered)
+
+        self.assertEqual(row(), '▏dots▕┃▏1 󰰅\u00a0▕┃▏2▕┃▏3▕')
+        windows = self.defaults['tmux']['formatting']['windows']
+        windows.update(before='(', after='', separator=' / ')
+        self.assertEqual(row(), '▏dots▕┃(1 󰰅\u00a0 / (2 / (3')
+
     def test_native_git_slot_survives_reload_while_visible(self):
         config = str(self.write_config(workspace_hooks=False))
         for base in (1, 2):
@@ -51,7 +77,7 @@ class Layout(unittest.TestCase):
         tmux('set','@dots-git-visible','1')
         def render(key):
             return re.sub(r'#\[[^]]*\]', '', tmux('display-message','-p','#{E:'+key+'}'))
-        self.assertEqual(render('status-format[2]'), ' HOST main !1 ?2 +45-4 ')
+        self.assertEqual(render('status-format[2]'), '▏HOST main !1 ?2 +45-4▕')
         self.assertNotIn('main',render('status-format[1]'))
         tmux('set','-u','@dots-git-visible')
         self.assertIn('main',render('status-format[1]'))
@@ -120,6 +146,9 @@ class Layout(unittest.TestCase):
         inventory, git = read('codex-snapshot'), read('git-snapshot')
         revision = 'DOTS_STATUS_REVISION=#{q:@dots-status-revision} '
         tabs = read('termux-numbers')
+        battery = read('termux-battery')
+        self.assertIn(' #{q:@dots-termux-bg}', battery)
+        tmux('set', '-g', '@dots-termux-battery', battery.replace(' #{q:@dots-termux-bg}', ''))
         self.assertIn(revision, tabs)
         tmux('set', '-g', '@dots-termux-numbers', tabs.replace(revision, ''))
         tmux('set', '-g', '@dots-codex-snapshot', read('codex-job').replace(revision, ''))
@@ -129,11 +158,14 @@ class Layout(unittest.TestCase):
         self.assertIn('codex-status.py', read('codex-job'))
         self.assertIn(revision, read('codex-job'))
         self.assertEqual(read('termux-numbers'), tabs)
+        self.assertEqual(read('termux-battery'), battery)
         self.assertEqual(read('codex-snapshot'), inventory)
         self.assertEqual(read('git-snapshot'), git)
         tmux('set', '-g', '@dots-codex-snapshot', '')
         tmux('set', '-g', '@dots-git-snapshot', 'HOST|main')
+        tmux('set', '-g', '@dots-termux-battery', '80%')
         self.publish(tmux)
+        self.assertEqual(read('termux-battery'), '80%')
         self.assertEqual(read('codex-snapshot'), '')
         self.assertEqual(read('git-snapshot'), 'HOST|main')
 
@@ -148,7 +180,7 @@ class Layout(unittest.TestCase):
             tmux('set', '-g', '@dots-session-icon', '')
             tmux('set', '-g', '@dots-session-number', '')
             tmux('set', '-g', '@dots-session-marker', '#[bold]M#[default]')
-            for width, expected in ((16, 'fixture │ M'), (4, 'M')):
+            for width, expected in ((16, 'fixture▕┃▏M'), (4, 'M')):
                 with self.subTest(published=published, width=width):
                     tmux('set', '-g', '@dots-session-width', str(width))
                     trace = tmux('display-message', '-vp', '#{E:@dots-session-text}')
@@ -160,7 +192,7 @@ class Layout(unittest.TestCase):
             tmux('set', '-g', '@dots-session-number', '0')
             text = tmux('display-message', '-p', '#{E:@dots-session-text}')
             self.assertEqual(text, tmux('display-message', '-p', '#{E:@dots-session-full-text}'))
-            self.assertEqual(re.sub(r'#\[[^]]*\]', '', text), '0 fixture │ M')
+            self.assertEqual(re.sub(r'#\[[^]]*\]', '', text), '0 fixture▕┃▏M')
 
     def test_plain_group_members_reuse_validated_signature_on_refresh(self):
         tmux, _ = self.server('group-label')
@@ -235,7 +267,7 @@ class Layout(unittest.TestCase):
                 self.assertEqual(tmux('display-message','-p','#{E:@dots-session-visible}'),'0')
                 self.assertEqual(tmux('display-message','-p','#{E:@dots-windows-visible}'),'1')
                 window=tmux('display-message','-p','#{E:@dots-window-format}')
-                self.assertEqual(re.sub(r'#\[[^]]*\]','',window),' multi  ')
+                self.assertEqual(re.sub(r'#\[[^]]*\]','',window),'▏multi ▕')
                 self.assertNotIn('HOST',window)
                 git = tmux('display-message','-p','#{E:@dots-gitmux-segment}')
                 self.assertIn('HOST BRANCH',re.sub(r'#\[[^]]*\]','',git))
@@ -255,7 +287,7 @@ class Layout(unittest.TestCase):
         tmux('set-option','-g','@dots-session-number','')
         tmux('set-option','-g','@dots-git-snapshot','')
         tmux('set-option','-g','@dots-remote-icon','')
-        for name,expected in (('multi',' multi │  '),('config',' config  │ multi ')):
+        for name,expected in (('multi','▏multi▕┃▏▕'),('config','▏config ▕┃▏multi▕')):
             tmux('rename-window',name)
             row=tmux('display-message','-p','#{E:status-format[1]}')
             self.assertEqual(re.sub(r'#\[[^]]*\]','',row),expected)
@@ -292,8 +324,8 @@ class Layout(unittest.TestCase):
         tmux('set-option','-g','status-left','')
         tmux('set-option','-g','status-right','')
         for quota,host,git,expected in (
-            ('󱙺 10%','󰊤','main !32 ?1 +558-83','󱙺 10% · 󰊤 main !32 ?1 +558-83'),
-            ('','󰊤','main','󰊤 main'), ('Q 72%','','BRANCH','Q 72% · BRANCH'),
+            ('󱙺 10%','󰊤','main !32 ?1 +558-83','󱙺 10% ·▏󰊤 main !32 ?1 +558-83▕'),
+            ('','󰊤','main','▏󰊤 main▕'), ('Q 72%','','BRANCH','Q 72% ·▏BRANCH▕'),
             ('Q 72%','󰊤','','Q 72%'), ('','󰊤','',''),
         ):
             tmux('set-option','-g','@dots-remote-icon',host)
@@ -307,8 +339,8 @@ class Layout(unittest.TestCase):
         tmux('set-option','-g','@dots-gitmux','BRANCH')
         tmux('set-option','-g','@dots-gitmux-width','4')
         narrow = re.sub(r'#\[[^]]*\]','',tmux('display-message','-p','#{E:@dots-gitmux-content}')).strip()
-        self.assertTrue(narrow.startswith('BR'),narrow)
-        self.assertLessEqual(len(narrow),4)
+        self.assertTrue(narrow.startswith('▏BR') and narrow.endswith('▕'),narrow)
+        self.assertLessEqual(len(narrow),6)
         fmt=self.defaults['tmux']['formatting']
         fmt['codex_usage']['git_separator']=''
         self.publish(tmux)
@@ -322,7 +354,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
     active_number_fg = (0, 255, 255)
     inactive_number_fg = (204, 221, 238)
     inactive_number_dim = True
-    waiting_tab = '[2 ]'
+    waiting_tab = '▏2 ▕'
 
     def setUp(self):
         super().setUp()
@@ -387,25 +419,25 @@ class GeneratedStatus(fixtures.TmuxStatus):
                 for selected in (':0',pane):
                     inner('select-window','-t',selected)
                     fg=(204,221,238) if selected==pane else (119,136,153)
-                    rows=self.await_screen(outer,'view',lambda rows:'agent ' in self.plain(rows[1])
-                        and self.colors_at(rows[1],'')['fg']==fg,styled=True)
+                    rows=self.await_screen(outer,'view',lambda rows:'agent ' in self.plain(rows[1])
+                        and self.colors_at(rows[1],'')['fg']==fg,styled=True)
                     row=rows[1]
-                    self.assertEqual(self.plain(row).count(''),1)
-                    self.assertEqual(self.colors_at(row,'')['fg'],fg)
-                    self.assertEqual(self.colors_at(row,'')['bg'],self.colors_at(row,'agent')['bg'])
-                    self.assertFalse(self.bold_at(row,''));self.assertFalse(self.dim_at(row,''))
+                    self.assertEqual(self.plain(row).count(''),1)
+                    self.assertEqual(self.colors_at(row,'')['fg'],fg)
+                    self.assertEqual(self.colors_at(row,'')['bg'],self.colors_at(row,'agent')['bg'])
+                    self.assertFalse(self.bold_at(row,''));self.assertFalse(self.dim_at(row,''))
                 inner('set-option','-w','-t',pane,'@dots-window-alert','1')
-                rows=self.await_screen(outer,'view',lambda rows:'[1 agent ]' in rows[1])
-                self.assertEqual(self.colors_at(rows[1],'')['fg'],(255,85,85))
-                self.assertTrue(self.bold_at(rows[1],''))
+                rows=self.await_screen(outer,'view',lambda rows:'▏1 agent ▕' in self.plain(rows[1]) and self.colors_at(rows[1],'')['fg']==(255,85,85),styled=True)
+                self.assertEqual(self.colors_at(rows[1],'')['fg'],(255,85,85))
+                self.assertTrue(self.bold_at(rows[1],''))
                 inner('set-option','-uw','-t',pane,'@dots-window-alert')
         with (self.repo/'profiles/termux/icons.toml').open('a') as stream:
             stream.write('\n[apps.tmux.status]\nopen=""\n')
         self.write_theme()
         inner('source-file',str(generation/'tmux-controls.conf'))
         inner('set-option','-g','@dots-codex-usage','')
-        rows=self.await_screen(outer,'view',lambda rows:rows[1].rstrip()==' 0 shell │ 1 agent')
-        self.assertNotIn('',rows[1])
+        rows=self.await_screen(outer,'view',lambda rows:rows[1].rstrip()=='▏0 shell▕┃▏1 agent▕')
+        self.assertNotIn('',rows[1])
         self.assertEqual(inner('display-message','-p','-t',pane,'#{E:@dots-window-marker}'),'')
 
     def test_question_finished_one_marker_two_clients_and_themes(self):
@@ -433,23 +465,23 @@ class GeneratedStatus(fixtures.TmuxStatus):
                 for name in ('view','view2'):outer('resize-window','-t',name,'-x',str(width),'-y','24')
                 for tokens,glyph,color,alert in (
                     (('idle',),'',(119,136,153),False),
-                    (('idle','named'),'',(119,136,153),False),
-                    (('working',),'',(171,205,239),False),
+                    (('idle','named'),'',(119,136,153),False),
+                    (('working',),'',(171,205,239),False),
                     (('waiting',),'',(171,205,239),False),
                     (('working','waiting','question'),'󰘥\u00a0',(255,85,85),False),
                     (('working','question','attention'),'󰘥\u00a0',(255,85,85),True),
                     (('idle','attention','finished'),'󰄴\u00a0',(85,255,85),True)):
                     inner('set-option','-g','@dots-codex-snapshot','|'+''.join(window+':'+t+'|' for t in tokens))
-                    expected=('[1 agent '+glyph+']') if alert else '1 agent '+glyph
+                    expected='▏1 agent '+glyph+'▕'
                     for name in ('view','view2'):
                         rows=self.await_screen(outer,name,lambda rows: expected in self.plain(rows[1]) and self.colors_at(rows[1],glyph)['fg']==color,styled=True)
                         row=rows[1];plain=self.plain(row)
                         self.assertEqual(sum(plain.count(icon) for icon in '󰘥󰄴'),1)
                         self.assertNotIn('',plain)
                         if alert:
-                            for part in ('[','agent',glyph,']'):
-                                self.assertEqual(self.colors_at(row,part)['fg'],color)
-                                self.assertTrue(self.bold_at(row,part))
+                            for offset in range(len(expected)):
+                                self.assertEqual(self.colors_at(row,expected,offset)['fg'],color)
+                                self.assertTrue(self.bold_at(row,expected,offset))
                         if glyph.startswith('󰘥'):self.assertTrue(self.bold_at(row,glyph))
 
     def test_component_span_attributes_do_not_leak(self):

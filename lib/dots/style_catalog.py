@@ -70,7 +70,7 @@ def fields(role, app):
             return ('fg',) if role.startswith('pane.') else ('fg', 'bg')
         return {'ui.foreground': ('fg',), 'ui.muted': ('fg',), 'ui.accent': ('fg',),
                 'ui.selection': ('bg',), 'ui.heading': ('fg',), 'ui.border': ('fg',),
-                'ui.separator': ('fg',), 'status.warning': ('fg',)}.get(role, ())
+                'ui.separator': ('fg', 'bg'), 'status.warning': ('fg',)}.get(role, ())
     if app == 'yazi': return ('fg',) if role == 'ui.accent' else ()
     if app == 'fzf':
         return {'ui.selection': ('bg',), 'ui.accent': ('fg',), 'ui.muted': ('fg',),

@@ -1,7 +1,7 @@
 """Compile literal component preferences into owned tmux options."""
 import re
 from codex_title import TITLE_ITEMS
-from harness_indicators import (HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_parts,
+from harness_indicators import (CODEX_GENERIC, HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_parts,
                                 numeral_mapping, template_parts)
 
 ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','reverse':'reverse','strikethrough':'strikethrough'}
@@ -92,6 +92,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     # These source-owned predicates also need visual-only refresh on existing
     # servers, without sourcing bindings, hooks or starting workers.
     for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-snapshot','@dots-termux-numbers',
+                '@dots-termux-battery','@dots-row-edge',
                 '@dots-window-spinning','@dots-agent-wrapped','@dots-gitmux-inline-width',
                 '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
@@ -107,7 +108,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 '@dots-window-editor-static',
                 '@dots-window-codex-thinking','@dots-window-codex-plan','@dots-window-codex-plan-ready'):
         options[key]=original.get(key,'')
-    options['@dots-icon-status-open']=literal(styles.icon('status.open','',app='tmux'))
+    options['@dots-icon-status-open']=literal(styles.icon('status.open',CODEX_GENERIC,app='tmux'))
     options['@dots-icon-status-question']=literal(styles.icon('status.question_suffix','',app='tmux'))
     fragments,literals={},{}
     def stored(text):
@@ -145,18 +146,37 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         for name in (role,) if isinstance(role,str) else role:
             selected_style=state_style(name,selected_style)
         return stored('#[default]'+selected_style+text+'#[default]'+base) if selected_style!=base else text
-    def surround(component,text,state=None,base=None):
-        data=fmt.get(component,{})
-        if state:data=dict(data,**data.get(state,{}))
-        base=base or ('#{E:@dots-window-style}' if component=='windows' else '#{E:@dots-session-style}' if component=='session' else '#[default]')
-        role=('window' if component=='windows' else component)
-        return span(role+'.surround',lit(data.get('before',' ')),base)+text+span(role+'.surround',lit(data.get('after',' ')),base)
+    def background(role, fallback):
+        value = styles.style(role, app='tmux').get('bg')
+        return tmux_color(styles, value, True) if value else fallback
+
+    def edges(data, base, bg, *roles):
+        """Paint only the edge glyphs. User text keeps the ordinary label style."""
+        for role in roles:
+            bg = background(role, bg)
+        if bg == 'default':
+            # A terminal's default foreground and background are different.
+            bg = '#{@dots-termux-bg}'
+        paint = '#[default fg=' + bg + ' bg=' + bg + ' nobold nodim noreverse nounderscore]'
+        def edge(side, glyph):
+            value = data.get(side, glyph)
+            if not value:
+                return ''
+            result = paint if value == glyph else base
+            for role in roles:
+                result = style(styles, role, result)
+            return result + lit(value)
+        return edge('before','▏') + '#[default]' + base, edge('after','▕')
+
+    def surround(component, text, base, bg, *roles):
+        before, after = edges(fmt.get(component, {}), base, bg, *roles)
+        return before + text + after
     def part(component,name,text,base):
         data=fmt.get(component,{}).get(name,{})
         role=('window' if component=='windows' else component)+'.'+name
         return span(role,lit(data.get('before',''))+text+lit(data.get('after','')),base)
     def color(role,default):return tmux_color(styles,styles.style(role,app='tmux').get('fg',default))
-    def indicator(names,text,base,restore='#[default]',*,overlay=''):
+    def indicator(names,text,base,restore='#[default]',*,overlay='',bg=None):
         if not text and names not in ('copy','prefix','zoom'):return ''
         if isinstance(names,str):names=(names,)
         data={}
@@ -167,6 +187,9 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         base+=overlay
         surrounds=['indicators.'+name+'.surround' for name in names]
         spacers=['indicators.'+name+'.spacer' for name in names]
+        if bg:
+            before, after = edges(data,base,background('indicators.'+names[0],bg),*surrounds)
+            return before+text+after+span(spacers,lit(data.get('spacer','')),base)+restore
         return (base+span(surrounds,lit(data.get('before','')),base)+text+
                 span(surrounds,lit(data.get('after','')),base)+
                 span(spacers,lit(data.get('spacer','')),base)+restore)
@@ -289,11 +312,11 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['@dots-config-clock-time']=literal(literal(fmt.get('clock',{}).get('format','%-I:%M')))
     time=span('clock.text','#{T:@dots-config-clock-time}',clockbase)
     icontext=span('clock.icon',icon,clockbase)+choice('#{!=:'+icon+',}',span('clock.spacer',lit(fmt.get('clock',{}).get('spacer',' ')),clockbase)) if icon else ''
-    options['@dots-config-clock']=clockbase+surround('clock',icontext+time,base=clockbase)+'#[default]'
+    options['@dots-config-clock']=surround('clock',icontext+time,clockbase,'#{@dots-termux-clock-bg}','clock.surround')+'#[default]'
     indicators=[]
     for name,predicate,fg in (('copy','pane_in_mode','indicator'),('prefix','client_prefix','prefix'),('zoom','window_zoomed_flag','indicator')):
         base='#[fg=#{@dots-'+fg+'-fg},bg=#{@dots-'+fg+'-bg},bold]'
-        body=indicator(name,lit(cfg.get('indicators',{}).get(name,{}).get('text',name.upper())),base)
+        body=indicator(name,lit(cfg.get('indicators',{}).get(name,{}).get('text',name.upper())),base,bg='#{@dots-'+fg+'-bg}')
         indicators.append(choice(predicate,body))
     options['status-right']=''.join(indicators)
     for state,option in (('active','selected'),('inactive','idle'),('attention','regular')):
@@ -303,13 +326,19 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         options[key]=style(styles,'window.'+state,original.get(key,''),fields=ATTRS)
     options['@dots-window-finished-style']=style(styles,'window.finished','#{E:@dots-window-regular-style}')
     options['@dots-window-plan-ready-style']=style(styles,'window.plan_ready','#{E:@dots-window-finished-style}')
+    heading_bg = {}
     for kind in HEADINGS:
-        for state in ('active','inactive'):
-            key='@dots-'+kind+'-'+state+'-style'
-            options[key]=style(styles,'window.'+kind+'.'+state,original.get(key,''))
-    # A parent inherits only the foreground of the focused project.
-    parent=style(styles,'window.project.active',original.get('@dots-project-parent-style',''),fields=('fg',))
-    options['@dots-project-parent-style']=style(styles,'window.project.parent',parent)
+        for state in ('active','inactive','parent') if kind=='project' else ('active','inactive'):
+            key='@dots-'+kind+'-'+state
+            role='window.'+kind+'.'+state
+            base=original.get(key+'-style','')
+            if state=='parent':
+                base=style(styles,'window.project.active',base,fields=('fg',))
+            options[key+'-style']=style(styles,role,base)
+            bg=background(role,'#{@dots-project-'+state+'-bg}')
+            heading_bg[kind,state]=bg
+            options[key+'-before'],options[key+'-after']=edges(
+                fmt.get('windows',{}),'#{E:'+key+'-style}',bg,'window.surround','window.'+state+'.surround')
     options['@dots-window-order']='manual' if cfg.get('windows',{}).get('order')=='manual' else 'hierarchy'
     digits=cfg.get('windows',{}).get('digits','decimal')
     options['@dots-window-number']=original.get('@dots-window-number','').replace(
@@ -339,8 +368,15 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         alertlabel='#{?#{!=:#{E:@dots-window-label},},#{?#{E:@dots-window-codex-attention},#{E:@dots-window-label},#{E:@dots-window-styled-label}},#{q/h:window_name}}'
     # Choose the outer style and surrounds together. Re-evaluating the alert
     # predicate for each part of every window can exhaust tmux's render budget.
-    normalbase=choice('window_active','#{E:@dots-window-selected-style}','#{E:@dots-window-idle-style}')
-    normal=normalbase+surround('windows','#{E:@dots-window-styled-label}')
+    def window(text, state, base):
+        bg = '#{@dots-termux-selected-bg}' if state=='active' else '#{E:@dots-window-inactive-bg}'
+        if styles.style('window.'+state,app='tmux').get('bg') in ('default','reset'):
+            bg = 'default'
+        return surround('windows',text,base,bg,'window.surround','window.'+state+'.surround')
+    options['@dots-window-normal-format']=choice('window_active',
+        window('#{E:@dots-window-styled-label}','active','#{E:@dots-window-selected-style}'),
+        window('#{E:@dots-window-styled-label}','inactive','#{E:@dots-window-idle-style}'))+'#[default]'
+    normal='#{E:@dots-window-normal-format}'
     if not window_icon:
         # Inactive non-harness windows with a number already have a known
         # base style. Reuse it for the padding, number and optional name.
@@ -353,7 +389,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         def inactive_window(name,location):
             leaf=gap+'#{E:@dots-window-name-style}'+location+part('windows','name',name,plain)+plain
             body=number+choice('#{!=:'+name+',}',leaf)
-            return plain+surround('windows',body,base=plain)
+            return window(body,'inactive',plain)+'#[default]'
         simple='#{?#{||:#{window_active},#{E:@dots-window-codex}},0,#{e|>:#{session_windows},1}}'
         normal=choice(simple,inactive_window('#{E:@dots-window-name}','#{E:@dots-window-location-style}'),normal)
         if native:
@@ -366,16 +402,24 @@ def compile_options(root,selected,source,styles=None,*,native=True):
             regular='#{E:window-status-format}'
             location='#{E:##{E:@dots-workspace-group-style-#{window_index}#}}'
             options['@dots-group-inline-window']=inactive_window('#{E:@dots-inline-label}',location)
-            grouped='#{?'+member+',#{E:@dots-group-inline-window}#[default],'+regular+'}'
+            grouped='#{?'+member+',#{E:@dots-group-inline-window},'+regular+'}'
             options['@dots-group-window']=options['@dots-group-window'].replace(
                 regular,grouped)
+    alert_fmt=fmt.get('windows',{}).get('alert',{})
+    alertbase='#{E:@dots-window-alert-style}'
+    alert=(alertbase+span('window.surround',lit(alert_fmt.get('before','▏')),alertbase)+alertlabel+
+           span('window.surround',lit(alert_fmt.get('after','▕')),alertbase))
     options['@dots-window-format']=choice('#{E:@dots-windows-visible}',choice(
-        '#{E:@dots-window-alert}',
-        '#{E:@dots-window-alert-style}'+surround('windows',alertlabel,'alert'),
-        normal)+'#[default]')
-    options['window-status-separator']=state_style('window.spacer','#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]')+lit(fmt.get('windows',{}).get('separator','│'))+'#[default]'
+        '#{E:@dots-window-alert}',alert+'#[default]',normal))
+    options['window-status-separator']=state_style('window.spacer','#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]')+lit(fmt.get('windows',{}).get('separator','┃'))+'#[default]'
     session=cfg.get('session',{});sessionbase='#{E:@dots-session-style}'
     options['@dots-session-style']=style(styles,'session.active',style(styles,'session',original.get('@dots-session-style','')))
+    session_bg=choice('#{E:@dots-session-project}',heading_bg['project','active'],
+                      choice('#{E:@dots-solo}',heading_bg['directory','active'],'#{@dots-termux-current-bg}'))
+    session_bg=background('session.active',background('session',session_bg))
+    session_fmt=fmt.get('session',{})
+    options['@dots-session-before'],options['@dots-session-after']=edges(
+        session_fmt,sessionbase,session_bg,'session.surround','session.active.surround')
     # Keep the native width accounting and empty-name suppression.
     options['@dots-session-visible-number']=numeral_format(
         '#{@dots-session-number}',session.get('digits','decimal')) if session.get('show_number',True) else ''
@@ -412,7 +456,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     simple_name=r'#{s/^(.+)$/#{E:@dots-session-style}\1#{E:@dots-session-style}/:#{E:@dots-session-name}}'
     options['@dots-session-simple-text']=original.get('@dots-session-simple-text','').replace(
         '#{E:@dots-session-name}',simple_name)
-    if (not session_icon and repo_style==sessionbase and session_name=='#{E:@dots-session-name}'
+    if (not session_icon and session_fmt.get('before','▏')=='▏' and session_fmt.get('after','▕')=='▕'
+            and repo_style==sessionbase and session_name=='#{E:@dots-session-name}'
             and session_number=='#{E:@dots-session-visible-number}'):
         options['@dots-session-text']=original.get('@dots-session-text','').replace(
             '#{E:@dots-session-number}',session_number)
@@ -420,7 +465,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         options['@dots-session-text']='#{E:@dots-session-full-text}'
     # A custom row inserts its own separators between visible components.
     divider='#{?#{E:@dots-windows-visible},#{E:@dots-status-separator},}' if native else ''
-    options['status-left']=choice('#{E:@dots-session-visible}',sessionbase+surround('session','#{E:@dots-session-text}')+'#[default]'+divider)
+    options['status-left']=choice('#{E:@dots-session-visible}',
+        '#{E:@dots-session-before}#{E:@dots-session-text}#{E:@dots-session-after}#[default]'+divider)
     if session.get('multiple',False):
         options['status-left']=choice('#{E:@dots-session-multi}','', '#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/session-status.py" --socket #{q:socket_path} --current #{q:session_id} --width #{q:@dots-session-width} 2>/dev/null || printf "\\n")')
     visible_sides=['main_left','main_right']
@@ -439,7 +485,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['@dots-gitmux-quota-padding']=original.get('@dots-gitmux-quota-padding','') if adjacent and separator else ''
     gitbase=style(styles,'git')
     options['@dots-remote-icon']=original.get('@dots-remote-icon','') if session.get('repository_icon',True) else ''
-    content=surround('git','#{E:@dots-gitmux-clipped}',base=gitbase or '#[default]')
+    content=surround('git','#{E:@dots-gitmux-clipped}',gitbase or '#[default]',
+                     background('git','#{@dots-termux-bg}'),'git.surround')
     git_visible='#{!=:#{E:@dots-gitmux},}'
     git_content=gitbase+'#[push-default]'+content+'#[pop-default]#[default]'
     # The Git presence check also gates the divider. Custom layouts place the
@@ -461,6 +508,7 @@ def fragment(root,selected,source,styles=None,*,native=True):
         '@dots-codex-snapshot':'#{m:*codex-status.py*,#{@dots-codex-snapshot}}',
         '@dots-git-snapshot':'#{m:*gitmux-status.py*--snapshot *,#{@dots-git-snapshot}}',
         '@dots-termux-numbers':'#{m:*termux-status.py*,#{@dots-termux-numbers}}',
+        '@dots-termux-battery':'#{m:*battery-status.sh*--slot *,#{@dots-termux-battery}}',
     }
     lines=[]
     for key,value in options.items():

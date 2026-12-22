@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# dots:summary=Maintain Zsh history
+# dots:usage=history [COMMAND] [OPTIONS]
+# dots:example=dots zsh history
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/zsh_history_cli.py" "$@"

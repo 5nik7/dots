@@ -3,6 +3,17 @@
 Git report and operation routes accept `--view default|short|verbose`, `-s`/`--short` and `-v`/`--verbose`; tree `--details` aliases verbose. Named submodules and Wiki routes forward the same view options. Saved `git.view` applies to terminal/menu reports; explicit flags can also format redirected human output. Default and verbose file reports print each distinct state and its file count once per repository, with file guides in each row’s Git status color. Outer repository guides and box borders use the theme’s `lighter_background` foreground. The status box reports repository state and counts of staged, unstaged, untracked, and conflicted paths. The info box identifies the repository and its remote. Verbose includes bracketed XY codes; short adds a state-count summary above XY rows. Publish counts selected paths, sync groups actual changed paths, and info/tree reports retain compact state summaries. Heading icons use the configurable `icons.git.status.*` glyphs and their existing status colors. JSON/events remain unchanged. See [Git output views](git.md#output-views).
 
 
+## Zsh history
+
+`dots zsh history [--ignore-trailing-whitespace] [--json]` previews counts.
+`clean [--ignore-trailing-whitespace]` reviews masked candidates,
+`backups [--json]` lists transactions, `undo ID` reverses a completed change
+and `recover ID` rolls back an interruption. Changes require a terminal and
+explicit approval. Success returns 0, execution errors return 1, usage errors
+return 2 and cancellation returns 130. The [review guide](shell-environment.md#review-zsh-history)
+explains the Cleanup menu entry, optional comparison and private backups.
+`dots cleanup history` continues to show cleanup receipts.
+
 ## Cleanup
 
 `dots cleanup` scans the execution platform's supported disposable files and asks Delete/Skip/Stop per

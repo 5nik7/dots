@@ -554,6 +554,7 @@ def main(argv=None):
     if parts[0] == 'anodize': return controller('../../plugins/anodize/cli.py', [*parts[1:], *rest])
     if parts[0] == 'config': return controller('config_cli.py', [*parts[1:], *rest])
     if parts[0] == 'cleanup': return controller('cleanup_cli.py', [*parts[1:], *rest])
+    if parts[0] == 'zsh': return controller('zsh_history_cli.py', [*parts[1:], *rest])
     if parts[0] == 'clipboard': return controller('clipboard_cli.py', [*parts[1:], *rest])
     if parts[0] == 'bak': return controller('bak_cli.py', [*parts[1:], *rest])
     if parts[0] == 'link': return controller('link_cli.py', rest)

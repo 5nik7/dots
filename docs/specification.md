@@ -58,6 +58,24 @@ directory; no second store or configuration precedence is introduced. See
 [cleanup accounting](cleanup.md).
 
 
+## Zsh history reports
+
+`dots zsh history --json` returns schema 1 with integer `entries`, `multiline`,
+`unicode`, `candidates`, `selected`, `remaining` and a `reasons` object mapping
+reason names to positive counts. Each candidate has one reason. `duplicate`,
+`trailing`, `blank`, `escape`, `invisible` and `symbol` are preselected.
+`control`, `punctuation`, `paste` and `glyph` require a manual choice.
+`backups --json` returns schema 1 with a newest-first `transactions` array.
+Each item contains `id` (32 lowercase hex digits), `created` (UTC timestamp),
+`action` (`clean` or `undo`) and `status`. Rolled-back changes are omitted.
+Neither report contains history text or command fingerprints.
+
+The private Store keeps the existing schema-1 journal. A private file
+operation adds `private`, `size`, `sha256` and the device and inode pair
+`published_file` before replacement, supporting
+verified append-only [history undo](safety.md#zsh-history). Backup bytes
+remain in the retained payload.
+
 ## Clipboard history data
 
 [Clipboard history](clipboard.md#configuration-and-storage) uses SQLite `user_version=1` in the platform state root, with atomic transactions, secure-delete and DELETE journals. Entries contain a full 32-hex UUID, UTF-8 text without NUL, SHA-256 deduplication digest, source, UTC created/updated timestamps and pin state; reports add UTF-8 byte size. Control records hold capture pause, last-observed digest and the owned watcher token/heartbeat/status. JSON reports use `schema: 1`; content-bearing list/show items and metadata-only mutation items are distinct. Export/import uses `schema: 1, entries: [{text, pinned}]` and assigns local identity/time/source on import. Complete batches validate before writes. Typed `clipboard` controls inherit the existing profile hierarchy; report styles use `colors.clipboard` and `icons.menu.clipboard`. Exact text/data output bypasses formatting. The [command guide](clipboard.md#commands-and-data) owns filtering and retention semantics.
@@ -473,7 +491,7 @@ Background opacity ranges from 0 to 100 percent and defaults to 100. Delivery ro
 
 The explicit `debug alert --json` version-1 report contains the fixed test `message`, selected `alert_type` (`regular`, `finished` or `plan-ready`), native `source`, effective `settings` (`toast` and `vibrate`), `results` keyed by those tools and `exit_code`. Each result includes `status` with optional `reason` and available counters `requested`, `attempted` and `sent`. The CLI spelling `plan-ready` selects the `plan_ready` settings. API success alone cannot establish device delivery. The command never adds a queue event.
 
-The optional [attention bridge](themes.md#codex-attention-notifications) reads event switches, unfocused-only delivery, view acknowledgement and the Termux `focus_policy` from the same TOML file. The default is `conservative`. Use `terminal` only with verified focus reporting. `toast_short = true` adds `termux-toast -s`. Polling stays at five seconds. Unsupported settings fail without notification. Full-label brackets use bold text on the tmux alert background. Regular uses `bright_red`, finished uses `bright_green` and Plan-ready uses `yellow`.
+The optional [attention bridge](themes.md#codex-attention-notifications) reads event switches, unfocused-only delivery, view acknowledgement and the Termux `focus_policy` from the same TOML file. The default is `conservative`. Use `terminal` only with verified focus reporting. `toast_short = true` adds `termux-toast -s`. Polling stays at five seconds. Unsupported settings fail without notification. Both alert edges (`▏` and `▕`) use bold text on the tmux alert background. Regular uses `bright_red`, finished uses `bright_green` and Plan-ready uses `yellow`.
 
 Explicit setup merges hooks into `${CODEX_HOME:-$HOME/.codex}/hooks.json`, edits only `notify`, `features.hooks`, `tui.notification_condition` and `tui.terminal_title` in personal TOML, and installs an owned `dots-notifications.json` record holding source paths and the previous notify argv. The final title field must be `thread-id`: either a full lowercase UUID or Codex's 32-character form containing its first 29 characters followed by `...`. The latter resolves only against a unique full ID from the queue's event and lifecycle records, including acknowledged/stopped records; the incoming event ID participates during focus-at-receipt checks. The read-only identity query is capped at 4096 distinct IDs; an unavailable, unsafe, malformed or over-limit store leaves shortened fields unmatched. Missing/ambiguous IDs do not match a pane. Published snapshots and acknowledgement retain full UUIDs; raw titles and abbreviated IDs never enter the overview. These personal files belong to a retained Store transaction, not repository tracking or automatic checkout installation.
 
@@ -485,13 +503,13 @@ Socket keys include path, device and inode. Per-socket snapshots retain the obse
 
 Overview panes retain `state` (`idle`, `waiting` or `working`), `attention`, `question` and nullable `alert_type`. Optional `harness` defaults to `codex` and also accepts `claude` and `pi`. Optional `subagents` is an integer from 0 to 4096. Boolean flags include `active`, `thinking`, `background_wait`, `plan`, `plan_ready` and `todo`. Only a linked Codex pane may set `todo` to true. The optional Codex `editor` value is one of `normal`, `insert`, `visual`, `replace`, `command` or `terminal`. Plan applies to idle and waiting too. Plan-ready refines finished attention. Missing flags default to false and untyped attention defaults to regular. The same pane supplies the harness, triggered icon, optional suffix and count. Input outranks an implementation decision, which outranks ordinary completion, then [activity](themes.md#codex-activity-markers). Ties favor the active pane, then the lowest numeric pane ID. Unread session totals still cover every pane. Confirmed questions use `seen=2` independently of unread status.
 
-Status matches current foreground harness panes. Their colors and brackets use harness alerts. Other windows use tmux bell, activity and silence flags. The optional session list retains native warnings in other windows. The snapshot keeps the existing `working` and `finished` flags and adds optional `thinking`, `plan`, `plan_ready`, `blocked`, `claude`, `pi`, `agentsN`, `editingPID` and `editor_MODE`. The last two reflect a verified Codex Neovim editor. The pane option `@dots-codex-editor` supplies a newer mode only for the matching PID. [Indicator preferences](configuration.md#harness-icons-and-subagents) control each harness icon, per-state foreground, editor mode and count. Shared defaults are a generic dot and bare monospaced counts.
+Status matches current foreground harness panes. Their colors and edges use harness alerts. Other windows use tmux bell, activity and silence flags. The optional session list retains native warnings in other windows. The snapshot keeps the existing `working` and `finished` flags and adds optional `thinking`, `plan`, `plan_ready`, `blocked`, `claude`, `pi`, `agentsN`, `editingPID` and `editor_MODE`. The last two reflect a verified Codex Neovim editor. The pane option `@dots-codex-editor` supplies a newer mode only for the matching PID. [Indicator preferences](configuration.md#harness-icons-and-subagents) control each harness icon, per-state foreground, editor mode and count. Shared defaults are a generic dot and bare monospaced counts.
 
 The lower snapshot marks a verified Todo launch with `:todo`. The optional `:todo_label` marks an unchanged automatic popup name. `:todo_idle` requires idle Codex with no editor, active agents, waiting, Thinking, question or attention. It changes only the glyph. See [launcher verification](safety.md#codex-attention-bridge).
 
 Each `tmux.indicators.STATE.icon_mode` uses the [choices and defaults](configuration.md#choose-a-status-icon) for `open`, `finished`, `todo_idle`, `question`, `plan_ready`, `waiting` or `editor`. Triggered glyphs come from `icons.tmux.status` and `icons.tmux.editor`. Question and waiting also allow the earlier suffix layout. The native fallback uses the same idle Codex dots and single wait marker. Previously published controls change on visual refresh.
 
-The optional `:named` flag indicates that the winning idle Codex pane has an unambiguous `thread` or `thread-title` in its configured title layout. It carries no text or thread identity. The `thread` preset uses `status.open` when present and `status.unnamed` otherwise.
+The optional `:named` flag indicates that the winning idle Codex pane has an unambiguous `thread` or `thread-title` in its configured title layout. It carries no text or thread identity. The `thread` preset uses `status.open` when present and `status.unnamed` otherwise. Both default to `` and remain independently configurable.
 
 The lower-row status helper emits both `:idle` and `:plan` for a window when all foreground Codex panes are idle and a visible Plan footer matches. The `plan_idle` marker inherits the open icon, text and spacing. In both selected and background windows, the marker defaults to `magenta` with `dim=false` and `bold=false`. The published `tmux.indicators.plan.enabled` setting gates active and idle footer checks and implementation prompt detection. Upper tabs omit ordinary idle markers. Pi and Claude supply their own lifecycle and mode signals.
 

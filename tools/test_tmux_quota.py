@@ -97,10 +97,24 @@ class Quota(unittest.TestCase):
             prefs['formatting'] = {'codex_usage':{'spacer':gap}}
             text = quota.render(72,prefs)
             self.assertIn(' #[default]',text)
-            self.assertEqual(re.sub(r'#\[[^]]*\]','',text),' '+expected+'72%')
+            self.assertEqual(re.sub(r'#\[[^]]*\]','',text),'▏'+expected+'72%')
             _, parts = codex_quota.layout(72,prefs)
             self.assertEqual(dict(parts)['spacer'],gap)
             self.assertEqual(dict(parts)['icon'],'')
+
+    def test_published_edge_is_specific_to_tmux(self):
+        self.seed()
+        self.publish()
+        snapshot = self.root/'state/dots/current/theme/preferences.json'
+        data = json.loads(snapshot.read_text())
+        prefs = data['apps']['tmux']
+        fmt = json.loads((ROOT/'default/config.json').read_text())['tmux']['formatting']['codex_usage']
+        prefs.update(formatting={'codex_usage':fmt}, background='#aabbcc')
+        snapshot.write_text(json.dumps(data))
+        self.assertEqual(self.cli().stdout,'  72%\n')
+        text=quota.render(72,prefs)
+        self.assertEqual(re.sub(r'#\[[^]]*\]','',text),'▏ 72%')
+        self.assertIn('fg=#aabbcc,bg=#aabbcc',text)
 
     def test_disabled_or_missing_provider_has_no_cache_or_worker(self):
         self.publish({'enabled':False})
@@ -148,7 +162,7 @@ class Quota(unittest.TestCase):
             shutil.copy2(ROOT/'config/tmux'/filename, scripts/filename)
         self.publish(icons={'harness.claude': 'slice'})
         self.seed(25)
-        for args, expected in (([], '  25%\n'), (['--slice', 'claude'], '\n')):
+        for args, expected in (([], '▏ 25%\n'), (['--slice', 'claude'], '\n')):
             result = subprocess.run([sys.executable, '-B', '-S', str(scripts/'codex-usage.py'), *args],
                                     cwd=self.home, env=self.env, capture_output=True, text=True,
                                     timeout=5, check=True)
@@ -356,7 +370,7 @@ class Quota(unittest.TestCase):
             raw='' if percent is None else '\x1b[32mB '+str(percent)+'%\x1b[0m'
             fresh=battery.render(raw,['red','yellow','green','brightblack'],True,prefs)
             stale=battery.render(raw,['red','yellow','green','brightblack'],True,prefs,True)
-            self.assertEqual(re.sub(r'#\[[^]]*\]','',fresh),' B '+tail)
+            self.assertEqual(re.sub(r'#\[[^]]*\]','',fresh),'▏B '+tail)
             self.assertEqual(cells(fresh),cells(stale))
 
 
@@ -439,7 +453,8 @@ class NativeQuota(GeneratedStatus):
             outer('resize-window','-t','view','-x',str(width),'-y','24')
             rows=self.await_screen(outer,'view',lambda rows:len(rows)>1 and 'Q 72%' in self.plain(rows[1]) and 'BRANCH' in rows[1] and self.plain(rows[1]).index('BRANCH')>=width-10 and len(self.plain(rows[1]))<=width)
             line=self.plain(rows[1]);self.assertLess(line.index('Q 72%'),line.index('BRANCH'))
-            self.assertIn('Q 72% · 󰊤 BRANCH',line)
+            self.assertIn('▏Q 72% ·▏󰊤 BRANCH▕',line)
+            self.assertEqual(self.colors_at(rows[1],'▏Q'),dict(fg=(17,34,51),bg=(17,34,51)))
             self.assertEqual(line.count('󰊤'),1)
             self.assertEqual(self.colors_at(rows[1],'·')['fg'],(136,136,136))
             self.assertEqual(self.colors_at(rows[1],'·')['bg'],self.colors_at(rows[1],'BRANCH')['bg'])
@@ -461,7 +476,7 @@ class NativeQuota(GeneratedStatus):
         inner('new-session','-d','-s','ordinary',shutil.which('sleep')+' 60')
         attach_other=shlex.join(['env','-u','TMUX','-u','TMUX_PANE',*base,'attach-session','-t','ordinary'])
         outer('new-window','-d','-t','view:1','-n','other',attach_other)
-        self.await_screen(outer,'view:1',lambda rows:len(rows)>1 and 'Q 72% · 󰊤 BRANCH' in rows[1])
+        self.await_screen(outer,'view:1',lambda rows:len(rows)>1 and '▏Q 72% ·▏󰊤 BRANCH▕' in rows[1])
         inner('set-option','-g','status-right','#[bold] MODE #[default]')
         rows=self.await_screen(outer,'view',lambda rows:len(rows)>1 and 'MODE' in rows[1] and 'Q 72%' in self.plain(rows[1]))
         line=self.plain(rows[1]);self.assertLess(line.index('BRANCH'),line.index('MODE'))

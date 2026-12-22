@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"lib/dots"))
 import codex_attention
 from harness_indicators import numeral_text
-from status_styles import preferences,style,span,glyph,format_for,cells
+from status_styles import alert_badge, preferences, style, span, surrounds, glyph, format_for, cells, divider
 
 
 def render(rows,current,width,prefs=None,attention=None):
@@ -39,13 +39,14 @@ def render(rows,current,width,prefs=None,attention=None):
             continue
         kind='regular' if alerts else attention.get(identity)
         state=('alert' if kind=='regular' else kind) if kind else 'active' if identity==current else 'inactive'
-        selected_fmt=dict(fmt,**fmt.get('alert',{})) if kind else fmt
-        if kind:selected_fmt=dict(selected_fmt,before='[',after=']')
-        base='#[default]'
+        roles=[]
         if automatic and len(projects)==1 and not kind:
-            base=style('window.project.'+state,base,prefs)
-        base=style('session',base,prefs)
-        base=alert_style(kind,base) if kind else style('session.'+state,base,prefs)
+            roles.append('window.project.'+state)
+        roles.append('session')
+        if not kind:roles.append('session.'+state)
+        base='#[default]'
+        for role in roles:base=style(role,base,prefs)
+        if kind:base=alert_style(kind,base)
         def session_span(part,text,parent=base):
             parent=style('session.'+part,parent,prefs)
             if state=='plan_ready':
@@ -70,18 +71,21 @@ def render(rows,current,width,prefs=None,attention=None):
             settings=fmt.get(part,{})
             pieces.append(session_span(part,settings.get('before','')+text+settings.get('after',''),repository_base if part in ('icon','name') else base))
         body=session_span('spacer',fmt.get('spacer',' ')).join(pieces)
-        text=session_span('surround',selected_fmt.get('before',' '))+body+session_span('surround',selected_fmt.get('after',' '))+'#[default]'
+        before,after=surrounds('session',state,base,prefs,*roles)
+        text=before+body+after+'#[default]'
         entries.append((identity,text,cells(text),kind))
     if not entries or width<=0:return ''
     selected=next((i for i,row in enumerate(entries) if row[0]==current),0)
-    separator=span('session.spacer',fmt.get('separator','│'),prefs=prefs);gap=cells(separator)
+    separator=divider('session.spacer',fmt.get('separator','┃'),prefs)
+    gap=cells(separator)
     left,right=selected,selected+1
     if entries[selected][2]>width:
         # Preserve unread attention even when the current name cannot fit.
-        if any(row[3] for row in entries):return overflow(entries,'[!]' if width>=3 else '!')
+        kind=codex_attention.alert_type(row[3] for row in entries)
+        if kind:return alert_badge('session',kind,'!',alert_style(kind),prefs,width)
         return span('session.active',current[:width],prefs=prefs)
     while True:
-        candidates=[(a,b) for a,b in ((left-1,right),(left,right+1)) if a>=0 and b<=len(entries) and sum(r[2] for r in entries[a:b])+gap*(b-a-1)+2*(a>0)+2*(b<len(entries))<=width]
+        candidates=[(a,b) for a,b in ((left-1,right),(left,right+1)) if a>=0 and b<=len(entries) and sum(r[2] for r in entries[a:b])+gap*(b-a-1)+(gap+1)*((a>0)+(b<len(entries)))<=width]
         if not candidates:break
         left,right=min(candidates,key=lambda p:abs(selected-p[0]-(p[1]-selected-1)))
     result=[r[1] for r in entries[left:right]]

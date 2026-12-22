@@ -27,7 +27,7 @@ PANES = [CODEX, dict(CODEX, session='$2'), dict(CODEX, pane='%2', harness='claud
 
 
 def plain(text):
-    return re.sub(r'##|#\[[^]]*\]', lambda m: '#' if m[0] == '##' else '', text).strip()
+    return re.sub(r'##|#\[[^]]*\]', lambda m: '#' if m[0] == '##' else '', text).removeprefix('▏').removesuffix('▕')
 
 
 class AgentRows(unittest.TestCase):
@@ -39,21 +39,21 @@ class AgentRows(unittest.TestCase):
     def test_focused_and_background_aggregate_are_deduplicated(self):
         for width in (40, 53, 80, 120):
             a, s = self.render(width)
-            self.assertTrue(a.startswith('R 1/3 ┃ ⠋ Working ┃ 󰄬 3/7 ┃ 󰪤 94%'), a)
+            self.assertTrue(a.startswith('R 1/3▕┃▏⠋ Working▕┃▏󰄬 3/7▕┃▏󰪤 94%'), a)
             self.assertEqual((a+s).count('R'), 1)
             self.assertEqual((a+s).count('3/7'), 1)
             self.assertIn(' 31% 󰑐 1', s)
             self.assertLessEqual(max(rows.cells(a), rows.cells(s)), width)
-            self.assertEqual(self.render(width, '$1'), ('', 'R 1/3 ┃ 󰄬 3/7 ┃ 󰪤 94%'))
+            self.assertEqual(self.render(width, '$1'), ('', 'R 1/3▕┃▏󰄬 3/7▕┃▏󰪤 94%'))
         self.assertTrue(a.endswith('󰪤 94% 69K ↑420K ↓57K'))
-        self.assertEqual(s, ' 31% 󰑐 1 ┃ Astra 6.3 · xhigh ┃ Refactor tmux status')
+        self.assertEqual(s, ' 31% 󰑐 1▕┃▏Astra 6.3 · xhigh▕┃▏Refactor tmux status')
         self.assertTrue(self.render(53)[1].endswith('…'))
         self.assertNotIn('Refactor', self.render(80, overflow=False)[1])
         other = dict(CODEX, pane='%4', focused=False, title=TITLE.replace('3/7','1/3'))
         a, s = self.render(panes=PANES+[other])
-        self.assertTrue(a.startswith('R 2/4 ┃'), a)
+        self.assertTrue(a.startswith('R 2/4▕┃'), a)
         self.assertEqual(s, '󰄬 4/10')
-        self.assertEqual(self.render(session='$1', panes=PANES+[other])[1], 'R 2/4 ┃ 󰄬 4/10 ┃ 󰪤 94%')
+        self.assertEqual(self.render(session='$1', panes=PANES+[other])[1], 'R 2/4▕┃▏󰄬 4/10▕┃▏󰪤 94%')
         self.assertEqual(self.render(panes=[]), ('', ''))
         self.assertEqual(self.render(enabled=False), ('', ''))
         self.assertEqual(self.render(current=False)[0], '')
@@ -63,35 +63,53 @@ class AgentRows(unittest.TestCase):
         for state, title, label in (('working', TITLE, '⠋ Working'),
                                     ('idle', TITLE.replace('⠋ ', '').replace('Working', 'Ready'), 'Ready')):
             data = [dict(pane, state=state, title=title) for pane in PANES[:2]]
-            self.assertTrue(self.render(panes=data)[0].startswith('R ┃ ' + label + ' ┃'))
-            self.assertEqual(self.render(panes=data, session='$1'), ('', 'R ┃ 󰄬 3/7 ┃ 󰪤 94%'))
-            self.assertEqual(self.render(panes=data, preset='codex', width=300)[0], 'R ┃ ' + title)
-            self.assertTrue(self.render(panes=data, harness=False)[0].startswith(label + ' ┃'))
+            self.assertTrue(self.render(panes=data)[0].startswith('R▕┃▏' + label + '▕┃'))
+            self.assertEqual(self.render(panes=data, session='$1'), ('', 'R▕┃▏󰄬 3/7▕┃▏󰪤 94%'))
+            self.assertEqual(self.render(panes=data, preset='codex', width=300)[0], 'R▕┃▏' + title)
+            self.assertTrue(self.render(panes=data, harness=False)[0].startswith(label + '▕┃'))
+
+    def test_row_edges_follow_each_section_and_divider_overrides(self):
+        from test_codex_attention import styled_cells
+        prefs = dict(colors={'agents.current': {'bg': '#555555'},
+                             'agents.sessions': {'bg': '#333333'},
+                             'ui.separator': {'fg': '#222222', 'bg': '#111111'},
+                             'agents.separator': {'bg': '#101010'}})
+        lines = rows.Rows(prefs, 120).render(PANES, '$0', RECOMMENDED_ITEMS)
+        for line, color in zip(lines, ('#555555', '#333333')):
+            cells = styled_cells(line)
+            text = ''.join(c for c, _ in cells)
+            self.assertTrue(text.startswith('▏') and text.endswith('▕'))
+            self.assertIn('▕┃▏', text)
+            for char, fields in cells:
+                if char in '▏▕':
+                    self.assertEqual((fields['fg'], fields['bg']), (color, color))
+                if char == '┃':
+                    self.assertEqual((fields['fg'], fields['bg']), ('#222222', '#101010'))
 
     def test_idle_totals_and_other_focused_harness(self):
         idle = dict(CODEX, state='idle', title=TITLE.replace('⠋ ', '').replace('Working', 'Ready'))
         data = [idle, PANES[2]]
-        self.assertTrue(self.render(panes=data)[0].startswith('R 2 ┃ Ready ┃'))
-        self.assertEqual(self.render(panes=data, session='$1'), ('', 'R 2 ┃ 󰄬 3/7 ┃ 󰪤 94%'))
-        self.assertTrue(self.render(panes=data, counts=False)[0].startswith('R ┃ Ready'))
-        self.assertTrue(self.render(panes=data, harness=False)[0].startswith('2 ┃ Ready'))
+        self.assertTrue(self.render(panes=data)[0].startswith('R 2▕┃▏Ready▕┃'))
+        self.assertEqual(self.render(panes=data, session='$1'), ('', 'R 2▕┃▏󰄬 3/7▕┃▏󰪤 94%'))
+        self.assertTrue(self.render(panes=data, counts=False)[0].startswith('R▕┃▏Ready'))
+        self.assertTrue(self.render(panes=data, harness=False)[0].startswith('2▕┃▏Ready'))
         data = [dict(idle, focused=False), dict(PANES[2], focused=True, state='working')]
         with patch.object(rows, 'usage', return_value=(None, False)):
             a,s = rows.Rows({},80).render(data, '$0', RECOMMENDED_ITEMS)
-        self.assertEqual(plain(a), ' ┃ Working')
-        self.assertEqual(plain(s), 'R 1/2 ┃ 󰄬 3/7 ┃ 󰪤 94%')
+        self.assertEqual(plain(a), '▕┃▏Working')
+        self.assertEqual(plain(s), 'R 1/2▕┃▏󰄬 3/7▕┃▏󰪤 94%')
 
     def test_token_group_and_short_titles(self):
         title = TITLE.replace('69K', '1.01M').replace('420K', '65.1M').replace('57K', '141K')
         data = [dict(CODEX, title=title), PANES[2]]
         a,s = self.render(53, panes=data)
         self.assertTrue(a.endswith('󰪤 94% 1.01M'), a)
-        self.assertTrue(s.startswith('↑65.1M ↓141K ┃  31% 󰑐 1 ┃ Astra 6.3 · xhigh ┃ '), s)
+        self.assertTrue(s.startswith('↑65.1M ↓141K▕┃▏ 31% 󰑐 1▕┃▏Astra 6.3 · xhigh▕┃▏'), s)
         self.assertTrue(s.endswith('…'))
         self.assertTrue(self.render(80, panes=data)[0].endswith('󰪤 94% 1.01M ↑65.1M ↓141K'))
         short = dict(CODEX, title='Ready | weekly 94% left', state='idle')
         a,s = rows.Rows({}, 80).render([short], '$0', ('run-state', 'weekly-limit'))
-        self.assertEqual((plain(a), plain(s)), ('R ┃ Ready', '󰪤 94%'))
+        self.assertEqual((plain(a), plain(s)), ('R▕┃▏Ready', '󰪤 94%'))
 
     def test_zero_input_and_output_are_hidden_independently(self):
         for incoming, outgoing, arrows, original in (
@@ -103,10 +121,10 @@ class AgentRows(unittest.TestCase):
                 title = TITLE.replace('420K in | 57K out', f'{incoming} in | {outgoing} out')
                 panes = [dict(CODEX, title=title)]
                 current, summary = self.render(53, panes=panes)
-                self.assertEqual(current, 'R ┃ ⠋ Working ┃ 󰄬 3/7 ┃ 󰪤 94% 69K' + arrows)
+                self.assertEqual(current, 'R▕┃▏⠋ Working▕┃▏󰄬 3/7▕┃▏󰪤 94% 69K' + arrows)
                 self.assertTrue(summary.startswith(' 31%'), summary)
                 self.assertEqual(self.render(300, panes=panes, preset='codex')[0],
-                                 'R ┃ ' + TITLE.replace(' | 420K in | 57K out', original))
+                                 'R▕┃▏' + TITLE.replace(' | 420K in | 57K out', original))
 
     def test_marker_priority_and_other_pane_winner(self):
         prefs = {'colors': {'indicators.editor.insert': {'fg':'#123456'},
@@ -134,11 +152,11 @@ class AgentRows(unittest.TestCase):
             self.assertIn('#[fg=#567890]' + text, a)
 
     def test_original_title_visibility_and_literals(self):
-        self.assertEqual(self.render(300, preset='codex')[0], 'R 1/3 ┃ ' + TITLE)
+        self.assertEqual(self.render(300, preset='codex')[0], 'R 1/3▕┃▏' + TITLE)
         self.assertEqual(self.render(300, preset='codex', harness=False, counts=False)[0], TITLE)
         fields = {key.replace('-','_'): 'hide' for key in TITLE_ITEMS}
         fields['model'] = fields['used_tokens'] = 'show'
-        self.assertEqual(self.render(preset='codex', fields=fields)[0], 'R 1/3 ┃ GPT-6.3-Astra | 69K used')
+        self.assertEqual(self.render(preset='codex', fields=fields)[0], 'R 1/3▕┃▏GPT-6.3-Astra | 69K used')
         a, s = self.render(fields=dict(task_progress='hide', thread_id='show', weekly_limit='hide',
                                        five_hour_limit='show', used_tokens='hide'), width=240)
         self.assertIn('5h 29%', a)
@@ -175,7 +193,7 @@ class AgentRows(unittest.TestCase):
             a, _ = self.render(panes=[dict(CODEX, harness=agent, state='unknown')], usage=False)
             self.assertEqual(a, rows.BADGES[agent])
         self.assertEqual(self.render(panes=[dict(CODEX, harness='')]), ('', ''))
-        self.assertEqual(self.render(panes=[dict(CODEX, title='', thread='')], usage=False)[0], 'R ┃ Working')
+        self.assertEqual(self.render(panes=[dict(CODEX, title='', thread='')], usage=False)[0], 'R▕┃▏Working')
 
     def test_context_uses_quarters_independent_of_quota(self):
         display = rows.Rows({}, 120)
@@ -198,10 +216,10 @@ class AgentRows(unittest.TestCase):
             self.assertEqual(plain(display.context(fields, 12)), '󰑐 12')
         title = TITLE.replace('69% left', '100% left').replace('31% used', '0% used')
         panes = [dict(CODEX, title=title)]
-        self.assertTrue(self.render(panes=panes)[1].startswith('󰑐 1 ┃ Astra'))
+        self.assertTrue(self.render(panes=panes)[1].startswith('󰑐 1▕┃▏Astra'))
         self.assertTrue(self.render(panes=panes, compactions=False)[1].startswith('Astra'))
         self.assertEqual(self.render(300, panes=panes, preset='codex')[0],
-                         'R ┃ ' + title.replace('Context 0% used | ', ''))
+                         'R▕┃▏' + title.replace('Context 0% used | ', ''))
 
     def test_title_contract_matches_config(self):
         opts = json.loads((ROOT / 'default/config.json').read_text())['tmux']['settings']['agents']
@@ -225,7 +243,7 @@ class LiveRows(unittest.TestCase):
             shutil.copyfile(ROOT/'config/tmux'/name, fx.lib/name)
         (fx.lib/'codex_compactions.py').write_text('def count(thread):\n    return 1\n')
         (fx.repo/'lib').symlink_to(ROOT/'lib', target_is_directory=True)
-        palette = dict(colors=dict(dark_background='#232425', background='#484950', foreground='#ddeeff',
+        palette = dict(colors=dict(darker_background='#111213', dark_background='#232425', background='#484950', foreground='#ddeeff',
                                    dark_foreground='#888899', green='#11ff22', blue='#1212ff',
                                    light_foreground='#aabbcc', yellow='#fffe22'))
         styles = Styles(ROOT, context(ROOT, 'termux'), palette=palette)
@@ -276,51 +294,58 @@ time.sleep(120)
             for line in lines:
                 text = screen.plain(line)
                 self.assertEqual(len(text), width)
-                end = len(text.rstrip()) + 1  # One dark cell after the final section.
+                end = len(text.rstrip())
+                self.assertTrue(text.startswith('▏') and text[end-1] == '▕', text)
                 for pos in range(width):
                     expected = (35,36,37) if pos < end else (72,73,80)
-                    self.assertEqual(screen.colors_at(previous + line, text, pos)['bg'], expected,
-                                     (width, pos, text))
+                    colors = screen.colors_at(previous + line, text, pos)
+                    if text[pos] == '┃':
+                        self.assertEqual(colors, dict(fg=(72,73,80), bg=(17,18,19)))
+                    else:
+                        self.assertEqual(colors['bg'], expected, (width, pos, text))
+                        if text[pos] in '▏▕':
+                            self.assertEqual(colors['fg'], expected, (width, pos, text))
                 previous += line
 
-        fx.wait(lambda: 'R ┃ ⠋ Working' in fx.screen()[-2])
+        fx.wait(lambda: 'R▕┃▏⠋ Working' in fx.screen()[-2])
         sleeper = 'import ctypes,time; ctypes.CDLL(None).prctl(15,b"pi",0,0,0); time.sleep(120)'
         other = fx.tm('new-window','-d','-P','-F','#{pane_id}',sys.executable,'-B','-c',sleeper)
         for width in (40,53,80,120):
             fx.tm('resize-window','-x',str(width),'-y','24',screen=True)
             fx.wait(lambda: fx.client().endswith(f' {width} 22')
-                    and 'R 1/2 ┃ ⠋ Working' in fx.screen()[-2] and ' 31% 󰑐 1' in fx.screen()[-1]
+                    and 'R 1/2▕┃▏⠋ Working' in fx.screen()[-2] and ' 31% 󰑐 1' in fx.screen()[-1]
                     and (width == 40 or 'Astra 6.3 · xhigh' in fx.screen()[-1])
                     and (width < 80 or 'Refactor tmux status' in fx.screen()[-1]))
             current, summary = styled()[-2:]
             self.assertNotIn('R', summary)
             for text, offset, fg, bold in [('R',0,(18,18,255),True), ('Working',0,(18,18,255),True),
                                            ('1/2',0,(18,18,255),True), ('1/2',1,(136,136,153),False),
-                                           ('1/2',2,(221,238,255),True), ('┃',0,(72,73,80),False)]:
+                                           ('1/2',2,(221,238,255),True)]:
                 self.assertEqual(screen.colors_at(current,text,offset),dict(fg=fg,bg=(35,36,37)))
                 self.assertEqual(screen.bold_at(current,text,offset),bold)
             for text, offset, fg, bold in [(' 31%',0,(255,254,34),False), (' 31%',2,(255,254,34),False),
                                            ('󰑐 1',0,(170,187,204),False), ('󰑐 1',2,(170,187,204),True)]:
                 self.assertEqual(screen.colors_at(current + summary,text,offset),dict(fg=fg,bg=(35,36,37)))
                 self.assertEqual(screen.bold_at(current + summary,text,offset),bold)
+            self.assertFalse(screen.bold_at(current, '┃'))
             check_backgrounds((current, summary), width)
         editor = (fx.root / 'editor').read_text()
         idle = TITLE.replace('⠋ ', '').replace('Working','Ready').replace('420K in | 57K out', '0 in | 0 out')
         fx.tm('select-pane','-t',pane,'-T',idle, ';',
               'set-option','-p','-t',pane,'@dots-codex-editor',editor+':insert')
-        fx.wait(lambda: 'R 2 ┃ Ready' in fx.screen()[-2] and
+        fx.wait(lambda: 'R 2▕┃▏Ready' in fx.screen()[-2] and
                 screen.colors_at(styled()[-2], 'R')['fg'] == (17,255,34))
         current = styled()[-2]
-        self.assertTrue(screen.plain(current).rstrip().endswith('󰪤 94% 69K'))
+        self.assertTrue(screen.plain(current).rstrip().endswith('󰪤 94% 69K▕'))
         self.assertEqual(screen.colors_at(current,'Ready')['fg'], (17,255,34))
-        self.assertEqual(screen.colors_at(current,'2 ┃')['fg'], (221,238,255))
-        self.assertTrue(screen.bold_at(current, '2 ┃'))
+        self.assertEqual(screen.colors_at(current,'2▕┃')['fg'], (221,238,255))
+        self.assertTrue(screen.bold_at(current, '2▕┃'))
         fx.tm('kill-pane','-t',other)
-        fx.wait(lambda: 'R ┃ Ready' in fx.screen()[-2])
+        fx.wait(lambda: 'R▕┃▏Ready' in fx.screen()[-2])
         fx.tm('set-option','-p','-t',pane,'@dots-codex-editor','999999999:insert')
         fx.wait(lambda: screen.colors_at(styled()[-2], 'R')['fg'] == (170,187,204))
         fx.tm('select-window','-t',':0')
-        fx.wait(lambda: fx.client().endswith(' 120 23') and 'R ┃ 󰄬 3/7 ┃ 󰪤 94%' in fx.screen()[-1])
+        fx.wait(lambda: fx.client().endswith(' 120 23') and 'R▕┃▏󰄬 3/7▕┃▏󰪤 94%' in fx.screen()[-1])
         self.assertEqual(screen.colors_at(styled()[-1],'R')['fg'], (17,255,34))
         check_backgrounds(styled()[-1:], 120)
         fx.wait(lambda: fx.tm('display-message','-p','#{status}') == '2' and 'main' not in fx.screen()[2])

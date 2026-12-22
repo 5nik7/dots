@@ -9,7 +9,7 @@ sys.path.insert(0, str(HERE.parents[1] / 'lib/dots'))
 import codex_quota as quota
 from codex_title import configured_items, parse_title
 from harness_indicators import MODES, slice_glyph
-from status_styles import cells, glyph, literal, read_preferences, style
+from status_styles import cells, divider, edge_style, glyph, literal, read_preferences, style
 
 _spec = importlib.util.spec_from_file_location('codex_status', HERE / 'codex-status.py')
 status = importlib.util.module_from_spec(_spec)
@@ -146,15 +146,23 @@ class Rows:
         self.prefs = prefs
         self.options = prefs.get('options', {}).get('agents', {})
         self.fmt = prefs.get('formatting', {}).get('agents', {})
-        self.before = literal(self.fmt.get('before', ' '))
-        self.after = literal(self.fmt.get('after', ' '))
+        self.before = literal(self.fmt.get('before', '▏'))
+        self.after = literal(self.fmt.get('after', '▕'))
         self.space = literal(self.fmt.get('spacer', ' '))
         self.width = max(0, width - cells(self.before + self.after))
         self.base = style('agents', prefs=prefs, fill=True)
-        self.separator = self.field('separator', self.fmt.get('separator', ' ┃ '), '#[fg=brightblack]')
+        separator = self.fmt.get('separator', '▕┃▏')
+        middle = divider('agents.separator', '┃' if separator == '▕┃▏' else separator, prefs, '#[fg=brightblack]')
+        # The overflow line may have a different background from the focused row.
+        self.separators = tuple(self.edge(role, '▕') + middle + self.edge(role, '▏')
+                                if separator == '▕┃▏' else middle for role in ('current', 'sessions'))
         self.model_separator = self.field('model_separator', self.fmt.get('model_separator', ' · '),
                                          style('codex_usage.git_separator', '#[fg=brightblack]', prefs))
         self.readings = {}
+
+    def edge(self, role, text):
+        color = edge_style(text, self.prefs, 'agents', 'agents.' + role)
+        return color + text + '#[default]' if color else text
 
     def show(self, key, default=True):
         setting = self.options.get('fields', {}).get(key.replace('-', '_'), 'auto')
@@ -311,7 +319,7 @@ class Rows:
         for key, value in items:
             if key in TOKEN_ICONS and not has_tokens(row['fields'][key]):
                 continue
-            separator = self.separator if not previous else (
+            separator = self.separators[0] if not previous else (
                 ' ' if 'activity' in (previous, key) else self.field('separator', ' | '))
             base = ''
             if key in ('activity', 'run-state'):
@@ -369,11 +377,11 @@ class Rows:
         previous = ''
         for key, block in blocks:
             usage = key in ('used-tokens', 'tokens') and previous in ('weekly-limit', 'used-tokens')
-            joiner = self.space if usage else self.separator
+            joiner = self.space if usage else self.separators[index]
             candidate = joiner.join(filter(None, (lines[index], block)))
             if not index and overflow and lines[0] and (key == split or cells(candidate) > self.width):
                 index = 1
-                candidate = self.separator.join(filter(None, (summary, block)))
+                candidate = self.separators[1].join(filter(None, (summary, block)))
             if cells(candidate) <= self.width or (key == 'thread' and
                     cells(candidate) - cells(block) + 4 <= self.width):
                 lines[index] = candidate
@@ -386,8 +394,8 @@ class Rows:
         # Only the shared style fills unused columns. Field resets inside
         # the padded sections restore this row's own background.
         base = style('agents.' + role, self.base, self.prefs)
-        return (base + '#[push-default]' + self.before + clip(text, self.width) +
-                self.after + '#[pop-default]#[default]')
+        return (base + '#[push-default]' + self.edge(role, self.before) + clip(text, self.width) +
+                self.edge(role, self.after) + '#[pop-default]#[default]')
 
     def render(self, inventory, session, items, compactions=None, *, socket=None):
         if not self.options.get('enabled', True) or self.width < 2:
@@ -425,13 +433,13 @@ class Rows:
             limit = ''
             if not on_top or (self.options.get('preset') == 'codex' and 'weekly-limit' not in focused['raw']):
                 limit = self.limit(primary)
-            summary = self.separator.join(filter(None, (summary, tasks, limit)))
+            summary = self.separators[1].join(filter(None, (summary, tasks, limit)))
         overflow = show_sessions and self.options.get('overflow', True)
         if focused:
             if self.options.get('preset') == 'codex' and focused['raw']:
                 current, rest = self.original(focused, current)
                 if rest and overflow:
-                    summary = self.separator.join(filter(None, (summary, rest)))
+                    summary = self.separators[1].join(filter(None, (summary, rest)))
             else:
                 if self.options.get('compactions', True) and compactions and focused['harness'] == 'codex':
                     thread = focused['thread'] or focused['fields'].get('thread-id')

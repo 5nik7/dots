@@ -425,10 +425,11 @@ def platform():
     return detect()['platform']
 
 
-def atomic_json(path, data):
+def atomic_json(path, data, *, private=False):
     fd, name = tempfile.mkstemp(prefix=".files-", dir=path.parent)
     try:
-        permissions(fd, path)
+        if not private:
+            permissions(fd, path)
         with os.fdopen(fd, "w") as out:
             json.dump(data, out, indent=2, ensure_ascii=False)
             out.write("\n")

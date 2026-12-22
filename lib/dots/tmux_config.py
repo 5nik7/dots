@@ -74,7 +74,6 @@ def layout(root,selected,styles=None):
             return result+'#[pop-default]'
         main=row('main','#{@dots-termux-lower-bg}' if termux else 'default')
         upper=row('termux','#{@dots-termux-bg}')
-    upper=upper.replace('#[align=left,bold,bg=#{@dots-termux-clock-bg},fg=#{E:@dots-termux-daylight-fg}] %-I:%M #[default]', '#[align=left]#{E:@dots-config-clock}')
     count,main_row,upper_row=row_positions(cfg,selected['facts']['platform'])
     if main_row>=count or termux and count==2 and (upper_row>=count or upper_row==main_row):raise ValueError('tmux row placement overlaps or exceeds the configured row count')
     rows=['']*count;rows[main_row]=main

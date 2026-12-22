@@ -6,7 +6,7 @@ from pathlib import Path
 
 from codex_quota import (COLORS, layout, options_for, provider, slice_enabled,
                          slice_reading, snapshot, work)
-from status_styles import preferences, span, style
+from status_styles import edge_style, preferences, span, style
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
 try:
@@ -16,10 +16,14 @@ except ImportError:
 
 
 def render(value, prefs, stale=False):
-    state, parts = layout(value, prefs, stale, pad_icon=pad_icons)
+    state, parts = layout(value, prefs, stale, pad_icon=pad_icons, tmux=True)
     base = style('codex_usage', '#[bold]', prefs)
     base = style('codex_usage.' + state, base + '#[fg=' + COLORS[state] + ']', prefs)
-    return ''.join(span('codex_usage.' + role, text, base, prefs) for role, text in parts) + '#[default]'
+    def part(role, text):
+        color = edge_style(text, prefs, 'codex_usage', 'codex_usage.' + state,
+                           'codex_usage.surround') if role == 'surround' else ''
+        return span('codex_usage.' + role, text, base + color, prefs)
+    return ''.join(part(*item) for item in parts) + '#[default]'
 
 
 def main(argv):

@@ -2,6 +2,7 @@
 import re
 
 GENERIC = ''
+CODEX_GENERIC = ''
 SLICES = '󰝦󰪞󰪟󰪠󰪡󰪢󰪣󰪤󰪥'
 SLICE_FALLBACK = {'codex': '', 'claude': '', 'pi': 'Pi'}
 EDITOR_GLYPHS = {'normal': '󰰔', 'insert': '󰰅', 'visual': '󰰬',
@@ -9,7 +10,7 @@ EDITOR_GLYPHS = {'normal': '󰰔', 'insert': '󰰅', 'visual': '󰰬',
 MODES = tuple(EDITOR_GLYPHS)
 OVERHANGING_ICONS = '󰄴󰘥󰣕' + SLICES + ''.join(EDITOR_GLYPHS.values())
 HARNESSES = {'codex': 'Codex', 'claude': 'Claude Code', 'pi': 'Pi'}
-PRESETS = {'codex': (GENERIC, '', 'slice'), 'claude': (GENERIC, '', 'slice'),
+PRESETS = {'codex': (CODEX_GENERIC, GENERIC, '', 'slice'), 'claude': (GENERIC, '', 'slice'),
            'pi': (GENERIC, '󰏿', 'Pi', 'slice')}
 FORMATS = ('none', 'a*', 'a:*', 'sa*', 'sa:*', ' *')
 DIGITS = {
@@ -110,7 +111,8 @@ def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, tod
     Only the leading identity glyph is dynamic. A literal state override or
     suffix can itself say 'slice' without triggering a usage lookup.
     """
-    identity = icons.get('harness.' + harness, GENERIC)
+    generic = CODEX_GENERIC if harness == 'codex' else GENERIC
+    identity = icons.get('harness.' + harness, generic)
     if identity == 'slice':
         identity = SLICE_FALLBACK['pi'] if harness == 'pi' else None
     def override(name, fallback, role=None):
@@ -123,12 +125,17 @@ def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, tod
         identity = ''
     else:
         primary = 'open' if layers[0] == 'open' else 'working'
-        if named is not None and harness == 'codex' and identity in (GENERIC, None):
-            identity = override('open', GENERIC if named else '', 'open' if named else 'unnamed')
-        elif identity == GENERIC:
-            identity = override(primary, identity)
+        if named is not None and harness == 'codex' and identity in (generic, None):
+            identity = override('open', generic, 'open' if named else 'unnamed')
         elif indicators.get(primary, {}).get('text') is not None:
             identity = indicators[primary]['text']
+        elif identity == generic:
+            # The shared working dot is filled and the thread dot is hollow.
+            # A custom status glyph still replaces a harness's own dot.
+            default = CODEX_GENERIC if primary == 'open' else GENERIC
+            glyph = icons.get('status.' + primary, default)
+            if glyph != default:
+                identity = glyph
         for layer in layers:
             if layer in ('thinking', 'plan', 'plan_idle', 'attention'):
                 identity = override(layer, identity)

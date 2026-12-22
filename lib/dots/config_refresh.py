@@ -235,14 +235,19 @@ def reload_consumers(root, selected, state, generation, changed):
             try:
                 server.verify()
                 if socket_key(server.socket)!=key: raise ValueError('server identity changed')
-                previous=server.read('show-options','-gqv','@dots-window-order')
+                previous=server.read('show-options','-gqv','@dots-window-order').strip()
+                # Old session-local headings store literal spaces. Upgrade them
+                # once, without applying a pending window sort on a color change.
+                legacy=not server.read('show-options','-gqv','@dots-project-active-before')
                 result=subprocess.run(server.command('source-file',str(generation/'tmux.visual.conf')),capture_output=True,timeout=5)
                 if result.returncode: raise ValueError('tmux refresh failed')
-                if server.read('show-options','-gqv','@dots-window-order')!=previous:
+                order_changed=(previous in ('manual', 'hierarchy') and
+                               server.read('show-options','-gqv','@dots-window-order').strip()!=previous)
+                if order_changed or legacy:
                     from tmux_workspaces import Workspaces
                     workspace=Workspaces(socket=server.socket)
                     if workspace.pid!=server.pid: raise ValueError('tmux server changed')
-                    workspace.backfill_groups()
+                    workspace.backfill_groups(labels_only=not order_changed)
                 results.append(dict(app='tmux',target=server.socket,status='notified'))
             except (OSError,ValueError,subprocess.TimeoutExpired): results.append(dict(app='tmux',target=server.socket,status='failed'))
     if 'yazi' in changed:

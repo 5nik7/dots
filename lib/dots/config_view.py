@@ -203,10 +203,14 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
             return Glyph(glyph,'0;'+styles.sgr_fields({'fg':color}),
                          (public_key(source['declarations'][-1]['key'], type_first=True) if source['declarations'] else 'muted')+' (Gitmux)')
         elif role=='navigation.separator':
-            color=styles.style('ui.separator',app='tmux').get('fg','muted')
-            source=styles.resolve('colors','ui.separator.fg','tmux')
-            return Glyph(glyph,'0;'+styles.sgr_fields({'fg':color,'bg':'dark_background'}),
-                         (public_key(source['declarations'][-1]['key'], type_first=True) if source['declarations'] else 'muted')+', dark_background (tmux status separator)')
+            # The template consumes the two color tokens only.
+            fields=styles.style('ui.separator',{'fg':'background','bg':'darker_background'},app='tmux')
+            colors={field:fields[field] for field in ('fg','bg')}
+            sources=[]
+            for field in colors:
+                declarations=styles.resolve('colors','ui.separator.'+field,'tmux')['declarations']
+                sources.append(public_key(declarations[-1]['key'],type_first=True) if declarations else colors[field])
+            return Glyph(glyph,'0;'+styles.sgr_fields(colors),', '.join(sources)+' (tmux status separator)')
     sources={}
     for name in roles:
         doc=styles.style(name,doc,app=app)

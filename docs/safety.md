@@ -108,6 +108,32 @@ is implied. Symlinked extensions are allowed. The shared presentation library do
 not filter/redact extension output. Tests use disposable commands and owned roots.
 See [decision 0006](decisions/0006-bash-command-framework.md).
 
+## Zsh history
+
+`dots zsh history` and `backups` read without locking or creating state.
+The only live target is the current user's regular, singly linked, mode-0600
+`~/.zsh_history`. Symlinked parents, ambiguous headers, broken Zsh byte escapes,
+invalid UTF-8 after decoding and incomplete records block cleaning. FZF receives
+masked labels. Only an explicit reveal displays one escaped entry. No command
+text goes into logs, JSON, transaction metadata or external previews.
+
+After confirmation, clean, undo and recovery cooperate with Zsh's default
+`.LOCK` protocol and the private Store lock. Dots rechecks the reviewed snapshot,
+verifies staged bytes and atomically replaces the history file. Keep other
+writers idle. Custom locking such as `HIST_FCNTL_LOCK`, long stalls, applications
+holding old file descriptors and hostile concurrent writes fall outside this
+coordination. Existing shells retain their in-memory history.
+
+The separate `zsh-history` directory under Dots state holds private journals
+and unencrypted, owner-only backup payloads. They remain until deliberately
+removed. Undo verifies the retained payload and the published prefix before
+preserving later complete records. To distinguish appends from file replacement,
+including after cleanup empties a file, undo also checks the published file
+identity when the file has grown. Undo keeps its own backup.
+Recovery refuses changed targets. An unfinished transaction blocks the next
+write. Use `dots zsh history backups` and `dots zsh history recover ID`.
+The [review guide](shell-environment.md#review-zsh-history) covers normal use.
+
 ## Existing Shell Startup
 
 Termux's Bash/Zsh startup hook may create a marked workspace and attach its client. It retains the outer shell, never deletes detached sessions or adopts an unmarked name collision, and does not install dependencies. Repeated initialization does not reattach after deliberate detachment. `DOTS_TERMUX_AUTOSTART=0` disables startup; failures leave a plain shell. Managed workspaces may rename on directory/lifecycle events under a bounded per-server lock, preserving identity, windows and processes. The default `hierarchy` order can change real window indices after directory or pane changes and when the setting is enabled. The controller checks session ownership, window and pane IDs, selection and alert flags before swapping links under the same lock. Native alerts can delay a move. Use `manual` order to keep the current sequence. Renaming the session opts out of both automatic naming and ordering. An unknown observation or name collision preserves the last name. Only explicitly marked legacy startup sessions may be adopted. Startup reattachment uses stored origin, not mutable names. No status-render callback changes workspace state. These terminal-session operations are separate from managed filesystem transactions. See [startup guards](shell-init.md#termux-tmux-startup).

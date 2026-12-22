@@ -31,7 +31,7 @@ def styled_cells(text):
         if not token.startswith('#['):
             cells.append(('#' if token == '##' else token, fields.copy()))
             continue
-        for field in token[2:-1].split(','):
+        for field in re.split(r'[, ]+', token[2:-1]):
             name, _, value = field.partition('=')
             if name == 'default':
                 fields.clear()
@@ -120,11 +120,17 @@ class Attention(unittest.TestCase):
                                                 states, 2, '#ff0000', '#101010')
             plain = re.sub(r'#\[[^]]*\]', '', result)
             self.assertLessEqual(len(plain), width)
-            self.assertIn(' 1 ', plain)
-            self.assertIn('[ 2]', plain)
-            self.assertIn('[2  ]', plain)
+            self.assertTrue(plain.startswith('▏1▕┃▏2  ▕'))
+            self.assertIn('▏ 2▕', plain)
+            self.assertIn('▏2  ▕', plain)
             cells = styled_cells(result)
-            for label in ('[2  ]', '>', '[ 2]'):
+            for index in (0, 2):
+                fields = cells[index][1]
+                self.assertEqual((fields['fg'], fields['bg']), ('#222222', '#222222'))
+            for char, fields in cells:
+                if char == '┃':
+                    self.assertEqual((fields['fg'], fields['bg']), ('#555555', '#111111'))
+            for label in ('▏2  ▕', '>', '▏ 2▕'):
                 start = plain.index(label)
                 for _, fields in cells[start:start + len(label)]:
                     self.assertEqual((fields['fg'], fields['bg']), ('#ff0000', '#101010'))
@@ -153,8 +159,8 @@ class Attention(unittest.TestCase):
         result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, 80, '#555555', '#111111',
                                             states, 1, '#ff0000', '#101010')
         plain = re.sub(r'#\[[^]]*\]', '', result)
-        self.assertIn('[1  ]', plain)
-        self.assertIn('[ 1]', plain)
+        self.assertIn('▏1  ▕', plain)
+        self.assertIn('▏ 1▕', plain)
 
     def test_menu_overlay_preserves_data_and_names(self):
         self.publish()

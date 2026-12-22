@@ -42,24 +42,24 @@ class Numerals(unittest.TestCase):
             return tabs.render_attention_tabs(snapshot, 'pts/1', colors, width, 'white', 'black',
                                               states, 0, 'red', 'black', prefs)
         self.assertEqual(render(1, 40, {}), '')
-        self.assertEqual(plain(render(2, 9, {})), ' １ │ ２ ')
-        self.assertEqual(plain(render(2, 8, {})), ' １ │>')
+        self.assertEqual(plain(render(2, 9, {})), '▏１▕┃▏２▕')
+        self.assertEqual(plain(render(2, 8, {})), '▏１▕┃>')
         states = {(2, 10, 'pts/2'): dict(harness='pi', state='working', subagents=5)}
         for width in (40, 80, 120):
             text = render(11, width, states)
             self.assertLessEqual(cells(text), width)
-            self.assertIn(' １ │ ２ Pi 󱫀\u00a0 ', plain(text))
+            self.assertIn('▏１▕┃▏２ Pi 󱫀\u00a0▕', plain(text))
         prefs['options']['tabs']['digits'] = 'roman'
-        self.assertIn(' 󱂑\u00a0 │ 11 ', plain(render(11, 80, {})))
+        self.assertIn('▏󱂑\u00a0▕┃▏11▕', plain(render(11, 80, {})))
 
     def test_multiple_sessions_change_only_the_number_span(self):
         rows = [('$2', 'work-2', '', '2', '', '{}'), ('$3', 'test10', '', '10', '', '{}')]
         cfg = dict(digits='roman')
         prefs = dict(options=dict(session=cfg, tabs=dict(digits='wide')))
         text = views.sessions.render(rows, '$2', 40, prefs, {'$3': 'finished'})
-        self.assertEqual(plain(text), ' 󱂉\u00a0 work-2 │[󱂑\u00a0 test10]')
+        self.assertEqual(plain(text), '▏󱂉\u00a0 work-2▕┃▏󱂑\u00a0 test10▕')
         cfg['show_number'] = False
-        self.assertEqual(plain(views.sessions.render(rows, '$2', 40, prefs)), ' work-2 │ test10 ')
+        self.assertEqual(plain(views.sessions.render(rows, '$2', 40, prefs)), '▏work-2▕┃▏test10▕')
 
 
 @unittest.skipUnless(views.fixtures.TMUX and views.fixtures.BASH, 'native tmux and Bash required')
@@ -80,8 +80,8 @@ class NativeNumerals(unittest.TestCase):
                                                    40, 'white', 'black', {}, 0, 'red', 'black', prefs)
                 sessions = views.sessions.render(rows, '$1', 40, prefs)
                 first, second = (numeral_text(i, digits) for i in (1, 2))
-                self.assertEqual(plain(strip), f' {first} │ {second} ')
-                self.assertEqual(plain(sessions), f' {first} one │ {second} two ')
+                self.assertEqual(plain(strip), f'▏{first}▕┃▏{second}▕')
+                self.assertEqual(plain(sessions), f'▏{first} one▕┃▏{second} two▕')
                 # The compiled label and count can differ in their overhang padding.
                 query = []
                 expected = []
@@ -114,8 +114,8 @@ class NativeNumerals(unittest.TestCase):
         outer = views.Terminal.attach_view(self)
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            session = '１０ fix │' if width == 40 else '１０ fixture │'
-            self.fx.await_screen(outer, 'view', lambda rows: len(rows)>1 and ' 𝟣 │ 𝟤 ' in rows[0]
+            session = '１０ fix▕┃' if width == 40 else '１０ fixture▕┃'
+            self.fx.await_screen(outer, 'view', lambda rows: len(rows)>1 and '▏𝟣▕┃▏𝟤▕' in rows[0]
                                  and session in rows[1] and '󱂑\u00a0 ai H a:󱫀\u00a0' in rows[1]
                                  and self.inner('list-clients', '-F', '#{client_width}') == str(width))
         query = '#{@dots-session-number} #I #{E:@dots-window-agents} #{E:@dots-window-number} #{E:@dots-agent-count}'

@@ -67,7 +67,7 @@ def parse(raw, harness='codex'):
     return {'remaining_percent': value}
 
 
-def layout(value, prefs, stale=False, icons=True, *, pad_icon=None):
+def layout(value, prefs, stale=False, icons=True, *, pad_icon=None, tmux=False):
     options = options_for(prefs)
     state, text = 'unknown', '?%'
     if valid_percent(value):
@@ -82,7 +82,9 @@ def layout(value, prefs, stale=False, icons=True, *, pad_icon=None):
     text = (text.ljust(width) if align == 'left' else text.center(width) if align == 'center'
             else text.rjust(width)) + ('~' if stale and state != 'unknown' else '')
     icon = glyph('codex_usage', glyph('applications.codex', '', prefs), prefs)
-    parts = [('surround', fmt.get('before', ' '))]
+    # Only the tmux bar replaces its leading blank with a painted edge.
+    before = fmt.get('before', '▏' if tmux else ' ')
+    parts = [('surround', ' ' if not tmux and before == '▏' else before)]
     if icons and icon:
         spacer = fmt.get('spacer', ' ')
         if pad_icon:

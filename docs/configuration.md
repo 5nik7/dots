@@ -325,6 +325,14 @@ List first reads the whole configuration or the selected app's configuration, th
 
 Piping or redirecting List keeps the usual plain output. Request `--tree` explicitly to write a plain boxed tree to a file or pipe. `--json` returns the same configuration data in either view.
 
+## Tmux status dividers and padding
+
+Run `dots config browse --query colors.tmux.ui.separator` to edit the shared `┃` divider. Its foreground (`fg`) defaults to theme `background` and its background (`bg`) to `darker_background`. These colors apply to the [status rows](tmux.md#status-rows) and both agent rows. A more specific style such as `colors.tmux.agents.separator` can override them.
+
+Use `icons.tmux.navigation.separator` between components. Under `formatting.tmux`, change `session.separator` for the optional session list, `windows.separator` for windows or `tabs.separator` for Termux tabs. The agent rows use the complete `agents.separator` string `▕┃▏`. The default edges on each side blend into the adjacent sections. The middle dot between model and reasoning has its own settings.
+
+Each component’s `before` and `after` control the outer padding. Defaults use `▏` and `▕` where padding exists. Battery and quota have an empty `after`. The edge foreground and background match the section background unless you set a surround style. Alerts use their own `alert.before` and `alert.after` with the alert color. Internal gaps use `spacer`. Explicit text, including empty strings, takes precedence.
+
 ## Tmux agent rows
 
 Run `dots config browse --query tmux.agents` to customize [the two bottom rows](tmux.md#agent-rows). Set `tmux.git_row` separately to control the left-aligned worktree row. These options inherit from the selected profile, its parents and shared defaults. The example commands are independent.
@@ -357,7 +365,7 @@ Context uses the four `colors.tmux.codex_usage` palette roles independently of t
 
 Run `dots config list tmux` for the full field catalog. Field settings control rendering immediately after visual publication. Existing titles can only supply their own fields. The optional [status title setup](tmux.md#agent-rows) also uses explicit field choices when composing the next native title. Activity, run state and final thread ID remain in the source for attention matching even when hidden. Choosing the combined model or fallback thread title avoids redundant separate fields.
 
-Use `colors.tmux.agents.NAME` for individual field styles, including foreground, background and nullable attributes. The shared `colors.tmux.agents.bg` fills unused space on both rows with the theme's `background`. The sections and their padding use `current.bg` on the upper row and `sessions.bg` on the lower row. Both default to `dark_background`. The section divider `┃` uses `separator.fg` set to `background`. The bold `running` count uses the accent, `slash` uses `dark_foreground` and the bold `total` uses `foreground`. The Codex badge and run state inherit the window marker color while focused. Elsewhere the badge inherits the quota color.
+Use `colors.tmux.agents.NAME` for individual field styles, including foreground, background and nullable attributes. The shared `colors.tmux.agents.bg` fills unused space on both rows with the theme's `background`. The sections and their padding use `current.bg` on the upper row and `sessions.bg` on the lower row. Both default to `dark_background`. The section divider `┃` inherits the [shared divider colors](#tmux-status-dividers-and-padding). The bold `running` count uses the accent, `slash` uses `dark_foreground` and the bold `total` uses `foreground`. The Codex badge and run state inherit the window marker color while focused. Elsewhere the badge inherits the quota color.
 
 The model and version start yellow with a bold version. Reasoning uses muted for low and medium, yellow for high, orange for extra high and persistent, red for max and bright red for ultra. Persistent and ultra are bold. Customize a level under `colors.tmux.agents.reasoning`, `icons.tmux.agents.reasoning` or `formatting.tmux.agents.reasoning` with keys `low`, `medium`, `high`, `xhigh`, `persistent`, `max`, `ultra`. The model divider `·` inherits the Git/quota divider color. Override it with `colors.tmux.agents.model_separator`. Set the two divider strings independently under `formatting.tmux.agents.separator` and `formatting.tmux.agents.model_separator`. Harness, context, task, compaction and token-arrow glyphs live under `icons.tmux.agents`.
 
@@ -388,11 +396,11 @@ dots config unset colors.tmux.indicators.working.fg
 
 ### Harness icons and subagents
 
-Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-status) and [Termux delivery settings](#codex-warning-toast). The harness icon changes in place. For example, a working Codex window with a quota slice and three running agents might show `1 󰪤 ₃`. A question shows `[1 󰘥]` in red, a plan awaiting a decision uses the same symbol in yellow, and a finished turn shows `[1 󰄴]` in green.
+Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-status) and [Termux delivery settings](#codex-warning-toast). The harness icon changes in place. For example, a working Codex window with a quota slice and three running agents might show `1 󰪤 ₃`. A question shows `▏1 󰘥 ▕` in red, a plan awaiting a decision uses the same symbol in yellow, and a finished turn shows `▏1 󰄴 ▕` in green.
 
 | Config key | Choices and defaults |
 | --- | --- |
-| `icons.tmux.harness.codex` | ``, ``, `slice`, Off or literal text |
+| `icons.tmux.harness.codex` | ``, ``, ``, `slice`, Off or literal text |
 | `icons.tmux.harness.claude` | ``, ``, `slice`, Off or literal text |
 | `icons.tmux.harness.pi` | ``, `󰏿`, `Pi`, `slice` (Pi fallback only), Off or literal text |
 | `colors.tmux.harness.NAME.STATE.fg` | Optional foreground for one harness and state, inheriting the shared style |
@@ -409,7 +417,7 @@ Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-st
 | `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |
 | `colors.tmux.indicators.editor.MODE.fg` | `normal`, `insert`, `visual`, `replace`, `command` or `terminal` |
 
-Shared defaults use `` and bare monospaced counts. The Termux profile selects `slice` for Codex, `` for Claude Code and `Pi` for Pi. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Triggered icons, brackets, optional suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
+Shared defaults use `` for Codex, `` for Claude Code and Pi, and bare monospaced counts. The Termux profile selects `slice` for Codex, `` for Claude Code and `Pi` for Pi. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Triggered icons, alert edges, optional suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
 
 Each unquoted `*` inserts the count. Write `'*'` to display a literal asterisk. Without a placeholder, Dots adds a space and the count after the label. For example, `team '*' *` gives `team * ³` for three running agents using superscripts.
 
@@ -427,7 +435,7 @@ Each `tmux.indicators.STATE.icon_mode` setting is independent. The first choice 
 | `tmux.indicators.waiting.icon_mode` | `wait`, `harness`, `suffix` | A verified background terminal wait |
 | `tmux.indicators.editor.icon_mode` | `modes`, `edit`, `harness` | Codex Ctrl+G prompt editing in Neovim |
 
-With `thread`, the generic dot and quota slice give way to `icons.tmux.status.open` (``) for a named Codex thread or `icons.tmux.status.unnamed` (``) when the [terminal title](tmux.md#agent-rows) supplies no name. Custom harness text and hidden identities keep their settings. Use `tmux.indicators.open.text` to override both dots. The editor, Todo and alert presets keep priority.
+With `thread`, the generic dot and quota slice give way to `icons.tmux.status.open` (``) for a named Codex thread or `icons.tmux.status.unnamed` (``) when the [terminal title](tmux.md#agent-rows) supplies no name. Custom harness text and hidden identities keep their settings. Use `tmux.indicators.open.text` to override both dots. The editor, Todo and alert presets keep priority.
 
 The `check` and `question` presets use `icons.tmux.status.check` (󰄴) and `icons.tmux.status.question` (󰘥). The `wait` preset shows `icons.tmux.status.waiting` () alone. Choose `suffix` to append the wait icon or `icons.tmux.status.question_suffix` () to the harness. Explicit question or waiting text still applies. A Plan-ready text or icon override takes precedence over the shared question glyph. The attention text override also applies to completed turns.
 

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# dots:summary=Review masked Zsh history entries before removing them
+# dots:usage=[OPTIONS]
+# dots:option=--ignore-trailing-whitespace||flag|Group single-line commands differing only in trailing spaces or tabs
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/zsh_history_cli.py" history clean "$@"

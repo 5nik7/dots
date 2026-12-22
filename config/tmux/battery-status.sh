@@ -8,15 +8,20 @@ fi
 # Tmux-format data, not terminal ANSI. The battery checkout owns icons/thresholds.
 # An empty line (rather than no output) clears tmux's previous successful result.
 empty() {
-  if [[ ${slot:-0} == 1 ]]; then printf '#[fg=%s]󰂑 ?%%  #[default]\n' "$muted"; else printf '\n'; fi
+  if [[ ${slot:-0} == 1 ]]; then
+    printf '#[fg=%s,bg=%s]▏#[default,fg=%s]󰂑 ?%%   #[default]\n' "$background" "$background" "$muted"
+  else
+    printf '\n'
+  fi
   exit 0
 }
 slot=0 red=red yellow=yellow green=green muted=brightblack
-if [[ ${1:-} == --slot && $# == 5 ]]; then
+if [[ ${1:-} == --slot && ( $# == 5 || $# == 6 ) ]]; then
   for color in "${@:2}"; do
     [[ $color =~ ^(\#[a-fA-F0-9]{6}|default|(bright)?(black|red|green|yellow|blue|magenta|cyan|white))$ ]] || empty
   done
-  slot=1 red=$2 yellow=$3 green=$4 muted=$5
+  slot=1 muted=$5 background=${6:-black}
+  [[ $background == default ]] && background=black
 elif (( $# )); then
   empty
 fi
@@ -46,8 +51,4 @@ case $color in
   32) color=$green ;;
   33) color=$yellow ;;
 esac
-if (( slot )); then
-  printf '#[fg=%s]%s %-4s#[default]\n' "$color" "$icon" "$((10#$percentage))%"
-else
-  printf '#[fg=%s]%s %s%%#[default]\n' "$color" "$icon" "$percentage"
-fi
+printf '#[fg=%s]%s %s%%#[default]\n' "$color" "$icon" "$percentage"

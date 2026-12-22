@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -27,7 +28,8 @@ class Discovery(unittest.TestCase):
     def setUp(self):
         self.setUpFixture()
         shutil.copytree(fixtures.ROOT/'default',self.root/'default')
-        shutil.copytree(fixtures.ROOT/'config/tmux',self.root/'config/tmux')
+        shutil.copytree(fixtures.ROOT/'config/tmux',self.root/'config/tmux',
+                        ignore=shutil.ignore_patterns('dots-theme.conf','__pycache__'))
         self.environment=patch.dict(os.environ,self.env,clear=True)
         self.environment.start();self.addCleanup(self.environment.stop)
         from config_values import current as controls
@@ -305,6 +307,30 @@ class Discovery(unittest.TestCase):
         self.assertIs(Draft(inventory,switch).prepare('false').proposed,False)
         self.assertIn(('false',''),value_candidates(self.root,keys[0]))
 
+    def test_tmux_separator_and_surround_controls(self):
+        from config_menu import Inventory, Draft
+        inventory = Inventory(self.root, self.platform, no_refresh=True)
+        for key, default in (
+                ('colors.tmux.ui.separator.fg', 'background'),
+                ('colors.tmux.ui.separator.bg', 'darker_background'),
+                ('icons.tmux.navigation.separator', '┃'),
+                ('formatting.tmux.session.alert.before', '▏'),
+                ('formatting.tmux.session.alert.after', '▕')):
+            with self.subTest(key=key):
+                row = inventory.find(key)
+                self.assertEqual(row.value, default)
+                self.assertIn(key, dict(key_candidates(self.root, key)))
+        bg = inventory.find('tmux.colors.ui.separator.bg')
+        self.assertEqual(Draft(inventory, bg).prepare('#012345').proposed, '#012345')
+        with self.assertRaises(ValueError):
+            Draft(inventory, bg).prepare('#[bg=red]')
+        for native in (False, True):
+            self.assertEqual(self.run_config('get', 'colors.tmux.ui.separator.bg', native=native).stdout,
+                             'darker_background\n')
+            details = json.loads(self.run_config('explain', 'tmux.colors.ui.separator.bg', '--json',
+                                                 native=native).stdout)['consumers']
+            self.assertEqual([(r['app'], r['supported']) for r in details], [('tmux', True)])
+
     def test_harness_controls_and_presets(self):
         from config_menu import Inventory,Draft,input_value
         from harness_indicators import PRESETS,NUMERAL_STYLES,FORMATS
@@ -312,7 +338,7 @@ class Discovery(unittest.TestCase):
         for name,presets in PRESETS.items():
             key='icons.tmux.harness.'+name
             row = inventory.find(key)
-            self.assertEqual(row.value,'')
+            self.assertEqual(row.value,'' if name=='codex' else '')
             self.assertTrue(set(presets+('off',)) <= {v for v,_ in value_candidates(self.root,key)})
             self.assertIn('slice', row.constraints['presets'])
             self.assertIn('only Pi' if name == 'pi' else 'weekly quota remaining', row.constraints['syntax'])
@@ -365,7 +391,7 @@ class Discovery(unittest.TestCase):
             for role in ('apps.tmux.status.open', 'apps.tmux.harness.unknown'):
                 self.assertEqual(icon_sample(styles, role, 'slice').text, 'slice')
         self.run_config('unset', key, '--no-refresh', native=True)
-        self.assertEqual(self.run_config('get', alias).stdout, '\n')
+        self.assertEqual(self.run_config('get', alias).stdout, '\n')
 
     def test_tmux_numeral_and_indicator_choices(self):
         from config_menu import Inventory, Draft, input_value
@@ -390,7 +416,7 @@ class Discovery(unittest.TestCase):
             choose(key, default, NUMERAL_STYLES, 'roman', '󱂑')
             choose(key, default, NUMERAL_STYLES, 'sans', '𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟢')
         for state, choices, value, preview in (
-                ('open', ['thread','harness'], 'thread', ' named ·  unnamed'),
+                ('open', ['thread','harness'], 'thread', ' named ·  unnamed'),
                 ('editor', ['modes','edit','harness'], 'modes', '󰰠'),
                 ('editor', ['modes','edit','harness'], 'edit', '󰣕'),
                 ('question', ['question','harness','suffix'], 'suffix', ''),
@@ -553,7 +579,7 @@ class Discovery(unittest.TestCase):
         with patch.object(battery,'command',return_value='\x1b[32mX 80%\x1b[0m CHARGING') as run:
             output=battery.acquire(prefs['options']['battery'])
             text=battery.render(output,('red','yellow','green','brightblack'),True,prefs)
-            self.assertIn('C 80%',text)
+            self.assertEqual(re.sub(r'#\[[^]]*\]', '', text), '▏C 80%  ')
             self.assertEqual(run.call_args.args[0][-4:],['--critical','10','--low','25'])
         self.assertIn('?%',battery.render('',('red','yellow','green','brightblack'),True,{}))
 

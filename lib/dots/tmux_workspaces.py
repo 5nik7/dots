@@ -53,7 +53,7 @@ def group_labels(locations):
         yield ''.join('?' if unicodedata.category(c).startswith('C') else c for c in label)
 
 
-def group_options(windows, roots, parents):
+def group_options(windows, roots, parents, *, edges=True):
     """Build one native window loop. Paths live in literal data options only."""
     if not windows:
         return {}
@@ -94,13 +94,20 @@ def group_options(windows, roots, parents):
         # Use the active branch of a nested loop only for shared headings.
         return '#{m:*|#{W:,#{window_id}}|*,|' + '|'.join(ids) + '|}'
 
-    def style(path):
+    def styled(path, title=None):
         kind = 'project' if roots.get(path, path) == path else 'directory'
         active = 'window_active' if len(members[path]) == 1 else selected(members[path])
-        inactive = '#{E:@dots-' + kind + '-inactive-style}'
+        def render(state):
+            option = '#{E:@dots-' + kind + '-' + state
+            if title is None:
+                return option + '-style}'
+            if not edges:  # Keep legacy servers readable until their visual refresh.
+                return option + '-style} ' + title + ' '
+            return option + '-before}' + title + option + '-after}'
+        inactive = render('inactive')
         if path in children and kind == 'project':
-            inactive = '#{?' + selected(children[path]) + ',#{E:@dots-project-parent-style},' + inactive + '}'
-        return '#{?' + active + ',#{E:@dots-' + kind + '-active-style},' + inactive + '}'
+            inactive = '#{?' + selected(children[path]) + ',' + render('parent') + ',' + inactive + '}'
+        return '#{?' + active + ',' + render('active') + ',' + inactive + '}'
 
     # A single project retains its session number even when several of
     # its subdirectories also have headings.
@@ -112,8 +119,8 @@ def group_options(windows, roots, parents):
         if len(locations) == 1 and index == windows[0][0] and path in locations:
             number = ('#{?#{&&:#{e|<:#{@dots-workspace-project-count},2},'
                       '#{!=:#{E:@dots-session-visible-number},}},#{E:@dots-session-visible-number} ,}')
-        return ('#[range=window|' + str(index) + ']' + style(path) + ' ' + number + titles[path]
-                + ' #[norange default]' + separator)
+        return ('#[range=window|' + str(index) + ']' + styled(path, number + titles[path])
+                + '#[norange default]' + separator)
 
     # Group keys are numeric and scoped to this session. The outer signature
     # protects against stale indices after a link, close or active pane change.
@@ -138,7 +145,7 @@ def group_options(windows, roots, parents):
                 # A custom window name needs its own place next to the location.
                 options[key] = options.get(key, '') + '#{?#{E:@dots-location-default},,' + header + '}'
                 options[PREFIX + 'group-inline-' + str(start)] = titles[cwd]
-                options[PREFIX + 'group-style-' + str(start)] = style(cwd)
+                options[PREFIX + 'group-style-' + str(start)] = styled(cwd)
     # Restrict the two manual swap keys to neighbours at the same location.
     # The signature also protects these keys while a pane move is pending.
     for direction, delta in (('left', -1), ('right', 1)):
@@ -424,7 +431,9 @@ class Workspaces:
         """Order the live links before publishing labels for their final slots."""
         from tmux_window_order import reorder
         _, windows, roots, parents = observation
-        order = self.read('display-message', '-p', '-t', session + ':', '#{@dots-window-order}').strip()
+        layout = self.read('display-message', '-p', '-t', session + ':',
+                           '#{@dots-window-order}\t#{?@dots-project-active-before,1,0}')
+        order, _, edges = layout.rstrip('\n').partition('\t')
         if not order:
             return []  # An older or unmanaged renderer has no hierarchy support.
         ordered = order == 'hierarchy' and len(windows) > 1 and reorder(self, session, windows)
@@ -439,12 +448,12 @@ class Workspaces:
                     or tuple(row[1:]) not in by_id for row in rows):
                 raise ValueError('workspace changed during ordering')
             windows = [(int(i), w, p, by_id[w, p]) for i, w, p in rows]
-        desired = group_options(windows, roots, parents)
+        desired = group_options(windows, roots, parents, edges=edges == '1')
         if ordered is None:
             desired[PREFIX + 'order-pending'] = '1'
         return self.group_changes(session, desired)
 
-    def group_changes(self, session, desired):
+    def group_changes(self, session, desired, *, preserve_pending=False):
         """Diff only owned, session-local options. Keep unchanged prompts write-free."""
         target = session + ':'
         listed = self.read('show-options', '-q', '-t', target)
@@ -459,13 +468,15 @@ class Workspaces:
             fields = '\t'.join('#{' + key + '}' for key in keys)
             raw = self.read('display-message', '-p', '-t', target, fields).removesuffix('\n')
             current = dict(zip(keys, raw.split('\t')))
+        if preserve_pending:
+            current.pop(PREFIX + 'order-pending', None)
         changes = [['set-option', '-qu', '-t', target, key] for key in current if key not in desired]
         changes.extend(['set-option', '-t', target, key, value]
                        for key, value in desired.items() if current.get(key) != value)
         return changes
 
-    def backfill_groups(self, session=None):
-        """Refresh window order and labels without changing session identity."""
+    def backfill_groups(self, session=None, *, labels_only=False):
+        """Refresh cached groups, keeping pending swaps on a visual-only upgrade."""
         with self.locked(), self.bounded(15):
             sessions = self.sessions()
             if session is not None and session not in sessions:
@@ -477,8 +488,13 @@ class Workspaces:
                 if data is None:
                     continue
                 if data['auto'] and data['expected'] == self.name(target):
-                    commands.extend(self.arrange(target, self.observe(target, configured)))
-                else:
+                    observation = self.observe(target, configured)
+                    if labels_only:
+                        desired = group_options(*observation[1:])
+                        commands.extend(self.group_changes(target, desired, preserve_pending=True))
+                    else:
+                        commands.extend(self.arrange(target, observation))
+                elif not labels_only:
                     commands.extend(self.group_changes(target, {}))
             self.batch(commands)
 

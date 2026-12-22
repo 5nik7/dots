@@ -1,5 +1,13 @@
 # Tmux battery status and named sessions
 
+## Status dividers and cell edges (2026-12-21)
+
+**Implemented.** Native and generated status layouts use `▏` and `▕` where padding existed. The generated Insert mode example is `▏dots▕┃▏1 󰰅 ▕┃▏2▕┃▏3▕`. Empty sides stay empty. Internal gaps and wide icon spacing remain intact. Ordinary edges match the cell background and alert edges retain the alert style. Both agent rows share the divider colors. Generic Codex markers use ``. Quota slices, custom harness icons, special states and other harnesses keep their own symbols.
+
+**Config and delivery.** The existing Config browser, completions and visual refresh expose `colors.tmux.ui.separator.{fg,bg}` (theme `background` on `darker_background`), tmux icons and literal surrounds. Profile overrides take priority over parents and shared defaults. A visual refresh upgrades older heading formats without reordering windows. Existing menu actions and installation paths cover these settings. The CLI routes, legacy split records and standalone quota output stay unchanged. The [tmux guide](../docs/tmux.md#status-rows) and Config guide cover the changes, which do not affect README setup or navigation. Bash and PowerShell share configuration. Native Windows has no tmux renderer or new destination.
+
+**Verification.** Private tmux checks on Termux covered the [presentation gate](../docs/presentation.md#acceptance-gate) at 40, 53, 80 and 120 columns with fixture providers. Checks included exact cells and styles, clipping, literal overrides, saved and reset colors, reloads, multi-client focus, alert transitions, mouse targets, 20-window redraws and standalone quota output. The separator tokens matched 34 fixture palettes. Native Linux, WSL and PowerShell checks remain pending. Live activation is outside this change.
+
 ## Context usage, compactions and tokens (2026-12-21)
 
 **Implemented.** Compact rows show `` and positive context usage. Colors change
