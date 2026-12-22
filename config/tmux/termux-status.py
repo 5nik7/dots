@@ -201,6 +201,8 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
         return ''
     from status_styles import alert_badge, divider, preferences as published, style, span, surrounds, format_for, cells
     preferences=published() if preferences is None else preferences
+    # The native strip can run before its first preferences publication.
+    preferences = {'background': separator_fg, **preferences}
     settings=format_for('tabs',preferences)
     digits=preferences.get('options',{}).get('tabs',{}).get('digits','decimal')
     badge_type=undisplayed.get('alert_type') if isinstance(undisplayed,dict) else 'regular'
@@ -218,7 +220,7 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
         kind=codex_attention.alert_type(e[2] for e in entries)
         return alert_style(kind) if kind else '#[default]'
     divider_base = f'#[bg={separator_bg or colors[0]},fg={separator_fg},nobold,nounderscore,noreverse,nodim]'
-    separator = divider('tabs.spacer', settings.get('separator','┃'), preferences, divider_base)
+    separator = divider('tabs.spacer', settings.get('separator',''), preferences, divider_base)
     divider_width=cells(separator)
     entries = []
     for i, tab in enumerate(sessions, 1):

@@ -76,7 +76,7 @@ def render(rows,current,width,prefs=None,attention=None):
         entries.append((identity,text,cells(text),kind))
     if not entries or width<=0:return ''
     selected=next((i for i,row in enumerate(entries) if row[0]==current),0)
-    separator=divider('session.spacer',fmt.get('separator','┃'),prefs)
+    separator=divider('session.spacer',fmt.get('separator',''),prefs)
     gap=cells(separator)
     left,right=selected,selected+1
     if entries[selected][2]>width:

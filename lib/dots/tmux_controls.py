@@ -92,7 +92,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     # These source-owned predicates also need visual-only refresh on existing
     # servers, without sourcing bindings, hooks or starting workers.
     for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-snapshot','@dots-termux-numbers',
-                '@dots-termux-battery','@dots-row-edge',
+                '@dots-termux-battery','@dots-row-edge','@dots-termux-tabs-space',
                 '@dots-window-spinning','@dots-agent-wrapped','@dots-gitmux-inline-width',
                 '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
@@ -102,7 +102,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 '@dots-session-multi','@dots-session-project','@dots-session-default-style','@dots-session-label',
                 '@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
                 '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
-                '@dots-window-alert','@dots-window-alert-style',
+                '@dots-window-alert','@dots-window-alert-style','@dots-window-alert-edge',
                 '@dots-window-claude','@dots-window-pi','@dots-window-blocked',
                 '@dots-window-agents','@dots-window-editor','@dots-window-editor-pid',
                 '@dots-window-editor-static',
@@ -157,7 +157,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         if bg == 'default':
             # A terminal's default foreground and background are different.
             bg = '#{@dots-termux-bg}'
-        paint = '#[default fg=' + bg + ' bg=' + bg + ' nobold nodim noreverse nounderscore]'
+        paint = '#[default fg=#{@dots-termux-bg} bg=' + bg + ' nobold nodim noreverse nounderscore]'
         def edge(side, glyph):
             value = data.get(side, glyph)
             if not value:
@@ -407,11 +407,20 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 regular,grouped)
     alert_fmt=fmt.get('windows',{}).get('alert',{})
     alertbase='#{E:@dots-window-alert-style}'
-    alert=(alertbase+span('window.surround',lit(alert_fmt.get('before','▏')),alertbase)+alertlabel+
-           span('window.surround',lit(alert_fmt.get('after','▕')),alertbase))
+    def alert_edge(side, glyph):
+        value = alert_fmt.get(side, glyph)
+        if not value:
+            return ''
+        base = '#{E:@dots-window-alert-edge}' if value == glyph else alertbase
+        return state_style('window.surround', base) + lit(value)
+    alert=alert_edge('before','▏')+alertbase+alertlabel+alert_edge('after','▕')
     options['@dots-window-format']=choice('#{E:@dots-windows-visible}',choice(
         '#{E:@dots-window-alert}',alert+'#[default]',normal))
-    options['window-status-separator']=state_style('window.spacer','#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]')+lit(fmt.get('windows',{}).get('separator','┃'))+'#[default]'
+    separator = lit(fmt.get('windows',{}).get('separator',''))
+    options['window-status-separator'] = ''
+    if separator:
+        base = '#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]'
+        options['window-status-separator'] = state_style('window.spacer',base)+separator+'#[default]'
     session=cfg.get('session',{});sessionbase='#{E:@dots-session-style}'
     options['@dots-session-style']=style(styles,'session.active',style(styles,'session',original.get('@dots-session-style','')))
     session_bg=choice('#{E:@dots-session-project}',heading_bg['project','active'],

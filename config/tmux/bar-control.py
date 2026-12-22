@@ -134,10 +134,13 @@ def watch(socket):
                     status.query(socket, deadline, batch(commands))
             except ERRORS:
                 moving = False
-                # tmux can leave the same socket inode behind after shutdown.
-                # A failed session update alone must not stop a live server's worker.
-                status.query(socket, time.monotonic() + status.TIMEOUT,
-                             ['display-message', '-p', '#{pid}'])
+                # A stopped server can leave its socket behind. A deadline
+                # alone only tells us tmux was busy, so poll it again.
+                try:
+                    status.query(socket, time.monotonic() + status.TIMEOUT,
+                                 ['display-message', '-p', '#{pid}'])
+                except (TimeoutError, subprocess.TimeoutExpired):
+                    next_poll = 0
             time.sleep(max(.025, now + (FRAME if moving else POLL) - time.monotonic()))
 
 

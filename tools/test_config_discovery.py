@@ -313,7 +313,11 @@ class Discovery(unittest.TestCase):
         for key, default in (
                 ('colors.tmux.ui.separator.fg', 'background'),
                 ('colors.tmux.ui.separator.bg', 'darker_background'),
-                ('icons.tmux.navigation.separator', '┃'),
+                ('icons.tmux.navigation.separator', ''),
+                ('formatting.tmux.session.separator', ''),
+                ('formatting.tmux.windows.separator', ''),
+                ('formatting.tmux.tabs.separator', ''),
+                ('formatting.tmux.agents.separator', '▕▏'),
                 ('formatting.tmux.session.alert.before', '▏'),
                 ('formatting.tmux.session.alert.after', '▕')):
             with self.subTest(key=key):
@@ -325,6 +329,8 @@ class Discovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             Draft(inventory, bg).prepare('#[bg=red]')
         for native in (False, True):
+            self.assertEqual(self.run_config('get', 'icons.tmux.navigation.separator', native=native).stdout,
+                             '\n')
             self.assertEqual(self.run_config('get', 'colors.tmux.ui.separator.bg', native=native).stdout,
                              'darker_background\n')
             details = json.loads(self.run_config('explain', 'tmux.colors.ui.separator.bg', '--json',

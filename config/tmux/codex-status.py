@@ -90,9 +90,10 @@ STATE_PRIORITY = {'idle': 0, 'waiting': 1, 'thinking': 2, 'working': 3}
 # tmux C/r returns only the first matching visible row (one-based), or zero.
 # Codex renders a compact footer at narrow widths and a separate selection
 # view for the implementation prompt. Keep all text on the tmux side.
+# The context percentage is space-aligned or separated by a middle dot.
 # #{a:37} avoids display-message treating the percent as a time format.
 PLAN_FOOTER = ('#{C/r:^  ( +|.*(  |… | · ))?Plan mode( [(](⇧tab|shift[+]tab) to cycle[)])?'
-               '( · IDE context)?( +[0-9]+#{a:37} context left)?$}')
+               '( · IDE context)?(( +| · )[0-9]+#{a:37} context left)?$}')
 # Idle Codex can leave blank rows below the composer in a background window.
 # Its footer sits three rows below the visible input cursor. Compare in tmux
 # because cursor_y is zero-based and C/r returns a one-based row.

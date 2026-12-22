@@ -569,18 +569,19 @@ class Native(unittest.TestCase):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
                 alerts.tick(socket, prefs)
                 row = self.color(label, (255, 85, 85))
-                self.assertTrue(self.fixture.plain(row).rstrip().endswith('▕┃' + label))
-                for offset in range(len(label)):
+                self.assertTrue(self.fixture.plain(row).rstrip().endswith('▕' + label))
+                for offset, char in enumerate(label):
+                    fg = (17, 34, 51) if char in '▏▕' else (255, 85, 85)
                     self.assertEqual(self.fixture.colors_at(row, label, offset),
-                                     {'fg': (255, 85, 85), 'bg': (1, 2, 3)})
+                                     {'fg': fg, 'bg': (1, 2, 3)})
                     self.assertTrue(self.fixture.bold_at(row, label, offset))
             self.inner('select-window', '-t', pane)
             alerts.tick(socket, prefs, deliver=False)
             self.assertEqual(alerts.status.attention(socket, '|@1:waiting|'), '@1:question|')
-            row = self.color(label, (85, 102, 119), marker_color=('', (255, 85, 85)))
+            row = self.color(label, (85, 255, 85), marker_color=('', (255, 85, 85)))
             for offset in (0, len(label)-1):
                 self.assertEqual(self.fixture.colors_at(row, label, offset),
-                                 {'fg': (85, 102, 119), 'bg': (85, 102, 119)})
+                                 {'fg': (17, 34, 51), 'bg': (85, 102, 119)})
             self.inner('select-window', '-t', ':0')
             alerts.tick(socket, prefs)
             device.assert_called_once()

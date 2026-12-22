@@ -794,7 +794,7 @@
       "tabs": {
         "before": "▏",
         "after": "▕",
-        "separator": "┃",
+        "separator": "",
         "spacer": " ",
         "alert": {
           "before": "▏",
@@ -811,7 +811,7 @@
         "before": "▏",
         "after": "▕",
         "spacer": " ",
-        "separator": "┃",
+        "separator": "",
         "number": {
           "before": "",
           "after": ""
@@ -833,7 +833,7 @@
         "before": "▏",
         "after": "▕",
         "spacer": " ",
-        "separator": "┃",
+        "separator": "",
         "number": {
           "before": "",
           "after": ""
@@ -928,7 +928,7 @@
       "agents": {
         "before": "▏",
         "after": "▕",
-        "separator": "▕┃▏",
+        "separator": "▕▏",
         "model_separator": " · ",
         "spacer": " ",
         "reasoning": {
@@ -1247,7 +1247,7 @@
         }
       },
       "navigation": {
-        "separator": "┃"
+        "separator": ""
       }
     },
     "icon": ""

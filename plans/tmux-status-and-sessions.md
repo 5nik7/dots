@@ -1,8 +1,28 @@
 # Tmux battery status and named sessions
 
+## Codex Plan footer and implementation choice (2026-12-22)
+
+**Implemented.** The detector recognizes the visible `Plan mode · 82% context left` footer alongside space-aligned percentages. It keeps the existing foreground-process and position checks. Only an implementation choice with confirmed completion uses the Plan-ready foreground on both alert edges. Other cells keep the ordinary edge rule.
+
+**Config and delivery.** Use the existing `tmux.indicators.plan.enabled` boolean (default true), magenta Plan styles and yellow `plan_ready.fg` styles. Explicit surround styles take precedence. Keep shared defaults, parents and the selected profile in increasing priority. The status helper reads the updated detector on its next run. Publish the generated window format with a visual refresh and reload long-running consumers separately. No new Config keys, command, completion, menu, installer, README navigation or platform destination is needed. Bash and PowerShell share Config. Native Windows has no tmux renderer.
+
+**Verification.** Private Termux fixtures passed the [presentation gate](../docs/presentation.md#acceptance-gate) at 40, 53, 80 and 120 columns. Tests covered active and idle Plan detection, spinner color changes, false matches, alert priority, both edges, clipped labels, custom colors, acknowledgement and resolution. Native Linux, WSL and PowerShell checks remain pending.
+
+## Adjacent status edges (2026-12-22)
+
+**Implemented.** Native and generated bars join sections at `▕▏`, as in `▏dots▕▏1▕▏2 ▕▏3▕`. Default `▏` and `▕` edges use theme `background` as their foreground, including the first position, parent headings, inactive cells and red or green alerts. The Plan-ready exception is described above. Cell backgrounds, alert text colors, empty outer sides, interior spacing, quota/Git punctuation and model punctuation stay intact.
+
+**Config and delivery.** Update the existing tmux divider strings and consumer defaults. Keep explicit separator text and surround overrides, with selected profile over parents over shared defaults. Retain the optional divider colors. No new command, menu action, installation path or README setup change is needed for these visual defaults. Both shell frontends use shared Config. Native Windows has no tmux renderer. Refresh published settings and reattach older footer clients separately from source edits.
+
+**Verification.** Isolated Termux tests covered the [presentation gate](../docs/presentation.md#acceptance-gate) at 40, 53, 80 and 120 columns, including both edges, alerts, singletons, groups, mouse selection and the two agent rows. The native and refreshed layouts recover one tab column by default and reserve the measured width of an optional divider. Config tests covered discovery, completion, overrides and reset. Native Linux, WSL and PowerShell checks remain pending.
+
+The linked-window and rendering checks passed on an isolated rerun after a timeout and inconsistent expansions under load. Median times to expand the flat and grouped status formats were 9.06 and 6.87 ms for five windows, and 24.18 and 12.14 ms for twenty windows.
+
+**Spinner recovery.** Keep the existing six-frame animation, quota fallback and opt-out. Retry after a timed-out status poll and liveness probe while the server socket still matches. Check animation recovery, lock ownership and server exit in private fixtures. No new worker, configuration control or command is needed.
+
 ## Status dividers and cell edges (2026-12-21)
 
-**Implemented.** Native and generated status layouts use `▏` and `▕` where padding existed. The generated Insert mode example is `▏dots▕┃▏1 󰰅 ▕┃▏2▕┃▏3▕`. Empty sides stay empty. Internal gaps and wide icon spacing remain intact. Ordinary edges match the cell background and alert edges retain the alert style. Both agent rows share the divider colors. Generic Codex markers use ``. Quota slices, custom harness icons, special states and other harnesses keep their own symbols.
+**Implemented.** Native and generated status layouts use `▏` and `▕` where padding existed. The initial divider and edge color defaults were superseded by the adjacent edges above. Empty sides stay empty. Internal gaps and wide icon spacing remain intact. The adjacent edge rules above also apply to alerts. Generic Codex markers use ``. Quota slices, custom harness icons, special states and other harnesses keep their own symbols.
 
 **Config and delivery.** The existing Config browser, completions and visual refresh expose `colors.tmux.ui.separator.{fg,bg}` (theme `background` on `darker_background`), tmux icons and literal surrounds. Profile overrides take priority over parents and shared defaults. A visual refresh upgrades older heading formats without reordering windows. Existing menu actions and installation paths cover these settings. The CLI routes, legacy split records and standalone quota output stay unchanged. The [tmux guide](../docs/tmux.md#status-rows) and Config guide cover the changes, which do not affect README setup or navigation. Bash and PowerShell share configuration. Native Windows has no tmux renderer or new destination.
 

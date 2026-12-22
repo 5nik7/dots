@@ -210,7 +210,8 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
             for field in colors:
                 declarations=styles.resolve('colors','ui.separator.'+field,'tmux')['declarations']
                 sources.append(public_key(declarations[-1]['key'],type_first=True) if declarations else colors[field])
-            return Glyph(glyph,'0;'+styles.sgr_fields(colors),', '.join(sources)+' (tmux status separator)')
+            code='0;'+styles.sgr_fields(colors) if glyph else ''
+            return Glyph(glyph,code,', '.join(sources)+' (tmux status separator)')
     sources={}
     for name in roles:
         doc=styles.style(name,doc,app=app)

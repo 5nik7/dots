@@ -634,6 +634,8 @@ class ConfigList(unittest.TestCase):
 
     def test_tree_paints_only_its_frame_with_the_theme_guide_foreground(self):
         theme = self.publication()
+        self.path.with_name('config.json').write_text(json.dumps({
+            'schema': 3, 'tmux': {'icons': {'navigation': {'separator': '┃'}}}}))
         (theme/'palette.json').write_text(json.dumps({'colors': {
             'lighter_background': '#123456', 'dark_foreground': '#abcdef'}}))
         for native in (False, True):

@@ -78,4 +78,4 @@ set -g @dots-icon-navigation-codex {{ tmux_icon_navigation_codex }}
 set -g @dots-icon-navigation-separator {{ tmux_icon_navigation_separator }}
 set -g @dots-window-inactive-fg "{{ tmux_window_inactive_fg }}"
 set -g @dots-window-inactive-bg "{{ tmux_window_inactive_bg }}"
-set -g @dots-status-separator '#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]#{@dots-icon-navigation-separator}#[default]'
+set -g @dots-status-separator '#{?#{!=:#{@dots-icon-navigation-separator},},#[fg=#{@dots-separator-fg} bg=#{@dots-separator-bg} nobold nounderscore noreverse nodim]#{@dots-icon-navigation-separator}#[default],}'

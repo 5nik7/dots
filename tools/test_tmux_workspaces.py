@@ -188,7 +188,7 @@ class WorkspacesTest(unittest.TestCase):
         outer('kill-session', '-t', 'view1')
         self.fx.snapshot([terminals[0]])
         self.fx.await_screen(outer, 'view0', lambda rows:
-            len(rows) > 1 and rows[1].startswith('▏alpha▕') and '┃' not in rows[0])
+            len(rows) > 1 and rows[1].startswith('▏alpha▕') and '▏1▕' not in rows[0])
         # Failed background hooks open a tmux output pager; even a readable
         # status row must not hide that lifecycle failure.
         self.assertEqual(set(self.inner('list-panes', '-a', '-F', '#{pane_in_mode}').splitlines()), {'0'})
@@ -201,12 +201,12 @@ class WorkspacesTest(unittest.TestCase):
             self.inner('new-window', '-d', '-t', current, '-c', str(self.alpha), '-n', 'alpha', 'sleep 120')
         self.w.reconcile(session=current)
         outer, terminals = self.viewers((current, older))
-        self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏2 alpha▕┃'))
+        self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏2 alpha▕▏1▕▏2▕▏3▕'))
         self.inner('detach-client', '-t', terminals[1])
         self.wait(lambda: self.w.option(older, '@dots-session-number') == '')
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view0', '-x', str(width), '-y', '24')
-            self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏alpha▕┃▏1▕┃▏2▕┃▏3▕'))
+            self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏alpha▕▏1▕▏2▕▏3▕'))
         self.assertEqual(self.w.option(current, '@dots-session-number'), '')
         self.assertIn(older, self.w.sessions())
 

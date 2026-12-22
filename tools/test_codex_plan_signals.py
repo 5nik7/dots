@@ -237,18 +237,26 @@ class Signals(unittest.TestCase):
         self.tmux('select-pane', '-t', pane, '-T', title)
         return dict(pane=pane, window=win, pid=int(pid), state='working')
 
-    def test_private_footer_at_40_80_120_and_exact_title_states(self):
+    def test_private_footer_at_40_53_80_120_and_exact_title_states(self):
         self.server()
         panes = []
-        for width, footer in ((40, '  Thinking · sample … Plan mode'),
+        for width, footer in ((53, '  Thinking · Plan mode · 82% context left'),
+                              (40, '  Plan mode · 8% context left'),
+                              (40, '  Thinking · sample … Plan mode'),
                               (80, '  Working                       Plan mode (⇧tab to cycle)'),
+                              (80, '  Working · Plan mode (shift+tab to cycle) · 99% context left'),
                               (120, '  Working          Plan mode (⇧tab to cycle) · IDE context'),
+                              (120, '  Working · Plan mode · IDE context · 100% context left'),
                               (120, '  ? for shortcuts · Plan mode                 100% context left')):
             panes.append(self.pane(width, (footer,), 'project | Thinking… | PRIVATE'))
+        expected = {p['pane']: 'plan' for p in panes}
         panes.append(self.pane(80, ('  Plan mode',) + ('',) * 5, 'Working...'))
-        panes.append(self.pane(80, ('  Planning metadata parsing',), 'Working'))
+        panes.append(self.pane(53, ('  Working · Plan mode · 82% context left',) + ('',) * 5, 'Working'))
+        for text in ('  Planning metadata parsing', '  Explain Plan mode · 82% context left',
+                     '  Plan mode · context left', '  Plan mode · 82% context left in history'):
+            panes.append(self.pane(53, (text,), 'Working'))
         actual = status.plan_signals(self.socket, time.monotonic() + 1, panes)
-        self.assertEqual(actual, {p['pane']: 'plan' for p in panes[:4]})
+        self.assertEqual(actual, expected)
         idle = [dict(p, state='idle') for p in panes]
         self.assertEqual(status.plan_signals(self.socket, time.monotonic() + 1, idle,
                                              idle_footer=True), actual)
@@ -317,16 +325,17 @@ class Signals(unittest.TestCase):
         footer = '  ? for shortcuts             Plan mode (⇧tab to cycle)'
         # The idle composer can end well above the last screen row. Leave
         # nine empty rows below the footer and move back to the input line.
-        def pane(cursor, flags=''):
-            lines = ('› ', '', '', footer) + ('',) * 8 + (f'\033[{cursor};3H' + flags,)
+        def pane(cursor, flags='', text=footer):
+            lines = ('› ', '', '', text) + ('',) * 8 + (f'\033[{cursor};3H' + flags,)
             row = self.pane(66, lines, 'Ready')
             self.tmux('new-window', '-a', '-t', row['window'], sys.executable, '-B', '-c',
                       'import time;time.sleep(30)')
             self.assertEqual(self.tmux('display-message', '-p', '-t', row['pane'], '#{window_active}'), '0')
             return dict(row, state='idle')
-        rows = [pane(12), pane(19), pane(12, '\033[?25l')]
+        rows = [pane(12), pane(19), pane(12, '\033[?25l'),
+                pane(12, text='  ? for shortcuts · Plan mode · 82% context left')]
         result = status.plan_signals(self.socket, time.monotonic() + 1, rows, idle_footer=True)
-        self.assertEqual(result, {rows[0]['pane']: 'plan'})
+        self.assertEqual(result, {rows[0]['pane']: 'plan', rows[3]['pane']: 'plan'})
         self.assertEqual(status.plan_signals(self.socket, time.monotonic() + 1, rows), {})
 
 

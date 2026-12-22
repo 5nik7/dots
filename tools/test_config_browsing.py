@@ -242,6 +242,9 @@ class Browsing(unittest.TestCase):
             styles = Styles(self.root, palette=palette)
             return icon_sample(styles, 'apps.tmux.navigation.separator',
                                styles.icon('navigation.separator', app='tmux'))
+        empty = sample()
+        self.assertEqual((empty.text, empty.code), ('', ''))
+        (self.path.parent/'icons.toml').write_text('[apps.tmux.navigation]\nseparator="┃"\n')
         divider = sample()
         self.assertEqual(divider.text, '┃')
         self.assertEqual(divider.code, '0;38;2;18;52;86;48;2;101;67;33')

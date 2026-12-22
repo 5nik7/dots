@@ -717,11 +717,15 @@ assert(require("anodize").get_palette().metadata.id == "nord")
                                              ("window-name-current-bg", "selection_background"), ("window-number-inactive-fg", "dark_foreground"), ("window-number-codex-fg", "dark_foreground"),
                                              ("window-codex-fg", "accent"), ("window-codex-working-fg", "accent"),
                                              ("window-codex-plan-fg", "magenta"), ("window-plan-ready-fg", "yellow"),
-                                             ("window-finished-fg", "bright_green"),
+                                             ("window-finished-fg", "bright_green"), ("termux-bg", "background"),
                                              ("window-alert-bg", "darker_background"), ("separator-fg", "background"),
                                              ("separator-bg", "darker_background"), ("label-separator-fg", "dark_background")):
                             value = self.run_command(command + ["show-options", "-gv", "@dots-" + option]).stdout.strip()
                             self.assertEqual(value, colors[role])
+                        divider = command + ["display-message", "-p", "#{E:@dots-status-separator}"]
+                        self.assertEqual(self.run_command(divider).stdout, "\n")
+                        self.run_command(command + ["set-option", "-g", "@dots-icon-navigation-separator", "0"])
+                        self.assertIn("]0#[default]", self.run_command(divider).stdout)
                         for termux in (False, True):
                             self.run_command(command + (["set-environment", "-g", "TERMUX_VERSION", "fixture"] if termux
                                                         else ["set-environment", "-gu", "TERMUX_VERSION"]))

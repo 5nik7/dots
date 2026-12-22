@@ -131,11 +131,18 @@ class TypedViews(unittest.TestCase):
         import importlib.util
         spec=importlib.util.spec_from_file_location('typed_sessions',queue.ROOT/'config/tmux/session-status.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        prefs=dict(colors={'session.finished':{'fg':'#00ff00'},'session.alert':{'fg':'#ff0000'}})
+        prefs=dict(background='#112233', colors={'session.finished':{'fg':'#00ff00','bg':'#111111'},
+                   'session.alert':{'fg':'#ff0000','bg':'#222222'},
+                   'session.alert.surround':{'fg':'#abcdef'}})
         rows=[['$1','current','current','1','','{}'],['$2','finished','finished','2','','{}'],['$3','question','question','3','','{}']]
         result=module.render(rows,'$1',80,prefs,{'$2':'finished','$3':'regular'})
-        self.assertIn('▏2 finished▕',topology.re.sub(r'#\[[^]]*\]','',result))
-        self.assertIn('fg=#00ff00',result);self.assertIn('fg=#ff0000',result)
+        cells = topology.styled_cells(result)
+        plain = ''.join(char for char,_ in cells)
+        for label,fg,bg,edge in (('▏2 finished▕','#00ff00','#111111','#112233'),
+                                 ('▏3 question▕','#ff0000','#222222','#abcdef')):
+            start = plain.index(label)
+            for char,style in cells[start:start+len(label)]:
+                self.assertEqual((style['fg'],style['bg']), (edge if char in '▏▕' else fg,bg))
         for width in (1,3,13):
             result=module.render(rows,'$1',width,prefs,{'$2':'finished'})
             self.assertIn('fg=#00ff00',result)

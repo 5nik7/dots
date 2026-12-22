@@ -220,6 +220,7 @@ class ConfigLive(unittest.TestCase):
             role=key.removesuffix('.fg').replace('windows.','window.')
             self.assertEqual(prefs['colors'][role]['fg'],value)
         fragment=(new/'tmux.visual.conf').read_text()
+        self.assertIn("set -g @dots-window-alert-edge '",fragment)
         for token in ('@dots-marker-thinking','@dots-marker-plan','@dots-window-plan-ready-style',
                       '@dots-marker-plan-idle','#111111','#222222','#333333','#666666',"'<'","'P'","'I'","'READY'"):
             self.assertIn(token,fragment)
@@ -329,7 +330,7 @@ class ConfigLive(unittest.TestCase):
         self.assertEqual(description('icons.apps.tmux.codex_usage'),'tmux · codex usage')
 
     def test_separator_overrides_and_reset_reach_template_and_status_adapters(self):
-        # Keep the profile file in place on reset, isolating the two fields.
+        # Keep the profile file in place on reset, isolating the separator fields.
         self.path.with_name('config.json').write_text(json.dumps({
             'schema': 3, 'tmux': {'icons': {'harness': {'claude': ''}}}}))
         old = self.generation()
@@ -340,13 +341,17 @@ class ConfigLive(unittest.TestCase):
             for field, value in [('fg', '#778899'), ('bg', '#010203')]:
                 plan.edit('apps.tmux.ui.separator.' + field, None if reset else value, unset=reset)
             plan.apply('unset' if reset else 'set')
+            icon = StylePlan(self.root, context(self.root), 'icons')
+            icon.edit('apps.tmux.navigation.separator', None if reset else '┃', unset=reset)
+            icon.apply('unset' if reset else 'set')
             self.assertEqual(after_save(self.root, before)['status'], 'complete')
             self.assertEqual(self.mock_reload.call_args.args[-1], ['tmux'])
             new = active(self.state)
             self.assertEqual((new/'palette.json').read_bytes(), (old/'palette.json').read_bytes())
             apps = json.loads((new/'preferences.json').read_text())['apps']
             self.assertEqual(apps['tmux']['background'], '#112233')
-            self.assertEqual(apps['tmux']['icons']['navigation.separator'], '┃')
+            glyph = '' if reset else '┃'
+            self.assertEqual(apps['tmux']['icons']['navigation.separator'], glyph)
             self.assertEqual(apps['cli']['icons']['navigation.separator'], '│')
             expected = dict(fg='#112233', bg='#aabbcc') if reset else dict(fg='#778899', bg='#010203')
             self.assertEqual(apps['tmux']['colors']['ui.separator'], expected)
@@ -354,7 +359,10 @@ class ConfigLive(unittest.TestCase):
                 fragment = (new/name).read_text()
                 for field, color in expected.items():
                     self.assertIn(f'set -g @dots-separator-{field} "{color}"', fragment)
-                self.assertIn('set -g @dots-icon-navigation-separator "┃"', fragment)
+                self.assertIn(f'set -g @dots-icon-navigation-separator "{glyph}"', fragment)
+                self.assertIn('set -g @dots-termux-bg "#112233"', fragment)
+                clock = next(line for line in fragment.splitlines() if line.startswith('set -g @dots-config-clock '))
+                self.assertEqual(clock.count('fg=#{@dots-termux-bg}'), 2)
 
     def test_publish_preserves_palette_and_unrelated_bytes_and_undo(self):
         old=self.generation();palette=(old/'palette.json').read_bytes()

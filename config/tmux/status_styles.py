@@ -59,21 +59,29 @@ def tmux_color(value):
     return {'foreground':'default','background':'default','muted':'brightblack'}.get(value,value.replace('bright_','bright'))
 
 
-def edge_style(text, prefs, *roles, background=None):
-    """Blend the default edge into its section before explicit surround styles."""
+def edge_color(value, fallback):
+    if isinstance(value, str) and COLOR.fullmatch(value):
+        color = tmux_color(value)
+        if color != 'default':
+            return color
+    return fallback
+
+
+def edge_style(text, prefs, *roles, background=None, alert_base=None):
+    """Paint the theme background over the section's own background."""
     if text not in ('▏', '▕'):
         return ''
+    fg = edge_color(prefs.get('background'), '')
+    if alert_base is not None:
+        # Typed alerts and overflow badges already carry their own background.
+        return alert_base + (f'#[fg={fg}]' if fg else '')
     for role in reversed(roles):
         value = style_fields(role, prefs).get('bg')
         if value:
             background = value
             break
-    if background in (None, 'default', 'background', 'foreground'):
-        background = prefs.get('background')
-    color = tmux_color(background) if isinstance(background, str) and COLOR.fullmatch(background) else 'black'
-    if color == 'default':
-        color = 'black'
-    return f'#[fg={color},bg={color},nobold,nodim,noreverse,nounderscore]'
+    bg = edge_color(background, fg or 'black')
+    return f'#[fg={fg or bg},bg={bg},nobold,nodim,noreverse,nounderscore]'
 
 
 def divider(role, text, prefs, base=''):
@@ -98,8 +106,11 @@ def surrounds(component, state, base, prefs, *roles, background=None):
         text = fmt.get(side, default)
         if not text:
             return ''
-        color = '' if alert or text != default else edge_style(text, prefs, *roles, *spans, background=background)
-        result = color or base
+        # A pending implementation choice extends its label color to both edges.
+        result = base
+        if text == default and state != 'plan_ready':
+            result = edge_style(text, prefs, *roles, *spans, background=background,
+                                alert_base=base if alert else None) or base
         for role in spans:
             result = style(role, result, prefs)
         return '#[default]' + result + literal(text) + '#[default]'

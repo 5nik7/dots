@@ -62,6 +62,20 @@ class Bars(unittest.TestCase):
                                         ['set-option', '-ot', '$1', 'status', '3'],
                                         ['set-option', '-t', '$1', '@dots-git-visible', '1']])
 
+    @unittest.skipUnless(fixtures.TMUX, 'tmux required')
+    def test_spinner_resumes_after_poll_and_liveness_timeout(self):
+        _, command = self.fixture.server('busy')
+        # Stop the loop after one recovered frame. Use the private server's
+        # socket and real worker lock, without depending on scheduling delays.
+        with patch.object(bars, 'changes', side_effect=[TimeoutError(), ([], True)]), \
+                patch.object(bars.status, 'query', side_effect=[TimeoutError(), b'']) as query, \
+                patch.object(bars.time, 'sleep', side_effect=[None, StopIteration]):
+            with self.assertRaises(StopIteration):
+                bars.watch(command[2])
+        probe, update = query.call_args_list
+        self.assertEqual(probe.args[2], ['display-message', '-p', '#{pid}'])
+        self.assertEqual(update.args[2], ['set-option', '-g', '@dots-codex-frame', ''])
+
     @unittest.skipUnless(fixtures.TMUX and sys.platform in ('linux', 'android') and Path('/proc/self/stat').exists(),
                          'Linux/Termux, procfs and tmux required')
     def test_private_server_git_spinner_reload_and_exit(self):

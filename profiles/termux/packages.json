@@ -4003,7 +4003,7 @@
       "packages": [
         {
           "name": "rubygems-update",
-          "observed_version": "4.1.2",
+          "observed_version": "4.1.3",
           "pin": null,
           "selection": "inferred",
           "enabled": true

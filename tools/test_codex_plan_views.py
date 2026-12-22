@@ -24,14 +24,14 @@ class Views(unittest.TestCase):
     process = topology.Attention.process
     publish = topology.Attention.publish
 
-    def check(self, text, label, color, *, width):
+    def check(self, text, label, color, *, width, edge_fg=None):
         cells = topology.styled_cells(text)
         self.assertLessEqual(len(cells), width)
         plain = ''.join(char for char, _ in cells)
         self.assertIn(label, plain)
         start = plain.index(label)
         for char, style in cells[start:start+len(label)]:
-            self.assertEqual(style['fg'], color, (char, plain))
+            self.assertEqual(style['fg'], edge_fg if edge_fg and char in '▏▕' else color, (char, plain))
             self.assertTrue(style['bold'])
         return plain
 
@@ -41,7 +41,8 @@ class Views(unittest.TestCase):
             width,'#888888','#111111',{(20,200,'pts/2'):state},badge,'#ff0000','#101010',prefs)
 
     def test_tab_activity_inheritance_and_overrides(self):
-        prefs = dict(colors={'status.working':dict(fg='#123456'), 'indicators.plan':dict(fg='#ff00ff')},
+        prefs = dict(background='#112233',
+                     colors={'status.working':dict(fg='#123456'), 'indicators.plan':dict(fg='#ff00ff')},
                      icons={'status.working':'W'}, options={'indicators':{}}, formatting={'indicators':{}})
         prefs['colors']['status.waiting']=dict(fg='#cba6f7')
         self.check(self.tabs(dict(state='waiting',attention=False),prefs),'','#cba6f7',width=40)
@@ -60,30 +61,31 @@ class Views(unittest.TestCase):
         prefs['icons']['status.plan']='ignored'
         self.check(self.tabs(state,prefs),'(P)','#ff00ff',width=40)
         prefs['options']['indicators']['plan']['text']=''
-        self.assertEqual(''.join(c for c,_ in topology.styled_cells(self.tabs(state,prefs))), '▏1▕┃▏2▕')
+        self.assertEqual(''.join(c for c,_ in topology.styled_cells(self.tabs(state,prefs))), '▏1▕▏2▕')
         state.update(attention=True,alert_type='plan_ready')
         prefs['options']['indicators']['attention']=dict(text='A')
         self.check(self.tabs(state,prefs),'▏2 A▕','yellow',width=40)
         prefs['icons']['status.plan_ready']='R'
         self.check(self.tabs(state,prefs),'▏2 R▕','yellow',width=40)
         state.update(question=True)
-        self.check(self.tabs(state,prefs),'▏2 W ▕','#ff0000',width=40)
+        self.check(self.tabs(state,prefs),'▏2 W ▕','#ff0000',width=40,edge_fg='#112233')
 
     def test_session_list_project_focus_and_alert_priority(self):
         rows = [('$1','first','alpha','1','',json.dumps(dict(auto=True,projects=['/alpha']))),
                 ('$2','second','beta','2','',json.dumps(dict(auto=True,projects=['/beta'])))]
-        prefs = dict(colors={'window.project.active':dict(fg='#aabbcc',bg='#654321',bold=True),
+        prefs = dict(background='#112233', dark_background='#445566', darker_background='#010203',
+                     colors={'window.project.active':dict(fg='#aabbcc',bg='#654321',bold=True),
                              'window.project.inactive':dict(fg='#aabbcc',bg='#445566',bold=False)})
         for selected in ('$1', '$2'):
             cells = topology.styled_cells(sessions.render(rows,selected,80,prefs))
             plain = ''.join(char for char,_ in cells)
-            self.assertEqual(plain, '▏1 alpha▕┃▏2 beta▕')
+            self.assertEqual(plain, '▏1 alpha▕▏2 beta▕')
             for identity,_,name,*_ in rows:
                 active = identity == selected
                 first = plain.index(name)
                 for index in (first-3, first+len(name)):
                     fields = cells[index][1]
-                    self.assertEqual(fields['fg'], fields['bg'])
+                    self.assertEqual(fields['fg'], '#112233')
                     self.assertEqual(fields['bg'], '#654321' if active else '#445566')
                 for _,style in cells[first:first+len(name)]:
                     self.assertEqual(style['fg'], '#aabbcc')
@@ -93,7 +95,8 @@ class Views(unittest.TestCase):
                        '▏2 beta▕', 'yellow', width=80)
 
     def test_plan_ready_whole_labels_hidden_sessions_and_overflow(self):
-        prefs = dict(colors={role+'.plan_ready':dict(fg='#ddcc00') for role in ('tabs','session')})
+        prefs = dict(background='#112233',
+                     colors={role+'.plan_ready':dict(fg='#ddcc00') for role in ('tabs','session')})
         state = dict(state='idle', attention=True, alert_type='plan_ready')
         badge = dict(count=2,alert_type='plan_ready')
         rows = [('$1','first','first','1','','{}'),('$2','second','second','2','','{}')]
@@ -109,8 +112,13 @@ class Views(unittest.TestCase):
             self.check(self.tabs(state,prefs,width,badge=badge),label,'#ddcc00',width=width)
             for first,color in (('regular','brightred'),('finished','#ddcc00')):
                 row = sessions.render(rows,'$1',width,prefs,{'$1':first,'$2':'plan_ready'})
-                self.check(row,label,color,width=width)
+                self.check(row,label,color,width=width,edge_fg='#112233' if first=='regular' else None)
         self.check(self.tabs(state,prefs,5),'>','#ddcc00',width=5)
+        for component in ('tabs','session'):
+            prefs['colors'][component+'.plan_ready.surround'] = dict(fg='#224466')
+        self.check(self.tabs(state,prefs,badge=badge),'▏2 ▕','#ddcc00',width=40,edge_fg='#224466')
+        self.check(sessions.render(rows,'$1',40,prefs,{'$2':'plan_ready'}),
+                   '▏2 second▕','#ddcc00',width=40,edge_fg='#224466')
 
     def test_session_picker_and_alert_details_leave_records_untouched(self):
         import menu_session_ui as ui
@@ -161,6 +169,20 @@ class Terminal(unittest.TestCase):
         theme = self.fx.write_theme(**kwargs)
         self.inner('source-file',str(theme))
         self.inner('source-file',str(self.generation/'tmux-controls.conf'))
+
+    def test_spinner_changes_color_when_plan_mode_toggles(self):
+        self.inner('rename-window','agent')
+        self.inner('set-option','-g','@dots-codex-frame','')
+        for published in (False, True):
+            if published:
+                self.publish()
+            for work in (('working',), ('working','thinking')):
+                for plan, color in ((False,'#abcdef'), (True,'#dd66cc'), (False,'#abcdef')):
+                    with self.subTest(published=published, work=work, plan=plan):
+                        self.snapshot(*(work + ('plan',) if plan else work))
+                        row = self.inner('display-message','-p','#{E:@dots-window-format}')
+                        frames = [s for c,s in topology.styled_cells(row) if c == '']
+                        self.assertEqual([(s['fg'],s['bold']) for s in frames], [(color,True)])
 
     def test_controls_refresh_inheritance_empty_and_literal_text(self):
         def marker(*tokens):
@@ -218,7 +240,14 @@ class Terminal(unittest.TestCase):
             self.assertEqual([style['fg'] for c,style in cells if c==glyph], [color])
             self.assertEqual([style['bold'] for c,style in cells if c==glyph], [bold])
             if 'plan_ready' in tokens:
-                self.assertEqual({style['fg'] for c,style in cells if c not in (glyph,'\u00a0')}, {'#abcdef'})
+                self.assertEqual([style['fg'] for c,style in cells if c in '▏▕'], ['#abcdef'] * 2)
+                self.assertEqual({style['fg'] for c,style in cells[1:-1] if c not in (glyph,'\u00a0')}, {'#abcdef'})
+        with (profile/'colors.toml').open('a') as stream:
+            stream.write('[apps.tmux.window.plan_ready.surround]\nfg="#224466"\n')
+        self.publish()
+        result = self.inner('display-message','-p','-t',self.window,'#{E:@dots-window-format}')
+        cells = topology.styled_cells(result)
+        self.assertEqual([style['fg'] for c,style in cells if c in '▏▕'], ['#224466'] * 2)
 
     def test_plan_idle_inherits_open_and_respects_explicit_overrides(self):
         profile = self.fx.repo/'profiles/termux'
@@ -343,14 +372,17 @@ class Terminal(unittest.TestCase):
                         self.snapshot()
                         self.inner('send-keys','-t',self.window,'Enter')
                         # The same real native alert still belongs to ordinary windows.
-                        capture('▏1 agent▕','▏1 agent▕',red)
+                        row = capture('▏1 agent▕','1 agent',red)
+                        for index in (0,len('▏1 agent▕')-1):
+                            self.assertEqual(self.fx.colors_at(row,'▏1 agent▕',index),
+                                             {'fg':(17,34,51),'bg':(1,2,3)})
                         self.assertEqual(flags(),'0 1')
                         self.snapshot('idle','named')
                         label = '▏1 agent ▕'
                         row = capture(label,'',(119,136,153))
                         for index in (0,len(label)-1):
                             self.assertEqual(self.fx.colors_at(row,label,index),
-                                             {'fg':(34,51,68),'bg':(34,51,68)})
+                                             {'fg':(17,34,51),'bg':(34,51,68)})
                         self.assertEqual(flags(),'0 1')
                         self.snapshot(*tokens)
                         label = '▏1 agent '+glyph+'▕'
@@ -359,8 +391,9 @@ class Terminal(unittest.TestCase):
                                 self.inner('select-window','-t',self.window)
                             self.assertEqual(flags(),'1 0' if selected else '0 1')
                             row = capture(label,glyph,color)
-                            for i in range(len(label)):
-                                self.assertEqual(self.fx.colors_at(row,label,i),{'fg':color,'bg':(1,2,3)})
+                            for i, char in enumerate(label):
+                                fg = (17,34,51) if char in '▏▕' and 'plan_ready' not in tokens else color
+                                self.assertEqual(self.fx.colors_at(row,label,i),{'fg':fg,'bg':(1,2,3)})
                                 self.assertTrue(self.fx.bold_at(row,label,i))
                     self.inner('select-window','-t',shell)
                 self.inner('kill-window','-t',self.window)
@@ -422,11 +455,11 @@ class Terminal(unittest.TestCase):
                 outer('resize-window','-t','view','-x',str(width),'-y','24')
                 self.inner('rename-window','fixture')
                 self.snapshot('working','thinking')
-                hidden = '▏fixt▕┃▏▕' if width == 40 else '▏fixture▕┃▏▕'
+                hidden = '▏fixtu▕▏▕' if width == 40 else '▏fixture▕▏▕'
                 capture(hidden,(171,205,239))
                 self.snapshot('working','thinking','plan')
                 row = capture(hidden,(221,102,204))
-                edge = {'fg':(85,102,119),'bg':(85,102,119)}
+                edge = {'fg':(255,255,255) if background == '#ffffff' else (17,34,51),'bg':(85,102,119)}
                 self.assertEqual(self.fx.colors_at(row,'fixt')['bg'],edge['bg'])
                 self.assertEqual(self.fx.colors_at(row,'',1),edge)
                 self.snapshot('idle','named','plan')
@@ -448,7 +481,7 @@ class Terminal(unittest.TestCase):
                 self.snapshot('idle','named','plan')
                 row = capture('agent ',(221,102,204),bold=False)
                 self.assertEqual(self.fx.colors_at(row,'agent')['fg'],(255,238,221))
-                self.assertEqual(self.fx.colors_at(row,'',1),{'fg':(85,102,119),'bg':(85,102,119)})
+                self.assertEqual(self.fx.colors_at(row,'',1),edge)
                 self.assertFalse(self.fx.bold_at(row,'',1))
                 self.assertFalse(self.fx.dim_at(row,'',1))
                 for extra, color in ((('plan_ready',),(255,255,0)),((),(85,255,85))):
@@ -456,8 +489,9 @@ class Terminal(unittest.TestCase):
                     glyph = ('󰘥\u00a0' if extra else '󰄴\u00a0') if background else ''
                     label = '▏agent '+glyph+'▕'
                     row = capture(label,color,glyph)
-                    for i in range(len(label)):
-                        self.assertEqual(self.fx.colors_at(row,label,i),{'fg':color,'bg':(1,2,3)})
+                    for i, char in enumerate(label):
+                        fg = edge['fg'] if char in '▏▕' and not extra else color
+                        self.assertEqual(self.fx.colors_at(row,label,i),{'fg':fg,'bg':(1,2,3)})
                         self.assertTrue(self.fx.bold_at(row,label,i))
                         self.assertFalse(self.fx.dim_at(row,label,i))
 

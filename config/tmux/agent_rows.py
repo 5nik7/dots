@@ -151,11 +151,12 @@ class Rows:
         self.space = literal(self.fmt.get('spacer', ' '))
         self.width = max(0, width - cells(self.before + self.after))
         self.base = style('agents', prefs=prefs, fill=True)
-        separator = self.fmt.get('separator', '▕┃▏')
-        middle = divider('agents.separator', '┃' if separator == '▕┃▏' else separator, prefs, '#[fg=brightblack]')
+        separator = self.fmt.get('separator', '▕▏')
+        paired = separator.startswith('▕') and separator.endswith('▏')
+        middle = divider('agents.separator', separator[1:-1] if paired else separator, prefs, '#[fg=brightblack]')
         # The overflow line may have a different background from the focused row.
         self.separators = tuple(self.edge(role, '▕') + middle + self.edge(role, '▏')
-                                if separator == '▕┃▏' else middle for role in ('current', 'sessions'))
+                                if paired else middle for role in ('current', 'sessions'))
         self.model_separator = self.field('model_separator', self.fmt.get('model_separator', ' · '),
                                          style('codex_usage.git_separator', '#[fg=brightblack]', prefs))
         self.readings = {}

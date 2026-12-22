@@ -115,6 +115,8 @@ class Quota(unittest.TestCase):
         text=quota.render(72,prefs)
         self.assertEqual(re.sub(r'#\[[^]]*\]','',text),'▏ 72%')
         self.assertIn('fg=#aabbcc,bg=#aabbcc',text)
+        prefs['colors']={'codex_usage':{'bg':'#223344'}}
+        self.assertIn('fg=#aabbcc,bg=#223344',quota.render(72,prefs))
 
     def test_disabled_or_missing_provider_has_no_cache_or_worker(self):
         self.publish({'enabled':False})

@@ -77,12 +77,12 @@ class Groups(unittest.TestCase):
             with self.subTest(rows=rows,width=width):
                 self.slice_tabs(rows,prefs,read,width)
                 self.assertEqual(calls, [])
-        self.assertEqual(plain(self.slice_tabs([{},codex,claude],prefs,read,width=12)), '▏1▕┃▏2 󰪟\u00a0▕┃>')
+        self.assertEqual(plain(self.slice_tabs([{},codex,claude],prefs,read,width=10)), '▏1▕▏2 󰪟\u00a0▕>')
         self.assertEqual(calls, ['codex'])
         calls.clear()
         rows = [dict(codex,attention=True), codex, claude, claude]
         text = plain(self.slice_tabs(rows,prefs,read))
-        self.assertEqual(text, '▏1 󰪟\u00a0▕┃▏2 󰪟\u00a0▕┃▏3 \u00a0▕┃▏4 \u00a0▕')
+        self.assertEqual(text, '▏1 󰪟\u00a0▕▏2 󰪟\u00a0▕▏3 \u00a0▕▏4 \u00a0▕')
         self.assertCountEqual(calls, ['codex','claude'])
 
     def test_slice_tabs_keep_harness_colors_suffixes_and_counts(self):
@@ -99,13 +99,13 @@ class Groups(unittest.TestCase):
             return self.slice_tabs(rows, prefs, lambda harness, prefs: readings.get(harness))
 
         text = render()
-        self.assertEqual(plain(text), '▏1▕┃▏2 󰝦\u00a0³▕┃▏3 󰪣 ▕┃▏4 Pi▕')
+        self.assertEqual(plain(text), '▏1▕▏2 󰝦\u00a0³▕▏3 󰪣 ▕▏4 Pi▕')
         start = plain(text).index('󰝦')
         self.assertEqual([style['fg'] for _,style in styled_cells(text)[start:start+3]],
                          ['#aabbcc','#aabbcc','#123456'])
         readings.update(codex=100, claude=None)
         rows[1] = dict(codex, question=True, attention=True)
-        self.assertEqual(plain(render()), '▏1▕┃▏2 󰪥  ³▕┃▏3  ▕┃▏4 Pi▕')
+        self.assertEqual(plain(render()), '▏1▕▏2 󰪥  ³▕▏3  ▕▏4 Pi▕')
         prefs['options']['indicators']['working'] = dict(text='slice')
         self.assertIn('▏2 slice  ³▕', plain(render()))
 
@@ -113,15 +113,16 @@ class Groups(unittest.TestCase):
         for name, fallback in (('codex','\u00a0'), ('claude','\u00a0'), ('pi','Pi')):
             prefs = dict(icons={'harness.'+name:'slice'})
             idle = dict(harness=name, state='idle')
-            self.assertEqual(plain(self.tabs(idle,prefs)), '▏1▕┃▏2▕')
+            self.assertEqual(plain(self.tabs(idle,prefs)), '▏1▕▏2▕')
             alert = dict(idle, attention=True, alert_type='finished')
-            self.assertEqual(plain(self.tabs(alert,prefs)), '▏1▕┃▏2 '+fallback+'▕')
+            self.assertEqual(plain(self.tabs(alert,prefs)), '▏1▕▏2 '+fallback+'▕')
             self.assertEqual(self.tabs(alert,prefs,count=1), '')
 
     def test_dynamic_tab_markers_replace_quota_until_status_clears(self):
         settings = json.loads((views.topology.ROOT/'default/config.json').read_text())['tmux']['settings']
         settings['indicators']['subagents']['digits'] = 'subscript'
-        prefs = dict(icons={'harness.codex':'slice','status.waiting':''}, options=settings,
+        prefs = dict(background='#334455',dark_background='#112233',darker_background='#010203',
+                     icons={'harness.codex':'slice','status.waiting':''}, options=settings,
                      colors={'indicators.open.inactive':dict(fg='#aabbcc'),
                              'indicators.plan_idle':dict(fg='#bb00ff'),
                              'indicators.editor.insert':dict(fg='#123456'),
@@ -140,20 +141,23 @@ class Groups(unittest.TestCase):
                 (editor, '▏2 󰰅\u00a0▕', '#123456')):
             with self.subTest(row=row):
                 text = self.slice_tabs([editor, row], prefs, lambda *_: self.fail('unexpected quota lookup'))
-                self.assertEqual(plain(text), '▏1▕┃'+label)
+                self.assertEqual(plain(text), '▏1▕'+label)
                 start = plain(text).index('\u00a0') - 1
                 self.assertEqual([s['fg'] for _,s in styled_cells(text)[start:start+2]], [color,color])
-                edge = {'finished':'brightgreen','plan_ready':'yellow'}.get(row.get('alert_type'),'#ff0000')
-                for pos in (4, -1):
+                bg = '#101010' if row.get('attention') else '#112233'
+                edge_fg = 'yellow' if row.get('alert_type') == 'plan_ready' else '#334455'
+                for pos in (3, -1):
                     fields = styled_cells(text)[pos][1]
-                    self.assertEqual((fields['fg'],fields['bg']), (edge,'#101010') if row.get('attention')
-                                     else ('#112233','#112233'))
+                    self.assertEqual((fields['fg'],fields['bg']), (edge_fg,bg))
+                if row.get('attention'):
+                    fg = {'finished':'brightgreen','plan_ready':'yellow'}.get(row.get('alert_type'),'#ff0000')
+                    self.assertEqual(styled_cells(text)[4][1]['fg'], fg)
         for row in (idle, dict(idle,todo=True,subagents=1)):
-            self.assertEqual(plain(self.tabs(row,prefs)), '▏1▕┃▏2▕')
+            self.assertEqual(plain(self.tabs(row,prefs)), '▏1▕▏2▕')
         work = dict(idle, todo=True, state='working', background_wait=True, subagents=1)
-        self.assertEqual(plain(self.slice_tabs([idle, work],prefs,lambda *_:self.fail('unexpected lookup'))), '▏1▕┃▏2  ₁▕')
+        self.assertEqual(plain(self.slice_tabs([idle, work],prefs,lambda *_:self.fail('unexpected lookup'))), '▏1▕▏2  ₁▕')
         settings['indicators']['editor']['enabled'] = False
-        self.assertEqual(plain(self.tabs(editor,prefs)), '▏1▕┃▏2▕')
+        self.assertEqual(plain(self.tabs(editor,prefs)), '▏1▕▏2▕')
 
     def test_count_formats_and_digits(self):
         for template in FORMATS:
@@ -177,8 +181,8 @@ class Groups(unittest.TestCase):
                          colors={'indicators.subagents':{'fg':'#abcdef'}})
             state = dict(harness=name,state='idle',attention=True,alert_type='finished')
             self.assertIn('▏2 '+glyph+'\u00a0▕', plain(self.tabs(state,prefs)))
-            self.assertEqual(plain(self.tabs(state,prefs,width=10)),'▏1▕┃▏2 '+glyph+'\u00a0▕')
-            self.assertEqual(plain(self.tabs(state,prefs,width=9)),'▏1▕┃>')
+            self.assertEqual(plain(self.tabs(state,prefs,width=9)),'▏1▕▏2 '+glyph+'\u00a0▕')
+            self.assertEqual(plain(self.tabs(state,prefs,width=8)),'▏1▕>')
             state.update(state='working',attention=False,subagents=3)
             text = self.tabs(state,prefs)
             self.assertIn('2 '+glyph+'\u00a03',plain(text))
@@ -214,11 +218,11 @@ class Groups(unittest.TestCase):
                      colors={'harness.pi.plan':{'fg':'#ff77ff'}})
         row = dict(harness='pi',state='waiting',plan=True,subagents=12)
         text = self.tabs(row,prefs)
-        self.assertEqual(plain(text),'▏1▕┃▏2 Pi  ¹²▕')
+        self.assertEqual(plain(text),'▏1▕▏2 Pi  ¹²▕')
         self.assertEqual({s['fg'] for c,s in styled_cells(text) if c in 'Pi¹²'}, {'#ff77ff'})
-        self.assertEqual(plain(self.tabs(dict(row,state='idle'),prefs)),'▏1▕┃▏2▕')
+        self.assertEqual(plain(self.tabs(dict(row,state='idle'),prefs)),'▏1▕▏2▕')
         prefs['icons']['harness.pi']='off'
-        self.assertEqual(plain(self.tabs(row,prefs)), '▏1▕┃▏2  ¹²▕')
+        self.assertEqual(plain(self.tabs(row,prefs)), '▏1▕▏2  ¹²▕')
         row.update(question=True,attention=True)
         self.assertIn('▏2  ¹²▕',plain(self.tabs(row,prefs)))
         row.update(state='idle',question=False,alert_type='finished',subagents=0)
@@ -280,8 +284,8 @@ class Markers(unittest.TestCase):
         for width in (40,66,80,120):
             outer('resize-window','-t','view','-x',str(width),'-y','24')
             for name, tokens, label in (
-                ('fixture', ('idle',), '▕┃▏▕'),
-                ('fixture', ('idle','named'), '▕┃▏▕'),
+                ('fixture', ('idle',), '▕▏▕'),
+                ('fixture', ('idle','named'), '▕▏▕'),
                 ('ai', ('idle','named','plan'), 'ai ▕'),
                 ('ai', ('idle','agents3'), 'ai  ³'),
                 ('ai', ('waiting',), 'ai ▕'),
@@ -292,12 +296,12 @@ class Markers(unittest.TestCase):
                 self.inner('refresh-client','-S')
                 self.fx.await_screen(outer,'view',lambda rows: len(rows)>1 and label in rows[1])
             for name, tokens, label, glyph, fg in (
-                ('fixture', ('working','plan'), '▕┃▏󰪡\u00a0', '󰪡', (221,102,204)),
+                ('fixture', ('working','plan'), '▕▏󰪡\u00a0', '󰪡', (221,102,204)),
                 ('ai', ('working','agents3'), 'ai 󰪡\u00a0³', '󰪡', (171,205,239)),
                 ('ai', ('idle','claude','attention','finished'), '▏ai 󰄴\u00a0▕', '󰄴', (85,255,85)),
                 ('ai', ('idle','attention','finished','plan_ready'), '▏ai 󰘥\u00a0▕', '󰘥', (255,255,0)),
-                ('󰄬', ('idle','todo','todo_label','todo_idle'), '▕┃▏󰄴\u00a0', '󰄴', (204,221,238)),
-                ('󰄬', ('working','todo','todo_label'), '▕┃▏󰪡\u00a0', '󰪡', (171,205,239)),
+                ('󰄬', ('idle','todo','todo_label','todo_idle'), '▕▏󰄴\u00a0', '󰄴', (204,221,238)),
+                ('󰄬', ('working','todo','todo_label'), '▕▏󰪡\u00a0', '󰪡', (171,205,239)),
             ):
                 self.inner('rename-window',name)
                 self.snapshot(*tokens)
@@ -482,9 +486,13 @@ class Markers(unittest.TestCase):
     def test_project_heading_overrides_merge_by_field(self):
         profile = self.fx.repo/'profiles/termux/colors.toml'
         def check(state,fg,bg,bold):
-            text = self.inner('display-message','-p','#{E:@dots-project-'+state+'-style}X')
-            _, style = styled_cells(text)[0]
+            key = '#{E:@dots-project-'+state
+            text = self.inner('display-message','-p',key+'-before}X'+key+'-after}')
+            self.assertEqual(plain(text),'▏X▕')
+            (_, before), (_, style), (_, after) = styled_cells(text)
             self.assertEqual((style['fg'],style['bg'],style['bold']),(fg,bg,bold))
+            for edge in (before, after):
+                self.assertEqual((edge['fg'], edge['bg']), ('#112233', bg))
         self.publish()
         check('active','#aabbcc','#654321',True)
         check('inactive','#888888','#223344',False)
@@ -532,9 +540,11 @@ class Markers(unittest.TestCase):
                     label = plain(result)
                     body = shown+(' 󰄴\u00a0³' if 'attention' in flags else ' \u00a0³')
                     self.assertEqual(label,'▏'+body+'▕')
+                    cells = styled_cells(result)
                     for pos in (0,-1):
-                        _, fields = styled_cells(result)[pos]
-                        self.assertEqual(fields['fg'], '#55ff55' if 'attention' in flags else fields['bg'])
+                        self.assertEqual(cells[pos][1]['fg'], '#112233')
+                    if 'attention' in flags:
+                        self.assertEqual(cells[1][1]['fg'], '#55ff55')
 
     def test_attached_label_padding_and_count_at_narrow_widths(self):
         self.configure('*',modes=CLASSIC)

@@ -115,25 +115,26 @@ class Attention(unittest.TestCase):
         states = {(20, 200, 'pts/2'): dict(state='waiting', attention=True),
                   (100, 1000, 'pts/10'): dict(state='idle', attention=True)}
         colors = ['#111111', '#aaaaaa', '#222222', '#ff8800']
-        for width in (22, 30, 40):
-            result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, width, '#555555', '#111111',
-                                                states, 2, '#ff0000', '#101010')
+        for width in (22, 30, 40, 41, 42):
+            result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, width, '#555555', '#010203',
+                                                states, 2, '#ff0000', '#101010', {})
             plain = re.sub(r'#\[[^]]*\]', '', result)
             self.assertLessEqual(len(plain), width)
-            self.assertTrue(plain.startswith('▏1▕┃▏2  ▕'))
-            self.assertIn('▏ 2▕', plain)
-            self.assertIn('▏2  ▕', plain)
+            self.assertTrue(plain.startswith('▏1▕▏2  ▕'))
+            self.assertTrue(plain.endswith('▏ 2▕'))
+            self.assertNotIn('┃', plain)
+            self.assertEqual('>' in plain, width < 42)
             cells = styled_cells(result)
-            for index in (0, 2):
-                fields = cells[index][1]
-                self.assertEqual((fields['fg'], fields['bg']), ('#222222', '#222222'))
-            for char, fields in cells:
-                if char == '┃':
-                    self.assertEqual((fields['fg'], fields['bg']), ('#555555', '#111111'))
-            for label in ('▏2  ▕', '>', '▏ 2▕'):
+            for label, bg in (('▏1▕', '#222222'), ('▏3▕', '#111111')):
                 start = plain.index(label)
-                for _, fields in cells[start:start + len(label)]:
-                    self.assertEqual((fields['fg'], fields['bg']), ('#ff0000', '#101010'))
+                for index in (start, start + 2):
+                    fields = cells[index][1]
+                    self.assertEqual((fields['fg'], fields['bg']), ('#555555', bg))
+            for label in ('▏2  ▕', '>' if width < 42 else '▏10 ▕', '▏ 2▕'):
+                start = plain.index(label)
+                for char, fields in cells[start:start + len(label)]:
+                    fg = '#555555' if char in '▏▕' else '#ff0000'
+                    self.assertEqual((fields['fg'], fields['bg']), (fg, '#101010'))
                     self.assertTrue(fields['bold'])
                     for field in ('underscore','reverse','dim'):
                         self.assertFalse(fields[field])

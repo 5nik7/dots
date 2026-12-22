@@ -124,32 +124,53 @@ class Widgets(unittest.TestCase):
             self.assertEqual(''.join(c for c,_ in cells),'▏󰂑 ?%   ')
             self.assertEqual((cells[0][1]['fg'],cells[0][1]['bg']),('#aabbcc','#aabbcc'))
             self.assertEqual(cells[1][1]['fg'],'brightblack')
+        prefs=dict(background='#333333',colors={'battery.surround':{'bg':'#222222'}})
+        edge=styled_cells(battery.render('',args[1:5],True,prefs))[0]
+        self.assertEqual((edge[0],edge[1]['fg'],edge[1]['bg']),('▏','#333333','#222222'))
 
     def test_tab_session_and_alert_edges_with_overrides(self):
         from test_codex_attention import styled_cells
-        prefs=dict(background='#333333', colors={
+        prefs=dict(background='#333333',colors={
             'ui.separator':dict(fg='#222222',bg='#111111'),
             'tabs.inactive':dict(bg='#444444'), 'session.inactive':dict(bg='#444444'),
-            'tabs.active.surround':dict(fg='blue'), 'session.active.surround':dict(fg='blue'),
+            'tabs.active':dict(bg='#555555'), 'session.active':dict(bg='#555555'),
             'session.alert':dict(fg='red',bg='black')})
         sessions=module('session')
         tabs=module('termux')
         records=[('$1','one','one','', '', '{}'),('$2','two','two','', '', '{}')]
         snapshot=dict(count=2, sessions=[dict(pid=i,tty=f'pts/{i}') for i in (1,2)])
+        def edges(text):
+            return [(c,s['fg'],s['bg']) for c,s in styled_cells(text) if c in '▏▕┃']
+        # Bare tabs have the four palette colors supplied by the native tmux format.
+        bare=tabs.render_attention_tabs(snapshot,'pts/1',['#444444','white','#555555','white'],
+            40,'#333333','#111111',{},0,'red','black',{})
+        self.assertEqual(edges(bare),[('▏','#333333','#555555'),('▕','#333333','#555555'),
+                                     ('▏','#333333','#444444'),('▕','#333333','#444444')])
         for attention in (False,True):
-            row=sessions.render(records,'$1',40,prefs,{'$2':'regular'} if attention else {})
-            states={(2,20,'pts/2'):dict(attention=True,state='idle')} if attention else {}
-            strip=tabs.render_attention_tabs(snapshot,'pts/1',['black','white','#333333','white'],
+            row=sessions.render(records,'$2',40,prefs,{'$1':'regular'} if attention else {})
+            states={(1,10,'pts/1'):dict(attention=True,state='idle')} if attention else {}
+            strip=tabs.render_attention_tabs(snapshot,'pts/2',['black','white','#333333','white'],
                 40,'green','blue',states,0,'red','black',prefs)
             for text in (row,strip):
-                cells=styled_cells(text)
-                positions=[(c,s['fg'],s['bg']) for c,s in cells if c in '▏▕┃']
-                fg,bg=('red','black') if attention else ('#444444','#444444')
-                self.assertEqual(positions,[('▏','blue','#333333'),('▕','blue','#333333'),
-                                            ('┃','#222222','#111111'),('▏',fg,bg),('▕',fg,bg)])
+                bg='black' if attention else '#444444'
+                self.assertEqual(edges(text),[('▏','#333333',bg),('▕','#333333',bg),
+                                             ('▏','#333333','#555555'),('▕','#333333','#555555')])
+                if attention:
+                    self.assertEqual(styled_cells(text)[1][1]['fg'],'red')
+        for role in ('session','tabs'):
+            prefs['colors'][role+'.active.surround']=dict(fg='blue')
+            prefs['colors'][role+'.alert.surround']=dict(fg='yellow')
+        prefs['formatting']={role:dict(separator='┃') for role in ('session','tabs')}
+        states={(2,20,'pts/2'):dict(attention=True,state='idle')}
+        for text in (sessions.render(records,'$1',40,prefs,{'$2':'regular'}),
+                     tabs.render_attention_tabs(snapshot,'pts/1',['black','white','#333333','white'],
+                                                40,'green','blue',states,0,'red','black',prefs)):
+            self.assertEqual(edges(text),[('▏','blue','#555555'),('▕','blue','#555555'),
+                                          ('┃','#222222','#111111'),
+                                          ('▏','yellow','black'),('▕','yellow','black')])
         prefs['formatting']={'session':dict(alert=dict(before='#[',after=']'))}
         row=sessions.render(records,'$1',40,prefs,{'$2':'regular'})
-        self.assertEqual(''.join(c for c,_ in styled_cells(row)), '▏one▕┃#[two]')
+        self.assertEqual(''.join(c for c,_ in styled_cells(row)), '▏one▕#[two]')
         short=sessions.render(records,'$1',3,prefs,{'$2':'regular'})
         self.assertEqual(''.join(c for c,_ in styled_cells(short)), '!')
 
