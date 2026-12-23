@@ -194,7 +194,12 @@ def plan_enabled():
     return indicator_enabled('plan')
 
 
-def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False, observed=None):
+class StaleFooter(RuntimeError):
+    """The attached client or its pane changed since the last inventory."""
+
+
+def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False, observed=None,
+                 footers=None, client=None):
     """Probe only panes already confirmed by the foreground process check."""
     if not detected or len(detected) > MAX_PLAN_PANES:
         return {}
@@ -206,7 +211,7 @@ def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False,
         check_prompt = idle_footer and row['state'] == 'idle'
         check_footer = row['state'] in ('working', 'thinking', 'waiting') or check_prompt
         thread = row.get('thread', '')
-        check_chooser = isinstance(thread, str) and bool(UUID.fullmatch(thread))
+        check_chooser = footers is None and isinstance(thread, str) and bool(UUID.fullmatch(thread))
         if not check_footer and not check_chooser:
             continue
         if not (re.fullmatch('%[0-9]+', pane) and re.fullmatch('@[0-9]+', window)
@@ -216,6 +221,16 @@ def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False,
         # uniquely first. Confirm its thread again in this same tmux frame.
         guard = ('#{==:#{pane_id} #{window_id} #{pane_pid} #{pane_dead},'
                  + '#{a:37}' + f'{pane[1:]} {window} {pid} 0' + '}')
+        mismatch = ''
+        if footers is not None and row.get('title_id'):
+            # A resume or editor change can leave both the pane and PID intact.
+            token, marker = row['title_id'], row['editor_token']
+            if (not (token == '-' or UUID.fullmatch(token) or SHORT_UUID.fullmatch(token))
+                    or not (marker == '-' or re.fullmatch(EDITOR, marker))):
+                raise StaleFooter
+            same = '#{==:' + THREAD + ' ' + EDITOR_FIELD + ',' + token + ' ' + marker + '}'
+            guard = '#{&&:' + guard + ',' + same + '}'
+            mismatch = '0'
         footer = PLAN_FOOTER if check_footer else '0'
         chooser = '0 0 0' if observed is None else '0 0 0 0'
         if check_chooser:
@@ -224,20 +239,29 @@ def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False,
             probe = PLAN_CHOOSER if observed is None else PLAN_CHOOSER + ' 1'
             chooser = '#{?' + identity + ',' + probe + ',' + chooser + '}'
         prompt = PLAN_AT_PROMPT if check_prompt else '0'
-        fmt = '#{?' + guard + ',#{pane_id} #{pane_height} ' + footer + ' ' + prompt + ' ' + chooser + ',}'
+        fmt = '#{?' + guard + ',#{pane_id} #{pane_height} ' + footer + ' ' + prompt + ' ' + chooser + ',' + mismatch + '}'
         requested[pane] = (check_footer, check_prompt, check_chooser)
         if args:
             args.append(';')
         args.extend(['display-message', '-p', '-t', pane, '-F', fmt])
     if not args:
         return {}
+    if client:
+        args.extend([';', 'list-clients', '-F', client[0]])
     try:
         end = time.monotonic() + PLAN_TIMEOUT
         raw = query(socket, min(deadline - .025, end) if deadline is not None else end, args)
-        signals, sampled = {}, set()
-        for line in raw.decode('ascii').splitlines():
+        signals, sampled, inspected = {}, set(), set()
+        lines = raw.decode('ascii').splitlines()
+        if client:
+            if ' '.join(client[1]) not in lines:
+                raise StaleFooter
+            lines = [line for line in lines if line.startswith('%') or line == '0']
+        for line in lines:
             if not line:
                 continue
+            if line == '0' and footers is not None:
+                raise StaleFooter
             pane, *numbers = line.split()
             if pane not in requested or not all(value.isdecimal() for value in numbers):
                 return {}
@@ -246,6 +270,8 @@ def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False,
                 return {}
             matched = observed is None or numbers.pop() == '1'
             height, footer, prompt, title, first, last = map(int, numbers)
+            if check_footer and height > 0 and 0 <= footer <= height and prompt in (0, 1):
+                inspected.add(pane)
             ready = (check_chooser and matched and 0 < title < first < last <= height
                      and height - title <= 17 and first - title <= 4 and last - first >= 2 and height - last <= 5)
             # An incomplete chooser may be repainting. Only a fully matching
@@ -259,6 +285,8 @@ def plan_signals(socket, deadline, detected, *, enabled=None, idle_footer=False,
                 signals[pane] = 'plan'
         if observed is not None:
             observed.update(sampled)
+        if footers is not None:
+            footers.update(inspected)
         return signals
     except (OSError, ValueError, subprocess.SubprocessError):
         return {}  # An unavailable optional probe cannot erase ordinary activity.
@@ -271,7 +299,7 @@ def parse_stat(raw):
     fields = raw[closing + 1:].split()
     # comm can contain spaces, parentheses and newlines. No argv or environment.
     return dict(pid=int(raw[:opening]), name=raw[opening + 1:closing],
-                state=fields[0], ppid=int(fields[1]), group=int(fields[2]), tty=int(fields[4]),
+                state=fields[0], ppid=int(fields[1]), group=int(fields[2]), sid=int(fields[3]), tty=int(fields[4]),
                 starttime=int(fields[19]) if len(fields) > 19 else None,
                 foreground=int(fields[5]))
 
@@ -630,12 +658,32 @@ def agent_owners(socket, deadline, panes, records, proc_root):
                     agent = _agent_name(proc, proc_root)
                     if agent:
                         row.update(harness=agent, tty=parent['tty'])
+                        if agent == 'codex' and socket:
+                            row['owner'] = (proc['pid'], proc['starttime'], proc['group'], proc['name'])
                     break
                 current = records.get(current['ppid'])
                 if not current:
                     break
             if row['harness']:
                 break
+
+
+def same_owner(row, proc_root=Path('/proc')):
+    """Revalidate the last verified foreground client without enumerating procfs."""
+    pid, started, group, name = row['owner']
+    if started is None:
+        return False
+    try:
+        path = proc_root / str(pid)
+        if path.stat().st_uid != os.getuid():
+            return False
+        with (path / 'stat').open('rb') as stream:
+            proc = parse_stat(stream.read(MAX_STAT + 1))
+        return (proc['pid'] == pid and proc['starttime'] == started and proc['name'] == name
+                and proc['group'] == proc['foreground'] == group and proc['tty'] == row['tty']
+                and proc['state'] not in INACTIVE)
+    except (OSError, ValueError, IndexError):
+        return False
 
 
 def _verified_titles(socket, deadline, codex):
@@ -677,6 +725,8 @@ def _agent_titles(socket, deadline, codex, records):
     for row, activity, text in _verified_titles(socket, deadline, codex):
         window, pid, state, pane, _, waiting, blocked, marker = activity
         identity = text.rsplit('|', 1)[-1].strip()
+        row['title_id'] = identity if UUID.fullmatch(identity) or SHORT_UUID.fullmatch(identity) else '-'
+        row['editor_token'] = marker
         saved = overview.get((window, pane), {})
         thread = saved.get('thread', '')
         if (SHORT_UUID.fullmatch(identity) and saved.get('harness', 'codex') == 'codex'

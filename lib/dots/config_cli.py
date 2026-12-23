@@ -19,6 +19,20 @@ from file_platform import state_root
 from style_config import Styles, encode as encode_styles, nested, flatten, validate as validate_styles
 
 
+def show_window_example(ui, key, root, selected, defaults, controls=None):
+    if 'apps.tmux.' not in key:
+        return
+    from config_list_styles import marker_example
+    from config_values import Controls
+    controls = controls or Controls(root, selected, defaults=defaults)
+    styles = Styles(root, selected, defaults=defaults)
+    if defaults or selected['current'] != context(root)['current']:
+        styles = styles.without_published_palette()
+    example = marker_example(styles, controls.values['apps']['tmux'], key)
+    if example:
+        ui.detail('Window example', example)
+
+
 def validate(root, selected, data):
     layer = selected['layers'][-1]
     definition(root, layer['id'], data)
@@ -694,8 +708,8 @@ def main(argv=None):
     if args.app is not None:
         if automatic or args.action not in ('list', 'explain'):
             parser.error('--app requires list or explain')
-        if args.action == 'explain' and any(app not in APPS for app in apps):
-            parser.error('unknown configuration consumer; choose '+', '.join(APPS))
+        if args.action == 'explain' and any(app not in (*APPS, 'termux') for app in apps):
+            parser.error('unknown configuration consumer; choose '+', '.join((*APPS, 'termux')))
     if args.no_refresh and args.action not in ('set','unset','migrate','import'): parser.error('--no-refresh requires a preference edit')
     if args.action == 'refresh' and (args.profile or args.defaults): parser.error('refresh uses the active profile')
     if args.defaults and args.profile: parser.error('--defaults and --profile are mutually exclusive')
@@ -773,14 +787,14 @@ def main(argv=None):
         result=dict(schema=1,profile=selected['current'],path=str(native.original))
         if args.action in ('get','explain'):
             resolved=native.resolve(args.key)
-            if args.action == 'explain' and native_app in ('pkgs','codex'):
+            if args.action == 'explain':
                 from importlib import import_module
                 constraints=import_module('config_'+native_app).constraints
                 result.update(constraints=constraints(args.key), activation=activation)
                 if resolved.get('inherited_from'):
                     result['inherited_from']=resolved['inherited_from']
             print_value(dict(result,source=resolved['source']),args.key,resolved['value'],args.json,spelling=requested_key)
-            if args.action == 'explain' and native_app in ('pkgs','codex') and not args.json:
+            if args.action == 'explain' and not args.json:
                 from config_values import constraint_details
                 ui=Presentation()
                 for label,value in constraint_details(result['constraints']): ui.detail(label,value)
@@ -849,6 +863,7 @@ def main(argv=None):
             names = active_names(result['profile']) if ui.human else {}
             render_value(ui,key,key_value(names, key, resolved['value']))
             ui.detail('Purpose',result['description'])
+            show_window_example(ui,args.key,root,selected,args.defaults,controls)
             ui.detail('Consumer',result['consumer']);ui.detail('Destination',result['destination'])
             ui.detail('Source',resolved['source'] or 'Not configured')
             if resolved.get('inherited_from'):
@@ -878,6 +893,8 @@ def main(argv=None):
             for row in result['consumers']:
                 ui.emit(); ui.detail('Consumer', row['app'] or 'none')
                 ui.detail('Purpose', row['description'])
+                if row.get('supported'):
+                    show_window_example(ui,args.key,root,selected,args.defaults)
                 from config_values import constraint_details
                 for label,value in constraint_details(row['constraints']):ui.detail(label,value)
                 ui.detail('Destination',row['destination'])

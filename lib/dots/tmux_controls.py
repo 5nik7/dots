@@ -1,8 +1,8 @@
 """Compile literal component preferences into owned tmux options."""
 import re
 from codex_title import TITLE_ITEMS
-from harness_indicators import (CODEX_GENERIC, HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_parts,
-                                numeral_mapping, template_parts)
+from harness_indicators import (CODEX_GENERIC, HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_segments,
+                                numeral_mapping, replacement_wait, template_parts, working_layer)
 
 ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','reverse':'reverse','strikethrough':'strikethrough'}
 STATES=('active','inactive','alert','finished','plan_ready')
@@ -17,6 +17,8 @@ for component,states,spans in (('tabs',STATES,('number','icon','surround','space
                                ('session',STATES,SPANS),('window',('active','inactive','attention','finished','plan_ready'),SPANS)):
     ROLES.update(component+'.'+part for part in spans)
     ROLES.update(component+'.'+state+suffix for state in states for suffix in ('',*('.'+part for part in spans)))
+# A selected tab suppresses ordinary markers. Alerts have their own span roles.
+ROLES.difference_update(('tabs.active.icon','tabs.active.spacer'))
 ROLES.update('indicators.'+name+suffix for name in ('copy','prefix','zoom','open','working','thinking','plan','plan_idle','waiting','question','attention','finished','plan_ready') for suffix in ('','.surround','.spacer'))
 ROLES.update('hosts.'+host for host in ('github','gitlab','bitbucket'))
 ROLES.update('codex_usage'+suffix for suffix in ('', '.good', '.medium', '.low', '.critical', '.unknown', '.icon', '.text', '.surround', '.spacer', '.git_separator'))
@@ -30,17 +32,19 @@ ICONS.update('battery.'+state for state in ('critical','low','normal','charging'
 ICONS.update('harness.'+name for name in HARNESSES)
 EFFORTS=('low','medium','high','xhigh','persistent','max','ultra')
 ICONS.update('agents.'+key for key in ('codex','claude','pi','copilot','gemini','context',
-                                     'compactions','tasks','input','output'))
+                                     'compactions','subagents','tasks','input','output'))
 ICONS.update('agents.reasoning.'+key for key in EFFORTS)
 ROLES.update('agents.'+key.replace('-','_') for key in TITLE_ITEMS)
 ROLES.update('agents.'+key for key in ('version','separator','model_separator','running','slash','total','usage','harness',
-                                      'context','compactions','compaction_count','current','sessions'))
+                                      'context','compactions','compaction_count','subagents','subagent_count',
+                                      'current','sessions'))
 ROLES.update('agents.reasoning.'+key for key in EFFORTS)
 FOREGROUNDS={'indicators.subagents', *('indicators.editor.'+mode for mode in MODES)}
 FOREGROUNDS.update(('indicators.open.active','indicators.open.inactive'))
 FOREGROUNDS.update('harness.'+name+'.'+state for name in HARNESSES
                    for state in ('open','working','thinking','waiting','plan','plan_idle',
-                                 'question','attention','finished','plan_ready'))
+                                 'question','attention','finished','plan_ready')
+                   if state != 'thinking' or name == 'codex')
 
 
 def literal(text):
@@ -103,7 +107,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
                 '@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
                 '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
                 '@dots-window-alert','@dots-window-alert-style','@dots-window-alert-edge',
-                '@dots-window-claude','@dots-window-pi','@dots-window-blocked',
+                '@dots-window-claude','@dots-window-pi','@dots-window-other-harness','@dots-window-blocked',
                 '@dots-window-agents','@dots-window-editor','@dots-window-editor-pid',
                 '@dots-window-editor-static',
                 '@dots-window-codex-thinking','@dots-window-codex-plan','@dots-window-codex-plan-ready'):
@@ -177,11 +181,11 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         return span(role,lit(data.get('before',''))+text+lit(data.get('after','')),base)
     def color(role,default):return tmux_color(styles,styles.style(role,app='tmux').get('fg',default))
     def indicator(names,text,base,restore='#[default]',*,overlay='',bg=None):
-        if not text and names not in ('copy','prefix','zoom'):return ''
+        if not text:return ''
         if isinstance(names,str):names=(names,)
         data={}
         for name in names:
-            formatting=fmt.get('indicators',{}).get('attention' if name=='finished' else name,{})
+            formatting=fmt.get('indicators',{}).get(name,{}) if name!='finished' or names[-1]!='plan_ready' else {}
             data.update((k,v) for k,v in formatting.items() if v is not None)
             base=style(styles,'indicators.'+name,base)
         base+=overlay
@@ -201,8 +205,11 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     agents='#{E:@dots-window-agents}'
     options['@dots-agent-digits']=numeral_format(agents,counts.get('digits','decimal'),count=True)
     parts=template_parts(counts.get('format','none'))
-    options['@dots-agent-count']='#{E:@dots-agent-digits}'.join(lit(part) for part in parts)
-    count_style=style(styles,'indicators.subagents')
+    # Different harnesses may share a marker, so select the count style from
+    # the winning harness even when its icon has no separate format branch.
+    codex_count=style(styles,'agents.subagent_count','#[fg=brightblue,bold]',fields=('fg','bold'))
+    count_style=choice('#{E:@dots-window-other-harness}','',codex_count)+style(styles,'indicators.subagents')
+    options['@dots-agent-count']=count_style+'#{E:@dots-agent-digits}'.join(lit(part) for part in parts)
     icons={key:styles.icon(key,None,app='tmux') for key in ICONS|{'status.working','status.waiting'}}
     icons={k:v for k,v in icons.items() if v is not None}
     def slice_icon(provider, fallback):
@@ -228,20 +235,28 @@ def compile_options(root,selected,source,styles=None,*,native=True):
             if state=='question':base=restore+base
         variants={}
         for harness in ('codex',) if editor or todo_idle else HARNESSES:
-            provider,text=marker_parts(harness,layers,suffix,settings,icons,editor=editor,todo_idle=todo_idle,named=named)
+            provider,text,tail=marker_segments(harness,layers,suffix,settings,icons,editor=editor,todo_idle=todo_idle,named=named)
             overlay=''.join(style(styles,'harness.'+harness+'.'+layer) for layer in layers)
             if editor:overlay+=style(styles,'indicators.editor.'+editor)
-            variants[harness]=(provider,text,overlay)
-        def render(provider,text,overlay,*,codex=False):
+            tail_style=style(styles,'harness.'+harness+'.waiting') if tail else ''
+            if tail and 'plan' in layers:
+                tail_style+=style(styles,'indicators.plan')+style(styles,'harness.'+harness+'.plan')
+            variants[harness]=(provider,text,overlay,tail,tail_style)
+        def render(provider,text,overlay,tail,tail_style,*,codex=False):
             glyph=slice_icon(provider,text[0])+lit(text[1:]) if provider else lit(text)
-            gap=marker_gap(text)
-            if glyph and codex and state=='working' and not suffix and options['@dots-agent-spinner']=='1':
+            active=base+''.join(style(styles,'indicators.'+x) for x in layers)+overlay
+            if tail:
+                waitbase=style(styles,'icons.status.waiting',style(styles,'status.waiting',active))
+                glyph+=indicator('waiting',lit(tail),waitbase,active,overlay=tail_style)
+            gap=marker_gap(tail or text)
+            if (glyph and codex and state=='working' and not suffix and options['@dots-agent-spinner']=='1'
+                    and working_layer(layers,settings) is None):
                 glyph=choice('#{E:@dots-window-spinning}','#{@dots-codex-frame}',glyph)
                 if not gap:
                     gap=choice('#{E:@dots-window-spinning}',' ')
             if counts.get('enabled',True):
-                number=count_style+'#{E:@dots-agent-count}'
-                if count_style:number+=base+''.join(style(styles,'indicators.'+x) for x in layers)+overlay
+                # Restore both weight and color before any trailing wrapper.
+                number='#{E:@dots-agent-count}'+restore+active
                 if not glyph:
                     return choice(agents,indicator(layers,number,base,restore,overlay=overlay))
                 glyph+=choice(agents,gap+number)
@@ -270,17 +285,17 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         idle=choice('#{m:*|#{window_id}:named|*,#{E:@dots-codex-snapshot}}',open_marker(True),open_marker(False))
     else:
         idle=open_marker()
-    if settings.get('todo_idle',{}).get('icon_mode')=='check':
-        todo=choice(plan,marker('todo-plan-idle','open','plan_idle',todo_idle=True),
-                    marker('todo-idle','open',todo_idle=True))
-        idle=choice('#{m:*|#{window_id}:todo_idle|*,#{E:@dots-codex-snapshot}}',todo,idle)
-    other=choice('#{E:@dots-window-codex-waiting}',waiting('waiting','waiting'),
+    todo=choice(plan,marker('todo-plan-idle','open','plan_idle',todo_idle=True),
+                marker('todo-idle','open',todo_idle=True))
+    idle=choice('#{m:*|#{window_id}:todo_idle|*,#{E:@dots-codex-snapshot}}',todo,idle)
+    wait_marker=waiting('waiting','waiting')
+    other=choice('#{E:@dots-window-codex-waiting}',wait_marker,
                  choice('#{E:@dots-window-blocked}',waiting('blocked',None),idle))
     work=work_markers(False)
     regular=marker('regular','attention')
     wait=settings.get('waiting',{})
     if wait.get('icon_mode')!='harness' or wait.get('text') is not None:
-        work=choice('#{E:@dots-window-codex-waiting}',work_markers(True),work)
+        work=choice('#{E:@dots-window-codex-waiting}',wait_marker if replacement_wait(settings) else work_markers(True),work)
         regular=choice('#{E:@dots-window-codex-waiting}',marker('attention-wait','attention',suffix='waiting'),regular)
     activity=choice('#{E:@dots-window-codex-working}',work,other)
     if settings.get('editor',{}).get('enabled',True):
@@ -307,7 +322,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     elif mode=='daylight':
         icons=[lit(styles.icon('clock.'+state,'',app='tmux')) for state in ('day','night','unknown')]
         icon='#{?#{==:#{E:@dots-termux-daylight},day},'+icons[0]+',#{?#{==:#{E:@dots-termux-daylight},night},'+icons[1]+','+icons[2]+'}}'
-    options['@dots-termux-daylight-fg']='#{?#{==:#{E:@dots-termux-daylight},day},'+color('daylight.day','yellow')+',#{?#{==:#{E:@dots-termux-daylight},night},'+color('daylight.night','blue')+',#{@dots-termux-fg}}}'
+    options['@dots-termux-daylight-fg']='#{?#{==:#{E:@dots-termux-daylight},day},'+color('daylight.day','yellow')+',#{?#{==:#{E:@dots-termux-daylight},night},'+color('daylight.night','blue')+',#{@dots-termux-clock-fg}}}'
     clockbase='#[bold,bg=#{@dots-termux-clock-bg},fg=#{E:@dots-termux-daylight-fg}]'
     options['@dots-config-clock-time']=literal(literal(fmt.get('clock',{}).get('format','%-I:%M')))
     time=span('clock.text','#{T:@dots-config-clock-time}',clockbase)
@@ -315,8 +330,10 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['@dots-config-clock']=surround('clock',icontext+time,clockbase,'#{@dots-termux-clock-bg}','clock.surround')+'#[default]'
     indicators=[]
     for name,predicate,fg in (('copy','pane_in_mode','indicator'),('prefix','client_prefix','prefix'),('zoom','window_zoomed_flag','indicator')):
+        mode=cfg.get('indicators',{}).get(name,{})
+        if not mode.get('enabled',True) or not mode.get('text',name.upper()):continue
         base='#[fg=#{@dots-'+fg+'-fg},bg=#{@dots-'+fg+'-bg},bold]'
-        body=indicator(name,lit(cfg.get('indicators',{}).get(name,{}).get('text',name.upper())),base,bg='#{@dots-'+fg+'-bg}')
+        body=indicator(name,lit(mode.get('text',name.upper())),base,bg='#{@dots-'+fg+'-bg}')
         indicators.append(choice(predicate,body))
     options['status-right']=''.join(indicators)
     for state,option in (('active','selected'),('inactive','idle'),('attention','regular')):
@@ -477,14 +494,15 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     options['status-left']=choice('#{E:@dots-session-visible}',
         '#{E:@dots-session-before}#{E:@dots-session-text}#{E:@dots-session-after}#[default]'+divider)
     if session.get('multiple',False):
-        options['status-left']=choice('#{E:@dots-session-multi}','', '#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/session-status.py" --socket #{q:socket_path} --current #{q:session_id} --width #{q:@dots-session-width} 2>/dev/null || printf "\\n")')
+        options['status-left']=choice('#{E:@dots-session-multi}','', '#(python3 -B "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/session-status.py" --socket #{q:socket_path} --current #{q:session_id} --width #{q:#{E:@dots-session-width}} 2>/dev/null || printf "\\n")')
     visible_sides=['main_left','main_right']
     if selected['facts']['platform']=='termux' and (fmt.get('rows',0) or 2)==2:
         visible_sides+=['termux_left','termux_right']
     # A list of sessions cannot borrow the singleton's marker, and a custom
     # layout can omit the session component altogether.
     if session.get('multiple') or not any('session' in fmt.get(side,[]) for side in visible_sides):
-        options['@dots-windows-visible']=choice(todo_label,'1',options['@dots-windows-visible'])
+        options['@dots-windows-visible']=choice(options['@dots-windows-visible'],'1',
+            '#{!=:#{E:@dots-window-marker},}')
     quota_placed=any('codex_usage' in fmt.get(side,[]) for side in visible_sides)
     options['@dots-codex-usage']=original.get('@dots-codex-usage','') if quota_placed and cfg.get('codex_usage',{}).get('enabled',True) else ''
     adjacent=any(('codex_usage','git') in list(zip(fmt.get(side,[]),fmt.get(side,[])[1:])) for side in visible_sides)

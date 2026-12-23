@@ -1,6 +1,39 @@
 # wttr weather and the Termux clock
 
-**Implemented:** `bin/wttr` and `bin/wttr.ps1` share the Python 3.11+ controller in `lib/dots/wttr`. Custom views request [wttr.in JSON](https://github.com/chubin/wttr.in#json-output) with `format=j1`. Stock requests use native curl. No Python packages are required. The `dots wttr` family uses the same controller and options, including `get`, `completion` and `browse`. Bare invocations print the ordinary report. Older scripts under `scripts/` and Androidots are independent.
+**Implemented.** `bin/wttr` and `bin/wttr.ps1` share the Python 3.11+ controller in `lib/dots/wttr`. Custom views request [wttr.in JSON](https://github.com/chubin/wttr.in#json-output) with `format=j1`. Stock requests use native curl. Reports and configuration reads use the Python standard library. The `dots wttr` family accepts the same commands and options. Bare invocations print the ordinary report.
+
+## Weather settings
+
+Run `wttr config` or `dots wttr config` in a terminal to open **List**, **Get** and **Set** in FZF. Use **Get** to inspect a setting's current value, source and available choices. **Set** opens the editor and shows the proposed change and destination before you choose Save or Cancel.
+
+```sh
+wttr config list                 # also ls or --list
+wttr --config get                # choose a setting
+wttr config get unit_icon        # read-only details
+wttr set                         # choose a setting to edit
+wttr config set unit_icon        # choose a preset and review
+dots wttr set unit_icon unicode  # save directly
+wttr set days 2 --dry-run        # preview an explicit edit
+wttr config get units --json     # read without a popup
+```
+
+`--config` at the start of a command is also a shortcut for `config` when used alone or before a settings action. `wttr set` is short for `wttr config set`. Use `wttr get temperature` for weather data. To select a TOML file for a weather report, keep using `--config PATH`. Use `-C PATH` or `--config=PATH` for a filename that matches an action, such as `get` or `list`. Use `--location config` or `--location set` for a place with a reserved name.
+
+Use short native keys such as `units`, `widget`, `temperature_scale.unit` and `'icons["113"]'`. These commands share [Dots Config's native weather adapter](profiles.md#native-weather-configuration). They edit the platform user TOML when present, otherwise the checkout file. Explicit saves and reviewed edits use the optional `tomlkit` dependency to preserve comments and unrelated values. Use `--json-value` for typed JSON, including `null` to remove an override. A saved change takes effect on the next invocation. Undo a saved transaction with `dots files undo ID`.
+
+Without an interactive terminal or FZF, bare Config lists settings and `get KEY` prints the value. Redirected reads and `--json` skip popups. Supply both a key and value for noninteractive edits. Reading settings, editing and completing never fetch weather or acquire a location.
+
+### Temperature unit icons
+
+Choose `wttr set unit_icon` or `dots config set wttr.unit_icon`. The preset follows the active units, including temporary browser changes and `--units metric`.
+
+| Preset | US | Metric |
+| --- | --- | --- |
+| `default` | °F | °C |
+| `nerdfont` | 󰔅 | 󰔄 |
+| `unicode` | ℉ | ℃ |
+
+Older files use `default`. Reports, forecast rows, cached browser previews and the `{unit}` placeholder use the selected preset when icons are enabled. Disabled icons use °F or °C. Widgets keep icons in auto mode even when redirected. Both `wttr get unit` and `wttr --get unit` always return °F or °C. The preset leaves numeric values, temperature color bands and raw JSON unchanged.
 
 ## Configuration and locations
 
@@ -301,7 +334,9 @@ The source config supplies terminal yellow/blue fallbacks before publication. Or
 
 ## Shell completion
 
-Completion is static and never invokes weather or location. Stock flags, formats, moon queries and service pages share descriptions with local help. Zsh uses described entries for FZF-tab menus; selecting a description inserts only its argument. Fish descriptions and PowerShell tooltips use the same metadata. The currently supported stock tokens are described; PNG transport is not implemented. Generate one shell to stdout, or explicitly install with backup and a Dots file transaction:
+Press Tab after a space in `wttr config ` for actions, `wttr config get ` or `wttr set ` for setting keys and `wttr set unit_icon ` for presets with glyph samples. Use `..` followed by Tab to explore branches. Zsh uses your existing fzf-tab interface. Selection inserts an editable argument without saving. **Free-text completion can display personal values**, including the saved location and widget template, when completing that setting's value. Current and default suggestions appear once when identical.
+
+Weather options and stock tokens use static metadata. Config completion reads local data on demand through Dots, without contacting a provider. Both command names support Bash, Zsh, Fish, PowerShell, Nushell and Xonsh through Dots shell integration and the standalone adapters. Nushell and Xonsh use the shared native bridge. For the other four shells, generate one completion to stdout or install explicitly with backup and a Dots file transaction.
 
 ```sh
 wttr completion bash

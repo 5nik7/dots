@@ -2,16 +2,18 @@
 import re
 
 GENERIC = ''
-CODEX_GENERIC = ''
+CODEX_GENERIC = ''
+HOLLOW = ''
 SLICES = '󰝦󰪞󰪟󰪠󰪡󰪢󰪣󰪤󰪥'
-SLICE_FALLBACK = {'codex': '', 'claude': '', 'pi': 'Pi'}
+SLICE_FALLBACK = {'codex': CODEX_GENERIC, 'claude': '', 'pi': 'Pi'}
 EDITOR_GLYPHS = {'normal': '󰰔', 'insert': '󰰅', 'visual': '󰰬',
                  'replace': '󰰠', 'command': '󰯳', 'terminal': '󰰦'}
 MODES = tuple(EDITOR_GLYPHS)
 OVERHANGING_ICONS = '󰄴󰘥󰣕' + SLICES + ''.join(EDITOR_GLYPHS.values())
 HARNESSES = {'codex': 'Codex', 'claude': 'Claude Code', 'pi': 'Pi'}
-PRESETS = {'codex': (CODEX_GENERIC, GENERIC, '', 'slice'), 'claude': (GENERIC, '', 'slice'),
-           'pi': (GENERIC, '󰏿', 'Pi', 'slice')}
+PRESETS = {'codex': (CODEX_GENERIC, HOLLOW, GENERIC, 'slice'),
+           'claude': (GENERIC, HOLLOW, '', 'slice'),
+           'pi': (GENERIC, HOLLOW, '󰏿', 'Pi', 'slice')}
 FORMATS = ('none', 'a*', 'a:*', 'sa*', 'sa:*', ' *')
 DIGITS = {
     'decimal': '0123456789',
@@ -105,76 +107,140 @@ def count_text(options, count):
     return number.join(template_parts(options.get('format', 'none')))
 
 
-def marker_parts(harness, layers, suffix, indicators, icons, *, editor=None, todo_idle=False, named=None):
-    """Return the optional slice provider and a complete, padded fallback marker.
+def working_layer(layers, indicators):
+    """Explicit activity text, including an empty string, precedes animation."""
+    if layers[0] == 'working':
+        for layer in reversed(layers):
+            text = indicators.get(layer, {}).get('text')
+            if text is not None:
+                return layer
+    return None
 
-    Only the leading identity glyph is dynamic. A literal state override or
-    suffix can itself say 'slice' without triggering a usage lookup.
+
+def replacement_wait(indicators):
+    wait = indicators.get('waiting', {})
+    mode = wait.get('icon_mode')
+    return mode == 'wait' or (mode == 'harness' and wait.get('text') is not None)
+
+
+def activity_layers(row, indicators):
+    """Share the foreground activity and verified wait styling across adapters."""
+    waiting = row.get('state') == 'waiting' or (row.get('background_wait') and replacement_wait(indicators))
+    layers = ['waiting' if waiting else 'working']
+    if not waiting and row.get('thinking'):
+        layers.append('thinking')
+    if row.get('plan'):
+        layers.append('plan')
+    return layers
+
+
+def marker_roles(layers, harness, *, focus='active'):
+    """Window style precedence for the footer and offline Config samples."""
+    base = layers[0]
+    if base in ('attention', 'finished'):
+        roles = ('window.attention',)
+        if base == 'finished':
+            roles += tuple('window.' + layer for layer in layers)
+    else:
+        roles = ('status.' + base, 'icons.status.' + base)
+        if base == 'open':
+            roles += ('indicators.open.' + focus,)
+    return (*roles, *('indicators.' + layer for layer in layers),
+            *('harness.' + harness + '.' + layer for layer in layers))
+
+
+def marker_parts(harness, layers, suffix, indicators, icons, **kwargs):
+    provider, head, tail = marker_segments(harness, layers, suffix, indicators, icons, **kwargs)
+    return provider, head + tail
+
+
+def marker_choice(harness, layers, suffix, indicators, icons, *, editor=None, todo_idle=False, named=None):
+    """Select the literal identity and suffix, retaining their origins for Config.
+
+    Only a harness preset can select a dynamic identity (None). A text override
+    or a suffix can itself say 'slice' without triggering a usage lookup.
     """
-    generic = CODEX_GENERIC if harness == 'codex' else GENERIC
-    identity = icons.get('harness.' + harness, generic)
-    if identity == 'slice':
-        identity = SLICE_FALLBACK['pi'] if harness == 'pi' else None
+    def icon(role, fallback):
+        return icons.get(role, fallback), 'icons.tmux.' + role
+
     def override(name, fallback, role=None):
         text = indicators.get(name, {}).get('text')
         if text is not None:
-            return text
-        return icons.get('status.' + (role or name), fallback) if name != 'attention' else fallback
+            return text, 'tmux.indicators.' + name + '.text'
+        key = 'status.' + (role or name)
+        return icon(key, '') if name != 'attention' and key in icons else fallback
 
+    generic = CODEX_GENERIC if harness == 'codex' else GENERIC
+    identity, origin = icon('harness.' + harness, generic)
+    if identity == 'slice':
+        identity = SLICE_FALLBACK['pi'] if harness == 'pi' else None
+    choice = identity, origin
     if hidden(identity):
-        identity = ''
-    else:
+        choice = '', origin
+    elif not todo_idle and layers[0] not in ('finished', 'waiting'):
         primary = 'open' if layers[0] == 'open' else 'working'
+        custom = working_layer(layers, indicators)
         if named is not None and harness == 'codex' and identity in (generic, None):
-            identity = override('open', generic, 'open' if named else 'unnamed')
+            choice = override('open', (generic, origin), 'open' if named else 'unnamed')
+        elif custom is not None:
+            choice = override(custom, choice)
         elif indicators.get(primary, {}).get('text') is not None:
-            identity = indicators[primary]['text']
+            choice = override(primary, choice)
         elif identity == generic:
-            # The shared working dot is filled and the thread dot is hollow.
-            # A custom status glyph still replaces a harness's own dot.
+            # A shipped status default leaves the harness identity intact.
             default = CODEX_GENERIC if primary == 'open' else GENERIC
-            glyph = icons.get('status.' + primary, default)
-            if glyph != default:
-                identity = glyph
-        for layer in layers:
-            if layer in ('thinking', 'plan', 'plan_idle', 'attention'):
-                identity = override(layer, identity)
+            candidate = icon('status.' + primary, default)
+            if candidate[0] != default:
+                choice = candidate
+        if custom is None:
+            for layer in layers:
+                if layer in ('thinking', 'plan', 'plan_idle', 'attention'):
+                    choice = override(layer, choice)
 
-    # Replace just the identity. A hidden harness can still show a triggered
-    # alert and a replacement never asks for the underlying quota slice.
-    trailing = ''
+    # A hidden harness can still show a triggered symbol.
+    trailing = '', ''
     if suffix:
         mode = indicators.get(suffix, {}).get('icon_mode')
         if mode in (None, 'suffix'):
             # Older snapshots used status.question for a trailing symbol.
             role = 'question_suffix' if mode and suffix == 'question' else suffix
-            trailing = override(suffix, '' if suffix == 'question' else '', role)
+            trailing = override(suffix, ('' if suffix == 'question' else '', ''), role)
         elif mode == 'harness':
-            text = indicators[suffix].get('text')
-            if text is not None:
-                identity = text
+            if indicators[suffix].get('text') is not None:
+                choice = override(suffix, choice)
         else:
-            identity = override(suffix, '󰘥' if suffix == 'question' else '')
+            choice = override(suffix, ('󰘥' if suffix == 'question' else '', ''))
     elif layers[0] == 'finished':
         mode = indicators.get(layers[-1], {}).get('icon_mode')
         if mode == 'check':
-            identity = icons.get('status.check', '󰄴')
+            choice = icon('status.check', '󰄴')
         elif mode == 'question':
-            identity = icons.get('status.question', '󰘥')
-        identity = override('attention', identity)
-        if layers[-1] == 'plan_ready':
-            identity = override('plan_ready', identity)
+            choice = icon('status.question', '󰘥')
+        choice = override(layers[-1], choice)
     elif editor in MODES:
         mode = indicators.get('editor', {}).get('icon_mode')
         if mode == 'modes':
-            identity = icons.get('editor.' + editor, EDITOR_GLYPHS[editor])
+            choice = icon('editor.' + editor, EDITOR_GLYPHS[editor])
         elif mode == 'edit':
-            identity = icons.get('status.edit', '󰣕')
+            choice = icon('status.edit', '󰣕')
     elif todo_idle and indicators.get('todo_idle', {}).get('icon_mode') == 'check':
-        identity = icons.get('status.check', '󰄴')
+        choice = icon('status.check', '󰄴')
+    return choice, trailing
+
+
+def marker_segments(harness, layers, suffix, indicators, icons, **kwargs):
+    """Return a slice provider, padded identity and separately stylable wait suffix."""
+    (identity, _), (trailing, _) = marker_choice(harness, layers, suffix, indicators, icons, **kwargs)
     provider = harness if identity is None else None
     identity = pad_icons(SLICE_FALLBACK[harness] if provider else identity)
-    marker = identity + (marker_gap(identity) + pad_icons(trailing) if trailing else '')
+    if trailing:
+        identity += marker_gap(identity)
+        trailing = pad_icons(trailing)
+    split = suffix == 'waiting' and layers[0] == 'working' and trailing
+    marker = identity + trailing
     # tmux can repaint trailing spaces in the next style when focus changes.
     # A nonbreaking space keeps this cell in the same text run as the icon.
-    return provider, re.sub(rf'(?<=[{OVERHANGING_ICONS}]) \Z', '\u00a0', marker)
+    marker = re.sub(rf'(?<=[{OVERHANGING_ICONS}]) \Z', '\u00a0', marker)
+    if split:
+        return provider, identity, marker[len(identity):]
+    return provider, marker, ''

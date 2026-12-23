@@ -80,6 +80,7 @@ class Row:
     display_group: str = ''
     environment_key: str = ''
     inherited_from: str = ''
+    marker_example: str = ''
 
     @property
     def group(self): return self.display_group or self.key.split('.', 1)[0]
@@ -95,7 +96,34 @@ class Row:
         return internal(self.visual_key or self.key).split('.', 1)
 
 
-class Inventory:
+class GuardedInventory:
+    def check(self):
+        if any(digest(Path(path)) != before for path, before in self.guards.items()):
+            raise ValueError('Configuration changed; reopen the row and review again')
+
+
+class WeatherInventory(GuardedInventory):
+    """The active TOML is the entire editable scope of the weather picker."""
+    defaults = False
+    no_refresh = False
+    styles = None
+    names = None
+
+    def __init__(self, root, selected):
+        from config_wttr import Native
+        self.root, self.selected, self.scope = root, selected, selected['current']
+        self.native = Native(root, selected, guarded=True)
+        self.guards = self.native.guards
+
+    def row(self, key):
+        from wttr.configuration import constraints
+        value = self.native.resolve(key)['value']
+        path = str(self.native.original)
+        return Row(key, value, path, path, 'Native wttr TOML; next invocation, no profile inheritance',
+                   True, 'native', constraints=constraints(key))
+
+
+class Inventory(GuardedInventory):
     def __init__(self, root, scope, *, no_refresh=False, highlights=None):
         self.root, self.scope = Path(root), scope
         self.no_refresh = no_refresh
@@ -143,13 +171,9 @@ class Inventory:
                                  ' · '.join(activation(key)),local,'json',
                                  constraints=constraints(self.controls.defaults,key), inherited_from=inherited_from))
         if not self.defaults and self.selected['current']==profile_context(self.root)['current'] and (self.root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
-            from config_wttr import Native
-            from wttr.configuration import constraints as weather_constraints
-            native=Native(self.root,self.selected,guarded=True);self.guards.update(native.guards)
-            for key in native.keys():
-                result=native.resolve(key)
-                self.rows.append(Row(key,result['value'],str(native.original),str(native.original),
-                                     'Native wttr TOML; next invocation, no profile inheritance',True,'native',constraints=weather_constraints(key)))
+            weather = WeatherInventory(self.root, self.selected)
+            self.guards.update(weather.guards)
+            self.rows.extend(weather.row(key) for key in weather.native.keys())
         if not self.defaults and self.selected['current']==profile_context(self.root)['current'] and (self.root/'plugins/pkgs').is_dir():
             from config_pkgs import Native, constraints as pkgs_constraints
             native=Native(self.root,self.selected,guarded=True);self.guards.update(native.guards)
@@ -229,10 +253,6 @@ class Inventory:
                                    files=((row.key[6:], row.mapping) for row in self.rows if row.mapping))
         self.check()
 
-    def check(self):
-        if any(digest(Path(path)) != before for path, before in self.guards.items()):
-            raise ValueError('Configuration changed; reopen the row and review again')
-
     def find(self, key):
         from config_keys import canonical
         key=canonical(self.namespace.owner(key))
@@ -240,6 +260,15 @@ class Inventory:
         return self.describe(row) if row else None
 
     def describe(self, row):
+        key = row.visual_key or row.key
+        if 'apps.tmux.' in key:
+            from config_list_styles import marker_example
+            styles = self.styles
+            if self.defaults or self.selected['current'] != self.active_profile:
+                styles = styles.without_published_palette()
+            example = marker_example(styles, self.controls.values['apps']['tmux'], key)
+            if example:
+                row = replace(row, marker_example=example)
         if not row.visual_key:
             return row
         from config_refresh import explain
@@ -264,10 +293,6 @@ class Draft:
         self.inventory, self.row = inventory, row
         from config_keys import internal
         group=internal(row.key).split('.',1)[0]
-        self.base = (StylePlan(inventory.root, inventory.selected, group, inventory.defaults)
-                     if group in ('colors', 'icons') else ControlPlan(inventory.root,inventory.selected,inventory.defaults)
-                     if group in ('formatting','apps') else SettingsPlan(inventory.root,inventory.selected,inventory.defaults)
-                     if group=='settings' else Plan(inventory.root, inventory.selected))
         if row.kind=='native':
             from config_wttr import NativePlan
             self.base=NativePlan(inventory.root,inventory.selected)
@@ -277,6 +302,11 @@ class Draft:
         elif row.kind=='codex':
             from config_codex import NativePlan
             self.base=NativePlan(inventory.root,inventory.selected)
+        else:
+            self.base = (StylePlan(inventory.root, inventory.selected, group, inventory.defaults)
+                         if group in ('colors', 'icons') else ControlPlan(inventory.root,inventory.selected,inventory.defaults)
+                         if group in ('formatting','apps') else SettingsPlan(inventory.root,inventory.selected,inventory.defaults)
+                         if group=='settings' else Plan(inventory.root, inventory.selected))
         inventory.check()
         self.base.guards.update(inventory.guards)
 
@@ -331,6 +361,7 @@ class Draft:
     def review(self):
         from config_refresh import preview_save
         from config_keys import internal
+        from config_values import activation
         visual = isinstance(self.plan, (StylePlan,ControlPlan))
         key = internal(self.row.key)
         effect = preview_save(self.inventory.root, self.plan) if visual and not self.inventory.no_refresh else None
@@ -354,6 +385,7 @@ class Draft:
               '; '+__import__('codex_toast').ACTIVATION if self.row.kind=='codex' else
               '; '+effect['reason'] if key.startswith('apps.yazi.tab_bar.') and effect else
               '; next Fonts invocation or popup' if key.startswith('apps.fonts.') else
+              '; '+activation(key)[1] if key.startswith('apps.todo.') else
               '; next dots files list invocation' if key == 'apps.files' or key.startswith('apps.files.') else
               '; next dots config list invocation' if key == 'apps.config.list_view' else
               '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.cli.spinner','apps.cli.progress_bar','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.')) else
@@ -394,6 +426,8 @@ def details(row, *, width=80, ui=None, names=None):
     ui = ui or Presentation(terminal=True)
     fields = [('Key', public_key(row.key)), ('Saved', display(row.key, row.value, ui=ui, names=names)),
               ('Source', row.source), ('Destination', row.destination), ('Description', row.description)]
+    if row.marker_example:
+        fields.append(('Window example', row.marker_example))
     if row.inherited_from:
         fields.append(('Inherited from', row.inherited_from))
     from config_values import constraint_details
@@ -632,6 +666,9 @@ def pick(inventory, category, frame, context):
 def choice_label(key, value, styles):
     """Keep presets literal on insertion and preview them without loading a provider."""
     label = display(key, value)
+    if key == 'apps.wttr.unit_icon':
+        from wttr.configuration import UNIT_ICONS
+        return label + ' · ' + ' / '.join(UNIT_ICONS[value])
     if key.startswith('apps.tmux.') and key.endswith('.digits'):
         from harness_indicators import WHOLE_NUMERALS, numeral_text
         if value in WHOLE_NUMERALS:
@@ -643,7 +680,8 @@ def choice_label(key, value, styles):
         def icon(role):
             return styles.icon(role, app='tmux') or '(empty)'
         if value == 'harness':
-            sample = 'Configured harness icon'
+            from style_catalog import icon_preset_label
+            sample = 'Codex · ' + icon_preset_label('harness.codex', icon('harness.codex'))
         elif value == 'thread':
             sample = icon('status.open') + ' named · ' + icon('status.unnamed') + ' unnamed'
         elif value == 'modes':
@@ -657,9 +695,15 @@ def choice_label(key, value, styles):
     return label
 
 
+def icon_editor(row):
+    return row.owner_group == 'icons' or row.key.startswith((
+        'apps.nvim.icons.', 'apps.wttr.icons[', 'apps.wttr.icons.',
+        'apps.wttr.night_icons[', 'apps.wttr.night_icons.'))
+
+
 def input_value(row, initial, context, *, root=None, profile=None, styles=None):
     spec = row.constraints or {}
-    if row.owner_group=='icons' or row.key.startswith(('apps.nvim.icons.','apps.wttr.icons[')):
+    if icon_editor(row):
         from style_catalog import icon_preset_label
         presets = [(v, icon_preset_label(row.key, v)) for v in spec.get('presets', ())]
         value=select('Icon', presets+[('search','Search Nerd Fonts'),('custom','Literal text (empty hides icon)')],context)
@@ -694,7 +738,9 @@ def input_value(row, initial, context, *, root=None, profile=None, styles=None):
 def edit(inventory, row, context, *, reset=False):
     draft = Draft(inventory, row)
     # Never send a hidden legacy literal to a text editor or preview transport.
-    initial = json.dumps(row.value,ensure_ascii=False) if row.kind in ('json','native','pkgs','codex') else str(row.value) if row.value is not None else ''
+    spec = row.constraints or {}
+    literal = row.kind == 'native' and spec.get('type') == 'string' and not spec.get('choices')
+    initial = json.dumps(row.value,ensure_ascii=False) if not literal and row.kind in ('json','native','pkgs','codex') else str(row.value) if row.value is not None else ''
     if display(row.key, row.value) == '[redacted]': initial = ''
     while True:
         try:
@@ -702,7 +748,7 @@ def edit(inventory, row, context, *, reset=False):
             value = None if reset else input_value(row, initial, context,root=inventory.root,profile=None if inventory.defaults else inventory.scope,styles=inventory.styles)
             if not reset and value is None: return ''
             initial = value
-            draft.prepare(value, reset)
+            draft.prepare(json.dumps(value) if literal and not reset else value, reset)
         except SelectionEvent:
             return ''
         except ValueError as error:

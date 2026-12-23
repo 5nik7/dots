@@ -70,6 +70,9 @@ def render(rows,current,width,prefs=None,attention=None):
             if not visible or not text:continue
             settings=fmt.get(part,{})
             pieces.append(session_span(part,settings.get('before','')+text+settings.get('after',''),repository_base if part in ('icon','name') else base))
+        if not pieces:
+            if not kind:continue
+            pieces.append('!')
         body=session_span('spacer',fmt.get('spacer',' ')).join(pieces)
         before,after=surrounds('session',state,base,prefs,*roles)
         text=before+body+after+'#[default]'

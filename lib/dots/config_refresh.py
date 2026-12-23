@@ -56,7 +56,7 @@ def explain(key, root=None, selected=None, defaults=False, app=None, *, _style=N
     group, _, name = key.partition('.')
     if group not in ('icons','colors') or not name: raise ValueError('explain requires an individual icon or color field')
     choices = consumers(group,name)
-    if app and app not in APPS: raise ValueError('unknown visual consumer')
+    if app and app not in (*APPS, 'termux'): raise ValueError('unknown visual consumer')
     rows=[]
     if _published is None:
         try:
@@ -79,6 +79,7 @@ def explain(key, root=None, selected=None, defaults=False, app=None, *, _style=N
         else: actual=actual.get(base); expected=resolved['value']
         status=('unsupported' if consumer not in choices else 'inactive scope' if not is_active else
                 'next Zsh prompt and completion' if consumer=='completion' else
+                'next title update' if consumer=='termux' else
                 'next invocation' if consumer in ('cli','wttr') else 'published' if actual==expected and published else 'pending')
         from config_keys import description,canonical
         from style_catalog import constraints
@@ -405,6 +406,12 @@ def after_save(root, before):
             new_apps = after.get('config', {}).get('apps', {})
             invocation = [dict(app=app, status='next invocation') for app in ('git','files','config')
                           if old_apps.get(app) != new_apps.get(app)]
+            if old_apps.get('todo') != new_apps.get('todo'):
+                invocation.append(dict(app='todo', status='next Todo invocation or sync cycle'))
+            def drawer_labels(doc):
+                return {key:value for key,value in doc.get('icons',{}).items() if key.startswith('apps.termux.title.')}
+            if old_apps.get('termux') != new_apps.get('termux') or drawer_labels(before) != drawer_labels(after):
+                invocation.append(dict(app='termux', status='next title update or new shell'))
             if not invocation:
                 for app, status in (('clipboard','next invocation or watcher poll'), ('wiki','next invocation or popup'),
                                     ('fonts','next invocation or popup'), ('setup','next invocation'), ('menu','next popup')):
@@ -424,6 +431,8 @@ def after_save(root, before):
 
 
 def preview_save(root, plan):
+    if plan.items and all(item.get('key','').startswith(('apps.termux.title.', 'icons.apps.termux.title.')) for item in plan.items):
+        return dict(schema=1, status='preview', consumers=['termux'], reason='Next title update or new shell, no theme publication')
     style = Styles(root)
     # CLI entry points can load config_cli as __main__; use its stable base.
     from preference_files import PreferencePlan
@@ -435,9 +444,11 @@ def preview_save(root, plan):
         changes=affected(before,after)
         if changes==['completion']:
             return dict(schema=1,status='preview',consumers=changes,reason='Next Zsh prompt and completion; no theme publication or reload')
-        for app in ('git','files','config'):
+        for app in ('git','files','config','todo'):
             if before['config'].get('apps',{}).get(app) != after['config'].get('apps',{}).get(app):
                 changes.append(app)
+        if changes == ['todo']:
+            return dict(schema=1, status='preview', consumers=changes, reason='Next Todo invocation or sync cycle')
         old_bar = before['config'].get('apps', {}).get('yazi', {}).get('tab_bar')
         old_previewers = before['config'].get('apps', {}).get('fzf', {}).get('previewers')
         new_previewers = after['config'].get('apps', {}).get('fzf', {}).get('previewers')

@@ -35,6 +35,16 @@ class Adapter(unittest.TestCase):
         return adapter.parse_stat(raw.encode())
 
     @unittest.skipUnless(hasattr(os, 'getuid'), 'procfs adapter is Unix-only')
+    def test_plan_watch_rechecks_process_and_foreground_group(self):
+        self.process(20, 'codex')
+        target = dict(owner=(20, 0, 20, b'codex'), tty=100)
+        self.assertTrue(adapter.same_owner(target, self.proc))
+        self.assertFalse(adapter.same_owner(dict(target, owner=(20, 1, 20, b'codex')), self.proc))
+        for attrs in (dict(name='sh'), dict(tty=200), dict(foreground=30), dict(state='T')):
+            self.process(20, **{'name':'codex', **attrs})
+            self.assertFalse(adapter.same_owner(target, self.proc))
+
+    @unittest.skipUnless(hasattr(os, 'getuid'), 'procfs adapter is Unix-only')
     def test_agent_inventory_entrypoints_and_tty_proof(self):
         agents = [('claude', b'', 'claude'), ('pi', b'', 'pi'), ('gemini', b'', 'gemini'),
                   ('copilot', b'', 'copilot'), ('node', b'node\0/bin/gemini\0PRIVATE\0', 'gemini'),
@@ -357,6 +367,13 @@ class Native(unittest.TestCase):
             if (label in plain and (text is None or plain.rstrip() == text.rstrip())
                     and (check is None or check(plain))
                     and (styled_check is None or styled_check(row))):
+                # A capture can land between the content update and the
+                # trailing alert edge. Wait for both edges in the same frame.
+                if offset and label.endswith('▕') and any(
+                        self.fixture.colors_at(row, label, i)['fg'] != (17, 34, 51)
+                        for i in (0, len(label) - 1)):
+                    time.sleep(.08)
+                    continue
                 if (self.fixture.colors_at(row, label, offset)['fg'] == expected
                         and (marker_color is None or self.fixture.colors_at(row, marker_color[0])['fg'] == marker_color[1])):
                     return row
@@ -384,7 +401,7 @@ class Native(unittest.TestCase):
         foreground, inactive_foreground = (255, 238, 221), (238, 238, 238)
         dark_foreground = (119, 136, 153)
         number_color = (119, 136, 153)
-        self.color('1 agent', number_color, '▏0 shell▕▏1 agent ▕')
+        self.color('1 agent', number_color, '▏0 shell▕▏1 agent \u00a0▕')
         cases = [('project | Working | cwd', 'working'), ('project | Working. | cwd', 'working'),
                  ('project | Working… | cwd', 'working'), ('project | Not Working | cwd', 'idle'),
                  ('Working directory', 'idle'), ('', 'idle'), ('project | Ready | cwd', 'idle'),
@@ -402,8 +419,17 @@ class Native(unittest.TestCase):
         for title, state in cases:
             idle = state == 'idle'
             bold = state == 'working' or ('Waiting' in title and 'Working' in title)
-            marker = '' if state == 'waiting' else ''
-            self.inner('select-pane', '-t', pane, '-T', title)
+            marker = '' if state == 'waiting' else '\u00a0'
+            # Recent tmux expands -T itself. The renderer must receive the
+            # literal hostile text, just as if the program had sent OSC 2.
+            escaped = title.replace('#', '##')
+            self.inner('select-pane', '-t', pane, '-T', escaped)
+            if escaped != title:
+                def actual_title():
+                    return self.inner('display-message', '-p', '-t', pane, '#{pane_title}')
+                if actual_title() == escaped:  # Earlier tmux takes -T literally.
+                    self.inner('select-pane', '-t', pane, '-T', title)
+                self.assertEqual(actual_title(), title)
             label = '1 agent ' + marker
             style = dark_foreground if idle else accent
             row = self.color(label, number_color, '▏0 shell▕▏' + label + '▕', marker_color=(marker, style),
@@ -420,7 +446,7 @@ class Native(unittest.TestCase):
                 self.assertEqual(self.fixture.bold_at(row, ''), bold)
         for width in (40, 53, 80, 120):
             self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            for title, marker in (('project | Working | cwd', ''),
+            for title, marker in (('project | Working | cwd', '\u00a0'),
                                   ('project | Waiting | cwd', '')):
                 self.inner('select-pane', '-t', pane, '-T', title)
                 label = '1 agent' + (' ' + marker if marker else '')
@@ -431,7 +457,7 @@ class Native(unittest.TestCase):
                 for part in (label, marker, 'agent'):
                     self.assertEqual(self.fixture.colors_at(row, part),
                                      dict(style, fg=inactive_foreground if part == 'agent' else number_color if part == label else accent))
-                    self.assertEqual(self.fixture.bold_at(row, part), True if part in (label, 'agent') else marker == '')
+                    self.assertEqual(self.fixture.bold_at(row, part), True if part in (label, 'agent') else marker == '\u00a0')
                     self.assertEqual(self.fixture.dim_at(row, part), part == 'agent')
                     self.assertFalse(self.fixture.underline_at(row, part))
                 self.assertEqual(self.fixture.colors_at(row, label, 1)['fg'], (34, 51, 68))
@@ -466,7 +492,7 @@ class Native(unittest.TestCase):
                 self.inner('rename-window', '-t', pane, 'agent')
                 self.inner('select-window', '-t', ':0')
                 self.inner('select-pane', '-t', pane, '-T', 'project | Ready | cwd')
-                row = self.color('1 agent', number_color, '▏0 shell▕▏1 agent ▕', marker_color=('',dark_foreground))
+                row = self.color('1 agent', number_color, '▏0 shell▕▏1 agent \u00a0▕', marker_color=('',dark_foreground))
                 self.assertTrue(self.fixture.bold_at(row, 'agent'))
             self.inner('select-pane', '-t', pane, '-T', 'project | Working | cwd')
             self.inner('rename-window', '-t', pane, 'long-project-' * 12)
@@ -479,22 +505,22 @@ class Native(unittest.TestCase):
                                '-n', 'fixture', self.command(extra_name))
             self.pid(extra_name)
             self.inner('select-pane', '-t', extra, '-T', 'Working')
-            row = self.color('2 ', number_color, '▏0 shell▕▏1 ▕▏2 ▕',
-                             styled_check=lambda row: all(self.fixture.bold_at(row, label, 2) for label in ('1 ', '2 ')))
-            for label in ('1 ', '2 '):
+            row = self.color('2 ', number_color, '▏0 shell▕▏1 \u00a0▕▏2 \u00a0▕',
+                             styled_check=lambda row: all(self.fixture.bold_at(row, label, 2) for label in ('1 ', '2 ')))
+            for label in ('1 ', '2 '):
                 self.assertTrue(self.fixture.bold_at(row, label, 2))
                 self.assertEqual(self.fixture.colors_at(row, label, 2)['fg'], accent)
                 self.assertFalse(self.fixture.dim_at(row, label, 2))
-            self.assertFalse(self.fixture.bold_at(row, '▏2 '))
+            self.assertFalse(self.fixture.bold_at(row, '▏2 '))
             self.inner('select-pane', '-t', extra, '-T', '[ ! ] Action Required')
-            row = self.color('2 ', number_color, '▏0 shell▕▏1 ▕▏2 ▕',
-                             styled_check=lambda r: not self.fixture.bold_at(r, '2 ', 2))
-            self.assertFalse(self.fixture.bold_at(row, '2 ', 2))
+            row = self.color('2 ', number_color, '▏0 shell▕▏1 \u00a0▕▏2 \u00a0▕',
+                             styled_check=lambda r: not self.fixture.bold_at(r, '2 ', 2))
+            self.assertFalse(self.fixture.bold_at(row, '2 ', 2))
             self.inner('select-window', '-t', pane)
-            row = self.color('1 ', green, '▏0 shell▕▏1 ▕▏2 ▕')
-            self.assertTrue(self.fixture.bold_at(row, ''))
+            row = self.color('1 ', green, '▏0 shell▕▏1 \u00a0▕▏2 \u00a0▕')
+            self.assertTrue(self.fixture.bold_at(row, ''))
             self.inner('set-option', '-w', '-t', extra, '@dots-window-alert', '1')
-            self.color('▏2 ▕', red, '▏0 shell▕▏1 ▕▏2 ▕')
+            self.color('▏2 \u00a0▕', red, '▏0 shell▕▏1 \u00a0▕▏2 \u00a0▕')
             self.inner('kill-window', '-t', extra)
             self.inner('select-window', '-t', ':0')
             self.inner('rename-window', '-t', pane, 'agent')
@@ -510,25 +536,25 @@ class Native(unittest.TestCase):
         self.inner('source-file', str(self.config))
         self.inner('set-option', '-g', 'status-interval', '1')
         self.inner('select-pane', '-t', pane, '-T', '[ . ] Action Required | project | Working | cwd')
-        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
-                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
+        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
+                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
         helper = self.fixture.tmux_config / 'codex-status.py'
         saved = helper.read_bytes()
         helper.unlink()
         row = self.color('1 agent', dark_foreground)
         self.assertTrue(self.fixture.bold_at(row, '1 agent'))
         helper.write_bytes(saved)
-        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
-                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
+        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
+                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
         self.inner('set-environment', '-gu', 'TERMUX_VERSION')
         self.inner('source-file', str(self.config))
         self.row = 0
-        for title, marker in (('project | Working | cwd', ''), ('Waiting', '')):
+        for title, marker in (('project | Working | cwd', '\u00a0'), ('Waiting', '')):
             self.inner('select-pane', '-t', pane, '-T', title)
             row = self.color('1 agent ' + marker, number_color, '▏0 shell▕▏1 agent ' + marker + '▕',
-                             styled_check=lambda r: self.fixture.bold_at(r, marker) == (marker == ''))
+                             styled_check=lambda r: self.fixture.bold_at(r, marker) == (marker == '\u00a0'))
             self.assertTrue(self.fixture.bold_at(row, '1 agent ' + marker))
-            self.assertEqual(self.fixture.bold_at(row, marker), marker == '')
+            self.assertEqual(self.fixture.bold_at(row, marker), marker == '\u00a0')
             self.assertEqual(self.fixture.colors_at(row, 'agent')['fg'], inactive_foreground)
             self.assertTrue(self.fixture.dim_at(row, 'agent'))
             self.assertFalse(self.fixture.bold_at(row, '1 agent ' + marker, 1))
@@ -541,7 +567,7 @@ class Native(unittest.TestCase):
         accent, red = (171, 205, 239), (255, 85, 85)
         for width in (40, 80, 120):
             self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-            for title, marker in (('project | Working | cwd', ''), ('Waiting', '')):
+            for title, marker in (('project | Working | cwd', '\u00a0'), ('Waiting', '')):
                 self.inner('select-pane', '-t', pane, '-T', title)
                 for name, label in (('agent', 'agent ' + marker), ('fixture', marker)):
                     self.inner('rename-window', '-t', pane, name)
@@ -558,11 +584,11 @@ class Native(unittest.TestCase):
                     self.check_edges(row, label, (1, 2, 3), alert=True)
                     self.inner('set-option', '-uw', '-t', pane, '@dots-window-alert')
             self.inner('select-pane', '-t', pane, '-T', 'project | Ready | cwd')
-            row = self.color('', (204, 221, 238), '▏▕')
-            self.assertFalse(self.fixture.bold_at(row, ''))
+            row = self.color('', (204, 221, 238), '▏\u00a0▕')
+            self.assertFalse(self.fixture.bold_at(row, ''))
         # A hidden singleton lends the idle marker to the session section.
         self.inner('rename-window', '-t', pane, 'agent')
-        row = self.color('agent', (255, 238, 221), '▏agent ▕')
+        row = self.color('agent', (255, 238, 221), '▏agent \u00a0▕')
         self.assertTrue(self.fixture.bold_at(row, 'agent'))
         self.assertEqual(self.fixture.colors_at(row, 'agent')['bg'], (85, 102, 119))
 
@@ -586,7 +612,7 @@ class Native(unittest.TestCase):
             self.inner('set-option', '-g', '@dots-remote-icon', '󰊤')
             for width in (40, 80, 120):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
-                for title, marker in (('Working', ''), ('Waiting | Working', '')):
+                for title, marker in (('Working', '\u00a0'), ('Waiting | Working', '')):
                     self.inner('select-pane', '-t', pane, '-T', title)
                     name = 'dots'
                     row = self.color(name, hint, '▏' + name + '▕▏' + marker + '▕', marker_color=(marker, accent))
@@ -627,14 +653,14 @@ class Native(unittest.TestCase):
             self.color('dots', hint, check=lambda plain: plain.startswith('▏dots▕▏▕') and plain.rstrip().endswith('▏󰊤 branch▕') and '┃' not in plain)
             self.inner('set-option', '-g', '@dots-git-snapshot', '󰊤|')
             self.inner('select-pane', '-t', pane, '-T', 'Ready')
-            row = self.color('dots', hint, '▏dots▕▏▕', marker_color=('', (204, 221, 238)))
-            self.assertEqual(self.fixture.colors_at(row, ''), {'fg': (204, 221, 238), 'bg': (101, 67, 33)})
-            self.assertFalse(self.fixture.bold_at(row, ''))
+            row = self.color('dots', hint, '▏dots▕▏\u00a0▕', marker_color=('', (204, 221, 238)))
+            self.assertEqual(self.fixture.colors_at(row, ''), {'fg': (204, 221, 238), 'bg': (101, 67, 33)})
+            self.assertFalse(self.fixture.bold_at(row, ''))
         self.inner('select-pane', '-t', pane, '-T', 'Waiting')
         other = self.inner('split-window', '-t', pane, '-P', '-F', '#{pane_id}', self.command('session-other'))
         self.pid('session-other')
         self.inner('select-pane', '-t', other, '-T', 'Working')
-        self.color('dots', hint, '▏dots▕▏▕')
+        self.color('dots', hint, '▏dots▕▏\u00a0▕')
         self.inner('kill-pane', '-t', other)
         self.color('dots', hint, '▏dots▕▏▕')
         helper = self.fixture.tmux_config / 'codex-status.py'
@@ -658,8 +684,8 @@ class Native(unittest.TestCase):
         self.view()
         # Idle and working now share a glyph. Verify the working emphasis too.
         def working():
-            return self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
-                              styled_check=lambda row: self.fixture.bold_at(row, ''))
+            return self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
+                              styled_check=lambda row: self.fixture.bold_at(row, ''))
         working()  # Codex is in the unselected pane.
         second = self.inner('split-window', '-t', shell, '-P', '-F', '#{pane_id}', self.command('second'))
         self.pid('second')
@@ -672,15 +698,15 @@ class Native(unittest.TestCase):
         working()
         self.inner('kill-pane', '-t', second)
         self.inner('select-pane', '-t', first, '-T', '[ . ] Action Required | project | Working | cwd')
-        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
-                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
+        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
+                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
         try:
             os.kill(first_pid, signal.SIGSTOP)
             self.color('1 agent', dark_foreground)
         finally:
             os.kill(first_pid, signal.SIGCONT)
-        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
-                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
+        self.color('1 agent ', number_color, marker_color=('', (171, 205, 239)),
+                   styled_check=lambda r: not self.fixture.bold_at(r, ''))
         self.inner('set-option', '-w', '-t', first, 'remain-on-exit', 'on')
         self.inner('select-pane', '-t', first, '-T', 'project | Working | cwd')
         os.kill(first_pid, signal.SIGTERM)

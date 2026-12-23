@@ -103,7 +103,8 @@ class ConfigList(unittest.TestCase):
         value=reader.leaf(('apps','nvim','options','number'),None)
         self.assertEqual(value.text,'runtime value');self.assertIn('dots_config.lua',value.annotation)
         marker=reader.leaf(('apps','tmux','indicators','working','text'),None)
-        self.assertEqual(marker.text,styles.icon('status.working',app='tmux'))
+        self.assertEqual(marker.text,'')
+        self.assertIn('spinner example',marker.annotation)
         (generation/'fzf.sh').write_text('export _FZF_COLORS_="fg:$(touch NEVER)"\n')
         self.assertEqual(fzf_values((generation/'fzf.sh').read_text()),{})
         self.assertFalse((self.root/'NEVER').exists())
@@ -122,7 +123,7 @@ class ConfigList(unittest.TestCase):
         raw=json.loads(run('list','icons','--json').stdout)
         original=copy.deepcopy(raw)
         status_icons=raw['config']['icons']['tmux']['status']
-        self.assertEqual(status_icons['open'], '')
+        self.assertEqual(status_icons['open'], '')
         self.assertEqual(status_icons['question'], '󰘥')
         self.assertEqual(status_icons['question_suffix'], '')
         self.assertEqual(status_icons['check'], '󰄴')
@@ -132,7 +133,9 @@ class ConfigList(unittest.TestCase):
         for state in ('thinking','plan','plan_idle','plan_ready'):
             self.assertIsNone(status_icons[state])
         inherited=re.sub(r'\x1b\[[0-9;]*m','',run('list','tmux','icons','--tree').stdout)
-        for state,base in (('thinking','working'),('plan','working'),('plan_idle','open'),('plan_ready','question')):
+        for state in ('thinking','plan'):
+            self.assertRegex(inherited,rf'\b{state}\s+\s+spinner example')
+        for state,base in (('plan_idle','open'),('plan_ready','question')):
             icon = status_icons[base]
             self.assertRegex(inherited,rf'\b{state}\s+{icon}\s+icons\.tmux\.status\.{base}\b')
         from config_view import icon_tree
@@ -146,13 +149,13 @@ class ConfigList(unittest.TestCase):
             self.assertIn('inheritedfromicons.status.working',''.join(plain.replace('│', '').split()))
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
         self.assertEqual(raw,original)
-        icons=icon_tree({'open':'','unnamed':'','working':'','waiting':''},styles,('apps','tmux','status'))
+        icons=icon_tree({'open':'','unnamed':'','working':'','waiting':''},styles,('apps','tmux','status'))
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['open'].annotation)
         self.assertIn('colors.tmux.indicators.open.active.fg',icons['unnamed'].annotation)
         self.assertIn('icons.tmux.status.waiting',icons['waiting'].annotation)
         self.assertIn('inherited from icons.status.working',icons['working'].annotation)
         for native in (False,True):
-            for state,glyph in (('open',''),('unnamed',''),('question','󰘥'),('working',''),('waiting','')):
+            for state,glyph in (('open',''),('unnamed',''),('question','󰘥'),('working',''),('waiting','')):
                 key='icons.tmux.status.'+state
                 self.assertEqual(run('get',key,native=native).stdout.strip(),glyph)
                 explained=json.loads(run('explain',key,'--json',native=native).stdout)
@@ -160,7 +163,7 @@ class ConfigList(unittest.TestCase):
             run('set','icons.tmux.status.open','O','--json',native=native)
             self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'O')
             run('unset','icons.tmux.status.open','--json',native=native)
-            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'')
+            self.assertEqual(run('get','icons.tmux.status.open',native=native).stdout.strip(),'')
         self.assertEqual(json.loads(run('list','icons','--json').stdout),original)
 
     def test_categories_json_errors_and_frontend_completion(self):

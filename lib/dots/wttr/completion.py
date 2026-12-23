@@ -1,10 +1,157 @@
-"""Static contextual completion; explicit installation uses shared transactions."""
+"""Static weather completion and on-demand, read-only native Config candidates."""
 from pathlib import Path
 from progress import sequence
 from core import ROOT, FIELDS
-from metadata import OPTIONS, BROWSE_OPTIONS, SHELLS, STOCK_WORDS, STOCK_DESCRIPTIONS, SHORT_FLAGS, spellings
+from metadata import (OPTIONS, BROWSE_OPTIONS, CONFIG_ACTIONS, CONFIG_OPTIONS, SHELLS,
+                      STOCK_WORDS, STOCK_DESCRIPTIONS, SHORT_FLAGS, spellings)
 
 FILES = dict(bash='wttr.bash', zsh='_wttr', fish='wttr.fish', powershell='wttr.ps1')
+
+# The standalone scripts can also be installed without loading Dots shell
+# integration. In that case only request completion records, never invoke wttr.
+CONFIG_WORDS = [*CONFIG_ACTIONS, *(name for flag, _, _ in CONFIG_OPTIONS for name in spellings(flag))]
+BASH_CONFIG = r'''  local pos=1
+  while (( pos < COMP_CWORD )); do
+    case ${COMP_WORDS[pos]} in
+      --color|--icons) ((pos+=2)) ;;
+      --color=*|--icons=*) ((++pos)) ;;
+      *) break ;;
+    esac
+  done
+  if (( pos < COMP_CWORD )) && [[ ${COMP_WORDS[pos]} == @(config|set) ||
+        ( ${COMP_WORDS[pos]} == --config && ( pos+1 -eq COMP_CWORD || ${COMP_WORDS[pos+1]%%=*} == @(CONFIG_WORDS) ) ) ]]; then
+    if declare -F _dots_complete_bash >/dev/null; then _dots_complete_bash "$@"; return; fi
+    local kind value label reply i
+    local -a args=("${COMP_WORDS[@]:0:COMP_CWORD+1}") paths
+    # Readline leaves backslash quoting on previously completed map keys.
+    for ((i=pos+1; i<=COMP_CWORD; ++i)); do
+      if [[ ${args[i]} == @(icons|night_icons|icon_colors|night_icon_colors)'\['* ]]; then
+        args[i]=${args[i]//\\/}
+      fi
+    done
+    while IFS=$'\t' read -r kind value label; do
+      case $kind in
+        candidate)
+          printf -v reply '%q' "$value"
+          COMPREPLY+=("$reply")
+          compopt -o noquote 2>/dev/null || :
+          [[ $label != Branch ]] || compopt -o nospace 2>/dev/null || : ;;
+        file)
+          mapfile -t paths < <(compgen -f -- "$cur")
+          COMPREPLY+=("${paths[@]}")
+          compopt -o filenames 2>/dev/null || : ;;
+      esac
+    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete bash "$COMP_CWORD" -- "${args[@]}" 2>/dev/null)
+    return
+  fi
+'''.replace('CONFIG_WORDS', '|'.join(CONFIG_WORDS))
+
+ZSH_CONFIG = r'''  local -i pos=2
+  while (( pos < CURRENT )); do
+    case $words[pos] in
+      --color|--icons) ((pos+=2)) ;;
+      --color=*|--icons=*) ((++pos)) ;;
+      *) break ;;
+    esac
+  done
+  if (( pos < CURRENT )) && [[ $words[pos] == (config|set) ||
+        ( $words[pos] == --config && ( pos+1 -eq CURRENT || ${words[pos+1]%%=*} == (CONFIG_WORDS) ) ) ]]; then
+    if (( ${+functions[_dots]} )); then _dots "$@"; return; fi
+    local kind value label
+    local -a args=("${(@Q)words[1,CURRENT]}") labels matches branches
+    while IFS=$'\t' read -r kind value label; do
+      if [[ $kind == file ]]; then _files
+      elif [[ $label == Branch ]]; then branches+=("$value")
+      elif [[ $kind == candidate ]]; then
+        matches+=("$value")
+        labels+=("$value${label:+ -- $label}")
+      fi
+    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete zsh "$((CURRENT-1))" -- "${args[@]}" 2>/dev/null)
+    (( ! ${#matches} )) || compadd -U -d labels -a matches
+    (( ! ${#branches} )) || compadd -U -S '' -a branches
+    return 0
+  fi
+'''.replace('CONFIG_WORDS', '|'.join(CONFIG_WORDS))
+
+FISH_CONFIG = r'''function __wttr_config_context
+    set -l args (commandline -opc)[2..]
+    while set -q args[1]
+        switch "$args[1]"
+            case --color --icons
+                set -e args[1..2]
+            case '--color=*' '--icons=*'
+                set -e args[1]
+            case config set
+                return 0
+            case --config
+                not set -q args[2]; or contains -- (string split -m1 = -- "$args[2]")[1] CONFIG_WORDS
+                return $status
+            case '*'
+                return 1
+        end
+    end
+    return 1
+end
+function __wttr_config_complete
+    if functions -q __dots_complete_fish
+        __dots_complete_fish
+        return
+    end
+    set -l words (commandline -opc)
+    set -l current (commandline -ct)
+    if set -q __wttr_branch_retry
+        set current "$__wttr_branch_retry"
+        set -e __wttr_branch_retry
+    else if status is-interactive; and contains -- "$words[-1]" get set; and string match -q '*..' -- "$current"
+        set -g __wttr_branch_retry "$current"
+        commandline --current-token --replace -- (string replace -r '\.\.$' '' -- "$current")
+        commandline --function complete
+        return
+    end
+    set -l cli dots
+    if test -n "$DOTS"
+        set cli "$DOTS/bin/dots"
+    end
+    for record in (command "$cli" __complete fish (count $words) -- $words "$current" 2>/dev/null)
+        set -l fields (string split \t -- "$record")
+        if test "$fields[1]" = candidate
+            printf '%s\t%s\n' "$fields[2]" "$fields[3]"
+        else if test "$fields[1]" = file
+            __fish_complete_path "$current"
+        end
+    end
+end
+complete -c wttr -f -n __wttr_config_context -a '(__wttr_config_complete)' '''.replace('CONFIG_WORDS', ' '.join(CONFIG_WORDS)).rstrip()
+
+POWERSHELL_CONFIG = r'''    $pos = 1
+    while ($pos -le $index -and $parts[$pos] -cmatch '^--(color|icons)(=|$)') {
+        if ($parts[$pos].Contains('=')) { $pos++ } else { $pos += 2 }
+    }
+    if ($pos -le $index -and ($parts[$pos] -cin @('config','set') -or
+        ($parts[$pos] -ceq '--config' -and ($pos -eq $index -or $parts[$pos+1].Split('=')[0] -cin @('CONFIG_WORDS'))))) {
+        $cli = if ($env:DOTS) { Join-Path $env:DOTS 'bin/dots.ps1' } else { 'dots.ps1' }
+        $words = @('wttr') + $parts[1..$index] + @([string]$wordToComplete)
+        $savedExit = $global:LASTEXITCODE
+        try {
+            foreach ($row in (& $cli __complete --display-types @words 2>$null)) {
+                $fields = $row -split "`t", 4
+                if ($fields[0] -eq 'file') {
+                    [System.Management.Automation.CompletionCompleters]::CompleteFilename($wordToComplete)
+                } elseif ($fields[0] -eq 'candidate') {
+                    $value = $fields[1]
+                    $insert = if ($value -cmatch '^[a-zA-Z0-9_./:=+-]+$') { $value } else {
+                        "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($value) + "'"
+                    }
+                    $tip = if ($fields[2]) { $fields[2] } else { $value }
+                    $kind = if ($fields[3] -eq 'command') { 'Command' } elseif ($fields[3] -eq 'option') { 'ParameterName' }
+                            elseif ($fields[2] -eq 'Branch') { 'Namespace' } else { 'ParameterValue' }
+                    [System.Management.Automation.CompletionResult]::new($insert, $value, $kind, $tip)
+                }
+            }
+        } finally { $global:LASTEXITCODE = $savedExit }
+        return
+    }
+'''.replace('CONFIG_WORDS', "','".join(CONFIG_WORDS))
 
 
 def choices():
@@ -25,7 +172,7 @@ def generate(shell):
 _wttr() {
   local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
   COMPREPLY=()
-  # Readline splits :translation at ':' with its default word breaks.
+''' + BASH_CONFIG + '''  # Readline splits :translation at ':' with its default word breaks.
   if [[ $prev == : ]]; then
     case "${COMP_WORDS[COMP_CWORD-2]}" in
       VALUE_FLAGS|--dir|get) return ;;
@@ -44,7 +191,7 @@ _wttr() {
   elif [[ ${COMP_WORDS[1]} == browse ]]; then
     COMPREPLY=( $(compgen -W 'BROWSE_OPTIONS' -- "$cur") )
   else
-    COMPREPLY=( $(compgen -W 'OPTIONS get completion browse STOCK' -- "$cur") )
+    COMPREPLY=( $(compgen -W 'OPTIONS get completion browse config set STOCK' -- "$cur") )
   fi
   if [[ $cur == :* && $COMP_WORDBREAKS == *:* ]]; then
     COMPREPLY=( "${COMPREPLY[@]#:}" )
@@ -53,7 +200,8 @@ _wttr() {
 complete -F _wttr wttr
 '''.replace('FIELDS', ' '.join(FIELDS)).replace('BROWSE_OPTIONS', browse_options).replace('OPTIONS', options).replace('STOCK', stock_words).replace('FILE_FLAGS', '|'.join(file_flags)).replace('VALUE_FLAGS', '|'.join(values)).replace('HELP_FLAGS', ' '.join(help_flags))
     if shell == 'zsh':
-        descriptions = {**STOCK_DESCRIPTIONS, 'get': 'Query a weather field', 'completion': 'Generate or install completions', 'browse': 'Browse weather and session controls'}
+        descriptions = {**STOCK_DESCRIPTIONS, 'get': 'Query a weather field', 'completion': 'Generate or install completions',
+                        'browse': 'Browse weather and session controls', 'config': 'Browse weather settings', 'set': 'Edit a weather setting'}
         described = ' '.join("'" + word.replace(':', '\\:') + ':' + description.replace(':', '\\:') + "'" for word, description in descriptions.items())
         specs, browse_specs = [], []
         for flag, value, description in [*OPTIONS, *[row for row in BROWSE_OPTIONS if row not in OPTIONS]]:
@@ -66,7 +214,7 @@ complete -F _wttr wttr
                 spec = "  '" + exclusion + name + '[' + description.replace("'", '') + ']' + action + "'"
                 if (flag, value, description) in OPTIONS: specs.append(spec)
                 if (flag, value, description) in BROWSE_OPTIONS: browse_specs.append(spec)
-        return '#compdef wttr\n# Generated by wttr; no weather calls.\n_wttr() {\n  local context state state_descr line\n  typeset -A opt_args\n' + '''  if [[ $words[2] == completion ]]; then
+        return '#compdef wttr\n# Generated by wttr; no weather calls.\n_wttr() {\n  local context state state_descr line\n  typeset -A opt_args\n' + ZSH_CONFIG + '''  if [[ $words[2] == completion ]]; then
     _arguments '--all[All shells]' '--install[Install with backup]' '--dir[Destination]:directory:_files -/' HELP_FLAGS '*:shell:(bash zsh fish powershell)'
   elif [[ $words[2] == browse ]]; then
     _arguments -s BROWSE_SPECS '*:location:'
@@ -74,8 +222,7 @@ complete -F _wttr wttr
     _arguments -s \\
 '''.replace('BROWSE_SPECS', ' '.join(browse_specs)).replace('HELP_FLAGS', ' '.join("'(" + ' '.join(help_flags) + ')' + flag + "[Show help]'" for flag in help_flags)) + ' \\\n'.join(specs) + " \\\n  '*:argument:->argument'\n    if [[ $state == argument ]]; then\n      if [[ $words[2] == get ]]; then\n        compadd -- FIELDS\n      else\n        local -a stock_options\n        stock_options=(DESCRIBED)\n        _describe -t wttr-stock-options 'wttr.in options' stock_options\n      fi\n    fi\n  fi\n}\n_wttr \"$@\"\n".replace('FIELDS', ' '.join(FIELDS)).replace('STOCK', stock_words).replace('DESCRIBED', described)
     if shell == 'fish':
-        rows = ['# Generated by wttr; no weather calls.', 'complete -c wttr -f',
-                "complete -c wttr -n '__fish_use_subcommand' -a 'get completion browse'",
+        rows = ["complete -c wttr -n '__fish_use_subcommand' -a 'get completion browse config set'",
                 "complete -c wttr -n '__fish_prev_arg_in get' -a '" + ' '.join(FIELDS) + "'",
                 "complete -c wttr -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish powershell'",
                 "complete -c wttr -n '__fish_seen_subcommand_from completion' -l all -d 'All shells'",
@@ -96,7 +243,8 @@ complete -F _wttr wttr
                 if flag == '--config': row += ' -F'
                 if values[flag]: row += " -a '" + ' '.join(values[flag]) + "'"
             rows.append(row)
-        return '\n'.join(rows) + '\n'
+        static = [row.replace("-n '", "-n 'not __wttr_config_context; and ", 1) for row in rows]
+        return '\n'.join(['# Generated by wttr; no weather calls.', 'complete -c wttr -f', FISH_CONFIG, *static]) + '\n'
     if shell == 'powershell':
         descriptions = {**STOCK_DESCRIPTIONS, **{name: desc for flag, _, desc in [*OPTIONS, *BROWSE_OPTIONS] for name in spellings(flag)}}
         tooltips = "\n".join("    $descriptions.Add('" + word.replace("'", "''") + "', '" + desc.replace("'", "''") + "')" for word, desc in descriptions.items())
@@ -105,11 +253,13 @@ complete -F _wttr wttr
         return '''# Generated by wttr; no weather calls.
 Register-ArgumentCompleter -Native -CommandName wttr,wttr.ps1 -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
-    $parts = @($commandAst.CommandElements | Where-Object { $_.Extent.EndOffset -le $cursorPosition } | ForEach-Object { $_.Extent.Text })
+    $parts = @($commandAst.CommandElements | Where-Object { $_.Extent.EndOffset -le $cursorPosition } | ForEach-Object {
+        if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $_.Value } else { $_.Extent.Text }
+    })
     $index = $parts.Count - 1
-    if ($wordToComplete -and $index -ge 0 -and $parts[$index] -eq $wordToComplete) { $index-- }
+    if ($wordToComplete -and $index -ge 0 -and $commandAst.CommandElements[$index].Extent.EndOffset -eq $cursorPosition) { $index-- }
     $prev = if ($index -ge 0) { $parts[$index] } else { '' }
-    $items = @('OPTIONS','get','completion','browse','STOCK')
+''' + POWERSHELL_CONFIG + '''    $items = @('OPTIONS','get','completion','browse','config','set','STOCK')
     if ($parts.Count -gt 1 -and $parts[1] -eq 'completion') { $items = @('bash','zsh','fish','powershell','--all','--install','--dir','HELP_FLAGS') }
     if ($parts.Count -gt 1 -and $parts[1] -eq 'browse') { $items = @('BROWSE_OPTIONS') }
     switch -CaseSensitive ($prev) {

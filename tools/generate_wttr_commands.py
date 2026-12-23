@@ -14,7 +14,7 @@ def main():
     if sys.argv[1:] not in ([], ['--check']):
         return 2
     check = sys.argv[1:] == ['--check']
-    outputs = {ROOT / 'bin' / ('dots-wttr' + ('-' + action if action else '')): header(action)
+    outputs = {ROOT / 'bin' / '-'.join(['dots', 'wttr', *action.split()]): header(action)
                for action in COMMANDS}
     outputs.update({ROOT / 'shells' / shell / 'completions' / name: generate(shell)
                     for shell, name in FILES.items()})

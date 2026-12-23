@@ -154,6 +154,12 @@
       "source": "docs/keys.md"
     },
     {
+      "id": "Termux",
+      "title": "Termux sessions and Android add-ons",
+      "section": "Tools and troubleshooting",
+      "source": "docs/termux.md"
+    },
+    {
       "id": "Tmux",
       "title": "Tmux sessions and status",
       "section": "Tools and troubleshooting",

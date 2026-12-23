@@ -140,7 +140,7 @@ class ProgressTests(unittest.TestCase):
         from progress_preferences import Appearance, valid_symbol
         meter = Progress('Working', marker_style='96', label_style='94')
         for preset, expected in (('braille', '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'), ('nerd-font', ''),
-                                 ('ellipsis', '. .. ...')):
+                                 ('ellipsis', '. .. ...'), ('counting-rods', '𝍠𝍡𝍢𝍣𝍤')):
             meter.appearance = Appearance(spinner=preset)
             self.assertEqual(meter.appearance.frames, expected)
             for columns in (40, 80, 120):
@@ -160,7 +160,7 @@ class ProgressTests(unittest.TestCase):
         sys.path.insert(0, str(LIB))
         from progress_preferences import Appearance, presets
         names = presets('spinner')
-        self.assertEqual(list(names), list(map(str, range(22))))
+        self.assertEqual(list(names), list(map(str, range(23))))
         self.assertEqual(len(set(names.values())), len(names))
         commands = ['source ' + shlex.quote(str(LIB / 'progress_render.bash'))]
         expected = []
@@ -179,6 +179,38 @@ class ProgressTests(unittest.TestCase):
                                     text=True, capture_output=True, timeout=10)
             self.assertEqual((result.returncode, result.stderr), (0, ''))
             self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_wide_spinner_prefix_budget_and_live_cell_positions(self):
+        from fractions import Fraction
+        from progress import Progress
+        from progress_preferences import Appearance
+        meter = Progress('Checking', marker_style='96', label_style='94')
+        meter.appearance = Appearance(spinner='counting-rods')
+        self.assertEqual(meter.appearance.spinner_width, 2)
+        meter.overall = (Fraction(27,100), 'manager', 1, 4)
+        lines = ['source ' + shlex.quote(str(LIB/'progress_render.bash')),
+                 'typeset -A _dpr_colors _dpr_symbols _dpr_piece_keys _dpr_piece_wires',
+                 '_dots_progress_init 0 1']
+        expected = []
+        for width in (1, 2, 4, 8, 16, 39, 79, 119):
+            for live in (0, 1):
+                for mode, total, steps in (('spinner',0,0), ('both',3,4)):
+                    meter.mode, meter.state = mode, ('Checking',1,total)
+                    meter.step_hint = ('step',2,steps) if steps else None
+                    text, used = meter.lines(3, width, False, True, footer=bool(live))[1]
+                    self.assertLessEqual(used, width)
+                    if width >= 2:
+                        self.assertIn('\033[2G\033[D𝍣' if live else '𝍣', text)
+                    expected.append(text)
+                    lines.extend([f'_dpr_live={live}',
+                        f'_dots_progress_rows {width} {mode} 3 𝍠𝍡𝍢𝍣𝍤 270000 1 {total} 2 {steps} Checking',
+                        'printf "%s\\n" "$_dpr_bottom"'])
+        for name, flags in (('bash',['--noprofile','--norc','-c']), ('zsh',['-dfc'])):
+            if not shutil.which(name): continue
+            result = subprocess.run([name, *flags, '\n'.join(lines)], env=dict(self.env,LC_ALL='C.UTF-8'),
+                                    cwd=self.home, text=True, capture_output=True, timeout=15)
+            self.assertEqual((result.returncode, result.stderr), (0, ''))
+            self.assertEqual(result.stdout.splitlines(), expected, name)
 
     def test_nerd_font_bar_caps_and_colors_match_across_renderers(self):
         from fractions import Fraction

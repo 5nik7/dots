@@ -11,7 +11,7 @@ Requires Python 3.9+, Android/Termux, and the `termux-api` command package for
 Wi-Fi, cellular, notifications and volume. Install the compatible Termux:API companion
 Android app as described in the [Termux:API documentation](https://wiki.termux.com/wiki/Termux:API).
 Use a Nerd Font for the default icons; `--text` requires no special font.
-Add `~/dots/androidots/bin` to `PATH`, or use absolute paths.
+Add `~/dots/profiles/termux/bin` to `PATH`, or use absolute paths.
 
 ```sh
 termux-wifi-status --refresh --both
@@ -135,11 +135,13 @@ and a weather-colored clock at the left; no weather widget is enabled. The
 parent Dots `docs/wttr.md` owns weather configuration, cached-location policy,
 timezone limits and activation commands. Androidots still owns all standalone
 status commands and their permission/cache contracts.
-The bold 12-hour clock occupies the upper left. Ordered Termux numbers occupy
-the second row; the current number expands with its optional tmux session badge
-and windows before later numbers. COPY/PREFIX/ZOOM indicators remain on its right.
-Colored blocks and spaces separate groups, without literal brackets or dividers. Do not replace `status-right`
-with these commands in this layout.
+The bold 12-hour clock and ordered Termux tab numbers share the upper row.
+The tab strip appears with at least two validated tabs. The lower row contains
+the session, windows, eligible numeric quota and independent mode indicators.
+Config defaults to `C`, `PRFX` and `ZOOM`. The native fallback spells out
+`COPY` and `PREFIX`. Git can occupy its own row in a worktree.
+See the [tmux indicator guide](../../../docs/tmux.md#attention-and-status)
+for active and idle markers, attention and footer rules.
 
 The retained `config/tmux/android-status.py` adapter is available to independent
 consumers and unreloaded configurations. When used, it resolves these scripts from the physical Dots checkout and makes
@@ -152,17 +154,17 @@ confirmed fresh inactivity leaves no slot or separator. Wi-Fi icons change with 
 levels; cellular uses a fixed glyph. Signal levels 0–1 use theme red, 2 yellow,
 and 3–4 green. Unknown/stale signal uses muted colors and `?`/`~` markers.
 Battery has exactly one space between icon and percentage, padding after the
-percentage to preserve its width. The upper row uses
-`background`/`foreground`, the lower row uses `background` with `dark_background`
-window labels, inactive Termux numbers use `lighter_background`/`hint`, and the current session retains `hint`/`darker_background`.
+percentage to preserve its width. The selected tab uses
+`bright_foreground` on `selection_background`. Other tabs use `dark_foreground`
+on `dark_background`.
 
 Source edits do not reload the live server. To activate the parent configuration with network indicators disabled and daylight clock colors, the owner runs `dots theme refresh`, then reloads the intended server: `tmux source-file "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf"`, or tmux **prefix + q**.
 
 For standalone/custom consumers only, initialize cellular polling or recover the affected provider interactively in that consumer's HOME/XDG cache environment. These commands are not needed by the shipped bar:
 
 ```sh
-"$HOME/dots/androidots/bin/termux-wifi-status" --refresh --both
-"$HOME/dots/androidots/bin/termux-cell-status" --refresh --both
+"$HOME/dots/profiles/termux/bin/termux-wifi-status" --refresh --both
+"$HOME/dots/profiles/termux/bin/termux-cell-status" --refresh --both
 ```
 
 Use the same HOME/XDG cache location as the tmux server. If permission requests
@@ -178,7 +180,7 @@ in the recurring bar; normal reads already request bounded refreshes when due.
 command_timeout = 1000
 
 [custom.termux_wifi]
-command = '~/dots/androidots/bin/termux-wifi-status'
+command = '~/dots/profiles/termux/bin/termux-wifi-status'
 when = true
 shell = ['bash', '--noprofile', '--norc']
 format = '[$output]($style) '

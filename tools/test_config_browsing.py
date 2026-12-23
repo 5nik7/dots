@@ -233,6 +233,10 @@ class Browsing(unittest.TestCase):
         self.assertEqual(session.annotation,'colors.tmux.session.icon.fg (active)')
         window=icon_sample(styles,'apps.tmux.window.default','W')
         self.assertIn('colors.tmux.windows.active.fg',window.annotation)
+        for name, icon in (('subagents',''), ('compactions','')):
+            sample=icon_sample(styles, 'apps.tmux.agents.'+name, icon)
+            self.assertIn('colors.tmux.agents.'+name+'.fg', sample.annotation)
+            self.assertEqual(sample.text, icon)
 
     def test_tmux_divider_preview_uses_both_resolved_fields(self):
         from config_view import icon_sample
@@ -307,8 +311,8 @@ class Browsing(unittest.TestCase):
         # Stash styling is a foreground token: tmux attributes are not consumed.
         (self.path.parent/'colors.toml').write_text('[apps.tmux.ui.muted]\nfg="#112233"\nbold=true\n')
         sample=icon_sample(Styles(self.root),'git.stashed','S')
-        self.assertEqual(sample.code,'0;38;2;17;34;51')
-        self.assertEqual(sample.annotation,'colors.tmux.ui.muted.fg (Gitmux)')
+        self.assertEqual(sample.code,'0;'+styles.sgr_fields({'fg':'cyan'}))
+        self.assertEqual(sample.annotation,'cyan (Gitmux stash)')
 
     def test_published_icon_samples_follow_resource_rules_and_real_owners(self):
         import json

@@ -1,6 +1,7 @@
 # wttr uses this file when no user config exists. No location is sent implicitly.
 default_location = ""    # nonempty overrides auto city; --location wins
 units = "us"             # us (Fahrenheit/mph/in) or metric
+unit_icon = "default"    # default (°F/°C), nerdfont (󰔅/󰔄), unicode (℉/℃)
 language = "en"
 days = 3                 # wttr.in j1 provides up to three days
 timeout = 20             # total foreground refresh deadline, seconds
@@ -20,13 +21,14 @@ unit = "F" # thresholds can use F or C, independent of display
 # First bound is inclusive; subsequent bounds begin the next warmer band.
 # N increasing thresholds need N+1 styles; [] with one style covers all temperatures.
 # <=32 cyan, <45 blue, <65 green, <80 yellow, <95 orange, >=95 red.
-thresholds = [32, 49, 75, 85, 95]
+thresholds = [19, 32, 49, 75, 85, 95]
 # Names follow the current theme; literal overrides can be mixed, e.g. "#89b4fa", 33.
 # Add bold/b, italic/i, underline/u, dim/d, reverse: "underline bold bright red".
 # bright selects a standard color variant (bright blue = bright_blue), not bold.
 colors = [
   "bold 51",
-  "bold bright cyan",
+  "bold 87",
+  "bold 123",
   "bold green",
   "bright bold yellow",
   "bold 216",
@@ -105,15 +107,15 @@ unknown = ""  # weather-na
 location = "cyan"
 sunrise = "yellow"
 sunset = "orange"
-humidity = "muted"
+humidity = "146"
 precip = "blue"
 wind = "cyan"
 "unknown" = "default"
 "113" = "yellow"
 "116" = "yellow"
-"119" = "muted"
-"122" = "103"
-"143" = "muted"
+"119" = "146"
+"122" = "146"
+"143" = "146"
 "176" = "blue"
 "179" = "cyan"
 "182" = "cyan"
@@ -121,8 +123,8 @@ wind = "cyan"
 "200" = "magenta"
 "227" = "cyan"
 "230" = "cyan"
-"248" = "muted"
-"260" = "muted"
+"248" = "146"
+"260" = "146"
 "263" = "blue"
 "266" = "blue"
 "281" = "cyan"

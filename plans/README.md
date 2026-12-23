@@ -1,5 +1,7 @@
 # Implementation Plans
 
+- [Termux integration](termux-integration.md) — Android tools, drawer titles and compact Codex toasts.
+
 - [Zsh history maintenance](zsh-history.md) — private review, shared history, cleanup and recovery.
 
 - [Menu navigation and Markdown viewing](menu-markdown.md): cyclic selectors,
@@ -38,13 +40,13 @@ Everyday maintenance and focused feature work are tracked below. A proposed next
 | [Package workflows](pkgs-workflows.md) | Unattended upgrades, Go tools, rules, streams, editable manifests and optional package-first setup. |
 | [Root help and configurable syntax](usage-help.md) | Grouped root help plus shared help colors/tagline across core frontends, bundled apps and aliases; preserved discovery/completion and presentation acceptance. |
 | [Personal fonts](fonts.md) | Official catalogs, retained versions, per-user registration, app connectors, font/glyph browsers and native acceptance. |
-| [Weather command and browser](wttr.md) | Shared standalone/Dots weather, cached-preview browser, session controls and platform acceptance. |
+| [Weather command and browser](wttr.md) | Shared standalone/Dots weather, native settings, unit presets, cached previews, session controls and platform acceptance. |
 | [Profile file mappings](profile-file-mappings.md) | Flat profile catalog, source roots, link discovery and active-theme connectors. |
 | [Core command updates](core-updates.md) | Config List/Get/Set, recoverable file-ID edits and singular theme/profile families. |
 | [Configuration coverage](config-coverage.md) | Audit skill, typed controls, native app integrations, tree views and activation verification. |
 | [Configuration popup](config-popup.md) | Profile/default browsing, typed edits, guarded review and per-change undo. |
 | [Profile configuration](profile-configs.md) | Checkout-local settings, file mappings and reversible migration into platform profiles. |
-| [Todo goals](todo.md) | Project/global goal tracking, contextual completion, popup, Codex planning handoff and managed general/planning/maintenance skills. |
+| [Todo goals](todo.md) | Project/global goals, contextual completion, popup, private Codex history, reviewed two-way synchronization, optional service and managed planning skills. |
 | [Bundled applications](bundled-applications.md) | Absorb Blastoff and pkgs with dual command forms and combined installation/removal. |
 | [Portable plugins](portable-plugins.md) | Consolidated application ownership, backed-up legacy migration, menus and maintenance skills. |
 | [Global less colors](less-style.md) | Implemented: exact theme colors for less standout text through shell and popup readers; native runtime acceptance recorded. |

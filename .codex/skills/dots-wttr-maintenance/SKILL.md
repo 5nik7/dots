@@ -5,6 +5,8 @@ description: Maintain Dots wttr weather reports, cache/provider behavior, widget
 
 # Dots Weather Maintenance
 
+Use `wttr/settings.py` for native settings routes, `wttr/config_complete.py` for weather-only candidates and the shared Config adapter for guarded TOML edits. Keep `get FIELD` and `--config PATH` compatible. Limit current and default free-text suggestions to explicit setting values. Preserve ordinary scalar units when changing the display presets. Run the [weather settings checks](../../../docs/testing.md#wttr-and-daylight-clock) in isolated homes.
+
 Read [weather behavior](../../../docs/wttr.md) and the [weather plan](../../../plans/wttr.md). `lib/dots/wttr/commands.py` owns grammar, `core.py` owns custom JSON/provider/cache behavior, `stock.py` owns curl passthrough, and styling/browser/completion remain separate. Standalone and Dots forms share the controller; keep stock bytes, upstream JSON and scalar fields undecorated.
 
 Preserve explicit location, configured default, and then the platform city provider on Termux or Windows; no implicit IP fallback or direct Android-provider access. Config selection remains explicit file, platform user configuration, then checkout default. Normal foreground refresh may acquire location through the helper; widget/format/daylight paths use its cached-location surface even during refresh. The explicitly enabled tmux solar worker is a scoped exception: while attached it may quietly acquire through `termux-geo --json`, retaining schedules independently of weather freshness; ordinary CLI/cache-only paths keep the preceding boundary. Keep deadlines, cooldowns, stale-data bounds and unavailable states honest; do not leak provider stderr or coordinates into diagnostics.

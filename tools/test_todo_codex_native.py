@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import select
 import shutil
 import signal
@@ -32,6 +33,8 @@ sys.path.insert(0, str(ROOT/'lib/dots'))
 from todo_codex import RPC
 from todo_plan import Link, prepare
 from todo_core import Goals, scope
+from todo_discovery import discover, events, load_task
+from todo_index import opened
 
 
 class ModelFixture(BaseHTTPRequestHandler):
@@ -77,10 +80,11 @@ class NativeCodex(unittest.TestCase):
             base = Path(temporary)
             home, project = base/'home', base/'project'; home.mkdir(); project.mkdir()
             env = {k: v for k, v in os.environ.items() if k in ('PATH','PREFIX','LD_PRELOAD','SystemRoot','WINDIR')}
+            (base/'tmp').mkdir()
             env.update(HOME=str(home), USERPROFILE=str(home), CODEX_HOME=str(home/'codex'), DOTS=str(project),
                 XDG_CONFIG_HOME=str(home/'config'), XDG_STATE_HOME=str(home/'state'),
                 XDG_DATA_HOME=str(home/'data'), XDG_CACHE_HOME=str(home/'cache'),
-                TMPDIR=str(base), TERM='xterm-256color', CODEX_TERMUX_AUTH_NOTICE='off',
+                TMPDIR=str(base/'tmp'), TERM='xterm-256color', CODEX_TERMUX_AUTH_NOTICE='off',
                 CODEX_TERMUX_AUTO_UPDATE='off', NO_PROXY='127.0.0.1,localhost')
             Path(env['CODEX_HOME']).mkdir()
             model = ThreadingHTTPServer(('127.0.0.1', 0), ModelFixture); model.calls = []
@@ -89,6 +93,7 @@ class NativeCodex(unittest.TestCase):
             config = ('model = "gpt-6.1-sol"\nmodel_provider = "fixture"\n'
                 'model_reasoning_effort = "high"\nplan_mode_reasoning_effort = "xhigh"\n'
                 'approval_policy = "never"\nsandbox_mode = "read-only"\n'
+                '[features]\ngoals = true\n'
                 '[model_providers.fixture]\nname = "Fixture"\nwire_api = "responses"\n'
                 'base_url = "http://127.0.0.1:' + str(model.server_port) + '/v1"\n'
                 '[projects.' + json.dumps(str(project)) + ']\ntrust_level = "trusted"\n')
@@ -141,47 +146,106 @@ class NativeCodex(unittest.TestCase):
                 stdin=slave, stdout=slave, stderr=slave, cwd=project, env=env, preexec_fn=session)
             os.close(slave)
             output = bytearray()
+            def wait_for(phrase, seconds=20):
+                deadline = time.monotonic() + seconds
+                visible = ''
+                while time.monotonic() < deadline:
+                    if not select.select([master], [], [], .1)[0]:
+                        continue
+                    try: chunk = os.read(master, 65536)
+                    except OSError: break
+                    if not chunk: break
+                    output.extend(chunk)
+                    if b'\x1b[6n' in chunk: os.write(master, b'\x1b[1;1R')
+                    # Codex can render a space by moving the cursor and split a
+                    # phrase across multiple style changes or terminal writes.
+                    visible = re.sub(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)', '', output.decode(errors='replace'))
+                    visible = re.sub(r'\x1b\[[0-?]*[ -/]*m', '', visible)
+                    visible = ' '.join(re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', ' ', visible).split())
+                    if phrase in visible: return visible
+                self.fail(f'Missing {phrase!r} in PTY output {visible[-1000:]}')
             try:
-                deadline = time.monotonic() + 20
-                while b'to submit answer' not in output and time.monotonic() < deadline:
-                    if select.select([master], [], [], .1)[0]:
-                        try: chunk = os.read(master, 65536)
-                        except OSError: break
-                        output.extend(chunk)
-                        if b'\x1b[6n' in chunk: os.write(master, b'\x1b[1;1R')
-                self.assertIn(b'Fixture planning question?', output, output[-5000:].decode(errors='replace'))
-                self.assertIn(b'to submit answer', output)
-                self.assertIn(b'Plan', output)
-                self.assertIn(b'xhigh', output)
+                self.assertIn('Fixture planning question?', wait_for('to submit answer'))
+                restored = rpc.call('thread/resume', dict(threadId=record['thread'], excludeTurns=True))
+                self.assertEqual(restored['collaborationMode']['mode'], 'plan')
+                self.assertEqual(restored['collaborationMode']['settings']['reasoning_effort'], 'xhigh')
                 time.sleep(.5)
                 os.write(master, b'\r')
-                deadline = time.monotonic() + 10
-                while len(model.calls) < 2 and time.monotonic() < deadline:
-                    if select.select([master], [], [], .1)[0]:
-                        chunk = os.read(master, 65536); output.extend(chunk)
-                        if b'\x1b[6n' in chunk: os.write(master, b'\x1b[1;1R')
-                self.assertGreaterEqual(len(model.calls), 2, output[-3000:].decode(errors='replace'))
-                deadline = time.monotonic() + 15
-                while b'Implement this plan?' not in output and time.monotonic() < deadline:
-                    if select.select([master], [], [], .1)[0]:
-                        chunk = os.read(master, 65536); output.extend(chunk)
-                        if b'\x1b[6n' in chunk: os.write(master, b'\x1b[1;1R')
-                self.assertIn(b'Implement this plan?', output, output[-5000:].decode(errors='replace'))
+                wait_for('Implement this plan?')
                 self.assertEqual(Path(selected['path']).read_bytes(), goal_bytes)
                 time.sleep(.3)
-                os.write(master, b'\r')  # Normal TUI implementation action, not an RPC mode override.
-                deadline = time.monotonic() + 15
-                while b'accepted.' not in output and time.monotonic() < deadline:
-                    if select.select([master], [], [], .1)[0]:
-                        chunk = os.read(master, 65536); output.extend(chunk)
-                        if b'\x1b[6n' in chunk: os.write(master, b'\x1b[1;1R')
-                self.assertTrue(b'accepted.' in output, output[-3000:].decode(errors='replace'))
+                os.write(master, b'\r')  # Normal TUI implementation action.
+                wait_for('accepted.')
                 self.assertEqual(len(model.calls), 3)
                 self.assertIn('Implement the plan.', json.dumps(model.calls[-1]['input']))
                 resumed = rpc.call('thread/resume', dict(threadId=record['thread'], excludeTurns=True))
                 self.assertEqual(resumed['collaborationMode']['mode'], 'default')
-                # This fake model tests the real UI/mode handoff, not model behavior or writes.
-                self.assertEqual(Path(selected['path']).read_bytes(), goal_bytes)
+                # Verify passive discovery and goal reads on this owned server only.
+                thread = record['thread']
+                observer = cleanup.enter_context(connect(url, proxy=None, open_timeout=2, close_timeout=1))
+                passive = RPC(observer.send, observer.recv, observer.close)
+                cleanup.callback(passive.close)
+                rpc.call('thread/goal/set', dict(threadId=thread, objective='Fixture goal',
+                                                status='paused', origin='automatic'))
+                with patch.dict(os.environ, env, clear=True), opened(backend.identity, write=True) as index:
+                    result = discover(passive, index)
+                    task = index.get('task', thread)
+                    self.assertIsNotNone(task, result)
+                    verified = load_task(passive, index, thread)
+                    self.assertEqual(verified['id'], thread)
+                    self.assertEqual(verified['goal']['objective'], 'Fixture goal')
+                    self.assertTrue(task['goal_available'], result)
+                    self.assertEqual(task['goal']['status'], 'paused')
+                    self.assertEqual(task['goal']['objective'], 'Fixture goal')
+                    self.assertTrue(task['plans_available'], result)
+                    self.assertEqual(result['plans'], 1)
+                    self.assertIn('# Fixture implementation', index.plans(thread)[0]['text'])
+                    from todo_worker import resolve_steps
+                    turn = index.plans(thread)[0]['turn']
+                    index.put('hook', turn, dict(session=verified['session'], received=time.time(),
+                                                 steps=[dict(step='Verify handoff', status='completed')]))
+                    resolve_steps(index, passive)
+                    self.assertEqual(index.get('steps', thread)['turn'], turn)
+                    from todo_progress import publish, read_progress
+                    index.put('worker', 'status', dict(connected=True))
+                    publish(index, passive, [], {thread}, 30)
+                    self.assertEqual(read_progress([thread]), {})  # The implementation turn superseded Plan.
+                    latest = passive.call('thread/turns/list', dict(threadId=thread, itemsView='notLoaded',
+                                                                   limit=1, sortDirection='desc'))['data'][0]
+                    self.assertNotEqual(latest['id'], turn)
+                    index.steps(thread, latest['id'], [dict(step='Check', status='completed')])
+                    publish(index, passive, [], {thread}, 30)
+                    self.assertEqual(read_progress([thread]), {thread: {'steps': '1/1'}})
+                    self.assertIn(thread, events(rpc, index))
+                    rpc.call('thread/goal/clear', dict(threadId=thread, origin='automatic'))
+                    discover(passive, index, changed=[thread])
+                    self.assertIsNone(index.get('task', thread)['goal'])
+                    self.assertEqual(len(index.plans(thread)), 1)
+                    # Exercise the actual handoff after the TUI has left Plan Mode.
+                    from todo_sync import control, reconcile
+                    result = control(index, passive, Goals(selected), goal, save=True)
+                    self.assertEqual(result['status'], 'paused')
+                    self.assertFalse(link.read()['planning'])
+                    self.assertEqual(load_task(rpc, index, thread)['goal']['objective'], goal['title'])
+                    self.assertEqual(len(model.calls), 3)
+                    self.assertEqual(Path(selected['path']).read_bytes(), goal_bytes)
+                    # Only the test controller performs these edits. Neither a
+                    # model nor a human has access to a real account here.
+                    pair = index.get('pair', thread)
+                    index.put('pair', thread, dict(pair, objective='Updated paused objective'))
+                    self.assertEqual(reconcile(index, passive, selected, link, link.read()), 'updated')
+                    paused = load_task(rpc, index, thread)['goal']
+                    self.assertEqual((paused['objective'], paused['status']), ('Updated paused objective', 'paused'))
+                    Goals(selected).mutate('edit', goal['id'], title='Renamed locally')
+                    self.assertEqual(reconcile(index, passive, selected, link, link.read()), 'updated')
+                    self.assertEqual(load_task(rpc, index, thread)['title'], '[project] Renamed locally')
+                    rpc.call('thread/name/set', dict(threadId=thread, name='Remote edit'))
+                    rpc.call('thread/goal/set', dict(threadId=thread, status='complete', origin='automatic'))
+                    load_task(passive, index, thread)
+                    self.assertEqual(reconcile(index, passive, selected, link, link.read()), 'updated')
+                    local = Goals(selected).find(goal['id'])
+                    self.assertEqual((local['title'], local['status']), ('Remote edit', 'done'))
+                    self.assertEqual(len(model.calls), 3)
             finally:
                 if client.poll() is None:
                     os.killpg(client.pid, signal.SIGTERM)

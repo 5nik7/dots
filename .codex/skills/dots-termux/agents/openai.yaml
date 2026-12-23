@@ -1,0 +1,4 @@
+interface:
+  display_name: "Termux for Dots"
+  short_description: "Inspect Termux, Android add-ons and session titles"
+  default_prompt: "Use $dots-termux to check which Termux add-ons are available and what still needs device verification."

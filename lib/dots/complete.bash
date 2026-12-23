@@ -218,6 +218,10 @@ dots_complete() {
   # Standalone wrappers share this same completion protocol.
   local command_name=${words[0]##*/}
   case $command_name in
+    wttr)
+      words=(dots wttr "${words[@]:1}")
+      (( ++cursor ))
+      command_name=dots ;;
     akg)
       python3 -B "$DOTS_LIB_DIR/akg_completion.py" "$akg_output" "${words[@]:1:cursor}"
       return ;;
@@ -227,6 +231,10 @@ dots_complete() {
       [[ $command_name != whch ]] || debug_view=whch
       python3 -B "$DOTS_LIB_DIR/debug/completion.py" "$debug_view" "${words[@]:1:cursor}"
       return ;;
+    termux-title)
+      words=(dots termux title "${words[@]:1}")
+      ((cursor+=2))
+      command_name=dots ;;
     dots-debug-command|dots-debug-path)
       words=(dots debug "${command_name#dots-debug-}" "${words[@]:1}")
       ((cursor+=2))
@@ -274,6 +282,27 @@ dots_complete() {
   while (( todo_index < cursor )); do
     case ${words[todo_index]} in --color=*|--icons=*|-r|--raw) (( ++todo_index )) ;; *) break ;; esac
   done
+  if [[ $command_name == dots && ${words[todo_index]} == wttr ]]; then
+    local weather_index=$((todo_index+1))
+    while (( weather_index < cursor )); do
+      case ${words[weather_index]} in
+        --color=*|--icons=*) (( ++weather_index )) ;;
+        --color|--icons) (( weather_index+=2 )) ;;
+        *) break ;;
+      esac
+    done
+    # After a literal --config PATH, resume normal report option completion.
+    if (( weather_index < cursor )); then
+      local action=${words[weather_index]} next=${words[weather_index+1]%%=*}
+      if [[ $action == config || $action == set || ( $action == --config &&
+            ( weather_index+1 -eq cursor || $next == @(list|ls|--list|get|set|--json|-j|--color|--icons|--help|-h|--dry-run|--json-value) ) ) ]]; then
+        local -a weather_flags=()
+        [[ $DOTS_DISPLAY_TYPES != 1 ]] || weather_flags+=(--display-types)
+        python3 -B "$DOTS_LIB_DIR/wttr/config_complete.py" "${weather_flags[@]}" -- "${words[@]:weather_index:cursor-weather_index+1}"
+        return
+      fi
+    fi
+  fi
   if [[ $command_name == dots && ${words[todo_index]} == www && $todo_index -lt $cursor ]]; then
     python3 -B "$DOTS_LIB_DIR/www_completion.py" "${words[@]:todo_index+1:cursor-todo_index}"
     return

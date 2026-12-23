@@ -1,9 +1,21 @@
 """Static Dots adapters derived from the standalone weather vocabulary."""
-from metadata import OPTIONS, BROWSE_OPTIONS, COMPLETION_OPTIONS, FIELDS, SHELLS, STOCK_WORDS, SHORT_FLAGS
+from metadata import (OPTIONS, BROWSE_OPTIONS, COMPLETION_OPTIONS, CONFIG_OPTIONS,
+                      FIELDS, SHELLS, STOCK_WORDS, SHORT_FLAGS)
+
+READ_OPTIONS = [row for row in CONFIG_OPTIONS if row[0] not in ('--json-value', '--dry-run')]
+LIST = ('List native weather settings and values', '[OPTIONS]', READ_OPTIONS)
+SET = ('Save a weather setting or open its editor', '[KEY [VALUE]] [OPTIONS]', CONFIG_OPTIONS)
 
 COMMANDS = {
-    '': ('Show weather, query fields or browse forecasts', '[LOCATION|COMMAND|STOCK_OPTIONS] [OPTIONS]', OPTIONS),
+    '': ('Show weather, browse forecasts or configure wttr', '[LOCATION|COMMAND|STOCK_OPTIONS] [OPTIONS]', OPTIONS),
     'get': ('Print one weather field', 'FIELD [OPTIONS]', OPTIONS),
+    'config': ('Browse native weather settings', '[list|ls|get|set] [OPTIONS]',
+               [('--list', None, LIST[0]), *READ_OPTIONS]),
+    'config list': LIST,
+    'config ls': LIST,
+    'config get': ('Inspect a native weather setting', '[KEY] [OPTIONS]', READ_OPTIONS),
+    'config set': SET,
+    'set': SET,
     'browse': ('Browse weather with session location and unit controls', '[LOCATION] [OPTIONS]', BROWSE_OPTIONS),
     'completion': ('Generate or explicitly install weather completions', '[SHELL] [OPTIONS]',
                    [*COMPLETION_OPTIONS, *[row for row in OPTIONS if row[0] in ('--help', '--color', '--icons')]]),
@@ -21,11 +33,18 @@ def header(action):
         rows.append('# dots:option=' + '|'.join((flag, SHORT_FLAGS.get(flag, ''), kind, description)))
     if action == 'get':
         rows.append('# dots:argument=1|choice:' + ','.join(FIELDS) + '|Weather field')
+    elif action in ('config get', 'config set', 'set'):
+        rows.append('# dots:argument=1|config-key|Native weather setting, such as units or unit_icon')
+        if action != 'config get':
+            rows.append('# dots:argument=2|config-value|New value, or omit to open the editor')
+            rows.append('# dots:example=dots wttr ' + action + ' unit_icon nerdfont')
+    elif action == 'config':
+        rows.append('# dots:example=dots wttr --config get unit_icon')
     elif action == 'completion':
         rows.append('# dots:argument=1|choice:' + ','.join(SHELLS) + '|Completion shell')
     elif action == '':
         rows.append('# dots:argument=*|choice:' + ','.join(STOCK_WORDS) + '|Location or stock weather option')
-    else:
+    elif action == 'browse':
         rows.append('# dots:argument=1|string|Location override')
     rows += ['DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}',
              'exec python3 -B "$DOTS/lib/dots/wttr/cli.py" ' + (action + ' ' if action else '') + '"$@"']

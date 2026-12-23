@@ -29,31 +29,49 @@ def tree(matches,goals):
     return result
 
 
-def match_indices(snapshot,query):
+def ranked_indices(snapshot,query):
     eligible=snapshot['eligible']
-    if not query:return set(eligible)
+    if not query:return eligible
     data=b''.join((str(i)+'\t'+snapshot['search'][i]+'\0').encode() for i in eligible)
     environment=dict(os.environ,FZF_DEFAULT_OPTS='',FZF_DEFAULT_OPTS_FILE='',FZF_DEFAULT_COMMAND='',BASH_ENV='',ENV='')
     result=subprocess.run(['fzf','--read0','--print0','--ansi','--delimiter=\t','--with-nth=2..','--filter='+query],input=data,capture_output=True,env=environment,timeout=5)
     if result.returncode not in (0,1):raise ValueError('goal search failed')
-    matches=set()
+    matches=[]
+    valid=set(eligible)
     for record in result.stdout.split(b'\0'):
         if not record:continue
         token=record.partition(b'\t')[0]
-        if not token.isdigit() or int(token) not in eligible:raise ValueError('invalid search identity')
-        matches.add(int(token))
+        if not token.isdigit() or int(token) not in valid:raise ValueError('invalid search identity')
+        matches.append(int(token))
     return matches
 
 
-def filtered(snapshot,query):
-    matches=match_indices(snapshot,query);goals=snapshot['goals']
-    positions={goal['id']:i for i,goal in enumerate(goals)}
-    rows=tree([goals[i] for i in matches],goals)
-    records=['header\t'+str(len(matches))+' matching goals'+(' · ancestors are read-only' if any(context for _,_,context in rows) else '')]
-    for goal,depth,context in rows:
-        i=positions[goal['id']];text=snapshot['context'][i] if context else snapshot['labels'][i]
-        records.append(str(i)+'\t'+' '*min(128,depth*snapshot['indent'])+text)
-    return ('\0'.join(records)+'\0').encode(),matches,[positions[g['id']] for g,_,_ in rows]
+def match_indices(snapshot,query):
+    return set(ranked_indices(snapshot,query))
+
+
+def selection(snapshot, query):
+    """Use the same row order for initial focus and subsequent query reloads."""
+    indices = ranked_indices(snapshot, query)
+    matches = set(indices)
+    if 'goals' not in snapshot:
+        return None, matches, indices
+    goals = snapshot['goals']
+    positions = {goal['id']: i for i, goal in enumerate(goals)}
+    rows = tree([goals[i] for i in indices], goals)
+    header = f'header\t{len(matches)} matching goals'
+    if len(rows) > len(matches):
+        header += ' · ancestors are read-only'
+    return header, matches, [positions[g['id']] for g, _, _ in rows]
+
+
+def filtered(snapshot, query):
+    header, matches, indices = selection(snapshot, query)
+    records = [header] if header is not None else []
+    for i in indices:
+        text = snapshot['labels' if i in matches else 'context'][i]
+        records.append(str(i) + '\t' + text)
+    return b''.join((r + '\0').encode() for r in records), matches, indices
 
 
 def main():

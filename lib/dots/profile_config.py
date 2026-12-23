@@ -72,6 +72,26 @@ def config_path(name, root=None, *, write=False):
     return legacy
 
 
+def configured_projects(config=None):
+    roots = [Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2])]
+    config = Path(config) if config is not None else config_path('projects.json')
+    if config.exists():
+        data = json.loads(config.read_text())
+        if (not isinstance(data, dict) or type(data.get('schema')) is not int or data['schema'] != 1
+                or set(data) - {'schema', 'roots', 'projects'}):
+            raise ValueError('invalid project configuration')
+        for key in ('roots', 'projects'):
+            values = data.get(key, [])
+            if not isinstance(values, list):
+                raise ValueError('invalid project configuration')
+            for value in values:
+                if not isinstance(value, str) or '\0' in value or not Path(value).expanduser().is_absolute():
+                    raise ValueError('invalid configured project path')
+                if key == 'projects':
+                    roots.append(Path(value).expanduser())
+    return tuple(root.resolve() for root in roots if root.is_dir())
+
+
 def settings(root=None, selected=None, *, defaults=False, replacements=None, kinds=None):
     from preference_files import layers, setting_layers
     root = checkout(root)

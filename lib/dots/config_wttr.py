@@ -7,9 +7,10 @@ import re
 from config_values import parts,name,lookup,MISSING,leaves
 from files.file_platform import state_root,config_root
 from profile_config import context
+from wttr.configuration import constraints
 
 STYLE_FIELDS=('fg','bg','bold','dim','italic','underline','reverse')
-KEYS={'default_location','units','language','days','timeout','ttl','max_stale','location_max_age','widget',
+KEYS={'default_location','units','unit_icon','language','days','timeout','ttl','max_stale','location_max_age','widget',
       'label_gap','show_location_attribution','widget_color','widget_color_format','temperature_scale',
       'icons','night_icons','icon_colors','night_icon_colors'}
 
@@ -56,7 +57,8 @@ class Native:
     def keys(self):
         paths={path for path,_ in leaves(self.defaults) if self.recognized(path)}|{path for path,_ in leaves(self.values) if self.recognized(path)}
         for group in ('icons','night_icons'):
-            paths.update((group.replace('icons','icon_colors'),k) for k in self.values.get(group,{}))
+            colors = group.replace('icons', 'icon_colors')
+            paths.update((colors, k) for k in self.values[group] if self.recognized((colors, k)))
         paths.update((*path,field) for path in list(paths) if len(path)==2 and path[0] in ('icon_colors','night_icon_colors') for field in STYLE_FIELDS)
         return sorted(name(('apps','wttr',*path)) for path in paths)
 

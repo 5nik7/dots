@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 # The private server provides a real PTY, terminal emulation, input forwarding
 # and resize handling. Its sole pane is the ordinary workspace tmux client.
@@ -97,7 +98,7 @@ def paint(display, rows):
     run(display, 'source-file', '-', data='\n'.join(commands) + '\n')
 
 
-def read_rows(server, pid, tty, focus):
+def read_rows(server, pid, tty, focus, watch, *, redraw=False):
     # Allow three top rows and at least four application rows on a short screen.
     limit = max(0, min(2, os.get_terminal_size(0).lines - 7))
     if not limit:
@@ -106,7 +107,7 @@ def read_rows(server, pid, tty, focus):
     try:
         # Load optional providers only after the client has fully attached.
         from agent_rows import client_rows
-        values = client_rows(server[-1], session, int(width))
+        values = watch.redraw(watch.active) if redraw else client_rows(server[-1], session, int(width), watch)
         rows = tuple(value for value in values if value and len(value) <= 16384
                      and not re.search(r'[\x00-\x1f\x7f-\x9f]', value))[:limit]
     except Exception:
@@ -130,6 +131,8 @@ def observe(outer, root, display, server):
     pid, tty = client.read_text().split()
     if not pid.isdecimal() or not re.fullmatch(r'/dev/pts/[0-9]+', tty):
         return
+    from agent_rows import PlanWatch
+    watch, last_focus = PlanWatch(), None
     option = '@dots-agent-client-' + pid
     previous, marked = (), False
     record = None
@@ -144,7 +147,11 @@ def observe(outer, root, display, server):
                     focus = current(server, pid, tty)
                     if focus and record is None:
                         record = register(socket, pid, tty)
-                    rows = read_rows(server, pid, tty, focus) if focus else ()
+                    if focus != last_focus:
+                        watch, last_focus = PlanWatch(), focus
+                    watch.targets.clear()
+                    watch.redraw = None
+                    rows = read_rows(server, pid, tty, focus, watch) if focus else ()
                 except ERRORS:
                     rows = ()
                 if previous != rows:
@@ -159,10 +166,35 @@ def observe(outer, root, display, server):
             except ERRORS:
                 # A missed reading must never terminate the interactive client.
                 pass
-            try:
-                return outer.wait(.7)
-            except subprocess.TimeoutExpired:
-                pass
+            # Repaint Plan changes without running the inventory, quota or
+            # compaction providers again. Never reuse rows after focus changes.
+            deadline = time.monotonic() + .7
+            tick = time.monotonic()
+            while True:
+                tick = min(tick + .15, deadline) if previous and watch.targets else deadline
+                try:
+                    return outer.wait(max(0, tick - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    pass
+                if time.monotonic() >= deadline:
+                    break
+                try:
+                    if not os.path.samestat(identity, Path(socket).stat()):
+                        break
+                    changed = watch.changed(socket, (CLIENT, (pid, tty, *last_focus)))
+                    if changed is None:
+                        break
+                    if changed:
+                        rows = read_rows(server, pid, tty, last_focus, watch, redraw=True)
+                        if not rows:
+                            break
+                        if rows != previous:
+                            paint(display, rows)
+                            previous = rows
+                    if time.monotonic() >= tick + .15:
+                        tick = time.monotonic()
+                except ERRORS:
+                    break
     finally:
         with suppress(*ERRORS):
             if record:
@@ -175,7 +207,14 @@ def observe(outer, root, display, server):
 def attach(args, server, root):
     display = [server[0], '-N', '-S', str(root / 's')]
     config = root / 'config'
-    config.write_text(DISPLAY)
+    display_config = DISPLAY
+    if os.environ.get('TERMUX_VERSION'):
+        # The private pane is the workspace client. Forward only the marked
+        # title it received for this attachment, never an application title.
+        display_config += ("set -g set-titles on\n"
+                           "set -g set-titles-string '#{?#{m:dots-drawer-*,#{pane_title}},"
+                           "#{s/^dots-drawer-//:pane_title},}'\n")
+    config.write_text(display_config)
     inner = [*server, *(['-u'] if '-u' in args[1:-3] else []), *args[-3:]]
     (root / 'attach').write_text(json.dumps(inner))
     # The intermediate process only collects the exit status and streams. It

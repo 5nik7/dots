@@ -11,6 +11,7 @@ The live CLI combines Bash and native PowerShell entry points with shared Python
 - [Configuration](configuration.md) — inspect values, precedence, edits and activation.
 - [Environment](shell-environment.md) — distinguish settings, application variables and generated paths.
 - [Neovim](neovim.md) — optional editor source, themes, controls and troubleshooting.
+- [Termux](termux.md) — session titles, Android add-ons and read-only device checks.
 - [Tmux](tmux.md) — sessions, status and key reference.
 
 - [Git operations](git.md) and [managed files](files.md) — implemented bounded workflows.

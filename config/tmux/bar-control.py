@@ -38,16 +38,16 @@ INSPECT = ['show-options', '-gv', 'status', ';', 'show-options', '-gq', '@dots-g
            'list-panes', '-a', '-f', '#{||:#{session_attached},#{@dots-git-visible}}', '-F', ROW]
 
 
-def changes(socket, deadline, proc_root=Path('/proc')):
+def changes(socket, deadline, proc_root=Path('/proc'), drawer=None):
     """Batch global flags, selected directories and activity flags into one read."""
-    lines = status.query(socket, deadline, INSPECT).splitlines()
+    lines = status.query(socket, deadline, INSPECT + (drawer.inspect if drawer else [])).splitlines()
     base = {b'on': 1, b'2': 2}.get(lines.pop(0) if lines else b'')
     git = base and b'@dots-git-row 1' in lines
     spinner = base and b'@dots-agent-spinner 1' in lines
     has_frame = any(line.startswith(b'@dots-codex-frame ') for line in lines)
     sessions, work = {}, {}
     for line in lines:
-        if line.startswith(b'@'):
+        if line.startswith((b'@', b'C ')):
             continue
         fields, cwd = line.split(b'\t')
         session, attached, actual, owned, dead, focused, activity = fields.split(b' ', 6)
@@ -61,14 +61,23 @@ def changes(socket, deadline, proc_root=Path('/proc')):
             if state in ('working', 'thinking'):
                 work[pane] = dict(window=window, pane=pane, pid=pid, harness='')
 
-    # An idle tick never enumerates processes. Recheck only the working candidates.
+    candidates = set(work)
+    records = {}
+    if drawer:
+        try:
+            drawer.prepare(socket, (line for line in lines if line.startswith(b'C ')), work)
+        except (IndexError, KeyError, TypeError, *ERRORS):
+            drawer.frames.clear()
+            drawer.next_frame = float('inf')
+            drawer = None
+    # Share a single process scan between window and drawer candidates.
     if work:
         try:
             records = status.processes(proc_root, deadline)
-            status.agent_owners(None, deadline, work, records, proc_root)
+            status.agent_owners(socket if drawer else None, deadline, work, records, proc_root)
         except ERRORS:
             work.clear()
-    moving = any(row['harness'] == 'codex' for row in work.values())
+    moving = any(pane in candidates and row['harness'] == 'codex' for pane, row in work.items())
 
     commands, add, repositories = [], [], {}
     for session, (actual, owned, path) in sessions.items():
@@ -99,6 +108,12 @@ def changes(socket, deadline, proc_root=Path('/proc')):
                                  ['set-option', '-t', session, '@dots-git-visible', '1']])
     if has_frame and not moving:
         commands.append(['set-option', '-guq', '@dots-codex-frame'])
+    if drawer:
+        try:
+            commands.extend(drawer.update(socket, deadline, work, records))
+        except (IndexError, KeyError, TypeError, *ERRORS):
+            drawer.frames.clear()
+            drawer.next_frame = float('inf')
     return commands, moving
 
 
@@ -118,22 +133,40 @@ def watch(socket):
     key = status.socket_key(socket)
     with Cache('bar-control', key).locked():
         appearance = Appearance(spinner='nerd-font')
-        frame, moving, next_poll = 0, False, 0
+        drawer = None
+        if os.environ.get('TERMUX_VERSION'):
+            try:
+                from drawer import Drawer
+                from termux_title import app_pid
+                if app_pid():
+                    drawer = Drawer(status)
+            except ImportError:
+                pass
+        frame, moving, next_poll, next_window = 0, False, 0, 0
         while status.socket_key(socket) == key:
             now = time.monotonic()
             deadline = now + status.TIMEOUT
             try:
                 commands = []
                 if now >= next_poll:
-                    commands, moving = changes(socket, deadline)
+                    commands, moving = changes(socket, deadline, drawer=drawer)
                     next_poll = now + POLL
-                if moving:
+                # Coalesce close deadlines so the default 400 ms drawer
+                # animation can ride every other 200 ms window update.
+                if moving and now + .01 >= next_window:
                     commands.append(['set-option', '-g', '@dots-codex-frame', appearance.spinner(frame, True)])
                     frame += 1
+                    next_window = now + FRAME
+                if drawer:
+                    commands.extend(drawer.draw(now))
                 if commands and status.socket_key(socket) == key:
                     status.query(socket, deadline, batch(commands))
             except ERRORS:
                 moving = False
+                next_poll = now + POLL
+                if drawer:
+                    drawer.frames.clear()
+                    drawer.next_frame = float('inf')
                 # A stopped server can leave its socket behind. A deadline
                 # alone only tells us tmux was busy, so poll it again.
                 try:
@@ -141,7 +174,9 @@ def watch(socket):
                                  ['display-message', '-p', '#{pid}'])
                 except (TimeoutError, subprocess.TimeoutExpired):
                     next_poll = 0
-            time.sleep(max(.025, now + (FRAME if moving else POLL) - time.monotonic()))
+            wake = min(next_poll or now + POLL, next_window if moving else float('inf'),
+                       drawer.next_frame if drawer else float('inf'))
+            time.sleep(max(.025, wake - time.monotonic()))
 
 
 if __name__ == '__main__' and os.name == 'posix' and len(sys.argv) == 2:

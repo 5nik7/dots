@@ -307,6 +307,43 @@ class Discovery(unittest.TestCase):
         self.assertIs(Draft(inventory,switch).prepare('false').proposed,False)
         self.assertIn(('false',''),value_candidates(self.root,keys[0]))
 
+    def test_indicator_previews_and_literal_controls(self):
+        from config_menu import Inventory, Draft, details
+        from config_list_styles import tmux_marker_sample
+        inventory = Inventory(self.root,self.platform,no_refresh=True)
+        for mode in ('copy','prefix','zoom'):
+            key = 'tmux.indicators.' + mode + '.enabled'
+            row = inventory.find(key)
+            self.assertTrue(row.value)
+            self.assertIs(Draft(inventory,row).prepare('false').proposed,False)
+            self.assertIn(('false',''),value_candidates(self.root, 'settings.' + key))
+        for key in ('tmux.indicators.finished.text', *('formatting.tmux.indicators.finished.' + part
+                     for part in ('before','after','spacer'))):
+            row = inventory.find(key)
+            self.assertIsNone(row.value)
+            self.assertEqual(Draft(inventory,row).prepare('DONE').proposed,'DONE')
+            self.assertIn(key,dict(key_candidates(self.root,key)))
+        self.assertIn('spinner example',inventory.find('tmux.agents.spinner').marker_example)
+        self.assertIn('magenta',inventory.find('icons.tmux.status.plan_idle').marker_example)
+        self.assertIn('inactive',details(inventory.find('tmux.indicators.open.text'),width=120))
+        self.assertIn('client',inventory.find('tmux.codex_usage.enabled').description)
+        for key in ('tmux.indicators.working.text','icons.tmux.status.working'):
+            report = self.run_config('explain',key).stdout
+            self.assertIn('Window example',report)
+            self.assertIn('spinner example',report)
+            self.assertNotIn('spinner example',self.run_config('explain',key,'--json').stdout)
+        options = inventory.controls.values['apps']['tmux']
+        options['indicators']['open']['icon_mode'] = 'harness'
+        sample = tmux_marker_sample(inventory.styles,options,'open')
+        self.assertIn('icons.tmux.harness.codex',sample.annotation)
+        options['indicators']['working']['text'] = 'DO'
+        self.assertEqual(tmux_marker_sample(inventory.styles,options,'thinking').text,'DO')
+        options['indicators']['plan']['text'] = ''
+        self.assertEqual(tmux_marker_sample(inventory.styles,options,'plan').text,'(empty)')
+        options['indicators']['attention']['text'] = 'LOOK'
+        self.assertEqual(tmux_marker_sample(inventory.styles,options,'finished').text,'󰄴')
+        self.assertEqual(tmux_marker_sample(inventory.styles,options,'plan_ready').text,'󰘥')
+
     def test_tmux_separator_and_surround_controls(self):
         from config_menu import Inventory, Draft
         inventory = Inventory(self.root, self.platform, no_refresh=True)
@@ -344,7 +381,7 @@ class Discovery(unittest.TestCase):
         for name,presets in PRESETS.items():
             key='icons.tmux.harness.'+name
             row = inventory.find(key)
-            self.assertEqual(row.value,'' if name=='codex' else '')
+            self.assertEqual(row.value,'' if name=='codex' else '')
             self.assertTrue(set(presets+('off',)) <= {v for v,_ in value_candidates(self.root,key)})
             self.assertIn('slice', row.constraints['presets'])
             self.assertIn('only Pi' if name == 'pi' else 'weekly quota remaining', row.constraints['syntax'])
@@ -397,7 +434,7 @@ class Discovery(unittest.TestCase):
             for role in ('apps.tmux.status.open', 'apps.tmux.harness.unknown'):
                 self.assertEqual(icon_sample(styles, role, 'slice').text, 'slice')
         self.run_config('unset', key, '--no-refresh', native=True)
-        self.assertEqual(self.run_config('get', alias).stdout, '\n')
+        self.assertEqual(self.run_config('get', alias).stdout, '\n')
 
     def test_tmux_numeral_and_indicator_choices(self):
         from config_menu import Inventory, Draft, input_value
@@ -422,7 +459,7 @@ class Discovery(unittest.TestCase):
             choose(key, default, NUMERAL_STYLES, 'roman', '󱂑')
             choose(key, default, NUMERAL_STYLES, 'sans', '𝟣𝟤𝟥𝟦𝟧𝟨𝟩𝟪𝟫𝟢')
         for state, choices, value, preview in (
-                ('open', ['thread','harness'], 'thread', ' named ·  unnamed'),
+                ('open', ['thread','harness'], 'thread', ' named ·  unnamed'),
                 ('editor', ['modes','edit','harness'], 'modes', '󰰠'),
                 ('editor', ['modes','edit','harness'], 'edit', '󰣕'),
                 ('question', ['question','harness','suffix'], 'suffix', ''),

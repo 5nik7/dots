@@ -64,6 +64,24 @@ class Completion(unittest.TestCase):
                 self.assertEqual(records(shell, 'tmux', 'icons', 'co'), expected)
                 self.assertEqual(records(shell, 'icon', '--app', 'tmux', 'co'), expected)
 
+    def test_agent_footer_and_rod_spinner_choices_across_frontends(self):
+        from native_completion import complete
+        for shell in ('bash', 'zsh', 'fish', 'nu', 'xonsh', 'powershell'):
+            for key, prefix, expected in (('cli.spinner','counting-', 'counting-rods'),
+                                          ('tmux.agents.context_label', 'counting-', 'counting-rods'),
+                                          ('icons.tmux.agents.compactions','',''),
+                                          ('icons.tmux.agents.subagents','','')):
+                words = ['dots','config','set', key, prefix]
+                with self.subTest(shell=shell, key=key):
+                    if shell in ('nu','xonsh','powershell'):
+                        values = [r['value'] for r in complete(self.root, shell, words)]
+                    else:
+                        result = subprocess.run([str(self.root/'bin/dots'), '__complete', shell,
+                                                 str(len(words)-1), '--', *words],
+                                                env=self.env, text=True, capture_output=True, check=True, timeout=30)
+                        values = [line.split('\t')[1] for line in result.stdout.splitlines()]
+                    self.assertEqual(values, [expected])
+
     def test_list_app_selector_native_tab(self):
         for shell in ('bash', 'zsh', 'fish'):
             if shutil.which(shell):
@@ -160,6 +178,8 @@ class Completion(unittest.TestCase):
         for shell in ('bash','zsh','fish'):
             if not shutil.which(shell):continue
             for typed, expected in (('fzf.settings.preview_w', 'fzf.settings.preview_window '),
+                                    ('tmux.indicators.copy.enabled fal', 'tmux.indicators.copy.enabled false '),
+                                    ('tmux.indicators.finished.te', 'tmux.indicators.finished.text '),
                                     ('tmux.tabs.digits sans-h', 'tmux.tabs.digits sans-heavy '),
                                     ('tmux.indicators.editor.icon_mode mod', 'tmux.indicators.editor.icon_mode modes '),
                                     ('icons.tmux.harness.codex sli', 'icons.tmux.harness.codex slice '),
@@ -183,6 +203,9 @@ class Completion(unittest.TestCase):
                                     (['config','set','settings.tmux.session.digits','rom'],'roman'),
                                     (['config','set','tmux.indicators.editor.icon_mode','mod'],'modes'),
                                     (['config','set','tmux.icons.harness.claude','sli'],'slice'),
+                                    (['config','set','tmux.indicators.zoom.enabled','fal'],'false'),
+                                    (['config','set','tmux.indicators.finished.te'],'tmux.indicators.finished.text'),
+                                    (['config','set','tmux.icons.harness.pi',''],''),
                                     (['config','set','settings.git.view','sho'],'short')):
                 with self.subTest(shell=shell, words=words):
                     rows=complete(self.root,shell,['dots',*words])

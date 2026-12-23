@@ -155,7 +155,17 @@ def style(value):
         elif type(v) is not bool:raise ValueError('style attributes require booleans')
 
 
+TITLE = ('apps', 'termux', 'title')
+TITLE_BOUNDS = {'max_chars': (12, 128), 'interval_ms': (200, 4000)}
+
+
 def enum_choices(path):
+    if path[:3] == TITLE:
+        if path[3:] == ('spinner', 'preset'):
+            from cli_preferences import preset_choices
+            return preset_choices('spinner')
+        return {'preset': ('activity', 'project', 'application', 'workspace'),
+                'mode': ('adaptive', 'always', 'static')}.get(path[-1], ())
     if path in (('apps', 'cli', 'spinner'), ('apps', 'cli', 'progress_bar')):
         from cli_preferences import preset_choices
         return preset_choices(path[-1])
@@ -166,7 +176,7 @@ def enum_choices(path):
             return ('auto', 'show', 'hide')
         return {'preset': ('compact', 'codex'), 'model_format': ('compact', 'full'),
                 'reasoning_format': ('labels', 'icons', 'letters', 'full'),
-                'context_label': ('dynamic', 'icon', 'compact', 'none'),
+                'context_label': ('counting-rods', 'dynamic', 'icon', 'compact', 'none'),
                 'context_value': ('remaining', 'used'),
                 'context_meter': ('used', 'remaining'),
                 'context_color': ('dynamic', 'fixed')}.get(path[-1], ())
@@ -185,6 +195,13 @@ def enum_choices(path):
 def validate_value(defaults,path,value):
     if not recognized(defaults,path):raise ValueError('unknown configuration key: '+name(path))
     if value is None:return
+    if path[:3] == TITLE:
+        if path[-1] in TITLE_BOUNDS:
+            low, high = TITLE_BOUNDS[path[-1]]
+            if type(value) is not int or not low <= value <= high:
+                raise ValueError(f'{path[-1]} requires an integer from {low} to {high}')
+        if path[-1] in ('separator', 'embedded_separator') and (not isinstance(value, str) or len(value) > 12 or not all(c.isprintable() for c in value)):
+            raise ValueError('title separator requires up to 12 printable characters')
     if path[:3] == ('apps', 'nvim', 'color_groups'):
         if len(path) == 5:
             style({path[-1]: value})
@@ -218,6 +235,10 @@ def validate_value(defaults,path,value):
     if path == ('apps','cleanup','checkpoint_min_age_days'):
         if type(value) is not int or not 0 <= value <= 36500:
             raise ValueError('cleanup checkpoint_min_age_days requires an integer 0..36500')
+        return
+    if path == ('apps', 'todo', 'sync', 'interval_seconds'):
+        if type(value) is not int or not 5 <= value <= 3600:
+            raise ValueError('todo.sync.interval_seconds requires an integer 5..3600')
         return
     if path[:2]==('apps','clipboard'):
         bounds={'max_entries':(1,10000),'max_age_days':(1,3650),'max_entry_bytes':(1,1048576),
@@ -385,6 +406,13 @@ def validate_groups(root,data,defaults=None):
 def constraints(defaults, key):
     from config_keys import internal
     key=internal(key)
+    if key.startswith('apps.termux.title.'):
+        field = key.split('.')[-1]
+        if field in TITLE_BOUNDS:
+            low, high = TITLE_BOUNDS[field]
+            return dict(type='integer', syntax=f'Integer {low}..{high}')
+        if field in ('separator', 'embedded_separator'):
+            return dict(type='string', syntax='Up to 12 printable characters, including spaces')
     if key.startswith('apps.nvim.dashboard.header.'):
         from nvim_dashboard import constraints as header_constraints
         return header_constraints(parts(key)[-1])
@@ -407,6 +435,8 @@ def constraints(defaults, key):
                     syntax='Next invocation; no theme publication or application reload')
     if key == 'apps.cleanup.checkpoint_min_age_days':
         return dict(type='integer', examples=[7,30,90], syntax='Minimum checkpoint age in days, 0..36500; next cleanup invocation')
+    if key == 'apps.todo.sync.interval_seconds':
+        return dict(type='integer', examples=[5, 30, 60, 3600], syntax='Integer 5..3600 seconds')
     if key=='apps.tmux.indicators.subagents.format':
         from harness_indicators import FORMATS
         return dict(type='string', choices=list(FORMATS),
@@ -508,6 +538,10 @@ def constraint_details(spec):
 def activation(key):
     from config_keys import internal
     path=parts(internal(key))
+    if path[:3] == ('apps', 'todo', 'sync'):
+        return 'todo', 'next Todo invocation or sync cycle'
+    if path[:3] == TITLE:
+        return 'termux', 'next title update or new shell, no theme refresh'
     if path[:3] == ('apps', 'fzf', 'previewers'):
         return 'fzf', 'next preview'
     if path[:3] == ('apps', 'tmux', 'agents') and path[-1] != 'spinner':

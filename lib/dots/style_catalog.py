@@ -3,6 +3,8 @@ from functools import lru_cache
 from pathlib import Path
 
 APPS = ('cli', 'tmux', 'yazi', 'fzf', 'gum', 'starship', 'gitmux', 'nvim', 'wttr', 'completion')
+# The Termux drawer reads labels directly. It has no generated theme connector.
+TITLE_LABELS = {'codex': 'codex', 'claude': 'Claude', 'pi': 'Pi', 'nvim': 'nvim', 'yazi': 'Yazi'}
 ATTRIBUTES = ('bold', 'dim', 'italic', 'underline', 'reverse', 'strikethrough')
 ALIASES = {'navigation.codex': 'applications.codex'}
 TODO = ('status.open', 'status.doing', 'status.blocked', 'status.done', 'status.removed',
@@ -69,7 +71,7 @@ def fields(role, app):
         if role in TMUX:
             return ('fg',) if role.startswith('pane.') else ('fg', 'bg')
         return {'ui.foreground': ('fg',), 'ui.muted': ('fg',), 'ui.accent': ('fg',),
-                'ui.selection': ('bg',), 'ui.heading': ('fg',), 'ui.border': ('fg',),
+                'ui.selection': ('bg',), 'ui.border': ('fg',),
                 'ui.separator': ('fg', 'bg'), 'status.warning': ('fg',)}.get(role, ())
     if app == 'yazi': return ('fg',) if role == 'ui.accent' else ()
     if app == 'fzf':
@@ -91,6 +93,8 @@ def consumers(group, name):
     app, base = split(name)
     base = canonical(base)
     if group == 'icons':
+        if app == 'termux' and base.removeprefix('title.') in TITLE_LABELS and base.startswith('title.'):
+            return ['termux']
         from tmux_controls import ICONS
         if app=='tmux' and base in ICONS:return ['tmux']
         if base not in icon_roles(): return []
@@ -111,8 +115,21 @@ def supported(group, name):
     return bool(consumers(group, name))
 
 
+SUBAGENT_ICONS = {'': 'Hierarchy', '': 'Agent', '󰚩': 'Robot', '': 'Team'}
+COMPACTION_ICONS = {'': 'Restart', '󰦛': 'Restore', '': 'Font Awesome refresh',
+                    '': 'Codicon refresh', '': 'Weather refresh', '󰑐': 'Material refresh'}
+AGENT_ICONS = {'subagents': SUBAGENT_ICONS, 'compactions': COMPACTION_ICONS}
+
+
 def icon_preset_label(key, value, *, completion=False):
     """Keep the inserted preset literal and show a static example in human views."""
+    if 'termux.title.' in key:
+        kind = 'Text label' if value.isascii() else 'Android drawer glyph'
+        return kind if completion else f'{value} · {kind}'
+    name = key.rsplit('.', 1)[-1]
+    if key.endswith('agents.' + name) and value in AGENT_ICONS.get(name, {}):
+        label = AGENT_ICONS[name][value]
+        return label if completion else f'{value} 2 · {label}'
     if value == 'slice':
         pi = key.endswith('.pi')
         if completion:
@@ -126,11 +143,22 @@ def icon_preset_label(key, value, *, completion=False):
 
 
 def constraints(group,name):
+    parent, _, label = name.rpartition('.')
+    if group == 'icons' and parent == 'apps.termux.title' and label in TITLE_LABELS:
+        presets = {'codex':['codex', 'R', 'Codex', ''], 'nvim':['nvim', 'Neovim']}.get(label, [TITLE_LABELS[label], label])
+        return dict(type='string', presets=presets, examples=presets,
+                    syntax='Short Android drawer label. Empty hides this application label.')
+    if group == 'icons' and parent == 'apps.tmux.agents' and label in AGENT_ICONS:
+        presets = list(AGENT_ICONS[label])
+        return dict(type='string', presets=presets, examples=presets,
+                    syntax=f'Choose a footer {label[:-1]} icon or enter literal text. Empty hides only the icon.')
     if group == 'icons' and name.startswith('apps.tmux.harness.'):
         from harness_indicators import PRESETS, SLICE_FALLBACK
         harness = name.removeprefix('apps.tmux.harness.')
         values = [*PRESETS.get(harness, ()), 'off']
         syntax = 'Choose a harness glyph or enter literal text. Off, none, null or empty hides only the icon.'
+        if harness == 'codex':
+            syntax += ' Thread mode uses named and unnamed idle icons for the default and slice presets. Activity text or a running spinner can hide the slice.'
         if 'slice' in values:
             fallback = SLICE_FALLBACK[harness]
             syntax += (f' The slice preset shows only {fallback} because Pi has no weekly quota source.'

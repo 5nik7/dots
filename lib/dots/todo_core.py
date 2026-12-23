@@ -197,6 +197,11 @@ class Goals:
             pending.extend(children.get(goal['id'], []))
         return result
 
+    def progress(self, identity):
+        """Count the same subtree for the picker preview and the sync worker."""
+        children = [g for g in self.descendants(identity) if not g['removed']]
+        return sum(g['status'] == 'done' for g in children), len(children)
+
     def selected(self, args):
         result = []
         for goal in self.goals:

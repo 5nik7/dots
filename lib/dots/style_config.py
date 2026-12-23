@@ -91,7 +91,8 @@ def validate(group, values):
         key=internal(group+'.'+key).partition('.')[2]
         if not NAME.fullmatch(key): raise ValueError('invalid style option name')
         minimum = 3 if group == 'icons' and key.startswith('apps.') and supported(group, key) else 4
-        if key.startswith('apps.') and (len(key.split('.')) < minimum or key.split('.')[1] not in APPS):
+        if key.startswith('apps.') and (len(key.split('.')) < minimum or
+                key.split('.')[1] not in APPS and not (group == 'icons' and supported(group, key))):
             raise ValueError('unknown visual consumer: ' + key)
         if group == 'icons':
             if not isinstance(value, str) or len(value) > 64 or any(ord(c) < 32 or 127 <= ord(c) < 160 for c in value):

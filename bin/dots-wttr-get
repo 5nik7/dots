@@ -17,7 +17,7 @@
 # dots:option=--refresh|-r|flag|Refresh now, overriding freshness and cooldown
 # dots:option=--cached||flag|Read only; never spawn, locate, lock or write
 # dots:option=--allow-stale||flag|Allow marked weather up to max_stale age
-# dots:option=--config|-C|file|Use this TOML configuration file
+# dots:option=--config|-C|file|Use a TOML file, or open Config when first and followed by an action or nothing
 # dots:option=--timeout|-t|string|Total refresh deadline (1–60 seconds)
 # dots:option=--color||choice:auto,always,never|Human and widget output colors
 # dots:option=--icons||choice:auto,always,never|Weather icons (widget auto uses icons)

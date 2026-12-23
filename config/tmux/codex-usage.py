@@ -6,7 +6,7 @@ from pathlib import Path
 
 from codex_quota import (COLORS, layout, options_for, provider, slice_enabled,
                          slice_reading, snapshot, work)
-from status_styles import edge_style, preferences, span, style
+from status_styles import edge_style, preferences, span, style, style_fields
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
 try:
@@ -19,6 +19,8 @@ def render(value, prefs, stale=False):
     state, parts = layout(value, prefs, stale, pad_icon=pad_icons, tmux=True)
     base = style('codex_usage', '#[bold]', prefs)
     base = style('codex_usage.' + state, base + '#[fg=' + COLORS[state] + ']', prefs)
+    if 'fg' in style_fields('codex_usage', prefs):
+        base = style('codex_usage', base, prefs, fields=('fg',))
     def part(role, text):
         color = edge_style(text, prefs, 'codex_usage', 'codex_usage.' + state,
                            'codex_usage.surround') if role == 'surround' else ''

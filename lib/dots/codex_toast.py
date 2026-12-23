@@ -3,8 +3,11 @@ import re
 from config_keys import identity_reference
 
 FIELDS = dict(fg='toast_foreground', bg='toast_background',
-              position='toast_gravity', short='toast_short', bg_opacity='toast_background_opacity')
-DEFAULTS = dict(fg='warning', bg='dark_background', position='middle', short=False, bg_opacity=100)
+              position='toast_gravity', short='toast_short', bg_opacity='toast_background_opacity',
+              format='toast_format')
+DEFAULTS = dict(fg='warning', bg='dark_background', position='middle', short=False, bg_opacity=100,
+                format='compact')
+FORMATS = ('compact', 'detailed')
 ACTIVATION = 'next cycle of an updated Codex alert worker (within five seconds); Termux delivery only'
 KEYS = tuple('apps.codex.toast.'+key for key in FIELDS)
 
@@ -15,6 +18,8 @@ def validate(field, value):
         if type(value) is not bool: raise ValueError('toast short requires true or false')
     elif field == 'position':
         if value not in ('top', 'middle', 'bottom'): raise ValueError('toast position requires top, middle or bottom')
+    elif field == 'format':
+        if value not in FORMATS: raise ValueError('toast format requires compact or detailed')
     elif field == 'bg_opacity':
         if type(value) is not int or not 0<=value<=100: raise ValueError('toast bg_opacity requires an integer 0..100 percent')
     elif not isinstance(value, str) or len(value)>128 or not re.fullmatch(
@@ -34,6 +39,9 @@ def constraints(key):
     result=dict(default=DEFAULTS[field])
     if field=='short': result.update(type='boolean', choices=[True, False])
     elif field=='position': result.update(type='string', choices=['top','middle','bottom'])
+    elif field=='format':
+        result.update(type='string', choices=list(FORMATS),
+                      syntax='Compact shows only the Codex event. Detailed adds location and a message excerpt when available.')
     elif field=='bg_opacity': result.update(type='integer', examples=[0,25,50,75,100], syntax='Integer 0..100 percent; 0 is transparent, 100 is opaque')
     else: result.update(type='color', examples=['warning','dark_background','#89b4fa'],
                         syntax='Published palette role, palette.NAME, shared .fg/.bg configuration reference or #RRGGBB')

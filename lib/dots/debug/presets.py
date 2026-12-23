@@ -51,8 +51,12 @@ class Preview(Progress):
         kind, rows = self.groups[family % len(self.groups)]
         columns = 1
         if kind == 'spinner':
-            marker_width = max(a.spinner_width for _, a in rows) if icons else 1
-            columns = max(1, (width + 1) // (len(rows[0][0]) + marker_width + 1))
+            # Fit actual groups. Only one preset has a three-cell marker.
+            sizes = [len(label) + (a.spinner_width if icons else 1) + 1 for label, a in rows]
+            columns = max(1, min(len(rows), (width + 1) // min(sizes)))
+            while columns > 1 and any(sum(sizes[i:i+columns]) > width + 1
+                                      for i in range(0, len(rows), columns)):
+                columns -= 1
         pages = (len(rows) + 2 * columns - 1) // (2 * columns)
         page, tick = divmod(offset * pages, self.family_ticks)
         value = min(Fraction(tick, max(1, self.family_ticks - pages)), 1)

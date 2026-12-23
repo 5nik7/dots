@@ -82,7 +82,7 @@ _dots_config_load() {
         continue ;;
       __cli.spinner)
         case $value in
-          ascii|braille|pulse|arrows|blocks|quadrants|box|triangles|square|circle|halves|braille-ring|dots|stars|braille-dot|waves|corners|arcs|diamonds|hourglass|nerd-font|ellipsis) _DOTS_CLI_SPINNER=$value ;;
+          ascii|braille|pulse|arrows|blocks|quadrants|box|triangles|square|circle|halves|braille-ring|dots|stars|braille-dot|waves|corners|arcs|diamonds|hourglass|nerd-font|ellipsis|counting-rods) _DOTS_CLI_SPINNER=$value ;;
           *) return 1 ;;
         esac
         continue ;;

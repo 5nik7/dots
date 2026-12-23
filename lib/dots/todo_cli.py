@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from todo_commands import COMMANDS, OPTIONS, SCOPE, parser
+from todo_commands import OPTIONS, SYNC_COMMANDS, option_names, parser
 from todo_core import Goals, scope, SCHEMA
 from interaction import SelectionEnded, terminal, gum_confirm
 from resources import clean
@@ -87,8 +87,8 @@ def field_changes(args):
 def run(argv=None, *, standalone=False, expected=None):
     command = parser(standalone)
     args = command.parse_args(argv)
-    allowed = {*SCOPE, *COMMANDS[args.action or ''][2]}
-    for name, (kind, _) in OPTIONS.items():
+    allowed = option_names(args.action or '', standalone)
+    for name in OPTIONS:
         if name == 'title' and args.action == 'add':
             continue  # The creation title is positional, not --title.
         value = getattr(args, name.replace('-', '_'))
@@ -98,11 +98,16 @@ def run(argv=None, *, standalone=False, expected=None):
         command.error('--global and --project are mutually exclusive')
     if args.json and args.markdown:
         command.error('--json and --markdown are mutually exclusive')
+    if args.action == 'sync' and isinstance(args.status, str):
+        command.error('sync --status does not take a goal status')
     for name in ('color', 'icons'):
         value = getattr(args, name)
         if value:
             os.environ['DOTS_' + name.upper()] = 'never' if value == 'none' else value
     selected = scope(standalone=standalone, project=args.project, global_=getattr(args, 'global'))
+    if args.action in SYNC_COMMANDS:
+        from todo_sync_cli import execute
+        return execute(selected, args, standalone=standalone)
     if args.action == 'path':
         print(selected['path'])
         return 0

@@ -115,22 +115,22 @@ class Attention(unittest.TestCase):
         states = {(20, 200, 'pts/2'): dict(state='waiting', attention=True),
                   (100, 1000, 'pts/10'): dict(state='idle', attention=True)}
         colors = ['#111111', '#aaaaaa', '#222222', '#ff8800']
-        for width in (22, 30, 40, 41, 42):
+        for width in (22, 30, 40, 41, 42, 43):
             result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, width, '#555555', '#010203',
                                                 states, 2, '#ff0000', '#101010', {})
             plain = re.sub(r'#\[[^]]*\]', '', result)
             self.assertLessEqual(len(plain), width)
-            self.assertTrue(plain.startswith('▏1▕▏2  ▕'))
+            self.assertTrue(plain.startswith('▏1▕▏2  ▕'))
             self.assertTrue(plain.endswith('▏ 2▕'))
             self.assertNotIn('┃', plain)
-            self.assertEqual('>' in plain, width < 42)
+            self.assertEqual('>' in plain, width < 43)
             cells = styled_cells(result)
             for label, bg in (('▏1▕', '#222222'), ('▏3▕', '#111111')):
                 start = plain.index(label)
                 for index in (start, start + 2):
                     fields = cells[index][1]
                     self.assertEqual((fields['fg'], fields['bg']), ('#555555', bg))
-            for label in ('▏2  ▕', '>' if width < 42 else '▏10 ▕', '▏ 2▕'):
+            for label in ('▏2  ▕', '>' if width < 43 else '▏10 \u00a0▕', '▏ 2▕'):
                 start = plain.index(label)
                 for char, fields in cells[start:start + len(label)]:
                     fg = '#555555' if char in '▏▕' else '#ff0000'
@@ -160,7 +160,7 @@ class Attention(unittest.TestCase):
         result = tabs.render_attention_tabs(snapshot, 'pts/1', colors, 80, '#555555', '#111111',
                                             states, 1, '#ff0000', '#101010')
         plain = re.sub(r'#\[[^]]*\]', '', result)
-        self.assertIn('▏1  ▕', plain)
+        self.assertIn('▏1  ▕', plain)
         self.assertIn('▏ 1▕', plain)
 
     def test_menu_overlay_preserves_data_and_names(self):

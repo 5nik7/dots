@@ -5,6 +5,8 @@ description: Maintain Dots Todo commands, goal storage, popup and Codex handoffs
 
 # Dots Todo Maintenance
 
+Keep private task history, scoped links, native goal reconciliation and supervised hooks distinct from portable goal documents. Test with owned stores, model fixtures and service stand-ins. Use the [sync workflow](../../../docs/todo.md#codex-synchronization) for the operational boundary.
+
 Resolve the intended Dots checkout before editing. Outside Dots, use this skill's resolved source location or `dots files show dots:todo-maintenance-skill --json` to find its source checkout; do not assume the current project owns Todo's implementation. Follow an explicitly requested checkout, inspect its Git state and read its `AGENTS.md`.
 
 Read the [Todo maintenance guide](../../../agents/guides/todo.md) in that checkout for component ownership and focused checks. When reading an installed link or copy, resolve guide links against the source checkout. Use [Todo documentation](../../../docs/todo.md) for current behavior and the [focused plan](../../../plans/todo.md) for accepted scope and verification limits.

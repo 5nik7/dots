@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from core import (ROOT, VERSION, FIELDS, Cache, Unavailable, config, clean, fields,
                   http_fetch, validate_location, validate_language)
-from metadata import OPTIONS, COMPLETION_OPTIONS, SHELLS, STOCK_FLAGS, STOCK_DESCRIPTIONS, spellings
+from metadata import OPTIONS, COMPLETION_OPTIONS, SHELLS, STOCK_FLAGS, STOCK_DESCRIPTIONS, config_route, spellings
 sys.path.insert(0, str(ROOT / 'lib/dots'))
 from files.catalog import Presentation
 from progress import configure, Progress
@@ -44,13 +44,16 @@ def parser(options=OPTIONS, prog='wttr'):
 def help_view(completion=False):
     from styling import help_banner
     from help_adapters import HelpView
-    ui = HelpView(prog='wttr', commands=('get', 'browse', 'completion'))
+    ui = HelpView(prog='wttr', commands=('get', 'browse', 'completion', 'config', 'set'))
     help_banner(ui)
     ui.emit()
     ui.heading(((ui.icon('weather.title', '') + ' ') if ui.icons else '') + 'wttr — weather from wttr.in')
     ui.detail('Usage', 'wttr completion SHELL [--install] [--dir DIRECTORY]' if completion else 'wttr [LOCATION] [options]')
     if not completion:
         ui.detail('Queries', 'wttr get FIELD | wttr --fields | wttr completion SHELL')
+        ui.detail('Config', 'wttr config [list|ls|--list|get|set] | wttr set [KEY [VALUE]]')
+        ui.detail('Unit icon', 'wttr set unit_icon default|nerdfont|unicode')
+        ui.detail('Config file', 'Use -C PATH or --config=PATH for files named list, ls, get or set.')
         ui.detail('Browse', 'wttr browse | dots wttr browse; session location/units and cached previews')
         ui.detail('Dots', 'dots wttr accepts the same commands, options and stock requests.')
         ui.detail('Location', 'Explicit input, configured default, then the device city on Windows or Termux. No IP fallback.')
@@ -125,7 +128,7 @@ def render(row, cfg, args, age, ui=None):
     from styling import condition, temperature_color, Colors, forecast_night, detail_color
     ui = ui or Presentation()
     colors = Colors(enabled=ui.color)
-    values = fields(row, cfg, age, icons=ui.icons)
+    values = fields(row, cfg, age, icons=ui.icons, display=True)
     def temp(value, suffix=''):
         return (value + suffix, colors.sgr(temperature_color(value, cfg)))
     def icon(code, night=False):
@@ -164,7 +167,7 @@ def render(row, cfg, args, age, ui=None):
         ui.emit()
         ui.heading(clean(day.get('date', 'Forecast')))
         detail('Low / High', [temp(clean(day.get('mintemp' + unit, '?'))),
-                                      (' / ', None), temp(clean(day.get('maxtemp' + unit, '?')), '°' + unit)])
+                              (' / ', None), temp(clean(day.get('maxtemp' + unit, '?')), values['unit'])])
         hourly = day.get('hourly', [])
         if not isinstance(hourly, list):
             continue
@@ -180,7 +183,7 @@ def render(row, cfg, args, age, ui=None):
                 raw_time = str(hour.get('time', ''))
                 if not raw_time.isdigit() or not 0 <= int(raw_time) <= 2300: continue
                 detail(f'{int(raw_time) // 100:02d}:{int(raw_time) % 100:02d}',
-                                [temp(clean(hour.get('temp' + unit, '?')), '°' + unit), (' ', None),
+                                [temp(clean(hour.get('temp' + unit, '?')), values['unit']), (' ', None),
                                  icon(hour.get('weatherCode'), forecast_night(row['data'], day, raw_time)),
                                  (first_value(hour.get('weatherDesc')).strip(), None)])
 
@@ -220,6 +223,9 @@ def main(argv=None):
             value = argv.pop(0)
         if value not in ('auto', 'always', 'never'): raise ValueError('invalid ' + flag)
         os.environ['DOTS_' + flag[2:].upper()] = value
+    if config_route(argv):
+        from wttr.settings import main as settings
+        return settings(argv if argv[0] == 'set' else argv[1:])
     if argv[:1] == ['browse']:
         from wttr.browser import main as browse
         return browse(argv[1:])
@@ -319,7 +325,8 @@ def main(argv=None):
         print(fields(row, cfg, cache.age(row), icons=os.environ.get('DOTS_ICONS') != 'never')[args.get])
     elif background:
         from styling import widget
-        values = fields(row, cfg, cache.age(row), icons=args.icons != 'never' and os.environ.get('DOTS_ICONS') != 'never')
+        values = fields(row, cfg, cache.age(row), display=True,
+                        icons=args.icons != 'never' and os.environ.get('DOTS_ICONS') != 'never')
         print(widget(args.format if args.format is not None else cfg['widget'], values, cfg, Presentation(), tokens=widget_tokens))
     else:
         if browser_report and (failure is not None or row.get('error')):

@@ -154,10 +154,13 @@ _dots_progress_piece() {
     # CHA clips to the real right margin if the screen shrinks after sampling.
     # Paint towards the left so the surviving prefix keeps its own glyphs
     # and colors. Inserting cells would shift styles incorrectly on Termux.
-    local text=$1 col=${#_dpr_plain} i
+    local text=$1 col=$((${#_dpr_plain} + _dpr_wide)) i
     # Most ticks change only the spinner. Keep one address string per span
     # from the last frame, including its column in the key for resize.
-    if (( ${#text} == 1 )); then
+    if (( _dpr_wide && col == 2 )); then
+      # The leading rod spans columns 1 and 2, even if the terminal shrinks.
+      piece=$'\e[2G\e[D'"$text"
+    elif (( ${#text} == 1 )); then
       piece=$'\e['"${col}G$text"
     else
       local key="$col/$text"
@@ -239,7 +242,7 @@ _dots_progress_rows() {
   local width=$1 mode=$2 frame=$3 spinner=$4 overall=$5 completed=$6 total=$7 step=$8 steps=$9
   shift 9
   local label=$1 percent="$((overall/10000))%" size surrounds prefix='' suffix='' current=-1 budget reserve=0 separator='' gap=0 wants_bar=0
-  local _dpr_plain='' _dpr_painted='' _dpr_piece_index=0 initial_style=''
+  local _dpr_plain='' _dpr_painted='' _dpr_piece_index=0 _dpr_wide=0 initial_style=''
   local step_separator=' · '
   if (( !_dpr_unicode )); then
     spinner="|/-\\"
@@ -265,18 +268,28 @@ _dots_progress_rows() {
       stride=${_dpr_symbols[frame_width]}
     fi
     prefix=${spinner:$((frame*stride%${#spinner})):$stride}
+    # All other shipped frames, bar cells and sanitized labels are narrow.
+    case $prefix in [𝍠𝍡𝍢𝍣𝍤]) _dpr_wide=1 ;; esac
   fi
   if ((steps>0)); then
     [[ -z $prefix ]] || prefix+=' '
     prefix+="$step/$steps"; separator=$step_separator
   elif [[ -n $prefix ]]; then separator=' '; fi
   ((total<=0)) || { current=$completed; suffix=" $((100*completed/total))%"; }
-  prefix=${prefix:0:$width}
+  prefix=${prefix:0:$((width-_dpr_wide))}
+  if [[ -z $prefix ]]; then
+    _dpr_wide=0
+    ((steps>0)) || separator=''
+  fi
   if [[ $mode == bar || ( $mode == both && ( $total -gt 0 || ${_dpr_indeterminate:-0} == 1 ) ) ]]; then
     wants_bar=1; reserve=$((8+surrounds+1))
   fi
-  budget=$((width-${#prefix}-${#separator}-${#suffix}-reserve)); ((budget>=0)) || budget=0
+  budget=$((width-${#prefix}-_dpr_wide-${#separator}-${#suffix}-reserve)); ((budget>=0)) || budget=0
   label=${label:0:$budget}
+  if (( _dpr_wide )); then
+    _dots_progress_piece "${prefix:0:1}" "${_dpr_colors[marker]}"
+    prefix=${prefix:1}
+  fi
   _dots_progress_piece "$prefix" "${_dpr_colors[marker]}"
   if [[ -n $label ]]; then
     _dots_progress_piece "$separator" "${_dpr_colors[marker]}"
@@ -284,13 +297,13 @@ _dots_progress_rows() {
   fi
   if ((wants_bar)); then
     [[ -z $_dpr_plain ]] || gap=1
-    size=$((width-${#_dpr_plain}-gap-${#suffix}-surrounds))
+    size=$((width-${#_dpr_plain}-_dpr_wide-gap-${#suffix}-surrounds))
     if ((size>0)); then
       ((gap==0)) || _dots_progress_piece ' ' ''
       _dots_progress_bar "$current" "$size" "$frame" "${total:-1}"
     fi
   fi
-  budget=$((width-${#_dpr_plain})); ((budget>=0)) || budget=0
+  budget=$((width-${#_dpr_plain}-_dpr_wide)); ((budget>=0)) || budget=0
   _dots_progress_piece "${suffix:0:$budget}" "${_dpr_colors[percentage]}"
   _dpr_bottom=$initial_style$_dpr_painted _dpr_bottom_plain=$_dpr_plain
 }

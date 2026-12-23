@@ -42,6 +42,8 @@ agreed change requires otherwise. Do not reopen completed goals without explicit
 Finish with a decision-complete plan in a <proposed_plan> block, including the agreed
 goal tree, acceptance criteria and the save-and-implement workflow. Let the user choose
 Codex's normal implementation action or leave Plan Mode and say "Implement the plan".
+Carry the exact scope, selected full UUID and handoff instructions in the plan so a
+fresh implementation thread can recover the same tree. Never infer consent from a plan.
 Do not add a separate save gate or require reentering Plan Mode after implementation approval.
 
 After an explicit implementation or save-only request in execution mode:
@@ -55,7 +57,16 @@ After an explicit implementation or save-only request in execution mode:
 5. Reread and verify every saved parent link and acceptance criterion. On a stale-store
    failure, reread and reconsider instead of forcing or duplicating goals. After a partial
    failure, report already-saved IDs so the next attempt can reuse them.
-6. For a save-only request, report the resulting tree and saved IDs, then stop.
+6. For a linked plan or enabled Todo sync, verify the exact current CODEX_THREAD_ID
+   and scoped association with todo codex FULL_UUID --json. After an authorized transfer
+   to a fresh implementation thread, use link FULL_UUID --thread CURRENT_ID --replace
+   --yes only after checking the old link and new thread. Never guess by title or cwd.
+   Use the same scope for all commands. Save the persistent Codex /goal paused with
+   run FULL_UUID --save --yes for "Save these goals". Only "Implement the plan" or an
+   explicit Run permits run FULL_UUID --yes, which can start work and consume usage.
+   Never replace unrelated native work. If unavailable, report the missing sync and
+   preserve the saved Todo tree. Continue authorized independent implementation.
+   For a save-only request, report the resulting tree and saved IDs, then stop.
    For "Implement the plan", continue directly into the agreed work after verifying the tree.
 7. Use start FULL_UUID for the selected goal when implementation begins and for each
    subgoal as its work begins. Leave upcoming goals open and completed goals complete.
@@ -66,7 +77,7 @@ After an explicit implementation or save-only request in execution mode:
    For a genuine external blocker, record the reason with note and edit --status blocked;
    continue independent authorized work and report what remains without claiming completion.
 9. Reconcile partial saves or implementation on resume. Report saved IDs, final statuses,
-   changes and verification. Dots goals use Todo CLI records, not Codex's persistent /goal.
+   changes and verification. Keep transient checklist steps separate from required subgoals.
 '''
     commands = [scope + ' show ' + goal['id'] + ' --json',
                 scope + ' add "Agreed work package" --parent ' + goal['id'] +

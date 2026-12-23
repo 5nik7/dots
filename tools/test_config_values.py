@@ -35,11 +35,31 @@ class Values(fixtures.ProfileConfig):
         self.assertIn('colors.tmux.agents.compaction_count.bold',
                       dict(key_candidates(self.root, 'colors.tmux.agents.compaction_count.')))
         self.assertEqual(self.run_config('get', 'colors.tmux.agents.compactions.fg').stdout, 'light_foreground\n')
+        for name, color in [('subagents','blue'), ('subagent_count','bright_blue')]:
+            self.assertEqual(self.run_config('get', f'colors.tmux.agents.{name}.fg').stdout, color+'\n')
+        compaction = 'icons.tmux.agents.compactions'
+        choices = list('󰦛󰑐')
+        self.assertEqual(Inventory(self.root,self.platform).find(compaction).constraints['presets'], choices)
+        for icon in choices:
+            self.assertIn(icon, dict(value_candidates(self.root, compaction, icon)))
+        self.run_config('set', compaction, '⟳', '--profile', self.platform, '--no-refresh')
+        self.assertEqual(effective(self.root)['apps']['tmux']['icons']['agents.compactions'], '⟳')
+        self.run_config('unset', compaction, '--profile', self.platform, '--no-refresh')
+        self.assertEqual(self.run_config('get', compaction).stdout, '\n')
         fill = 'colors.tmux.agents.bg'
         self.assertIn(fill, dict(key_candidates(self.root, 'colors.tmux.agents.b')))
         self.assertEqual(self.run_config('get', fill).stdout, 'background\n')
         self.assertEqual(self.run_config('get', 'tmux.agents.reasoning_format').stdout, 'labels\n')
-        self.assertEqual(self.run_config('get', 'tmux.agents.context_label').stdout, 'icon\n')
+        self.assertEqual(self.run_config('get', 'tmux.agents.context_label').stdout, 'counting-rods\n')
+        self.assertEqual([v for v, _ in value_candidates(self.root, 'tmux.agents.context_label')],
+                         ['counting-rods','dynamic','icon','compact','none'])
+        badge = 'icons.tmux.agents.subagents'
+        self.assertEqual(self.run_config('get', badge).stdout, '\n')
+        self.assertEqual(Inventory(self.root,self.platform).find(badge).constraints['presets'], list('󰚩'))
+        for icon, description in zip('󰚩', ('Hierarchy','Agent','Robot','Team')):
+            self.assertIn((icon,description), value_candidates(self.root, badge, icon))
+        self.run_config('set', badge, '', '--profile', self.platform, '--no-refresh')
+        self.run_config('set', 'tmux.agents.context_label', 'icon', '--profile', self.platform, '--no-refresh')
         self.assertEqual(self.run_config('get', 'formatting.tmux.agents.separator').stdout, '▕▏\n')
         self.run_config('set', key, 'always', '--no-refresh', code=1)
         self.run_config('set', key, 'show', '--defaults', '--no-refresh')
@@ -57,7 +77,14 @@ class Values(fixtures.ProfileConfig):
         self.assertEqual(prefs['options']['agents']['fields']['thread_id'], 'hide')
         self.assertEqual(prefs['options']['agents']['context_value'], 'used')
         self.assertEqual(prefs['icons']['agents.context'], '')
+        self.assertEqual(prefs['options']['agents']['context_label'], 'icon')
+        self.assertEqual(prefs['icons']['agents.subagents'], '')
+        self.assertFalse(prefs['colors']['agents.subagents']['bold'])
+        self.assertTrue(prefs['colors']['agents.subagent_count']['bold'])
+        self.assertFalse(prefs['colors']['agents.compactions']['bold'])
         self.assertTrue(prefs['colors']['agents.compaction_count']['bold'])
+        self.assertTrue(prefs['colors']['agents.context_used']['bold'])
+        self.assertTrue(prefs['colors']['agents.context_remaining']['bold'])
         self.assertEqual(prefs['formatting']['agents']['separator'], ' | ')
         self.assertEqual(prefs['formatting']['agents']['model_separator'], ' ~ ')
         self.assertEqual(prefs['colors']['agents.slash']['fg'], '#123456')
@@ -126,8 +153,7 @@ class Values(fixtures.ProfileConfig):
         key = 'cli.spinner'
         from progress_preferences import presets
         choices = list(presets('spinner').values())
-        self.assertEqual(len(choices), 22)
-        self.assertEqual(choices[21], 'ellipsis')
+        self.assertEqual(choices[21:], ['ellipsis', 'counting-rods'])
         self.assertIn('dots', choices)
         self.assertIn(key, dict(key_candidates(self.root, 'cli.spin')))
         self.assertEqual([v for v, _ in value_candidates(self.root, key)], choices)
@@ -255,6 +281,57 @@ class Values(fixtures.ProfileConfig):
         self.run_config('unset', key, *child, '--no-refresh')
         self.assertEqual(self.run_config('get', key, *child).stdout, 'classic\n')
         self.assertEqual(self.run_config('get', key, '--defaults').stdout, 'tree\n')
+
+    def test_todo_checkbox_discovery_and_inheritance(self):
+        from config_completion import key_candidates
+        from config_menu import Inventory
+        inventory = Inventory(self.root, self.platform)
+        options = dict(key_candidates(self.root, 'icons.status.todo'))
+        for name, glyph in [('todo_incomplete', '󰄱'), ('todo_complete', '󰄵')]:
+            key = 'icons.status.' + name
+            self.assertIn(key, options)
+            self.assertEqual(inventory.find(key).value, glyph)
+            self.assertIsNone(inventory.find('colors.' + key + '.fg').value)
+        key = 'icons.status.todo_incomplete'
+        self.run_config('set', key, '○', '--defaults', '--no-refresh')
+        self.run_config('set', key, '□', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, native=True).stdout, '□\n')
+        self.run_config('unset', key, '--no-refresh')
+        self.assertEqual(self.run_config('get', key).stdout, '○\n')
+        self.assertEqual(self.run_config('get', 'icons.status.todo_complete').stdout, '󰄵\n')
+
+    def test_todo_sync_preferences_and_activation(self):
+        from config_menu import Draft, Inventory
+        from config_transfer import portable
+        from config_values import candidates, value
+        key = 'todo.sync.interval_seconds'
+        inventory = Inventory(self.root, self.platform)
+        for public, default in ((key, 30), ('todo.sync.history', True), ('todo.show_archived', False),
+                                ('todo.show_steps', True), ('todo.show_agents', True)):
+            owner = direct_owner(public)
+            self.assertEqual(owner, 'apps.' + public)
+            self.assertEqual(value(owner), default)
+            self.assertEqual(inventory.find(public).value, default)
+            self.assertEqual(portable(owner), public.startswith('todo.show_'))
+            expected = ['5','30','60','3600'] if public == key else ['true','false']
+            self.assertEqual(candidates(self.root, owner), expected)
+        for invalid in ('4', '3601', 'true'):
+            self.run_config('set', key, invalid, '--dry-run', code=1)
+        self.run_config('set', 'todo.sync.history', 'enabled', '--dry-run', code=1)
+        draft = Draft(inventory, inventory.find(key)).prepare('5')
+        self.assertIn('next Todo invocation or sync cycle', draft.review())
+        with patch('config_refresh.refresh', side_effect=AssertionError('unexpected theme publication')):
+            result = draft.save()
+        self.assertEqual(result['refresh']['consumers'][0]['app'], 'todo')
+        self.assertEqual(value('apps.todo.sync.interval_seconds'), 5)
+        explanation = json.loads(self.run_config('explain', key, '--json').stdout)
+        self.assertEqual(explanation['consumer'], 'todo')
+        self.assertIn('5..3600', explanation['constraints']['syntax'])
+        self.run_config('set', key, '3600', '--defaults', '--no-refresh')
+        self.assertEqual(self.run_config('get', key, native=True).stdout, '5\n')
+        self.run_config('unset', key)
+        self.assertEqual(self.run_config('get', key).stdout, '3600\n')
+        self.assertFalse((self.home/'state/dots/themes/generations').exists())
 
     def test_files_list_preferences_discovery_review_and_activation(self):
         from config_menu import Draft, Inventory

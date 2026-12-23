@@ -1,4 +1,5 @@
-"""Bounded Codex app-server adapter; imported only for an explicit Todo launch."""
+"""Codex app-server transport for Todo launches and passive discovery."""
+from collections import deque
 from contextlib import contextmanager
 import json
 import os
@@ -13,17 +14,39 @@ import threading
 from platform_info import detect
 
 
+class CapabilityError(ValueError):
+    """A disabled feature or unsupported RPC, distinct from a missing record."""
+
+
+class TransportError(ValueError):
+    """A disconnected or unresponsive app-server."""
+
+
 class RPC:
     def __init__(self, send, receive, close):
         self.send, self.receive, self.shutdown = send, receive, close
-        self.responses = queue.Queue()
+        self.serial = threading.Lock()
+        self.pending = None
+        self.notifications = deque(maxlen=64)
+        self.overflow = False
+        self.event_lock = threading.Lock()
         self.sequence = 0
         self.closed = False
         self.reader = threading.Thread(target=self.drain, daemon=True)
         self.reader.start()
         self.call('initialize', dict(clientInfo=dict(name='dots_todo', title='Dots Todo', version='1'),
                                     capabilities=dict(experimentalApi=True)))
-        self.send(json.dumps(dict(method='initialized')))
+        try:
+            self.send(json.dumps(dict(method='initialized')))
+        except Exception:
+            raise TransportError('Codex connection failed during initialization') from None
+
+    def take_events(self):
+        with self.event_lock:
+            events, overflow = list(self.notifications), self.overflow
+            self.notifications.clear()
+            self.overflow = False
+        return events, overflow
 
     def drain(self):
         try:
@@ -32,32 +55,62 @@ class RPC:
                 if not raw or len(raw) > 16 * 1024 * 1024:
                     break
                 message = json.loads(raw)
-                # The attached Codex TUI owns server requests/approval decisions.
-                # Drain notifications continuously rather than retaining transcript data.
-                if isinstance(message, dict) and 'id' in message and 'method' not in message:
-                    self.responses.put(message)
+                if not isinstance(message, dict):
+                    break
+                if 'id' not in message:
+                    # Keep only allowlisted metadata. The TUI alone owns server requests.
+                    from todo_discovery import notification
+                    event = notification(message)
+                    if event:
+                        with self.event_lock:
+                            if len(self.notifications) == self.notifications.maxlen:
+                                self.overflow = True
+                            self.notifications.append(event)
+                elif 'method' not in message:
+                    pending = self.pending
+                    if pending and type(message['id']) is int and message['id'] == pending[0]:
+                        try:
+                            pending[1].put_nowait(message)
+                        except queue.Full:
+                            pass  # Ignore a duplicate response for this already answered request.
+                del raw, message
         except Exception:
             pass  # Transport errors can contain authentication headers: never expose them.
         finally:
-            self.responses.put(None)
+            self.closed = True
+            pending = self.pending
+            if pending:
+                try:
+                    pending[1].put_nowait(None)
+                except queue.Full:
+                    pass
 
     def call(self, method, params=None):
-        self.sequence += 1
-        ident = self.sequence
-        try:
-            self.send(json.dumps(dict(id=ident, method=method, params=params or {})))
-        except Exception:
-            raise ValueError('Codex request could not be sent; resume the linked thread to recover') from None
-        try:
-            while True:
-                response = self.responses.get(timeout=15)
+        with self.serial:
+            self.sequence += 1
+            replies = queue.Queue(maxsize=1)
+            self.pending = (self.sequence, replies)
+            try:
+                if self.closed:
+                    raise TransportError('Codex connection closed')
+                try:
+                    self.send(json.dumps(dict(id=self.sequence, method=method, params=params or {})))
+                except Exception:
+                    raise TransportError('Could not send Codex request ' + method) from None
+                response = replies.get(timeout=15)
                 if response is None:
-                    raise ValueError('Codex connection closed; resume the linked thread to recover')
-                if response.get('id') == ident:
-                    break
-        except (OSError, queue.Empty):
-            raise ValueError('Codex request timed out or disconnected; resume the linked thread to recover') from None
+                    raise TransportError('Codex disconnected during ' + method)
+            except queue.Empty:
+                raise TransportError('Codex timed out during ' + method) from None
+            finally:
+                self.pending = None
         if 'error' in response:
+            error = response['error']
+            if isinstance(error, dict):
+                if error.get('code') == -32601:
+                    raise CapabilityError('Codex does not support ' + method)
+                if method.startswith('thread/goal/') and error.get('message') == 'goals feature is disabled':
+                    raise CapabilityError('Codex thread goals are disabled')
             raise ValueError('Codex rejected ' + method + '; check server capabilities and the linked thread')
         if not isinstance(response.get('result'), dict):
             raise ValueError('Codex returned an invalid ' + method + ' response')
@@ -119,12 +172,12 @@ class Backend:
         return [*prefix, '--cd', cwd, 'resume', thread]
 
     @contextmanager
-    def connect(self):
+    def connect(self, *, passive=False):
         if self.termux:
             try:
                 from websockets.sync.client import connect
             except ImportError:
-                raise ValueError('Todo planning requires Python websockets; see docs/todo.md') from None
+                raise ValueError('Todo Codex integration requires Python websockets; see docs/todo.md') from None
             try:
                 token = private_token(Path.home() / '.local/share/codex-remote')
                 connector = connect('ws://127.0.0.1:' + str(self.port), proxy=None,
@@ -136,14 +189,16 @@ class Backend:
             close = lambda: connector.__exit__(None, None, None)
             send, receive = connection.send, connection.recv
         else:
-            result = subprocess.run([self.executable, 'app-server', 'daemon', 'start'],
-                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
-                                    env=self.environment)
-            if result.returncode:
-                raise ValueError('Codex local daemon unavailable; check the native Codex installation')
-            process = subprocess.Popen([self.executable, 'app-server', 'proxy'], stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8',
-                env=self.environment)
+            try:
+                if not passive:
+                    subprocess.run([self.executable, 'app-server', 'daemon', 'start'], check=True,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                        env=self.environment)
+                process = subprocess.Popen([self.executable, 'app-server', 'proxy'], stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8',
+                    env=self.environment)
+            except (OSError, subprocess.SubprocessError):
+                raise TransportError('Codex local daemon unavailable; check the native Codex installation') from None
             def send(value):
                 process.stdin.write(value + '\n')
                 process.stdin.flush()

@@ -157,49 +157,15 @@ class Fallbacks:
         if len(path)==5 and (path[:4]==('icons','apps','tmux','status') or
                 (path[:3]==('apps','tmux','indicators') and path[-1]=='text')):
             state=path[-2] if path[-1]=='text' else path[-1]
-            if state in ('thinking','plan','plan_idle','plan_ready'):
-                # Show the actual lower-row fallback. A Plan overlay may also
-                # inherit a more specific Thinking icon during a detailed action.
-                indicators=self.config.get('apps',{}).get('tmux',{}).get('indicators',{})
-                base='open' if state in ('plan_idle','plan_ready') else 'working'
-                inherited_text=(base,)
-                if state=='plan_ready':
-                    if indicators.get(state,{}).get('icon_mode')=='question':
-                        base='question'
-                        inherited_text=('attention',)
-                    else:
-                        inherited_text=('attention','open')
-                glyph=self.styles.icon('status.'+state,None,app='tmux')
-                source='icons.tmux.status.'+state
-                if glyph is None:
-                    for name in inherited_text:
-                        glyph=indicators.get(name,{}).get('text')
-                        source='tmux.indicators.'+name+'.text'
-                        if glyph is not None:break
-                if glyph is None:
-                    source='icons.tmux.status.'+base
-                    glyph=self.styles.icon('status.'+base,app='tmux')
-                sample=icon_sample(self.styles,'apps.tmux.status.'+state,glyph)
-                return Glyph(sample.text,sample.code,source+' (window fallback)')
+            if state in ('open','unnamed','working','thinking','plan','plan_idle','plan_ready',
+                         'waiting','question','finished','attention'):
+                from config_list_styles import tmux_marker_sample
+                return tmux_marker_sample(self.styles,self.config.get('apps',{}).get('tmux',{}),state)
         if path[:3]==('formatting','apps','tmux') and path[-1] in ('main_row','termux_row'):
             from tmux_config import row_positions
             cfg=self.config.get('formatting',{}).get('apps',{}).get('tmux',{})
             _,main,upper=row_positions(cfg,self.styles.selected['facts']['platform'])
             return AnnotatedValue(main if path[-1]=='main_row' else upper,'lib/dots/tmux_config.py (automatic row)')
-        if key in ('apps.tmux.indicators.open.text','apps.tmux.indicators.working.text','apps.tmux.indicators.waiting.text','apps.tmux.indicators.question.text'):
-            state=path[-2]
-            mode=self.config.get('apps',{}).get('tmux',{}).get('indicators',{}).get(state,{}).get('icon_mode')
-            if mode == 'harness':
-                return AnnotatedValue(None,'tmux.indicators.'+state+'.icon_mode','harness icon')
-            if state == 'question' and mode == 'suffix':
-                state = 'question_suffix'
-            resolved=self.styles.resolve('icons','status.'+state,'tmux')
-            sample=icon_sample(self.styles,'apps.tmux.status.'+state,self.styles.icon('status.'+state,app='tmux'))
-            from config_namespace import public_key
-            source=public_key(resolved['declarations'][-1]['key'], type_first=True) if resolved['declarations'] else 'lib/dots/tmux_controls.py'
-            return Glyph(sample.text,sample.code,source+' (fallback text)')
-        if key=='apps.tmux.indicators.attention.text':
-            return AnnotatedValue(None,'lib/dots/tmux_controls.py (inherits activity text)','activity icon')
         if path[:3]==('apps','tmux','battery') and path[-1] in ('critical','low'):
             if not self.active:
                 return AnnotatedValue(None,'Battery provider (not inspected in this scope)','inherited')

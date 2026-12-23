@@ -12,7 +12,7 @@ from style_preferences import glyph
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib/dots'))
 import codex_attention
-from harness_indicators import MODES, count_text, marker_gap, marker_parts, numeral_text, slice_glyph
+from harness_indicators import MODES, activity_layers, count_text, marker_gap, marker_segments, numeral_text, slice_glyph
 
 
 COLOR = re.compile(r"(?:#[0-9a-fA-F]{6}|default|(?:bright)?(?:black|red|green|yellow|blue|magenta|cyan|white))\Z")
@@ -167,19 +167,15 @@ def tab_marker(value, kind, preferences):
         editor = value['editor']
         layers, suffix = ['open'], None
     elif activity == 'idle':
-        if not codex_attention.todo_idle(value) or indicators.get('todo_idle', {}).get('icon_mode') != 'check':
-            return '', [], None, None
+        if not codex_attention.todo_idle(value):
+            return '', [], None, None, ''
         todo_idle = True
         layers = ['open', 'plan_idle'] if value.get('plan') else ['open']
     else:
-        layers = ['waiting' if activity == 'waiting' else 'working']
-        if value.get('thinking'):
-            layers.append('thinking')
-        if value.get('plan'):
-            layers.append('plan')
-    provider, marker = marker_parts(value.get('harness','codex'), layers, suffix, indicators,
+        layers = activity_layers(value, indicators)
+    provider, marker, tail = marker_segments(value.get('harness','codex'), layers, suffix, indicators,
                                     preferences.get('icons', {}), editor=editor, todo_idle=todo_idle)
-    return marker, layers, provider, editor
+    return marker, layers, provider, editor, tail
 
 
 def weekly_reading(harness, prefs):
@@ -229,14 +225,14 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
         current = tab['tty'] == tty
         active = value.get('attention', False)
         kind=codex_attention.alert_type([value.get('alert_type') or 'regular'] if active else [],question=value.get('question',False))
-        marker, layers, provider, editor = tab_marker(value, kind, preferences)
+        marker, layers, provider, editor, tail = tab_marker(value, kind, preferences)
         slot = None
         # Current activity is already visible in the lower row; attention must
         # still be visible there and here under conservative focus handling.
         counts = preferences.get('options', {}).get('indicators', {}).get('subagents', {})
         count = count_text(counts, value.get('subagents')) if layers else ''
         if current and not active:
-            marker = count = ''
+            marker = count = tail = ''
         bg, fg = colors[2:] if current else colors[:2]
         state = ('alert' if kind == 'regular' else kind) if active else 'active' if current else 'inactive'
         base = alert_style(kind) if active else style('tabs.'+state, f'#[bg={bg},fg={fg},bold,nounderscore,noreverse,nodim]', preferences)
@@ -247,7 +243,7 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
             return span('tabs.'+state+'.'+part, text, parent, preferences)
         before,after=surrounds('tabs',state,base,preferences,'tabs.'+state,background=bg)
         text=before+tab_span('number',numeral_text(i,digits))
-        if marker or count:
+        if marker or count or tail:
             markerbase = base
             if layers[0] in ('working', 'waiting'):
                 markerbase = style('ui.accent', markerbase+'#[fg=blue,bold]', preferences)
@@ -260,8 +256,9 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
                 if layer == 'plan':
                     markerbase += '#[fg=magenta]'
                 markerbase = style('indicators.'+layer, markerbase, preferences)
-                formatting = format_for('indicators',preferences).get('attention' if layer == 'finished' else layer, {})
-                markerfmt.update((k,v) for k,v in formatting.items() if v is not None)
+                formatting = format_for('indicators',preferences).get(layer, {})
+                if layer != 'finished' or layers[-1] != 'plan_ready':
+                    markerfmt.update((k,v) for k,v in formatting.items() if v is not None)
             harness = value.get('harness', 'codex')
             for layer in layers:
                 markerbase = style('harness.' + harness + '.' + layer, markerbase, preferences)
@@ -282,12 +279,29 @@ def render_attention_tabs(snapshot, tty, colors, width, separator_fg, separator_
                     # Keep the exact insertion point until after clipping.
                     slot = (provider, len(text) + icon.index(marker[0]))
                 text += icon
+            if tail:
+                waitbase = markerbase
+                for role in ('status.waiting','icons.status.waiting','indicators.waiting','harness.'+harness+'.waiting'):
+                    waitbase = style(role, waitbase, preferences)
+                if 'plan' in layers:
+                    waitbase = style('indicators.plan', waitbase+'#[fg=magenta]', preferences)
+                    waitbase = style('harness.'+harness+'.plan', waitbase, preferences)
+                waitfmt = format_for('indicators',preferences).get('waiting',{})
+                for part in ('before','icon','after','spacer'):
+                    if part == 'icon':
+                        text += tab_span('icon',tail,waitbase)
+                    else:
+                        role = 'spacer' if part == 'spacer' else 'surround'
+                        text += span('indicators.waiting.'+role,waitfmt.get(part,''),waitbase,preferences)
             if count:
                 countbase = style('tabs.icon', markerbase, preferences)
                 if state == 'plan_ready':
                     countbase = style('tabs.finished.icon', countbase, preferences)
                 countbase = style('tabs.'+state+'.icon', countbase, preferences)
-                text+=span('indicators.subagents', marker_gap(marker)+count, countbase, preferences)
+                if harness == 'codex':
+                    countbase = style('agents.subagent_count', countbase+'#[fg=brightblue,bold]',
+                                      preferences, fields=('fg','bold'))
+                text += marker_gap(tail or marker) + span('indicators.subagents', count, countbase, preferences)
             text+=marker_span('after')+marker_span('spacer')+base
         text+=after+'#[default]'
         entries.append((text, cells(text), kind, slot))

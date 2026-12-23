@@ -27,7 +27,7 @@ TERMUX_ROOT = Path('/data/data/com.termux')
 IDENTITY = re.compile(r'(?:[0-9]+-[0-9]+|[0-9a-f]{12})\Z')
 SESSION = re.compile(r'\$[0-9]+\Z')
 
-from profile_config import config_path
+from profile_config import configured_projects
 
 
 def literal(value):
@@ -184,26 +184,6 @@ def project_panes(server, session):
         if directory == '-':
             directory = server.read('display-message', '-p', '-t', pane, '#{pane_current_path}').removesuffix('\n')
         yield int(index), window, pane, active == '1', directory
-
-
-def configured_projects(config=None):
-    roots = [Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2])]
-    config = Path(config) if config is not None else config_path('projects.json')
-    if config.exists():
-        data = json.loads(config.read_text())
-        if (not isinstance(data, dict) or type(data.get('schema')) is not int or data['schema'] != 1
-                or set(data) - {'schema', 'roots', 'projects'}):
-            raise ValueError('invalid project configuration')
-        for key in ('roots', 'projects'):
-            values = data.get(key, [])
-            if not isinstance(values, list):
-                raise ValueError('invalid project configuration')
-            for value in values:
-                if not isinstance(value, str) or '\0' in value or not Path(value).expanduser().is_absolute():
-                    raise ValueError('invalid configured project path')
-                if key == 'projects':
-                    roots.append(Path(value).expanduser())
-    return tuple(root.resolve() for root in roots if root.is_dir())
 
 
 def project_root(directory, configured=None, timeout=1, *, parents=None):

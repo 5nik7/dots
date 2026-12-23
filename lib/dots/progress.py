@@ -10,7 +10,7 @@ import signal
 import sys
 import threading
 import time
-import unicodedata
+from progress_preferences import cell_width
 
 _enabled = False
 _current = None
@@ -70,17 +70,11 @@ def clean(value):
     return ''.join(c if c.isprintable() else repr(c)[1:-1] for c in str(value))
 
 
-def _cell_width(char):
-    if unicodedata.combining(char):
-        return 0
-    return 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
-
-
 def clip(text, width):
     """Bound terminal cells, including combining and wide filename characters."""
     result, used = '', 0
     for char in text:
-        cells = _cell_width(char)
+        cells = cell_width(char)
         if used + cells > width:
             break
         result += char
@@ -95,7 +89,7 @@ def _addressed_row(parts, color, label_style):
     for text, style in parts:
         code = label_style if style is None else style
         for char in text:
-            width = _cell_width(char)
+            width = cell_width(char)
             if width:
                 column += width
                 cells.append([column, width, code, char])

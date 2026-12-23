@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Weather integration in isolated homes, mocked providers and private terminals."""
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import chdir, redirect_stdout, redirect_stderr
 import base64
 import io
 import json
@@ -49,6 +49,26 @@ class WeatherBrowser(unittest.TestCase):
                 actual = self.command(['wttr', *args, '--color', 'always'], native=native)
                 self.assertEqual((actual.returncode,actual.stdout,actual.stderr),
                                  (expected.returncode,expected.stdout,expected.stderr), (native,args))
+
+    def test_settings_words_and_file_paths_do_not_steal_weather_queries(self):
+        self.seed()
+        with chdir(self.home):
+            for filename in ('list', 'ls', 'get', 'set', 'weather settings 雪.toml'):
+                Path(filename).write_text('units = "metric"\n', encoding='utf-8')
+                flags = [[f'--config={filename}'], ['-C', filename]]
+                if filename.endswith('.toml'):
+                    flags.append(['--config', filename])
+                for option in flags:
+                    with self.subTest(option=option), redirect_stdout(io.StringIO()) as output:
+                        self.assertEqual(fixtures.cli.main([*option, 'get', 'unit', '--cached']), 0)
+                        self.assertEqual(output.getvalue(), '°C\n')
+            for name in ('config', 'set'):
+                with patch.object(fixtures.cli, 'Cache', return_value=self.cache) as cache, redirect_stdout(io.StringIO()):
+                    self.assertEqual(fixtures.cli.main(['--location', name, 'get', 'unit', '--cached']), 0)
+                    self.assertEqual(cache.call_args.args[1], name)
+            for native in (False, True):
+                result = self.command(['wttr', '--config=get', 'get', 'unit', '--cached'], native=native)
+                self.assertEqual((result.returncode, result.stdout), (0, '°C\n'), result.stderr)
 
     @unittest.skipUnless(os.name == 'posix', 'executable curl fixture')
     def test_stock_bytes_and_literal_locations_through_dots(self):
@@ -118,6 +138,20 @@ class WeatherBrowser(unittest.TestCase):
             self.seed(age=self.cfg['max_stale']+1)
             text=session.snapshot('current')
             self.assertIn('Unavailable',text);self.assertNotIn('72°F',text)
+
+    def test_snapshot_unit_icon_follows_session_units(self):
+        from resources import cells
+        self.seed()
+        session = self.session()
+        session.cfg['unit_icon'] = 'unicode'
+        with patch.dict(os.environ, DOTS_COLOR='never', DOTS_ICONS='auto'):
+            for width in (40, 80, 120):
+                for units, expected in [('us', '72℉'), ('metric', '22℃')]:
+                    session.cfg['units'] = units
+                    text = session.snapshot('hourly', width=width)
+                    self.assertEqual(text.count(expected), 2)
+                    self.assertTrue(all(cells(line) <= width for line in text.splitlines()), text)
+        self.assertEqual(fixtures.core.config()[1]['units'], 'us')
 
     def test_preview_transport_and_geometry_keep_data_literal(self):
         row=self.seed();row['location']='日本 café $(touch nope)\x1b[31m' * 3

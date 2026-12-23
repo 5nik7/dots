@@ -45,7 +45,8 @@ _OPTIONAL = {
     'context-used', 'five-hour-limit', 'weekly-limit', 'used-tokens',
     'thread-credits', 'estimated-thread-cost', 'thread-id', 'task-progress',
 }
-_ACTIVITY = re.compile(r'(?<!\S)([⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]|\[ [!.] \] Action Required)(?!\S)')
+ACTIVITY_FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+_ACTIVITY = re.compile(rf'(?<!\S)([{ACTIVITY_FRAMES}]|\[ [!.] \] Action Required)(?!\S)')
 _EFFORT = r'(?:default|none|minimal|low|medium|high|very high|extra high|xhigh|persistent|max|ultra)'
 _COMBINED = re.compile(rf'(.+?) ({_EFFORT})', re.I)
 _PERCENT = r'((?:100|[0-9]{1,2})%)'
@@ -137,6 +138,12 @@ def parse_title(title, items=None, *, raw=False):
         segments = _ACTIVITY.split(part, maxsplit=1) if 'activity' in layout else (part,)
         parts.extend(segment.strip() for segment in segments if segment.strip())
     fields = _match(layout, parts)
+    # Codex can use the action marker in place of a separate run state.
+    # Keep explicit states and require the marker in the activity slot.
+    if not fields and 'activity' in layout and 'run-state' in layout and 'Action Required' in title:
+        alternate = _match([item for item in layout if item != 'run-state'], parts)
+        if alternate.get('activity') in ('[ ! ] Action Required', '[ . ] Action Required'):
+            fields = alternate
     if raw:
         return fields
     for name, value in list(fields.items()):
@@ -147,3 +154,13 @@ def parse_title(title, items=None, *, raw=False):
         elif name in _PATTERNS and _PATTERNS[name].groups:
             fields[name] = _PATTERNS[name].fullmatch(value)[1]
     return fields
+
+
+def thread_label(title, items=None):
+    """Return only an unambiguous display name from a verified Codex title."""
+    fields = parse_title(title, items, raw=True)
+    for key in ('thread-title', 'thread'):
+        value = fields.get(key)
+        if value and not _PATTERNS['thread-id'].search(value):
+            return value
+    return ''

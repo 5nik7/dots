@@ -348,10 +348,13 @@ def wind_icon(current):
     return '↓↙←↖↑↗→↘'[int((bearing + 22.5) // 45) % 8]
 
 
-def fields(row, cfg, age=0, icons=True, now=None):
+def fields(row, cfg, age=0, icons=True, now=None, *, display=False):
+    from wttr.configuration import UNIT_ICONS
     data = row.get('data') or {}
     current = (data.get('current_condition') or [{}])[0]
     us = cfg['units'] == 'us'
+    # Scalar queries always identify the unit, independently of display preferences.
+    units = UNIT_ICONS[cfg['unit_icon'] if display and icons else 'default']
     sunrise, sunset, daylight = astronomy(data, now)
     if age > cfg['ttl']:
         daylight = 'unknown'
@@ -362,7 +365,7 @@ def fields(row, cfg, age=0, icons=True, now=None):
     return dict(location=clean(row.get('location', '')), attribution=clean(row.get('attribution', '')),
                 condition=first_value(current.get('weatherDesc')),
                 code=code, icon=icon if icons else '', temperature=clean(current.get('temp_F' if us else 'temp_C', '?')),
-                unit='°F' if us else '°C', feels_like=clean(current.get('FeelsLikeF' if us else 'FeelsLikeC', '?')),
+                unit=units[0 if us else 1], feels_like=clean(current.get('FeelsLikeF' if us else 'FeelsLikeC', '?')),
                 humidity=clean(current.get('humidity', '?')), wind=clean(current.get('windspeedMiles' if us else 'windspeedKmph', '?')),
                 wind_unit='mph' if us else 'km/h', wind_direction=clean(current.get('winddir16Point', '')),
                 precipitation=clean(current.get('precipInches' if us else 'precipMM', '?')), precipitation_unit='in' if us else 'mm',

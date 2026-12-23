@@ -6,7 +6,7 @@
 # dots:option=--days|-d|choice:1,2,3|Number of forecast days (default: 3)
 # dots:option=--units|-u|choice:us,metric|Temperature, wind and precipitation units
 # dots:option=--language|-L|string|Weather description language (default: en)
-# dots:option=--config|-C|file|Use this TOML configuration file
+# dots:option=--config|-C|file|Use a TOML file, or open Config when first and followed by an action or nothing
 # dots:option=--timeout|-t|string|Total refresh deadline (1–60 seconds)
 # dots:option=--color||choice:auto,always,never|Human and widget output colors
 # dots:option=--icons||choice:auto,always,never|Weather icons (widget auto uses icons)

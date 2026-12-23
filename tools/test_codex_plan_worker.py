@@ -63,6 +63,7 @@ class Worker(unittest.TestCase):
         self.tick(advance=.01)
         self.device.assert_called_once()
         self.assertEqual(self.device.call_args.kwargs['kind'], 'plan_ready')
+        self.assertEqual(self.device.call_args.args[0], 'Codex plan ready')
         claimed = self.phases()[0]
         self.assertEqual(claimed['id'], alerts.normalize(event, self.prefs)['id'])
         self.assertEqual((claimed['kind'], claimed['phase'], claimed['message']), ('complete', 'alert', ''))
@@ -127,6 +128,7 @@ class Worker(unittest.TestCase):
         self.device.assert_called_once()
 
     def test_pre_completion_inventory_is_ignored_and_toast_targets_the_chooser(self):
+        self.prefs['termux']['finished'] = dict(toast_format='detailed')
         self.rows.append(self.pane('%3'))
         self.probe.return_value = {'%3': 'plan_ready'}
         alerts.record(queue.complete(), self.prefs)
@@ -135,6 +137,18 @@ class Worker(unittest.TestCase):
         self.tick()
         self.device.assert_called_once()
         self.assertIn('/@2/%3', self.device.call_args.args[0])
+        self.assertIn('Codex finished: Finished the work.', self.device.call_args.args[0])
+
+    def test_plan_ready_can_override_detailed_finished_format(self):
+        self.prefs['termux'].update(finished=dict(toast_format='detailed'),
+                                    plan_ready=dict(toast_format='compact'))
+        self.probe.return_value = {'%2': 'plan_ready'}
+        alerts.record(queue.complete(message='private plan'), self.prefs)
+        self.tick()
+        self.assertEqual(self.device.call_args.args[0], 'Codex plan ready')
+        self.assertEqual(self.device.call_args.kwargs['kind'], 'plan_ready')
+        self.tick()
+        self.device.assert_called_once()
 
     def test_selected_at_receipt_flashes_from_first_publication_with_live_duration(self):
         self.rows[0].update(selected=True, active=False)
@@ -207,6 +221,15 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.snapshot()['alert_types'], {'@2':'finished'})
         self.assertEqual(self.device.call_count, 2)
         self.assertEqual(alerts.normalize(queue.event() | {'__harness': 'pi'}, self.prefs)['message'], 'Pi needs input')
+
+    def test_compact_codex_format_keeps_pi_location_and_fixed_label(self):
+        self.rows[0].update(harness='pi', state='waiting')
+        alerts.record(queue.event() | {'__harness': 'pi'}, self.prefs)
+        self.tick()
+        self.device.assert_called_once()
+        message = self.device.call_args.args[0]
+        self.assertTrue(message.endswith('/@2/%2 · Pi needs input'), message)
+        self.assertNotIn('Which option?', message)
 
     def test_unconfirmed_activity_and_out_of_order_tools_never_inflate_counts(self):
         alerts.record(queue.event('UserPromptSubmit'), self.prefs)
@@ -369,6 +392,7 @@ class Worker(unittest.TestCase):
         alerts.record(queue.complete(message='Implement this plan?'), self.prefs)
         self.tick()
         self.assertEqual(self.device.call_args.kwargs['kind'], 'finished')
+        self.assertEqual(self.device.call_args.args[0], 'Codex finished')
         self.assertFalse(self.snapshot()['plan_ready'])
         pane = attention.load()[0]['panes'][0]
         self.assertEqual((pane['state'], pane['thinking'], pane['plan']), ('working', True, True))

@@ -121,11 +121,11 @@ class TypedViews(unittest.TestCase):
         for width in (22,40,80,120):
             result=topology.tabs.render_attention_tabs(snapshot,'pts/1',colors,width,'#555555','#111111',states,dict(count=1,alert_type='finished'),'#ff0000','#101010',prefs)
             plain=topology.re.sub(r'#\[[^]]*\]','',result)
-            self.assertLessEqual(len(plain),width);self.assertIn('▏2 ▕',plain)
+            self.assertLessEqual(len(plain),width);self.assertIn('▏2 \u00a0▕',plain)
             self.assertIn('fg=#00ff00',result)
         states[(20,200,'pts/2')].update(question=True,state='waiting')
         result=topology.tabs.render_attention_tabs(snapshot,'pts/1',colors,80,'#555555','#111111',states,0,'#ff0000','#101010',prefs)
-        self.assertIn('▏2  ▕',topology.re.sub(r'#\[[^]]*\]','',result));self.assertNotIn('',result)
+        self.assertIn('▏2  ▕',topology.re.sub(r'#\[[^]]*\]','',result));self.assertNotIn('',result)
 
     def test_optional_session_alert_styles_and_clipped_priority(self):
         import importlib.util

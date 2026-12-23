@@ -127,6 +127,15 @@ def complete(root, directories, words, *, display_types=False):
             if extra.is_absolute() and extra.is_dir(): directories = [*directories, extra]
             previous = previous[2:]
         else: break
+    if previous[:1] == ['wttr']:
+        from wttr.metadata import config_route
+        operands = previous[1:]
+        while operands and operands[0].partition('=')[0] in ('--color', '--icons'):
+            operands = operands[1 if '=' in operands[0] else 2:]
+        if config_route(operands):
+            from wttr.config_complete import complete as weather_complete
+            weather_complete(root, [*operands, current], display_types=display_types)
+            return 0
     if previous[:1] in (['todo'], ['__todo_standalone']):
         from todo_completion import complete as todo_complete
         todo_complete([*previous[1:], current], standalone=previous[0] == '__todo_standalone',
@@ -568,6 +577,7 @@ def main(argv=None):
     if parts[0] == 'keys': return controller('keys_cli.py', [*parts[1:], *rest])
     if parts[0] == 'todo': return controller('todo_cli.py', [*parts[1:], *rest])
     if parts[0] == 'debug': return controller('debug_cli.py', [*parts[1:], *rest])
+    if parts == ['termux', 'title']: return controller('termux_title.py', rest)
     if parts[0] == 'env': return controller('environment.py', rest)
     if parts[0] == 'git':
         if parts[1:] == ['path']:

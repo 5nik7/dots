@@ -18,6 +18,51 @@ class WeatherConfig(unittest.TestCase):
         self.environ=patch.dict(os.environ,self.env,clear=True);self.environ.start();self.addCleanup(self.environ.stop)
         self.run_config=lambda *a,**kw:fixtures.ProfileConfig.run_config(self,*a,**kw)
 
+    def test_unit_icon_presets_in_native_config(self):
+        from config_completion import value_candidates
+        user = self.home/'config/wttr/config.toml'
+        user.parent.mkdir(parents=True)
+        user.write_text('units = "metric" # saved units\n')
+        key = 'wttr.unit_icon'
+        choices = [('default', '°F / °C'), ('nerdfont', '󰔅 / 󰔄'), ('unicode', '℉ / ℃')]
+        self.assertEqual(self.run_config('get', key).stdout, 'default\n')
+        self.assertEqual(value_candidates(self.root, key), choices)
+        self.assertEqual(value_candidates(self.root, 'wttr.settings.unit_icon', 'n'), choices[1:2])
+        details = json.loads(self.run_config('explain', key, '--json', native=True).stdout)
+        self.assertEqual(details['constraints'], dict(type='string', choices=[v for v, _ in choices]))
+        self.assertEqual(details['activation'], 'next invocation')
+        self.assertEqual(details['source'], str(user))
+        self.assertIn('default, nerdfont, unicode', self.run_config('explain', key).stdout)
+        before = user.read_bytes()
+        self.run_config('set', key, 'unknown', code=1)
+        self.assertEqual(user.read_bytes(), before)
+        self.run_config('set', key, 'nerdfont', profile_scope=False)
+        self.assertEqual(self.run_config('get', key).stdout, 'nerdfont\n')
+        self.assertIn('units = "metric" # saved units', user.read_text())
+        self.run_config('unset', key, profile_scope=False)
+        self.assertEqual(user.read_bytes(), before)
+        self.assertEqual(self.run_config('get', key).stdout, 'default\n')
+
+    def test_free_text_uses_native_string_constraints(self):
+        from config_completion import value_spec
+        for path in ('default_location', 'language', 'widget', 'icons.location', 'icons["113"]', 'night_icons["113"]'):
+            with self.subTest(path=path):
+                self.assertEqual(value_spec(self.root, 'wttr.' + path), dict(type='string'))
+
+    def test_custom_icon_does_not_generate_an_invalid_color_setting(self):
+        user = self.home/'config/wttr/config.toml'
+        user.parent.mkdir(parents=True)
+        user.write_text('[icons]\ncustom = "X" # personal\n"123" = "Y"\n')
+        native = Native(self.root)
+        keys = native.keys()
+        self.assertFalse(any('custom' in key for key in keys))
+        self.assertIn('apps.wttr.icon_colors["123"].fg', keys)
+        for key in keys:
+            native.resolve(key)
+        plan = NativePlan(self.root, context(self.root))
+        plan.edit('apps.wttr.unit_icon', 'unicode')
+        self.assertIn('custom = "X" # personal', plan.operations[0]['text'])
+
     def test_active_file_comments_native_keys_validation_and_undo(self):
         native=Native(self.root);path=native.path
         path.write_text(path.read_text()+'\n[extra]\nkeep = "unchanged" # personal\n')

@@ -28,7 +28,7 @@ class TmuxStatus(unittest.TestCase):
     active_number_fg = (85, 255, 85)
     inactive_number_fg = (119, 136, 153)
     inactive_number_dim = False
-    waiting_tab = '▏2  ▕'
+    waiting_tab = '▏2  ▕'
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='dt-')
@@ -54,7 +54,7 @@ class TmuxStatus(unittest.TestCase):
         self.battery.parent.mkdir(parents=True)
         self.adapter = self.tmux_config / 'battery-status.sh'
         shutil.copy2(REPO / 'config/tmux/battery-status.sh', self.adapter)
-        for name in ('status_styles.py','widget_cache.py','battery-status.py','session-status.py'):
+        for name in ('status_styles.py','widget_cache.py','battery-status.py'):
             shutil.copy2(REPO/'config/tmux'/name,self.tmux_config/name)
         shutil.copy2(REPO / 'config/tmux/gitmux-status.py', self.tmux_config / 'gitmux-status.py')
         shutil.copy2(REPO / 'config/tmux/codex-status.py', self.tmux_config / 'codex-status.py')
@@ -73,6 +73,9 @@ class TmuxStatus(unittest.TestCase):
         shutil.copyfile(REPO / 'config/tmux/termux-status.py', source)
         shutil.copyfile(REPO / 'config/tmux/style_preferences.py', source.with_name('style_preferences.py'))
         shutil.copyfile(REPO/'config/tmux/status_styles.py',source.with_name('status_styles.py'))
+        # session-status resolves the same checkout-relative libraries as the tab strip.
+        shutil.copyfile(REPO/'config/tmux/session-status.py', source.with_name('session-status.py'))
+        (self.tmux_config/'session-status.py').symlink_to(source.with_name('session-status.py'))
         self.termux_adapter = self.tmux_config / 'termux-status.py'
         self.termux_adapter.symlink_to(source)
         control = source.with_name('workspace-control.py')

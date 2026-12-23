@@ -18,6 +18,7 @@ DISPLAY_KEYS = {
     'apps.fonts.preview.enabled', 'apps.fonts.preview.sample',
     'apps.files.list_view', 'apps.files.group_by_status',
     'apps.config.list_view',
+    'apps.todo.show_archived', 'apps.todo.show_steps', 'apps.todo.show_agents',
     'apps.yazi.tab_bar.hide_in_tmux', 'apps.yazi.tab_bar.only_with_multiple_tabs',
     'apps.yazi.tab_bar.labels', 'apps.yazi.tab_bar.width',
     'apps.wiki.list_details', 'apps.wiki.search_snippets', 'apps.wiki.search_urls',

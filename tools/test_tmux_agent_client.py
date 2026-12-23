@@ -41,7 +41,10 @@ class AgentClientTests(unittest.TestCase):
         self.rows.write_text('both')
         (self.lib / 'agent_rows.py').write_text("""\
 from pathlib import Path
-def client_rows(socket, session, width):
+class PlanWatch:
+    def __init__(self):
+        self.targets = []
+def client_rows(socket, session, width, watch=None):
     mode = (Path.home() / 'rows').read_text()
     if mode == 'broken':
         raise RuntimeError('fixture provider unavailable')
@@ -163,8 +166,7 @@ Path('rc').write_text(str(p.returncode))
         # Use a fake Termux tab list and reader dependencies in the copied checkout.
         (self.lib / 'style_preferences.py').write_text('glyph = None\n')
         (self.lib / 'codex_attention.py').write_text('')
-        (self.lib / 'harness_indicators.py').write_text(
-            'MODES = count_text = marker_gap = marker_parts = numeral_text = slice_glyph = None\n')
+        shutil.copyfile(ROOT / 'lib/dots/harness_indicators.py', self.lib / 'harness_indicators.py')
         script = self.repo / 'profiles/termux/bin/termux-sessions'
         script.parent.mkdir(parents=True)
         snapshot = {'count': 1, 'sessions': [{'tty': physical.removeprefix('/dev/'), 'pid': 123}]}

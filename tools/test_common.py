@@ -796,6 +796,19 @@ done''')
                     self.assertEqual(re.findall(r'(\.+ *) 1/1', output)[:4], ['.  ', '.. ', '...', '.  '], output)
 
     @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
+    def test_counting_rods_cycle_by_id_and_name(self):
+        (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
+        settings = dict(DOTS_PROGRESS='spinner', TERM='xterm-256color', DOTS_ICONS='always')
+        for shell, executable in SHELLS.items():
+            if not executable:
+                continue
+            for selector in (22, 'counting-rods'):
+                with self.subTest(shell=shell, selector=selector):
+                    output = self.capture_spinner(shell, 'working', settings, expect_frame=True,
+                                                  style=selector, frames=6)
+                    self.assertEqual(''.join(re.findall(r'([𝍠𝍡𝍢𝍣𝍤]) 1/1', output)[:6]), '𝍠𝍡𝍢𝍣𝍤𝍠', output)
+
+    @unittest.skipUnless(os.name == 'posix', 'requires a native Unix PTY')
     def test_nerd_font_style_cycles_and_respects_icon_policy(self):
         (self.fake / 'sleep').symlink_to(shutil.which('sleep'))
         settings = dict(DOTS_PROGRESS='spinner', TERM='xterm-256color', DOTS_ICONS='always')

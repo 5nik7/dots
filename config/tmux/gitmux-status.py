@@ -143,8 +143,16 @@ def display_row(directory):
     return icon.replace('~', '~s').replace('|', '~p') + '|' + branch
 
 
+def host_enabled():
+    try:
+        from status_styles import preferences
+        return preferences().get('options', {}).get('session', {}).get('repository_icon', True)
+    except (ImportError, OSError, ValueError, TypeError, AttributeError):
+        return True
+
+
 def status(directory, snapshot=False):
-    output = collect(directory, snapshot)
+    output = collect(directory, snapshot and host_enabled())
     try:
         gitmux = literal_names(compact_fields(output.get('gitmux', '')))
     except ValueError:
@@ -189,12 +197,16 @@ def cached_status(directory, token=None, *, icon_only=False):
     try:
         info=config.stat();config_id=[str(config.resolve()),info.st_mtime_ns,info.st_size]
     except OSError:config_id=[str(config)]
-    cache=Cache('git',[identity,config_id])
+    host=host_enabled()
+    if icon_only and not host:return ''
+    # Do not let a host-free snapshot satisfy a subsequent enabled read.
+    cache=Cache('git',[identity,config_id,host])
+    fields=('gitmux','icon') if host else ('gitmux',)
     def produce(previous):
-        output=collect(directory,True,timeout=3)
+        output=collect(directory,host,timeout=3)
         if repository(directory)!=identity:raise ValueError('repository changed')
         values={}
-        for name in ('gitmux','icon'):
+        for name in fields:
             old=previous.get(name,{})
             old=old if isinstance(old,dict) else {}
             try:
@@ -212,7 +224,7 @@ def cached_status(directory, token=None, *, icon_only=False):
     row=cache.read();values=row.get('value',{})
     cache.schedule(__file__,[directory],timeout=3)
     rendered={};stale=False
-    for name in (('icon',) if icon_only else ('gitmux','icon')):
+    for name in (('icon',) if icon_only else fields):
         field=values.get(name,{})
         if not isinstance(field,dict):continue
         elapsed=age(field.get('updated'))
@@ -227,8 +239,8 @@ def cached_status(directory, token=None, *, icon_only=False):
         except (ValueError,KeyError,RecursionError):pass
     if icon_only:
         return rendered.get('icon','')
-    text=rendered.get('gitmux','#[fg=#{@dots-gitmux-muted}] ?#[default]')
-    if stale:text='#[fg=#{@dots-gitmux-muted}]~#[default] '+text
+    text=rendered.get('gitmux','#[fg=#{@dots-gitmux-warning}] ?#[default]')
+    if stale:text='#[fg=#{@dots-gitmux-warning}]~#[default] '+text
     return rendered.get('icon','')+'|'+text
 
 
@@ -248,4 +260,4 @@ if __name__ == '__main__':
     except (OSError, ValueError, subprocess.TimeoutExpired):
         # Only a successful directory inspection can confirm a non-repository.
         # An inaccessible/replaced HEAD must not make the status vanish.
-        print('|#[fg=#{@dots-gitmux-muted}] ?#[default]' if sys.argv[1:2] in (['--snapshot'], ['--row']) else '')
+        print('|#[fg=#{@dots-gitmux-warning}] ?#[default]' if sys.argv[1:2] in (['--snapshot'], ['--row']) else '')

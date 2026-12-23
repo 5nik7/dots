@@ -64,6 +64,36 @@ class TodoPopup(NativeMenuFixture):
         return Goals(scope()).mutate('add', title='Phone layouts ü', alias='phone-layouts', priority='high', notes='Preview evidence',
                                      acceptance=['Readable narrow popup'])['goals'][0]
 
+    def test_compact_checkbox_and_id_stay_visible_in_both_views(self):
+        from todo_core import Goals, scope
+        goal = self.prepare()
+        Goals(scope()).mutate('edit', goal['id'], title='Restore Codex 界 ' * 10, status='doing')
+        code = """import os
+from todo_core import Goals, scope
+from todo_menu import pick
+from menu_tmux import TmuxContext
+s=Goals(scope())
+g=pick(s,s.goals,dict(list_type=os.environ['MODE']),TmuxContext.capture(client=os.environ['CLIENT']))
+print(g['id'])
+"""
+        for mode, icon, status in (('regular', '󰄱', 'doing'), ('tree', '󰄵', 'done')):
+            if status == 'done':
+                Goals(scope()).mutate('done', goal['id'])
+            for width, height in ((40,14), (80,24), (120,30)):
+                with self.subTest(mode=mode, width=width):
+                    self.fcntl.ioctl(self.first[1], self.termios.TIOCSWINSZ, self.struct.pack('HHHH', height, width, 0, 0))
+                    time.sleep(.2)
+                    self.drain(self.first[1]); self.drain(self.second[1])
+                    worker = self.worker(code, MODE=mode, DOTS_ICONS='always', DOTS_COLOR='never')
+                    capture = self.receive(self.first[1], status.encode())
+                    os.write(self.first[1], b'\r')
+                    out, err = worker.communicate(timeout=15)
+                    self.assertEqual(worker.returncode, 0, err)
+                    self.assertEqual(out.strip(), goal['id'])
+                    self.assertIn(icon.encode(), capture)
+                    self.assertIn(('… · ' + status + ' · ' + goal['id'][:9]).encode(), capture)
+                    self.assertNotIn(goal['id'][:9].encode(), self.drain(self.second[1]))
+
     def test_tree_ancestors_counts_and_context_selection(self):
         from todo_core import Goals,scope
         parent=self.prepare()
@@ -120,10 +150,11 @@ print('selected:'+g['id'])
             capture = self.receive(self.first[1], b'Copied' if notice else b'Subgoals')
             self.assertIn(b'todo', capture)
             self.assertNotIn(b'Subgoals', self.drain(self.second[1]))
-            # The smaller preview still exposes all notes through its existing scroll keys.
+            # A notice can arrive before the preview process has loaded. Allow
+            # for that delay while checking that scrolling exposes the notes.
             scrolled = bytes(capture)
-            for _ in range(24):
-                if b'evidence' in scrolled: break
+            deadline = time.monotonic() + 8
+            while b'evidence' not in scrolled and time.monotonic() < deadline:
                 os.write(self.first[1], b'\x1bj')
                 time.sleep(.05)
                 scrolled += self.drain(self.first[1])
@@ -289,6 +320,71 @@ assert isinstance(r,Handoff) and r.code==0
                     out, err = worker.communicate(timeout=15)
                     self.assertEqual(worker.returncode, 0, err)
                     self.assertEqual(out, expected)
+        self.assertFalse(list(self.base.glob('dots-output-*')))
+        self.assertFalse(list(self.base.glob('dots-menu-*')))
+
+    def test_codex_tasks_details_and_back_are_private_and_read_only(self):
+        from todo_core import scope
+        from todo_index import directory, opened
+        self.prepare()
+        selected = scope()
+        thread = 'popup-thread'
+        with opened('fixture', write=True) as index:
+            index.put('task', thread, dict(id=thread, title='TaskProbe', scope=selected,
+                parent=None, cwd=selected['root'], archived=False, status='idle', updated=1,
+                goal=dict(threadId=thread, objective='VerifyProbe', status='paused'),
+                goal_available=True, plans_available=True))
+            index.steps(thread, 'turn', [dict(step='CheckProbe', status='pending')])
+        before = {path: path.read_bytes() for path in
+                  (Path(selected['path']), directory() / 'events.sqlite3')}
+        code = '''import os,sys
+from unittest.mock import patch
+from todo_core import scope
+from todo_commands import parser
+from todo_menu import browse
+from interaction import SelectionEnded
+args = parser().parse_args(['browse', '--client', os.environ['CLIENT']])
+with patch('todo_sync_cli.live', side_effect=AssertionError), patch('todo_plan.window', side_effect=AssertionError):
+    try: sys.exit(browse(scope(), args))
+    except SelectionEnded as error: sys.exit(error.status)
+'''
+        fd = self.first[1]
+        for width, height in ((40, 14), (80, 24), (120, 30)):
+            self.fcntl.ioctl(fd, self.termios.TIOCSWINSZ, self.struct.pack('HHHH', height, width, 0, 0))
+            time.sleep(.2)
+            self.drain(fd); self.drain(self.second[1])
+            worker = self.worker(code)
+            self.receive(fd, b'Alt-T')
+            os.write(fd, b'\x1bt')
+            # On short screens the controls must leave the first task visible and focused.
+            menu = self.receive(fd, b'TaskProbe')
+            self.assertIn(b'tasks:', menu)
+            self.assertIn(b'back', menu)
+            os.write(fd, b'\r')
+            self.receive(fd, b'Details')
+            os.write(fd, b'\r')
+            detail = self.receive(fd, b'popup-thread')
+            for _ in range(3):
+                if b'CheckProbe' in detail:
+                    break
+                os.write(fd, b'\x1b[6~')
+                time.sleep(.1)
+                detail.extend(self.drain(fd))
+            self.assertIn(b'VerifyProbe', detail)
+            self.assertIn(b'CheckProbe', detail)
+            os.write(fd, b'\x1b')
+            self.receive(fd, b'tasks:')
+            os.write(fd, b'\x1b')
+            self.receive(fd, b'Alt-T')
+            os.write(fd, b'\x03')
+            out, err = worker.communicate(timeout=15)
+            self.assertEqual(worker.returncode, 130, err)
+            self.assertEqual(out, '')
+            other = self.drain(self.second[1])
+            for marker in (b'Alt-T', b'Probe', b'popup-thread'):
+                self.assertNotIn(marker, other)
+            for path, snapshot in before.items():
+                self.assertEqual(path.read_bytes(), snapshot)
         self.assertFalse(list(self.base.glob('dots-output-*')))
         self.assertFalse(list(self.base.glob('dots-menu-*')))
 

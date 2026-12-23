@@ -19,7 +19,7 @@ OPTIONS = [
     ('--refresh', None, 'Refresh now, overriding freshness and cooldown'),
     ('--cached', None, 'Read only; never spawn, locate, lock or write'),
     ('--allow-stale', None, 'Allow marked weather up to max_stale age'),
-    ('--config', 'PATH', 'Use this TOML configuration file'),
+    ('--config', 'PATH', 'Use a TOML file, or open Config when first and followed by an action or nothing'),
     ('--timeout', 'SECONDS', 'Total refresh deadline (1–60 seconds)'),
     ('--color', 'auto|always|never', 'Human and widget output colors'),
     ('--icons', 'auto|always|never', 'Weather icons (widget auto uses icons)'),
@@ -44,6 +44,25 @@ BROWSE_OPTIONS = [row for row in OPTIONS if row[0] in {
 
 def spellings(flag):
     return (SHORT_FLAGS[flag], flag) if flag in SHORT_FLAGS else (flag,)
+
+
+CONFIG_ACTIONS = {'list': 'list', 'ls': 'list', '--list': 'list', 'get': 'get', 'set': 'set'}
+CONFIG_OPTIONS = [
+    ('--json', None, 'Print structured weather configuration data'),
+    ('--json-value', None, 'Parse the supplied value as JSON'),
+    ('--dry-run', None, 'Preview the edit without saving'),
+    *[row for row in OPTIONS if row[0] in ('--color', '--icons', '--help')],
+]
+
+
+def config_route(words):
+    """Disambiguate the leading settings alias from --config PATH."""
+    if not words:
+        return False
+    if words[0] != '--config':
+        return words[0] in ('config', 'set')
+    return (len(words) == 1 or words[1] in CONFIG_ACTIONS or
+            words[1].partition('=')[0] in {s for flag, _, _ in CONFIG_OPTIONS for s in spellings(flag)})
 
 
 SHELLS = ('bash', 'zsh', 'fish', 'powershell')

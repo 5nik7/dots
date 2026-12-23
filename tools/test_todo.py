@@ -571,7 +571,7 @@ class Todo(unittest.TestCase):
                     self.assertIn('\x1b[1;38;2;103;137;171mopen\x1b[0m',output)
                     self.assertIn('\x1b[1;38;2;103;137;171mopen\x1b[0m',row)
                     self.assertIn('\x1b['+code+'m'+priority+'\x1b[0m',output)
-                    self.assertIn('\x1b['+code+'m'+priority+'\x1b[0m',row)
+                    self.assertNotIn(priority,row)
                     plain=re.sub(r'\x1b\[[0-9;]*m','',output)
                     self.assertIn(goal['id'],plain)
                     self.assertTrue(all(cells(line)<=width for line in plain.splitlines()))
@@ -688,8 +688,8 @@ class Todo(unittest.TestCase):
                     parts=re.findall(r'\x1b\['+re.escape(code)+r'm([^\x1b]*)\x1b\[0m',stream.getvalue())
                     self.assertEqual(''.join(part.strip() for part in parts),label)
                     row=compact(ui,goal,width)
-                    code=accent if alias else '38;2;35;69;103'
-                    self.assertTrue(row.startswith('\x1b['+code+'m'+label[:4]))
+                    self.assertTrue(row.endswith('\x1b[38;2;35;69;103m'+goal['id'][:9]+'\x1b[0m'))
+                    self.assertTrue(re.sub(r'\x1b\[[0-9;]*m','',row).startswith('Child goal · open · '))
                     stream.seek(0);stream.truncate()
                     detail(ui,goal,goals=[parent,goal])
                     text=stream.getvalue()
@@ -714,9 +714,62 @@ class Todo(unittest.TestCase):
             for output in (stream.getvalue(),row):
                 self.assertEqual('\x1b[1;92mopen\x1b[0m' in output,expected)
                 self.assertEqual('\x1b[1;95mOpen goal\x1b[0m' in output,expected)
-                self.assertEqual('\x1b[1;33mhigh\x1b[0m' in output,expected)
-                self.assertEqual('\x1b[1;35m' in output,expected)
                 self.assertEqual('\x1b[' in output,expected)
+            self.assertEqual('\x1b[1;33mhigh\x1b[0m' in stream.getvalue(),expected)
+            self.assertEqual('\x1b[1;35m' in stream.getvalue(),expected)
+            self.assertNotIn('high',row)
+            self.assertNotIn('work',row)
+
+    def test_checkbox_rows_status_id_and_title_fit(self):
+        from files.catalog import Presentation
+        from todo_presentation import compact
+        from resources import cells
+        goal = self.add('Restore Codex', alias='hidden', priority='high', due='2027-01-01')
+        goal['id'] = 'b6956df0e' + '0' * 23
+        ui = Presentation(io.StringIO(), terminal=True)
+        ui.icons = True
+        for status in ('open', 'doing', 'blocked', 'done'):
+            goal['status'] = status
+            icon = '󰄵' if status == 'done' else '󰄱'
+            for width in (40, 80, 120):
+                self.assertEqual(compact(ui, goal, width), f'{icon} Restore Codex · {status} · b6956df0e')
+                self.assertEqual(compact(ui, dict(goal, removed='date'), width),
+                                 f'{icon} Restore Codex · removed · b6956df0e')
+                for depth in (0, 4, 200):
+                    row = compact(ui, dict(goal, title='Restore Codex 界' * 9), width, indent=depth)
+                    self.assertLessEqual(cells(row), width)
+                    self.assertTrue(row.endswith(f'… · {status} · b6956df0e'), row)
+        ui.icons = False
+        self.assertEqual(compact(ui, goal, 40), 'Restore Codex · done · b6956df0e')
+
+    def test_checkbox_profile_styling_and_empty_override(self):
+        from files.catalog import Presentation
+        from todo_presentation import compact
+        from style_config import Styles
+        from style_catalog import supported
+        goal = self.add('Review')
+        profile = self.dots / 'profiles/test'
+        profile.mkdir(parents=True)
+        (self.dots / 'default').mkdir()
+        shutil.copy2(ROOT/'default/config.json', self.dots/'default/config.json')
+        selected = dict(layers=[dict(root=str(profile))])
+        ui = Presentation(io.StringIO(), terminal=True)
+        ui.icons = ui.color = True
+        for key, glyph in [('todo_complete', '󰄵'), ('todo_incomplete', '󰄱')]:
+            self.assertTrue(supported('icons', 'status.' + key))
+            self.assertTrue(supported('colors', 'icons.status.' + key + '.fg'))
+            self.assertEqual(Styles(self.dots, selected).icon('status.' + key), glyph)
+        (profile/'config.json').write_text(json.dumps(dict(schema=3,
+            icons=dict(status=dict(todo_incomplete='界', todo_complete='')),
+            colors=dict(icons=dict(status=dict(todo_incomplete=dict(fg='#123456',bg='#abcdef')))))))
+        settings = Styles(self.dots, selected)
+        with patch('style_config.current', return_value=settings):
+            row = compact(ui, goal, 40)
+            self.assertTrue(row.startswith('\x1b[' + settings.sgr('icons.status.todo_incomplete', app='cli') +
+                                           'm界\x1b[0m '), row)
+            ui.color = False
+            self.assertTrue(compact(ui, goal, 40).startswith('界 Review · open · '))
+            self.assertTrue(compact(ui, dict(goal, status='done'), 40).startswith('Review · done · '))
 
     @unittest.skipIf(os.name=='nt','POSIX PTY; native PowerShell has its own runner')
     def test_help_real_tty_and_redirected_color_policy(self):

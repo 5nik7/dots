@@ -672,7 +672,7 @@ assert(require("anodize").get_palette().metadata.id == "nord")
                                  ("lower-bg", "background"), ("window-bg", "dark_background"),
                                  ("window-fg", "light_foreground"), ("selected-bg", "selection_background"),
                                  ("clock-bg", "dark_background"), ("clock-fg", "foreground"),
-                                 ("muted", "muted"), ("hint", "hint"),
+                                 ("muted", "muted"),
                                  ("red", "red"), ("yellow", "yellow"), ("green", "green"), ("blue", "blue")):
             self.assertIn(f'set -g @dots-termux-{option} "{palette[semantic]}"',
                           (active / "tmux.conf").read_text())

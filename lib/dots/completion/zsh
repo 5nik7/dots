@@ -17,7 +17,8 @@ _dots() {
   [[ ${input_words[1]} != _dots_debug_which ]] || input_words[1]=whch
   # ZLE's PREFIX ends at the cursor, while words may include a suffix after it.
   if [[ -n ${compstate[context]:-} ]]; then input_words[CURRENT]=$PREFIX; fi
-  if [[ ${input_words[1]:t} == dots ]] && (( ${input_words[(Ie)config]} && ${input_words[(Ie)set]} )); then
+  if [[ ${input_words[1]:t} == (dots|wttr) ]] &&
+     (( ${input_words[(Ie)set]} && (${input_words[(Ie)config]} || ${input_words[(Ie)wttr]}) )); then
     glyph_choices=1
   fi
   if [[ ${input_words[1]:t} == www || ${input_words[1]:t} == dots && ${input_words[(Ie)www]} -gt 0 ]]; then
@@ -154,8 +155,9 @@ _dots() {
 }
 if [[ $ZSH_EVAL_CONTEXT == *:file ]]; then
   if (( ${+functions[compdef]} )); then
-    compdef _dots dots theme todo fonts nf bak dots-bak whch _dots_debug_which pth path dots-debug-path dots-debug-command gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
+    compdef _dots dots theme todo fonts nf bak dots-bak whch _dots_debug_which pth path dots-debug-path dots-debug-command termux-title gup codex-usage linked lnkd cpwd pathout dirout isdir isfile fzcmd fzenv fzfd fzfig fzg fzopt fzpyfig fzrg fzrg3 cht httpGet www
     compdef _dots spinner run_with_spinner progbar progress_bar run_with_progbar run_with_progress_bar
+    [[ -n ${_comps[wttr]:-} ]] || compdef _dots wttr
     if [[ ${DOTS_PLATFORM:-} == termux && -z ${_comps[akg]:-} ]]; then
       compdef _dots akg
     fi

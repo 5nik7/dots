@@ -17,7 +17,7 @@ from resources import clean
 from todo_core import Goals, STATUSES, PRIORITIES
 
 HELP = ('Enter: goal actions\nAlt-N: new goal\nAlt-F: filters\nF1: this help\n'
-        'Alt-C: Plan in Codex\nAlt-O: print brief and close\nAlt-Y: copy brief\n'
+        'Alt-C: Plan in Codex\nAlt-T: Codex tasks and sync\nAlt-O: print brief and close\nAlt-Y: copy brief\n'
         'Esc: back / close\nCtrl-C: cancel\nAlt-P: preview\nAlt-J/K: scroll preview\n\n'
         'Goal changes are journaled. Remove preserves goal contents; Restore recovers them.\n'
         'Project tags are required; tag edits keep them and goal changes backfill older goals.\n'
@@ -81,17 +81,23 @@ def edit_fields(goal, context):
     return {field: value}
 
 
+def popup_label(ui, goal, width, styles, *, context=False):
+    from todo_presentation import compact
+    depth = goal.get('_todo_depth', 0)
+    return compact(ui, goal, width, styles, context=context, child=bool(depth),
+                   indent=depth * ui.formatting.get('level_indent', 2))
+
+
 def rows(store, goals, ui, width):
     from files.catalog import Presentation
-    from todo_presentation import compact, detail,configure
+    from todo_presentation import detail, configure
     configure(ui)
     styles = named_styles(ui)
     labels, previews = [], []
     for goal in goals:
-        depth=goal.get('_todo_depth',0)*ui.formatting.get('level_indent',2)
-        labels.append(' '*min(128,depth)+compact(ui,goal,max(1,width-depth),styles,context=goal.get('_todo_context',False),child=bool(depth)))
-        children = [g for g in store.descendants(goal['id']) if not g['removed']]
-        progress = f"{sum(g['status'] == 'done' for g in children)}/{len(children)} complete"
+        labels.append(popup_label(ui, goal, width, styles, context=goal.get('_todo_context', False)))
+        done, total = store.progress(goal['id'])
+        progress = f"{done}/{total} complete"
         stream = io.StringIO()
         preview_ui = Presentation(stream, terminal=True, detail_indent=2)
         preview_ui.width, preview_ui.color, preview_ui.icons = max(24, width), ui.color, ui.icons
@@ -105,8 +111,10 @@ def pick(store, goals, frame, context):
     from files.picker import fzf_colors
     from progress import permanent_output
     from config_values import value
-    from todo_tree import tree,filtered,match_indices
-    from todo_presentation import compact
+    from todo_tree import tree, selection, match_indices
+    from todo_core import alias_selector
+    from todo_presentation import popup_id, state
+    import menu_popup
     tree_mode=frame.get('list_type',value('formatting.apps.todo.list_type','tree'))=='tree'
     eligible={g['id'] for g in goals}
     if tree_mode:goals=[dict(g,_todo_depth=depth,_todo_context=extra) for g,depth,extra in tree(goals,store.goals)]
@@ -125,24 +133,29 @@ def pick(store, goals, frame, context):
         return None
     columns, lines = context.verify() if context else shutil.get_terminal_size((80, 24))
     width = max(1, columns - 2)
-    labels, previews = rows(store, goals, ui, max(1, width - 4))
-    snapshot=dict(schema=1,previews=previews)
-    initial_indices=None;header_row=None
+    height = max(1, lines - 2)
+    popup_width = menu_popup.dimensions(menu_popup.preferences(), (width, height),
+                                        (columns, lines))[0] if context else columns
+    # Allow four border/padding cells, two for the pointer and one scrollbar.
+    row_width = max(1, popup_width - 7)
+    labels, previews = rows(store, goals, ui, row_width)
+    # Keep aliases searchable even though the visible suffix is always a UUID.
+    search = []
+    for g in goals:
+        fields = g['tags'] if tree_mode else (state(g), g['priority'], g.get('due') or '')
+        alias = alias_selector(g['alias']) if g.get('alias') else ''
+        search.append(clean(' '.join((alias, g['title'], *fields, popup_id(g)))))
+    snapshot = dict(schema=1, previews=previews, labels=labels, search=search,
+                    eligible=[i for i, g in enumerate(goals) if g['id'] in eligible])
     if tree_mode:
-        indent=ui.formatting.get('level_indent',2)
+        styles = named_styles(ui)
         snapshot.update(goals=[{k:g[k] for k in ('id','parent','priority','due','created')} for g in goals],
-                        eligible=[i for i,g in enumerate(goals) if g['id'] in eligible],
-                        labels=[compact(ui,g,max(1,width-4-g['_todo_depth']*indent),child=bool(g['_todo_depth'])) for g in goals],
-                        context=[compact(ui,g,max(1,width-4-g['_todo_depth']*indent),context=True,child=bool(g['_todo_depth'])) for g in goals],
-                        search=[clean(' '.join((g.get('alias') or '',g['title'],*g['tags']))) for g in goals],indent=indent)
-        payload,matches,initial_indices=filtered(snapshot,frame.get('query',''))
-        records=payload.decode().split('\0');header_row=records[0]
-        for record in records[1:]:
-            if record:
-                token,_,text=record.partition('\t');labels[int(token)]=text
+                        context=[popup_label(ui, g, row_width, styles, context=True) for g in goals])
+    header_row, matches, initial_indices = selection(snapshot, frame.get('query', ''))
+    if tree_mode:
+        labels = [label if i in matches else snapshot['context'][i] for i, label in enumerate(labels)]
     notice_lines = int(bool(frame.get('notice')))+int(tree_mode)
     preview_lines = min(4, max(1, lines - 12 - notice_lines))
-    height = max(1, lines - 2)
     from todo_layout import bindings
     layout_bindings, layout_environment = bindings(popup=context is not None, notice=notice_lines)
     label = Path(store.scope['root']).name if store.scope['root'] else 'global'
@@ -152,23 +165,22 @@ def pick(store, goals, frame, context):
         preview = (preview_command, '',
                    dict(DOTS_TODO_PYTHON=sys.executable, DOTS_TODO_MENU=str(Path(__file__).resolve()),
                         DOTS_TODO_PREVIEW=str(path), **layout_environment))
-        if tree_mode:
-            command=('& $env:DOTS_TODO_PYTHON -B $env:DOTS_TODO_TREE {q}' if os.name=='nt' else '"$DOTS_TODO_PYTHON" -B "$DOTS_TODO_TREE" {q}')
-            layout_bindings=[*layout_bindings,'change:reload:'+command]
-            preview[2].update(DOTS_TODO_TREE=str(Path(__file__).with_name('todo_tree.py')),DOTS_TODO_TREE_DATA=str(path))
+        command=('& $env:DOTS_TODO_PYTHON -B $env:DOTS_TODO_TREE {q}' if os.name=='nt' else '"$DOTS_TODO_PYTHON" -B "$DOTS_TODO_TREE" {q}')
+        layout_bindings=[*layout_bindings,'change:reload:'+command]
+        preview[2].update(DOTS_TODO_TREE=str(Path(__file__).with_name('todo_tree.py')),DOTS_TODO_TREE_DATA=str(path))
         with permanent_output(), context.selector_environment() if context else nullcontext(None) as environment:
             try:
                 result = RichSelector(backend='fzf').fzf('todo·' + clean(label), labels, False, preview,
                     ui.color, ui.icons, picker_colors(fzf_colors(ui)), popup=f'center,{width},{height}' if context else False,
                     height=height, preview_position='down', preview_lines=preview_lines, preview_wrap=True,
-                    query=frame.get('query', ''), header='Alt-N: new  Alt-F: filters\nAlt-C: Codex  Alt-Y: copy\nAlt-O: print  F1: help' +
+                    query=frame.get('query', ''), header='Alt-N: new  Alt-F: filters\nAlt-C: Codex  Alt-Y: copy\nAlt-O: print  F1: help  Alt-T: tasks' +
                         ('\n' + frame['notice'] if frame.get('notice') else ''),
                     environment=environment, info='hidden' if tree_mode else 'inline-right', hscroll=False, navigation=frame,
                     navigation_keys={'esc': 'back', 'f1': 'help', 'alt-n': 'new', 'alt-f': 'filters',
-                                     'alt-c': 'plan', 'alt-o': 'print-brief', 'alt-y': 'copy-brief'},
+                                     'alt-c': 'plan', 'alt-o': 'print-brief', 'alt-y': 'copy-brief', 'alt-t': 'tasks'},
                     event_selection=True, bindings=layout_bindings,
-                    initial_indices=initial_indices,disabled=tree_mode,header_row=header_row,
-                    focus_index=next((i for i,g in enumerate(goals) if g['id']==frame.get('selected') and (initial_indices is None or i in initial_indices)),None))
+                    initial_indices=initial_indices,disabled=True,header_row=header_row,
+                    focus_index=next((i for i in initial_indices if goals[i]['id'] == frame.get('selected')), None))
             except SelectionEvent as event:
                 if tree_mode:
                     matches=match_indices(snapshot,frame.get('query',''))
@@ -217,12 +229,18 @@ def browse(selected, args, *, context=None):
                 else:
                     choices += [('plan', 'Plan in Codex'), ('edit', 'edit'), ('note', 'add note'), ('start', 'start'),
                                 ('reopen', 'reopen') if goal['status'] == 'done' else ('done', 'complete'),
-                                ('child', 'new subgoal'), ('remove', 'remove')]
+                                ('child', 'new subgoal'), ('remove', 'remove'), ('linked', 'Codex tasks and sync')]
                 action = select('Actions', choices, context)
             except SelectionEvent as event:
                 action = event.action
                 goal = frame.get('_goals',goals)[event.index] if event.index is not None else None
             if action is None: continue
+            if action in ('tasks', 'linked'):
+                from todo_task_menu import browse_tasks
+                result = browse_tasks(selected, context, goal if action == 'linked' else None)
+                if result is not None:
+                    return Handoff(result)
+                continue
             if goal and goal.get('_todo_context') and action not in ('show','back','help','filters','new'):
                 frame['notice']='Ancestor context is read-only; change the filters to select this goal'
                 continue

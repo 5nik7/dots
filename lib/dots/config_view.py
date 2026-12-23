@@ -164,7 +164,10 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
         elif role.startswith('battery.'):
             roles=['ui.foreground',role,'battery.icon',role+'.icon']
         elif role=='codex_usage':
-            roles=['codex_usage','codex_usage.good','codex_usage.icon']
+            roles=['codex_usage']
+            if not styles.style('codex_usage',app='tmux').get('fg'):
+                roles.append('codex_usage.good')
+            roles.append('codex_usage.icon')
             doc['bold']=True;state='good quota'
         elif role=='window.default':
             roles=['ui.foreground','window.active','window.icon','window.active.icon'];state='active'
@@ -174,19 +177,23 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
                 roles+=['session.repository']
                 if role.startswith('hosts.'):roles.append(role)
             roles+=['session.icon','session.active.icon']
+        elif role in ('agents.subagents', 'agents.compactions'):
+            roles=['ui.foreground',role]
+            state='agent footer'
         elif role.startswith('harness.'):
             from config_list_styles import tmux_indicator_roles
             if glyph == 'slice' and supported('icons', key):
                 glyph = icon_preset_label(role, glyph)
-            roles=['ui.foreground',*tmux_indicator_roles('open'),role+'.open']
-            state='idle harness, current window'
+            roles=['ui.foreground',*tmux_indicator_roles('open',harness=role.split('.')[1])]
+            state='harness preset, current window'
         elif role.startswith('editor.') or role == 'status.edit':
             from config_list_styles import tmux_indicator_roles
             mode = 'normal' if role == 'status.edit' else role.split('.')[1]
             roles = ['ui.foreground', *tmux_indicator_roles('open'), 'indicators.editor.' + mode]
             state = 'Codex editor, ' + mode
         elif role == 'status.check':
-            roles = ['ui.foreground','window.attention','window.finished','indicators.finished']
+            from config_list_styles import tmux_indicator_roles
+            roles = ['ui.foreground', *tmux_indicator_roles('finished')]
             doc.update(fg='bright_green',bold=True)
             state = 'finished'
         elif role in TMUX_CODEX_ICONS:
@@ -197,11 +204,7 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
                 doc['bold']=True
             state='current window' if name=='open' else 'tmux indicator'
         elif role=='git.stashed':
-            # Gitmux consumes only the generated foreground token here.
-            color=styles.style('ui.muted',app='tmux').get('fg','muted')
-            source=styles.resolve('colors','ui.muted.fg','tmux')
-            return Glyph(glyph,'0;'+styles.sgr_fields({'fg':color}),
-                         (public_key(source['declarations'][-1]['key'], type_first=True) if source['declarations'] else 'muted')+' (Gitmux)')
+            return Glyph(glyph,'0;'+styles.sgr_fields({'fg':'cyan'}),'cyan (Gitmux stash)')
         elif role=='navigation.separator':
             # The template consumes the two color tokens only.
             fields=styles.style('ui.separator',{'fg':'background','bg':'darker_background'},app='tmux')
@@ -235,13 +238,20 @@ def icon_sample(styles,key,glyph,tmux_options=None,*,published=None,menu_formatt
 
 def listed_icon(styles, key, glyph, tmux_options=None, **kwargs):
     sample = icon_sample(styles, key, glyph, tmux_options, **kwargs)
-    if key.startswith('apps.tmux.') and key.removeprefix('apps.tmux.') in TMUX_CODEX_ICONS:
+    if key.startswith('apps.tmux.') and (key.removeprefix('apps.tmux.') in TMUX_CODEX_ICONS
+                                         or key.startswith('apps.tmux.harness.')):
         resolved = styles.resolve('icons', key)
         if resolved['declarations']:
             source = resolved['declarations'][-1]['key']
             from config_namespace import public_key
             origin = ('inherited from ' if source != 'icons.' + key else '') + public_key(source, type_first=True)
-            return Glyph(sample.text, sample.code, '; '.join(filter(None, (sample.annotation, origin))))
+            annotation = [sample.annotation, origin]
+            if tmux_options:
+                from config_list_styles import marker_example
+                example = marker_example(styles, tmux_options, key, configured=glyph)
+                if example:
+                    annotation.append('window example ' + example)
+            return Glyph(sample.text, sample.code, ' · '.join(filter(None, annotation)))
     return sample
 
 

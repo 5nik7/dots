@@ -37,6 +37,16 @@ def _data(kind, preset):
     return ''
 
 
+def spinner_frames(preset):
+    return _data('spinner', preset)
+
+
+def cell_width(char):
+    if unicodedata.combining(char):
+        return 0
+    return 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+
+
 def valid_symbol(name, value):
     if not isinstance(value, str): return False
     if value == '': return name in ('left', 'right')
@@ -54,10 +64,13 @@ def fields(styles, role):
 
 class Appearance:
     def __init__(self, styles=None, *, spinner='braille', progress_bar='default'):
-        self.frames = _data('spinner', spinner) or ASCII_SPINNER
+        self.frames = spinner_frames(spinner) or ASCII_SPINNER
         # Compact presets use one glyph per frame. Spaces separate longer ASCII frames.
         self._cycle = self.frames.split() if ' ' in self.frames else self.frames
-        self.spinner_width = max(map(len, self._cycle))
+        widths = [sum(map(cell_width, frame)) for frame in self._cycle]
+        self.spinner_width = max(widths)
+        self._padded = [frame + ' ' * (self.spinner_width - width)
+                        for frame, width in zip(self._cycle, widths)]
         self.symbols = dict(GLYPHS)
         self.caps = None
         self.colors = dict(filled='96', percentage='96', empty='90', surround='90')
@@ -106,6 +119,5 @@ class Appearance:
                 (right, right_style)]
 
     def spinner(self, frame, icons, *, padded=False):
-        frames = self._cycle if icons else ASCII_SPINNER
-        value = frames[frame % len(frames)]
-        return value.ljust(self.spinner_width) if padded and icons else value
+        frames = (self._padded if padded else self._cycle) if icons else ASCII_SPINNER
+        return frames[frame % len(frames)]

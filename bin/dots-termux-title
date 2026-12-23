@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# dots:summary=Preview or update the current Termux drawer title
+# dots:usage=[--apply | --text TEXT | --clear] [--json]
+# dots:option=--apply||flag|Set the current tab to the computed title
+# dots:option=--text||string|Temporarily set a literal title until the next context change
+# dots:option=--clear||flag|Temporarily clear the title while preserving the Android name
+# dots:option=--json||flag|Print a versioned result without terminal controls
+# dots:example=dots termux title
+# dots:example=dots termux title --text Build
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/termux_title.py" "$@"

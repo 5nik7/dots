@@ -2,6 +2,40 @@
 _wttr() {
   local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
   COMPREPLY=()
+  local pos=1
+  while (( pos < COMP_CWORD )); do
+    case ${COMP_WORDS[pos]} in
+      --color|--icons) ((pos+=2)) ;;
+      --color=*|--icons=*) ((++pos)) ;;
+      *) break ;;
+    esac
+  done
+  if (( pos < COMP_CWORD )) && [[ ${COMP_WORDS[pos]} == @(config|set) ||
+        ( ${COMP_WORDS[pos]} == --config && ( pos+1 -eq COMP_CWORD || ${COMP_WORDS[pos+1]%%=*} == @(list|ls|--list|get|set|-j|--json|--json-value|--dry-run|--color|--icons|-h|--help) ) ) ]]; then
+    if declare -F _dots_complete_bash >/dev/null; then _dots_complete_bash "$@"; return; fi
+    local kind value label reply i
+    local -a args=("${COMP_WORDS[@]:0:COMP_CWORD+1}") paths
+    # Readline leaves backslash quoting on previously completed map keys.
+    for ((i=pos+1; i<=COMP_CWORD; ++i)); do
+      if [[ ${args[i]} == @(icons|night_icons|icon_colors|night_icon_colors)'\['* ]]; then
+        args[i]=${args[i]//\\/}
+      fi
+    done
+    while IFS=$'\t' read -r kind value label; do
+      case $kind in
+        candidate)
+          printf -v reply '%q' "$value"
+          COMPREPLY+=("$reply")
+          compopt -o noquote 2>/dev/null || :
+          [[ $label != Branch ]] || compopt -o nospace 2>/dev/null || : ;;
+        file)
+          mapfile -t paths < <(compgen -f -- "$cur")
+          COMPREPLY+=("${paths[@]}")
+          compopt -o filenames 2>/dev/null || : ;;
+      esac
+    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete bash "$COMP_CWORD" -- "${args[@]}" 2>/dev/null)
+    return
+  fi
   # Readline splits :translation at ':' with its default word breaks.
   if [[ $prev == : ]]; then
     case "${COMP_WORDS[COMP_CWORD-2]}" in
@@ -28,7 +62,7 @@ _wttr() {
   elif [[ ${COMP_WORDS[1]} == browse ]]; then
     COMPREPLY=( $(compgen -W '-l --location -d --days -u --units -L --language -C --config -t --timeout --color --icons -v --verbose -h --help --query --client' -- "$cur") )
   else
-    COMPREPLY=( $(compgen -W '-l --location -c --current -d --days -H --hourly -u --units -L --language -w --widget -f --format -g --get -F --fields -j --json --daylight -r --refresh --cached --allow-stale -C --config -t --timeout --color --icons -v --verbose -h --help -V --version get completion browse m u M 0 1 2 A d F n q Q T format= moon moon@ :help :bash.function :translation' -- "$cur") )
+    COMPREPLY=( $(compgen -W '-l --location -c --current -d --days -H --hourly -u --units -L --language -w --widget -f --format -g --get -F --fields -j --json --daylight -r --refresh --cached --allow-stale -C --config -t --timeout --color --icons -v --verbose -h --help -V --version get completion browse config set m u M 0 1 2 A d F n q Q T format= moon moon@ :help :bash.function :translation' -- "$cur") )
   fi
   if [[ $cur == :* && $COMP_WORDBREAKS == *:* ]]; then
     COMPREPLY=( "${COMPREPLY[@]#:}" )

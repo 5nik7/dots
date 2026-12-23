@@ -8,6 +8,11 @@ import os
 import stat
 
 ROOT=Path(__file__).resolve().parents[3]
+UNIT_ICONS = {
+    'default': ('°F', '°C'),
+    'nerdfont': ('󰔅', '󰔄'),
+    'unicode': ('℉', '℃'),
+}
 
 
 def clean(value):
@@ -31,7 +36,7 @@ def constraints(key):
     path=parts(key)
     if path[:2]!=('apps','wttr'):return {}
     path=path[2:]
-    choices={('units',):['us','metric'],('days',):[1,2,3],
+    choices={('units',):['us','metric'],('unit_icon',):list(UNIT_ICONS),('days',):[1,2,3],
              ('show_location_attribution',):[True,False],
              ('widget_color',):['auto','always','never'],
              ('widget_color_format',):['ansi','plain','tmux'],
@@ -39,6 +44,9 @@ def constraints(key):
     if path in choices:
         values=choices[path]
         return dict(type='boolean' if type(values[0]) is bool else 'integer' if type(values[0]) is int else 'string',choices=values)
+    if path in (('default_location',), ('language',), ('widget',)) or (
+            len(path) == 2 and path[0] in ('icons', 'night_icons')):
+        return dict(type='string')
     if path and path[0] in ('icon_colors','night_icon_colors'):
         if len(path)==3 and path[-1] in ('bold','dim','italic','underline','reverse'):
             return dict(type='boolean',choices=[True,False])
@@ -66,12 +74,14 @@ def config(path=None,root=ROOT):
 
 
 def validate(data):
-    for key, default in [('default_location', ''), ('units', 'us'), ('language', 'en'),
+    for key, default in [('default_location', ''), ('units', 'us'), ('unit_icon', 'default'), ('language', 'en'),
                          ('days', 3), ('timeout', 20), ('ttl', 900), ('max_stale', 21600),
                          ('location_max_age', 86400), ('widget', '{icon} {temperature}{unit}{stale_marker}')]:
         data.setdefault(key, default)
     if data['units'] not in ('us', 'metric'):
         raise ValueError('config units must be us or metric')
+    if not isinstance(data['unit_icon'], str) or data['unit_icon'] not in UNIT_ICONS:
+        raise ValueError('config unit_icon must be one of ' + ', '.join(UNIT_ICONS))
     for key, low, high in [('days', 1, 3), ('timeout', 1, 60), ('ttl', 60, 86400),
                            ('max_stale', 60, 86400), ('location_max_age', 0, 86400)]:
         if type(data[key]) is not int or not low <= data[key] <= high:

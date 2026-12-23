@@ -25,6 +25,20 @@ OPTIONS = {
     'yes': ('flag', 'Confirm removal without prompting'),
     'recursive': ('flag', 'Remove or restore the complete subtree'),
     'new': ('flag', 'Create a new linked Codex thread; retain the previous conversation'),
+    'thread': ('string', 'Exact Codex thread ID'),
+    'all-projects': ('flag', 'Include other projects in the Codex browser'),
+    'archived': ('flag', 'Include archived threads'),
+    'objective': ('string', 'Set the Codex goal objective'),
+    'plan-text': ('string', 'Save the supplied plan text'),
+    'revision': ('string', 'Select a saved plan revision'),
+    'promote': ('string', 'Promote a selected Codex item to a Todo goal'),
+    'open': ('flag', 'Open the selected Codex thread'),
+    'save': ('flag', 'Save without starting work'),
+    'replace': ('flag', 'Replace an existing thread association'),
+    'history': ('flag', 'Include historical Codex threads'),
+    'resolve': ('choice:todo,codex,merge', 'Choose the source for a conflict resolution'),
+    'field': ('choice:title,objective,status', 'Select the conflicting field'),
+    'value': ('string', 'Supply the merged field value'),
     'color': ('choice:auto,always,never,none', 'Color mode'),
     'icons': ('choice:auto,always,never', 'Icon mode'),
 }
@@ -33,6 +47,22 @@ OUTPUT = ('json',)
 FILTERS = ('query', 'status', 'priority', 'tag', 'overdue', 'all', 'removed')
 EDIT = ('alias', 'notes', 'priority', 'tag', 'due', 'accept')
 MUTATE = ('dry-run', 'json')
+CONFIRM = (*MUTATE, 'yes')
+SERVICE_ACTIONS = ('enable', 'disable', 'start', 'stop', 'status', 'uninstall', 'foreground')
+SYNC_COMMANDS = {
+    'codex': ('Browse Codex threads, goals and plans', ('id', 'todo-id'),
+              ('thread', 'all-projects', 'archived', 'query', 'objective', 'plan-text',
+               'revision', 'promote', 'open', 'save', *CONFIRM)),
+    'link': ('Link a Todo goal to a Codex thread', ('id', 'todo-id'), ('thread', 'replace', *CONFIRM)),
+    'unlink': ('Detach the Codex thread without deleting it', ('id', 'todo-id'), CONFIRM),
+    'run': ('Start or resume the linked Codex goal', ('id', 'todo-id'), ('objective', 'save', *CONFIRM)),
+    'pause': ('Pause the linked Codex goal', ('id', 'todo-id'), CONFIRM),
+    'sync': ('Reconcile Todo and Codex', None, ('history', 'status', *MUTATE)),
+    'conflicts': ('Review or resolve synchronization conflicts', ('id', 'todo-id'),
+                  ('resolve', 'field', 'value', *CONFIRM)),
+    'service': ('Manage the Todo synchronization service',
+                ('service_action', 'choice:' + ','.join(SERVICE_ACTIONS)), CONFIRM),
+}
 # summary, positional name/type (optional), option names
 COMMANDS = {
     '': ('Browse goals for the Dots project', None, (*FILTERS, 'list-type', 'print', 'json', 'markdown', 'client')),
@@ -49,14 +79,36 @@ COMMANDS = {
     'next': ('Show the highest-ranked actionable goal', None, (*FILTERS, 'json')),
     'brief': ('Print a read-only /plan brief for the goal and its subtree', ('id', 'todo-id'), ()),
     'plan': ('Open the goal and its subtree in Codex Plan Mode', ('id', 'todo-id'), ('new', 'dry-run')),
+    **SYNC_COMMANDS,
     'browse': ('Browse goals in the shared popup', None, (*FILTERS, 'list-type', 'print', 'json', 'markdown', 'client')),
     'path': ('Print the selected goal storage path', None, ()),
 }
 REPEAT = ('tag', 'accept', 'clear')
 
 
+def option(action, name):
+    if action == 'sync' and name == 'status':
+        return 'flag', 'Show synchronization status without applying changes'
+    if action in SYNC_COMMANDS and name == 'yes':
+        return 'flag', 'Confirm the requested change without prompting'
+    if action == 'codex' and name == 'query':
+        return 'string', 'Search the Codex browser'
+    return OPTIONS[name]
+
+
+def option_names(action, standalone):
+    names = (*SCOPE, *COMMANDS[action][2])
+    if not standalone and action in SYNC_COMMANDS:
+        return tuple(name for name in names if name not in ('global', 'project', 'all-projects'))
+    return names
+
+
 def usage(action):
     if action == 'note': return 'ID [TEXT] [OPTIONS]'
+    if action == 'codex': return '[ID | --thread THREAD] [OPTIONS]'
+    if action == 'conflicts': return '[ID] [OPTIONS]'
+    if action == 'link': return 'ID --thread THREAD [OPTIONS]'
+    if action == 'service': return '{' + ', '.join(SERVICE_ACTIONS) + '} [OPTIONS]'
     positional = COMMANDS[action][1]
     return (('[TITLE]' if action == 'add' else 'ID') + ' ' if positional else '[COMMAND] ' if not action else '') + '[OPTIONS]'
 
@@ -105,12 +157,14 @@ def parser(standalone=False):
         description='Project goals with reversible updates. Bare invocation opens a popup in a terminal.')
 
     def populate(target, action):
-        summary, positional, names = COMMANDS[action]
+        summary, positional, _ = COMMANDS[action]
         target.description = 'Browse goals for the current project or global scope' if standalone and not action else summary
         target.usage = '%(prog)s ' + usage(action)
-        for name in (*SCOPE, *names):
-            kind, description = OPTIONS[name]
+        for name in option_names(action, standalone):
+            kind, description = option(action, name)
             kwargs = dict(help=description, default=argparse.SUPPRESS)
+            if action == 'link' and name == 'thread':
+                kwargs['required'] = True
             if kind == 'flag':
                 kwargs['action'] = 'store_true'
             elif name in REPEAT:
@@ -119,7 +173,9 @@ def parser(standalone=False):
                 kwargs['choices'] = kind[7:].split(',')
             target.add_argument('--' + name, **kwargs)
         if positional:
-            kwargs = {'nargs': '?'} if action == 'add' else {}
+            kwargs = {'nargs': '?'} if action in ('add', 'codex', 'conflicts') else {}
+            if positional[1].startswith('choice:'):
+                kwargs['choices'] = positional[1][7:].split(',')
             target.add_argument(positional[0], **kwargs)
         if action == 'note':
             target.add_argument('text', nargs='?', help='Text to append; omitted text prompts interactively')
@@ -135,16 +191,17 @@ def parser(standalone=False):
 
 
 def header(action):
-    summary, positional, names = COMMANDS[action]
+    summary, positional, _ = COMMANDS[action]
     route = 'dots todo' + (' ' + action if action else '')
     lines = ['#!/usr/bin/env bash', '# Generated by tools/generate_todo_commands.py.',
              '# dots:summary=' + summary, '# dots:usage=' + usage(action)]
     if positional:
-        lines.append('# dots:argument=1|' + positional[1] + '|' + ('Goal title' if action == 'add' else 'Goal UUID, prefix or alias'))
+        label = {'title': 'Goal title', 'service_action': 'Service action'}.get(positional[0], 'Goal UUID, prefix or alias')
+        lines.append('# dots:argument=1|' + positional[1] + '|' + label)
     if action == 'note':
         lines.append('# dots:argument=2|string|Text to append')
-    for name in (*SCOPE, *names):
-        kind, description = OPTIONS[name]
+    for name in option_names(action, standalone=False):
+        kind, description = option(action, name)
         lines.append('# dots:option=--' + name + '||' + kind + '|' + description)
     lines.append('# dots:example=' + route + (' "A new goal"' if action == 'add' else ' add "A new goal"' if not action else ' --help'))
     lines += ['DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}',

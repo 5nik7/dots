@@ -451,7 +451,7 @@ class Gitmux(unittest.TestCase):
             self.assertEqual(self.fixture.colors_at(row, label)['bg'], bg)
             for offset in (0, len(label) + 1):
                 self.assertEqual(self.fixture.colors_at(row, '▏' + label + '▕', offset),
-                                 {'fg': bg, 'bg': bg})
+                                 {'fg': (17, 34, 51), 'bg': bg})
         self.inner('switch-client', '-c', tty, '-T', 'root')
         self.inner('send-keys', '-X', '-t', original_pane, 'cancel')
         # Stall the actual provider; Gitmux need not invoke a PATH Git binary.
@@ -500,7 +500,7 @@ class Gitmux(unittest.TestCase):
         self.assertFalse(self.fixture.bold_at(row, '+1'))
         self.git('stash', 'push', '-q', '-u')
         row = self.await_row(lambda row: 'main *1' in row)
-        self.assertEqual(self.fixture.colors_at(row, '*1')['fg'], (136, 136, 136))
+        self.assertEqual(self.fixture.colors_at(row, '*1')['fg'], (0, 255, 255))
         self.assertFalse(self.fixture.bold_at(row, '*1'))
         self.git('branch', 'upstream')
         self.git('branch', '--set-upstream-to=upstream')

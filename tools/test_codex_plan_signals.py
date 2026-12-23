@@ -286,6 +286,28 @@ class Signals(unittest.TestCase):
                                                  [dict(row, state='idle')]), {})
             probe.assert_not_called()
 
+    def test_rapid_checks_reject_resumed_threads_and_editor_changes(self):
+        self.server()
+        row = dict(self.pane(53, ['  Plan mode · 82% context left'], 'Ready | ' + THREAD),
+                   state='idle', title_id=THREAD, editor_token='-')
+        def sample():
+            return status.plan_signals(self.socket, None, [row], enabled=True, idle_footer=True, footers=set())
+        self.assertEqual(sample(), {row['pane']: 'plan'})
+        clipped = THREAD[:29] + '...'
+        self.tmux('select-pane', '-t', row['pane'], '-T', 'Ready | ' + clipped)
+        with self.assertRaises(status.StaleFooter):
+            sample()
+        row['title_id'] = clipped
+        self.assertEqual(sample(), {row['pane']: 'plan'})
+        self.tmux('set-option', '-p', '-t', row['pane'], '@dots-codex-editor', '123:insert')
+        with self.assertRaises(status.StaleFooter):
+            sample()
+        row['editor_token'] = '123:insert'
+        self.assertEqual(sample(), {row['pane']: 'plan'})
+        self.tmux('select-pane', '-t', row['pane'], '-T', 'Ready | ' + 'f'*8 + clipped[8:])
+        with self.assertRaises(status.StaleFooter):
+            sample()
+
     def test_private_chooser_requires_matching_identity_and_options(self):
         self.server()
         ready = 'Ready | ' + THREAD

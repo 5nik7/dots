@@ -121,6 +121,21 @@ class ConfigLive(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'conflicts'):
             explain('icons.apps.cli.applications.codex',self.root,app='tmux')
 
+    def test_tmux_unreachable_controls_stay_removable(self):
+        roles=('ui.heading','harness.claude.thinking','harness.pi.thinking','tabs.active.icon','tabs.active.spacer')
+        self.color.write_text(''.join('[apps.tmux.'+role+']\nfg="red"\n' for role in roles))
+        available=keys(self.root)
+        tmux=snapshot({},self.root)['apps']['tmux']['colors']
+        for role in roles:
+            field='apps.tmux.'+role+'.fg'
+            self.assertNotIn('colors.'+field,available)
+            self.assertNotIn(role,tmux)
+            self.assertEqual(explain('colors.'+field,self.root)['consumers'][0]['refresh'],'unsupported')
+            plan=StylePlan(self.root,context(self.root),'colors')
+            plan.edit(field,None,unset=True)
+        for role in ('harness.codex.thinking','tabs.inactive.icon','tabs.alert.spacer','status.warning'):
+            self.assertTrue(consumers('colors','apps.tmux.'+role+'.fg'),role)
+
     def test_yazi_accent_preserves_other_style_fields(self):
         text='[mgr]\ncwd = { fg = "#aabbcc", bold = true } # retain\nratio = [1, 2, 3]\n[tabs]\nactive = { fg = "#112233", bg = "#445566" }\n'
         updated=inline_color(text,'mgr','cwd','fg','#123456')
@@ -151,7 +166,7 @@ class ConfigLive(unittest.TestCase):
         reset=StylePlan(self.root,context(self.root),'colors');reset.edit('apps.tmux.indicators.open.fg',None,unset=True);reset.apply('unset')
         after_save(self.root,before)
         prefs=json.loads((active(self.state)/'preferences.json').read_text())['apps']['tmux']
-        self.assertEqual(prefs['icons']['status.open'],'')
+        self.assertEqual(prefs['icons']['status.open'],'')
         self.assertNotIn('fg',prefs['colors']['indicators.open'])
         for focus in ('active','inactive'):
             self.assertEqual(prefs['colors']['indicators.open.'+focus]['fg'],'#aabbcc')
@@ -235,6 +250,8 @@ class ConfigLive(unittest.TestCase):
             'indicators.subagents.digits': ('tally', 'mono'),
             'git_row': (False, True), 'agents.spinner': (False, True),
             'agents.preset': ('codex', 'compact'), 'agents.fields.thread_id': ('show', 'auto'),
+            'indicators.copy.enabled': (False, True), 'indicators.prefix.enabled': (False, True),
+            'indicators.zoom.enabled': (False, True), 'indicators.finished.text': ('DONE', None),
             'indicators.open.icon_mode': ('harness', 'thread'),
             'indicators.finished.icon_mode': ('harness', 'check'),
             'indicators.todo_idle.icon_mode': ('harness', 'check'),
@@ -260,9 +277,10 @@ class ConfigLive(unittest.TestCase):
             fragment = (new/'tmux.visual.conf').read_text()
             for option in ('@dots-git-row', '@dots-agent-spinner'):
                 self.assertIn(f"set -g {option} '{int(reset)}'", fragment)
-            for token in ('󰄴', '󰘥', '󰰔', '@dots-marker-todo-idle'):
+            self.assertIn('@dots-marker-todo-idle', fragment)
+            for token in ('󰄴', '󰘥', '󰰔'):
                 self.assertEqual(token in fragment, reset, token)
-            for token in ('󱂑', '󱫀', '０', '󰣕'):
+            for token in ('󱂑', '󱫀', '０', '󰣕', 'DONE'):
                 self.assertEqual(token in fragment, not reset, token)
             # The background wait glyph is shared by the replacement and suffix.
             literals = [line for line in fragment.splitlines() if '@dots-config-literal-' in line]
@@ -287,7 +305,7 @@ class ConfigLive(unittest.TestCase):
             new = active(self.state)
             self.assertEqual((new/'palette.json').read_bytes(), (original/'palette.json').read_bytes())
             icons = json.loads((new/'preferences.json').read_text())['apps']['tmux']['icons']
-            self.assertEqual(icons['harness.codex'], value or '')
+            self.assertEqual(icons['harness.codex'], value or '')
             self.assertEqual(icons['harness.claude'], '')
             for name in ('tmux-controls.conf', 'tmux.visual.conf'):
                 fragment = (new/name).read_text()

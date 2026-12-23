@@ -134,6 +134,8 @@ dots debug progress all --static
 dots debug spinner
 dots debug spinner 20 --loop
 dots debug spinner ellipsis
+dots debug spinner counting-rods
+dots debug spinner 22 --static
 dots debug spinner dots --duration 2
 dots debug progbar all
 dots debug progbar nerd-font --static

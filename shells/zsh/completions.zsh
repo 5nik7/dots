@@ -76,20 +76,49 @@ _dots_theme_completion_context() {
   [[ ${preview_words[1]:-} == (anodize|patina|theme|themes) ]]
 }
 _dots_config_completion_context() {
-  local -a config_words=("${(@Q)words}")
-  shift config_words
+  [[ ${words[1]:t} == dots ]] || return 1
+  local -a config_words=("${(@Q)words[2,CURRENT-1]}")
   while [[ ${config_words[1]:-} == (--color=*|--icons=*) ]]; do shift config_words; done
   [[ ${config_words[1]:-} == config ]]
+}
+# Normalize the two wttr entry points only for weather Config. File paths,
+# weather field queries and other standalone providers keep their own previews.
+_dots_wttr_config_context() {
+  local -a args=("${(@Q)words[2,CURRENT-1]}")
+  if [[ ${words[1]:t} == dots ]]; then
+    while [[ ${args[1]:-} == (--color=*|--icons=*|--raw|-r) ]]; do shift args; done
+    [[ ${args[1]:-} == wttr ]] || return 1
+    shift args
+  elif [[ ${_comps[wttr]:-} != (_wttr|_dots) ]]; then
+    return 1
+  fi
+  while [[ ${args[1]:-} == (--color|--icons|--color=*|--icons=*) ]]; do
+    if [[ $args[1] == *=* ]]; then shift args
+    else (( ${#args} >= 2 )) || return 1; shift 2 args
+    fi
+  done
+  case ${args[1]:-} in
+    set) args=(config "${args[@]}") ;;
+    --config)
+      [[ ${args[2]:-} == (''|list|ls|--list|get|set|--json|-j|--color*|--icons*) ]] || return 1
+      args[1]=config ;;
+    config) ;;
+    *) return 1 ;;
+  esac
+  [[ ${1:-} != branch ]] || config_words=("${args[@]}")
 }
 _dots_config_branch_completion_context() {
   local -a config_words=("${(@Q)words[2,CURRENT-1]}")
   local token expecting=0
-  while [[ ${config_words[1]:-} == (--color=*|--icons=*) ]]; do shift config_words; done
+  if ! _dots_wttr_config_context branch; then
+    [[ ${words[1]:t} == dots ]] || return 1
+    while [[ ${config_words[1]:-} == (--color=*|--icons=*) ]]; do shift config_words; done
+  fi
   [[ ${config_words[1]:-} == config && ${config_words[2]:-} == (get|set|unset|explain) ]] || return 1
   shift 2 config_words
   for token in "${config_words[@]}"; do
     if (( expecting )); then expecting=0
-    elif [[ $token == (--profile|--app) ]]; then expecting=1
+    elif [[ $token == (--profile|--app|--color|--icons) ]]; then expecting=1
     elif [[ $token != --* ]]; then return 1
     fi
   done
@@ -97,7 +126,7 @@ _dots_config_branch_completion_context() {
 }
 # FZF's ** suffix is consumed before selection. Config's .. similarly scopes
 # branch candidates; suppress fzf-tab's common-prefix/input query for this case.
-zstyle -e ':fzf-tab:complete:dots:*' query-string '
+zstyle -e ':fzf-tab:complete:(dots|wttr):*' query-string '
   if _dots_config_branch_completion_context; then reply=()
   else zstyle -a ":fzf-tab:complete:__dots_preview_fallback__:" query-string reply || reply=(prefix input first)
   fi'
@@ -106,9 +135,9 @@ zstyle -e ':fzf-tab:complete:dots:*' fzf-command '
   else
     zstyle -s ":fzf-tab:complete:__dots_preview_fallback__:" fzf-command reply || reply=(fzf)
   fi'
-zstyle -e ':fzf-tab:complete:dots:*' fzf-flags '
-  if _dots_config_completion_context; then reply=(--preview-window=down,35%)
-  elif _dots_theme_completion_context; then reply=(--preview-window=down,70%)
+zstyle -e ':fzf-tab:complete:(dots|wttr):*' fzf-flags '
+  if _dots_config_completion_context || _dots_wttr_config_context; then reply=(--preview-window=down,35%)
+  elif [[ ${words[1]:t} == dots ]] && _dots_theme_completion_context; then reply=(--preview-window=down,70%)
   else zstyle -a ":fzf-tab:complete:__dots_preview_fallback__:" fzf-flags reply
   fi'
 zstyle -e ':fzf-tab:complete:dots:*' fzf-min-height '
@@ -116,10 +145,12 @@ zstyle -e ':fzf-tab:complete:dots:*' fzf-min-height '
   else
     zstyle -s ":fzf-tab:complete:__dots_preview_fallback__:" fzf-min-height reply || reply=(0)
   fi'
-zstyle -e ':fzf-tab:complete:dots:*' fzf-preview '
+zstyle -e ':fzf-tab:complete:(dots|wttr):*' fzf-preview '
   if _dots_config_completion_context; then
     reply=("python3 -B \"\$DOTS/lib/dots/config_completion.py\" preview \"\$word\"")
-  elif _dots_theme_completion_context; then
+  elif _dots_wttr_config_context; then
+    reply=("python3 -B \"\$DOTS/lib/dots/wttr/config_complete.py\" preview \"\$word\"")
+  elif [[ ${words[1]:t} == dots ]] && _dots_theme_completion_context; then
     zstyle -s ":fzf-tab:complete:anodize:" fzf-preview reply
   else zstyle -s ":fzf-tab:complete:__dots_preview_fallback__:" fzf-preview reply
   fi'

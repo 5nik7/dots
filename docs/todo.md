@@ -38,6 +38,12 @@ Bare invocation opens the popup when terminal streams are interactive and the te
 | `next` | Show the highest-ranked open/doing goal with no unfinished descendants |
 | `brief ID` | Print a read-only `/plan` interview brief for the complete subtree |
 | `plan ID` | Launch/resume the goal's named Codex thread in Plan Mode; `--new` starts a new association, `--dry-run` previews |
+| `codex [ID]` | [Browse private tasks](#codex-synchronization), objectives, plans and checklists |
+| `link ID --thread THREAD`, `unlink ID` | Associate or detach a conversation |
+| `run ID [--save]`, `pause ID` | Activate a persistent Codex goal, save it paused or pause it |
+| `sync [--history]`, `sync --status` | Refresh and reconcile, or read the last snapshot |
+| `conflicts [ID]` | Inspect or resolve diverging edits |
+| `service ACTION` | Manage optional supervision and hooks |
 | `browse` | Open the goal popup |
 | `path` | Print the exact storage path |
 
@@ -63,7 +69,7 @@ Todo human views use a two-space base indent with flush-left headings. Lists put
 
 ## Storage and recovery
 
-Project files live at `.dots/todo.json`; they are portable and may be committed using the project's ordinary Git workflow. Global files live at `<Dots state root>/todo/global.json`: normally `~/.local/state/dots` on POSIX and `%LOCALAPPDATA%/dots` on Windows, or `$XDG_STATE_HOME/dots` when explicitly set. Native Windows and WSL keep separate state. This feature does not stage, commit, publish or synchronize goal files.
+Project files live at `.dots/todo.json`; they are portable and may be committed using the project's ordinary Git workflow. Global files live at `<Dots state root>/todo/global.json`: normally `~/.local/state/dots` on POSIX and `%LOCALAPPDATA%/dots` on Windows, or `$XDG_STATE_HOME/dots` when explicitly set. Native Windows and WSL keep separate state. Only linked fields participate in optional Codex synchronization. Git staging, commits and publication stay manual.
 
 Only a successful mutation initializes storage. Listing, completion, help, briefs, previews and `--dry-run` do not create directories, locks or state. Updates use the existing guarded transaction engine, retain recovery copies and reject concurrent changes. Malformed documents, unsupported schemas, links, special files and unsafe parents are refused. Repeating an unchanged update writes nothing. Use the reported transaction with `dots files history`, `dots files recover`, and `dots files undo` under their existing drift rules; undo can restore an entire previous goal document, whereas `todo restore` changes only the selected removed goals.
 
@@ -74,6 +80,15 @@ Remove asks for confirmation in a terminal and requires `--yes` otherwise. JSON 
 ## Popup and agent handoff
 
 The Dots launcher includes **todo**, opening the Dots project browser. FZF owns the popup in tmux; outside tmux and on native Windows it uses the terminal. Enter opens goal actions; Alt-N creates a goal, Alt-F changes filters, F1 shows keys, Escape returns, and Ctrl-C cancels. Preview controls are Alt-P and Alt-J/K. Empty searches retain New/Filters/Help/Back. Query and goal focus survive actions. Text entry and readers open only after the chooser closes. Optional Gum provides single/multiline input, with plain terminal input when unavailable. A failed running input is never retried through a different backend.
+
+Both the tree and regular FZF pickers in `todo` and `dots todo` put the first nine characters of the goal UUID at the end of the row.
+
+```text
+󰄱 Restore Codex… · doing · b6956df0e
+󰄵 Verify service · done · 6e95bd137
+```
+
+`󰄱` marks open, doing and blocked goals. `󰄵` marks done goals. Removed goals show `removed` and keep their underlying completion icon. Use Alt-F or `browse --all` to include completed work. Long titles shorten first. Search by alias even when the title is clipped. The preview shows the alias, priority, due date and full ID. Actions still use the full UUID. [Configure the checkboxes](configuration.md#todo-synchronization) independently of the tmux icon.
 
 Previews are inert snapshots addressed by numeric tokens. Each write rereads the document and refuses stale selection. Removal offers Cancel first and identifies the affected subtree. Missing FZF or popup support lists goals with an explanation; no action is selected automatically. The tmux goal browser stays nearly full screen with a one-cell outer margin. Its bottom preview expands into all space left after the current search matches, headers and notices, recalculating while you type and when the selector resizes. Expansion keeps every matching goal visible. Crowded or zero-match results use the compact four-row preview, shrinking further on short terminals. For example, at 80×24 without a notice, one match gets 12 preview rows, five get eight, and nine or more retain four. Alt-J/K scrolls the full details. Alt-P keeps a hidden preview hidden during searches and restores its current adaptive size when shown. Outside tmux, the terminal browser uses the same adaptive policy; older FZF capabilities retain the static compact layout.
 
@@ -109,7 +124,7 @@ Run `todo plan ID` (or `dots todo plan ID` for Dots) to open a planning conversa
 
 In tmux, starting or resuming through Todo lets the [status marker](tmux.md#attention-and-status) show a check while Codex is idle. A finished turn uses the green alert first. The check then takes the usual idle color until work resumes. Dots hides the automatic popup name beside the marker and preserves custom names. A matching window name or a manual Codex resume outside Todo does not enable this behavior.
 
-Thread names follow `[project] alias — goal title`, omitting absent aliases and using `global` for global goals. Every selected goal owns its own thread; selecting a child does not reuse its parent's association. Later launches resume that thread and synchronize its name. Idle threads receive refreshed goal context. Active turns and pending questions attach without another submission. `--new` records a new association and retains the old conversation. `--dry-run` prints a preview without contacting Codex or writing state.
+Thread names follow `[project] alias — goal title`, omitting absent aliases and using `global` for global goals. Every selected goal owns its own thread; selecting a child does not reuse its parent's association. Later launches resume that thread. Synchronized names follow the field review rules below. Idle threads receive refreshed goal context. Active turns and pending questions attach without another submission. `--new` records a new association and retains the old conversation. `--dry-run` prints a preview without contacting Codex or writing state.
 
 Termux uses the existing `codex-termux` runit server and effective runit port; it does not start/restart the service or change personal settings. The optional Python WebSocket dependency is declared in [`tools/requirements-todo-codex.txt`](../tools/requirements-todo-codex.txt). Native Linux, WSL and Windows use their native Codex daemon/proxy; starting that local daemon is part of an explicit launch. Missing runtimes, dependencies, connections or Plan Mode capabilities report an error. Model, configured Plan reasoning effort, approval and sandbox settings are inherited. The launcher uses the app-server's explicit Plan Mode and verifies it before attaching the TUI. It does not install/update Codex or alter authentication, hook trust or configuration.
 
@@ -127,9 +142,77 @@ The brief directs Codex to inspect the project, ask focused questions in batches
 
 Thread associations are private local state under `<Dots state root>/todo/codex`, separate from portable goal JSON. Project threads use the project root; global threads remember the first launch directory. A launch lock prevents simultaneous creation. A receipt is saved before submission: if delivery becomes uncertain, the next launch attaches without resending so you can inspect the thread first. Use an exported brief to continue manually or `--new` for a fresh conversation. Already-created conversations are retained on failure; local association writes and Codex conversations are outside goal-file undo transactions.
 
+## Codex synchronization
+
+Each Codex conversation is a private task. The task list includes ordinary chats from every project visible to the configured Codex app-server. Child agents appear under their parent. **Alt-T** from Todo opens Tasks, Plans, Goals, archived history, conflicts and sync status. Open a task to inspect its directory, thread ID, linked Todo ID, native objective and usage, proposals and latest recorded checklist. **Open in Codex** resumes the conversation without submitting a planning prompt.
+
+### Enable background sync
+
+Start with a preview. Enabling the service starts the initial import when a supervisor and Codex are available. It also allows the worker to reconcile existing links across projects. Review any project files that may contain shared work.
+
+```bash
+todo service enable --dry-run
+todo service enable --yes
+todo service status
+todo sync --status --json
+```
+
+Review the new Todo commands in Codex `/hooks` on the client or server that runs them. Trust stays under your control. Session and prompt hooks supply the handoff instructions. A successful `update_plan` can supply checklist steps when the host exposes that hook. Stop and Interrupt request a refresh. An ended turn never counts as completed work. The worker also listens for app-server changes and polls every 30 seconds by default. It reconnects when the existing Codex server returns.
+
+On Termux, keep the existing codex-termux runit server available. Sync has its own runit service. Linux and WSL use user systemd where available. Native Windows uses a current-user scheduled task. With no supported supervisor, use `todo service foreground` in a dedicated terminal. Use `todo service stop --yes` or `start --yes` for temporary control. `disable --yes` stops supervision and makes the installed hooks inert. `uninstall --yes` removes the owned registration and hooks. Both retain your private history, links and Todos. Stop or pause native work separately. See [service safety](safety.md#todo-goals).
+
+### Find and link work
+
+```bash
+todo sync --history
+todo codex --all-projects --archived
+todo codex --query startup
+todo codex --thread THREAD --json
+todo link GOAL_ID --thread THREAD --dry-run
+todo link GOAL_ID --thread THREAD --yes
+todo codex GOAL_ID --open
+```
+
+`todo sync` refreshes the private index across projects and reconciles links in the selected scope. The first scan includes all available history by default. `--history` requests a fresh history scan including archived threads. Large scans continue across normal passes. `todo sync --status` reads the last snapshot offline. Inspect gaps, unavailable goals or incomplete plans before relying on old data. An app-server can omit old or ephemeral work. A transient checklist that no listener recorded cannot be recovered from a transcript. Archived and agent threads are context only.
+
+Standalone `todo codex --all-projects` searches across scopes. For changes, select the owning project or global scope. Register non-Git project directories in the workspace configuration so automatic discovery and explicit links agree. `dots todo` stays pinned to Dots. A link associates one full Todo UUID with one top-level thread on the same backend. Link creation records the current values on both sides. It preserves existing differences. Use `--replace` only to transfer that association after checking both threads. `todo unlink GOAL_ID --yes` detaches without deleting conversations or goals.
+
+To create a new portable goal from a task, use `todo codex --thread THREAD --save --yes`. It copies the title and links the task. Project goals can enter Git, so review the title first. Only agreed work packages belong in the goal tree. Use `todo codex GOAL_ID --promote 2 --yes` to save checklist step 2 as an open child. Repeating the same promotion in one turn reuses the saved child. A completed checklist step alone cannot complete a Todo.
+
+### Plans, objectives and progress
+
+```bash
+todo codex GOAL_ID --plan-text "Revised scope and checks" --yes
+todo codex GOAL_ID --revision REVISION --yes
+todo run GOAL_ID --save --yes
+todo codex GOAL_ID --objective "Ship the agreed changes and tests" --yes
+todo sync
+todo run GOAL_ID --yes
+todo pause GOAL_ID --yes
+```
+
+Codex proposals and private edits are separate revisions. Select a revision from the task details or by its displayed ID. The next idle `todo plan` submission includes that selection as reference material. An agent in an existing chat can read it with `todo codex GOAL_ID --json`. Already sent messages remain intact.
+
+After leaving Plan Mode, **Save these goals** saves the agreed tree and requests a paused persistent Codex goal through the planning skill. **Implement the plan** saves the tree and authorizes activation. For a manual handoff, `run --save` saves paused and `run` activates. **Run can immediately consume Codex usage.** `start` alone only updates Todo. For a new native goal, the default objective uses the title and acceptance criteria. Supply `--objective` to `run` at creation, or edit the linked objective privately with `codex --objective`. Existing unrelated work must be reviewed before reuse. The planning skill depends on the agent following the handoff and having a verifiable current thread. If that step fails, check the saved IDs and link explicitly.
+
+The [tmux agent rows](tmux.md#agent-rows) use the same descendant count as the goal preview. The worker checks linked files for changes between polls and verifies checklist turns with Codex. A title checklist can still appear when the worker is offline. Showing progress never changes a goal.
+
+After linking, Todo title edits and Codex renames flow both ways. The Codex display name can include the project and alias. Notes, tags, priority, acceptance and aliases remain owned by Todo. Native objectives are editable in both places. Native active, paused, blocked or limited, and complete map to doing, open, blocked and done. A matched completion waits for every nonremoved descendant. A completed Todo cannot reopen automatically. Local open, blocked and done changes can pause, block or complete an existing native goal. Sync never starts a goal.
+
+### Resolve a conflict
+
+```bash
+todo conflicts --json
+todo conflicts GOAL_ID --field title --resolve codex --yes
+todo conflicts GOAL_ID --field objective --resolve merge --value "Reviewed objective" --yes
+todo conflicts GOAL_ID --field status --resolve todo --yes
+```
+
+Concurrent edits to different fields can merge. A conflict shows both values. Choose `todo` or `codex`, or merge a title or objective. Activating a native goal always requires Run. A stale decision is refused. Busy, removed, archived, replaced or uncertain work can be deferred. For a replaced goal, review the new native identity and explicitly unlink and relink if appropriate. For an interrupted save, inspect the task and saved goals before retrying. Use `--dry-run` to check the intended target offline. Use [Todo preferences](configuration.md#todo-synchronization) to change history, polling or visibility.
+
 ## Verification and platform limits
 
-`python3 -B tools/test_todo.py -v` exercises isolated scope, lifecycle, query, transaction, handoff and completion behavior. `python3 -B tools/generate_todo_commands.py --check` verifies static adapters against their shared definitions. Follow [testing](testing.md#todo-goals) for planning, popup and isolated native Codex checks. Native Linux/WSL/Windows Codex daemon, terminal and clipboard acceptance remains separate from Termux and controller fixtures. Windows application destinations are unchanged. Reminders, recurring goals, structured dependency graphs and cross-project aggregation remain outside this version.
+`python3 -B tools/test_todo.py -v` exercises isolated scope, lifecycle, query, transaction, handoff and completion behavior. `python3 -B tools/generate_todo_commands.py --check` verifies static adapters against their shared definitions. Follow [testing](testing.md#todo-goals) for planning, popup and isolated native Codex checks. Native Linux/WSL/Windows Codex daemon, terminal and clipboard acceptance remains separate from Termux and controller fixtures. Windows application destinations are unchanged. Reminders, recurring goals, structured dependency graphs and aggregation of portable goal documents remain outside this version.
 
 ## Human tree views
 

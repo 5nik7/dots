@@ -187,6 +187,16 @@ Run `python3 -B tools/test_shell_init.py` for isolated native contracts. It owns
 
 Run the Bash dispatcher and Zsh suites for shared behavior. Startup measurements and remaining platform/regression limits are recorded in the [initialization plan](../plans/shell-init.md).
 
+## Termux drawer titles
+
+The personal Bash, Zsh and Fish startup files support [dynamic Termux titles](termux.md#session-titles). The first plain prompt in a local tab and each change of directory request a title. An unchanged prompt reuses the cached value without starting Python or sending a title sequence. This keeps a manual `termux-title --text Build` or `dots termux title --clear` visible until the next context change.
+
+Zsh and Fish can also show a recognized program such as `nvim`, `yazi` or `codex` and restore the prompt title on return. The shell selects a cached title by executable name. Command arguments stay out of the title and renderer. Bash uses an existing bash-preexec installation when available. Plain Bash keeps directory-based updates and leaves DEBUG traps alone. A custom `fish_title` takes precedence.
+
+Plain Codex uses the cached application label. The Dots Neovim integration can show the active file on buffer and window changes and restore the calling shell title on exit. It requires a verified local terminal and leaves an existing Neovim title owner alone.
+
+The hooks skip tmux panes, SSH, noninteractive shells and redirected startup. The [Dots tmux attachment](tmux.md#agent-rows) owns its own drawer title. Generic `dots init` does not install personal title hooks. Start a new shell or reload personal startup to re-read title preferences in an unchanged directory.
+
 ## Termux tmux startup
 
 After full Dots Bash/Zsh initialization has finished its environment cleanup and startup tracing, `shells/shared/termux-tmux.sh` invokes `profiles/termux/bin/termux-bar --auto` once per outer shell. The hook requires the Termux platform, inherited `TERMUX_APP__PID`, terminal stdin/stdout, and no tmux or SSH context. The launcher verifies that its calling shell is the terminal session leader directly beneath the Termux app process; child shells do not attach. Scripts, redirected shells, Fish and other platforms are unaffected. Reloading configuration after detaching does not reattach. The shared loader invokes the hook outside generated bundles, including the minimal fallback after preparation fails; integration-only `dots init` never attaches.

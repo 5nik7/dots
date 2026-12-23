@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lib/dots'))
-from codex_title import DEFAULT_ITEMS, RECOMMENDED_ITEMS, TITLE_ITEMS, configured_items, parse_title
+from codex_title import DEFAULT_ITEMS, RECOMMENDED_ITEMS, TITLE_ITEMS, configured_items, parse_title, thread_label
 
 THREAD = '11111111-2222-4333-a444-555555555555'
 CLIPPED = THREAD[:29] + '...'
@@ -42,6 +42,34 @@ class Titles(unittest.TestCase):
         self.assertEqual(parse_title(idle, RECOMMENDED_ITEMS),
                          {'model': 'GPT-6.3-Astra', 'reasoning': 'default', 'run-state': 'Ready',
                           'total-input-tokens': '0', 'total-output-tokens': '0', 'thread-id': CLIPPED})
+
+    def test_action_activity_can_replace_run_state(self):
+        tail = ('GPT-6.3-Astra | high | weekly 53% left | 2.2M used | 2.1M in | 1.1K out | '
+                'Context 38% left | Context 62% used | Fixture test | ' + CLIPPED)
+        for activity in ('[ ! ] Action Required', '[ . ] Action Required'):
+            text = activity + ' | ' + tail
+            fields = parse_title(text, RECOMMENDED_ITEMS)
+            self.assertEqual(fields, {'activity': activity, 'model': 'GPT-6.3-Astra', 'reasoning': 'high',
+                                      'weekly-limit': '53%', 'used-tokens': '2.2M', 'total-input-tokens': '2.1M',
+                                      'total-output-tokens': '1.1K', 'context-remaining': '38%', 'context-used': '62%',
+                                      'thread': 'Fixture test', 'thread-id': CLIPPED})
+            self.assertEqual(thread_label(text, RECOMMENDED_ITEMS), 'Fixture test')
+            explicit = text.replace('high |', 'high | Waiting |')
+            self.assertEqual(parse_title(explicit, RECOMMENDED_ITEMS)['run-state'], 'Waiting')
+        for prefix in ('', '⠋ ', '[ ? ] Action Required | '):
+            self.assertFalse(parse_title(prefix + tail, RECOMMENDED_ITEMS))
+        self.assertFalse(parse_title('[ ! ] Action Required | main', ['model', 'run-state', 'thread']))
+
+    def test_thread_label_requires_an_unambiguous_name(self):
+        layout = ('run-state', 'thread', 'thread-title', 'thread-id')
+        self.assertEqual(thread_label('Ready | Older | New #W | ' + CLIPPED, layout), 'New #W')
+        self.assertEqual(thread_label('Ready | Ambiguous | ' + THREAD, layout), '')
+        self.assertEqual(thread_label('Ready | ' + THREAD, layout), '')
+        self.assertEqual(thread_label('Ready | main', ('run-state', 'git-branch', 'thread')), '')
+        for key in ('thread', 'thread-title'):
+            for invalid in (THREAD, CLIPPED, CLIPPED.upper(), 'bad\nname', 'bad\u202e', 'bad\x07', '', None):
+                self.assertEqual(thread_label(invalid, [key]), '')
+            self.assertEqual(thread_label('Review 雪', [key]), 'Review 雪')
 
     def test_title_fields_and_effort(self):
         from codex_title import status_items
@@ -88,6 +116,7 @@ class Titles(unittest.TestCase):
             path.write_text(content)
             self.assertEqual(parse_title('Waiting | 雪 | ' + CLIPPED),
                              {'run-state': 'Waiting', 'project-name': '雪', 'thread-id': CLIPPED})
+            self.assertEqual(thread_label('Waiting | 雪 | ' + CLIPPED), '')
             self.assertEqual(path.read_text(), content)
 
 

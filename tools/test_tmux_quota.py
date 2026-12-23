@@ -91,6 +91,22 @@ class Quota(unittest.TestCase):
         out=quota.render(72,prefs,True)
         self.assertIn('##(BAD)',out);self.assertIn('72%  ~',out);self.assertIn('nobold',out);self.assertIn('fg=#abcdef',out)
 
+    def test_widget_foreground_precedes_thresholds_but_yields_to_spans(self):
+        import codex_usage
+        prefs={'icons':{'codex_usage':'Q'},'colors':{'codex_usage':{'fg':'#123456'},
+               'codex_usage.good':{'fg':'#abcdef'},'codex_usage.icon':{'fg':'#445566'}}}
+        with patch('plugin_presentation.color_mode',return_value='always'):
+            for value in (72,0,None):
+                text=quota.render(value,prefs)
+                self.assertIn('fg=#445566]Q',text)
+                self.assertIn('fg=#123456]',text)
+                ansi=codex_usage.render(value,prefs,False)
+                self.assertIn('38;2;68;85;102mQ',ansi)
+                self.assertIn('38;2;18;52;86m',ansi)
+            del prefs['colors']['codex_usage']
+            self.assertIn('38;2;171;205;239m72%',codex_usage.render(72,prefs,False))
+            self.assertIn('fg=#abcdef]72%',quota.render(72,prefs))
+
     def test_quota_icon_keeps_its_padding_before_style_reset(self):
         prefs = {'icons':{'applications.codex':''}}
         for gap,expected in ((' ',' '),('',' '),('  ','  '),(' · ',' · '),(':',' :')):

@@ -134,7 +134,8 @@ class ToastConfig(unittest.TestCase):
         self.assertTrue(Native(self.root).values['toast']['short'])
 
     def test_completion_choices_and_native_literal_colors(self):
-        for field,expected in (('position',{'top','middle','bottom'}),('short',{'true','false'}),('fg',{'warning','dark_background','colors.ui.label.fg'})):
+        for field,expected in (('position',{'top','middle','bottom'}),('short',{'true','false'}),
+                               ('format',{'compact','detailed'}),('fg',{'warning','dark_background','colors.ui.label.fg'})):
             key='codex.alerts.regular.toast.'+field
             for shell in ('bash','zsh','fish','native'):
                 words=['config','set',key,'']
@@ -148,6 +149,32 @@ class ToastConfig(unittest.TestCase):
         self.cli('set','codex.alerts.regular.toast.position','middle','--dry-run','--json')
         self.cli('get','codex.alerts.regular.toast.unknown','--json',code=1)
         self.cli('get','codex.alerts.regular.toast.fg','--defaults','--json',code=1)
+
+    def test_toast_format_choices_inheritance_and_validation(self):
+        from native_completion import complete
+        key='codex.alerts.plan_ready.toast.format'
+        finished='codex.alerts.finished.toast.format'
+        for shell in ('nu','xonsh','powershell'):
+            rows=complete(self.root,shell,['dots','config','set',key,''])
+            self.assertEqual({row['value'] for row in rows},{'compact','detailed'})
+        self.assertEqual(self.cli('get','codex.alerts.regular.toast.format').stdout,'compact\n')
+        self.cli('set',finished,'detailed','--json')
+        inherited=json.loads(self.cli('explain',key,'--json',native=True).stdout)
+        self.assertEqual(inherited['inherited_from'],finished)
+        self.assertEqual(inherited['value'],'detailed')
+        self.assertEqual(inherited['constraints']['choices'],['compact','detailed'])
+        self.cli('set',key,'compact','--json',native=True)
+        self.assertEqual(self.cli('get',key).stdout,'compact\n')
+        self.assertEqual(self.cli('get',finished).stdout,'detailed\n')
+        self.cli('unset',key,'--json')
+        self.assertEqual(self.cli('get',key).stdout,'detailed\n')
+        self.cli('unset',finished,'--json',native=True)
+        self.assertEqual(self.cli('get',key).stdout,'compact\n')
+        original=self.toast.read_bytes()
+        for value in ('verbose','',0,True,[]):
+            with self.assertRaises(ValueError):
+                NativePlan(self.root,self.selected).edit('apps.'+key,value)
+        self.assertEqual(original,self.toast.read_bytes())
 
     def test_toast_can_reference_a_shared_application_identity_color(self):
         from codex_toast import color

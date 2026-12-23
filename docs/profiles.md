@@ -622,6 +622,8 @@ These settings apply on the next command invocation or popup without publishing 
 
 ### Native weather configuration
 
+Use [weather settings](wttr.md#weather-settings) to browse and edit this same file with short keys. For example, `wttr set unit_icon unicode` and `dots config set wttr.unit_icon unicode` change the same preference. Use `dots config explain wttr.unit_icon` to see the available presets.
+
 `wttr.*` is an adapter to wttr's **active native TOML**, not a new profile
 layer. It selects the platform user `wttr/config.toml` when present, otherwise
 `config/wttr/config.toml` in this checkout. `--defaults` and inactive-profile

@@ -206,7 +206,7 @@
         },
         {
           "name": "bsdtar",
-          "observed_version": "3.8.11-1",
+          "observed_version": "3.8.12",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -353,14 +353,14 @@
         },
         {
           "name": "debianutils",
-          "observed_version": "5.24",
+          "observed_version": "5.25",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "deno",
-          "observed_version": "1:2.9.9",
+          "observed_version": "1:2.9.10",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -493,7 +493,7 @@
         },
         {
           "name": "exiftool",
-          "observed_version": "13.69",
+          "observed_version": "13.70",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -563,14 +563,14 @@
         },
         {
           "name": "fish",
-          "observed_version": "4.9.3",
+          "observed_version": "4.10.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "flex",
-          "observed_version": "2.7.24",
+          "observed_version": "2.7.25",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -647,7 +647,7 @@
         },
         {
           "name": "git",
-          "observed_version": "2.56.1-2",
+          "observed_version": "2.98.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -745,7 +745,7 @@
         },
         {
           "name": "gopass",
-          "observed_version": "1.18.1",
+          "observed_version": "1.18.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -815,7 +815,7 @@
         },
         {
           "name": "gtk4",
-          "observed_version": "4.24.1",
+          "observed_version": "4.24.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1424,7 +1424,7 @@
         },
         {
           "name": "mise",
-          "observed_version": "2026.12.14",
+          "observed_version": "2026.12.15",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1438,7 +1438,7 @@
         },
         {
           "name": "mpd",
-          "observed_version": "0.25.2",
+          "observed_version": "0.25.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1571,7 +1571,7 @@
         },
         {
           "name": "oh-my-posh",
-          "observed_version": "33.4.2",
+          "observed_version": "33.4.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1613,7 +1613,7 @@
         },
         {
           "name": "openssh",
-          "observed_version": "10.6p2-1",
+          "observed_version": "10.6p2-2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2124,7 +2124,7 @@
         },
         {
           "name": "strace",
-          "observed_version": "7.3",
+          "observed_version": "7.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2692,7 +2692,7 @@
         },
         {
           "name": "xfce4-battery-plugin",
-          "observed_version": "1.2.0-1",
+          "observed_version": "1.2.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2727,7 +2727,7 @@
         },
         {
           "name": "xfce4-taskmanager",
-          "observed_version": "1.6.0-1",
+          "observed_version": "1.6.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2958,7 +2958,7 @@
         },
         {
           "name": "iproute2",
-          "observed_version": "7.3.0",
+          "observed_version": "7.4.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3025,7 +3025,7 @@
       "packages": [
         {
           "name": "@biomejs/biome",
-          "observed_version": "2.6.11",
+          "observed_version": "2.6.12",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3046,14 +3046,14 @@
         },
         {
           "name": "@openai/codex",
-          "observed_version": "0.179.0",
+          "observed_version": "0.180.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
         },
         {
           "name": "@openai/codex-linux-arm64",
-          "observed_version": "0.179.0-linux-arm64",
+          "observed_version": "0.180.0-linux-arm64",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3067,7 +3067,7 @@
         },
         {
           "name": "basedpyright",
-          "observed_version": "1.40.2",
+          "observed_version": "1.40.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3102,7 +3102,7 @@
         },
         {
           "name": "context-mode",
-          "observed_version": "2.2.23",
+          "observed_version": "2.2.24",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3225,7 +3225,7 @@
         },
         {
           "name": "pygments",
-          "observed_version": "2.21.0",
+          "observed_version": "2.21.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3302,7 +3302,7 @@
         },
         {
           "name": "json-schema-for-humans",
-          "observed_version": "1.5.1",
+          "observed_version": "2.1.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3658,7 +3658,7 @@
         },
         {
           "name": "Pygments",
-          "observed_version": "2.21.0",
+          "observed_version": "2.21.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -4003,7 +4003,7 @@
       "packages": [
         {
           "name": "rubygems-update",
-          "observed_version": "4.1.3",
+          "observed_version": "4.1.4",
           "pin": null,
           "selection": "inferred",
           "enabled": true
@@ -4063,7 +4063,7 @@
         },
         {
           "name": "github.com/ipinfo/cli/ipinfo",
-          "observed_version": "v0.0.0-20261216152423-23390f522345",
+          "observed_version": "v0.0.0-20261222163655-6b5c1cd66226",
           "pin": null,
           "selection": "explicit",
           "enabled": true

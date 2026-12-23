@@ -17,7 +17,7 @@ termux-geo | jq '.postcode'
 termux-geo get city --cached --allow-stale
 ```
 
-Use the full `~/dots/androidots/bin/termux-geo` path if Androidots' `bin` directory is not on your PATH. Coordinate-only requests never contact an address service. Explicit coordinate and stdin inputs never replace the cached device reading. `--stdin` consumes exactly one JSON object, not continuous location updates; stdin is otherwise left alone.
+Use the full `~/dots/profiles/termux/bin/termux-geo` path if Androidots' `bin` directory is not on your PATH. Coordinate-only requests never contact an address service. Explicit coordinate and stdin inputs never replace the cached device reading. `--stdin` consumes exactly one JSON object, not continuous location updates; stdin is otherwise left alone.
 
 ## Requirements
 
@@ -109,7 +109,7 @@ Installation preflights every target. Existing regular files are left unchanged 
 
 The parent Dots personal shell configuration adds these fixed paths only for interactive Termux shells with Androidots present. Zsh gets the local completion directory in `fpath` before its single `compinit`; Bash gets the local `shells/bash` base in `BASH_COMPLETION_USER_DIR`, preserving existing bases and the normal XDG fallback; Fish gets the local completion directory in `fish_complete_path`. Reinitialization does not duplicate entries. These changes do not move other tools' completion files or alter generic `dots init` hooks.
 
-Start a new configured shell after updating the startup files. In Zsh with the updated path already loaded, `rlcs` rebuilds completion discovery. Bash requires `bash-completion`; for immediate manual use, source `~/dots/androidots/shells/bash/completions/termux-geo.bash`. Fish discovers files through its configured path; start a fresh shell after path changes. `--dir` exports require adding their directory to the appropriate shell search path yourself. The installer cannot change a parent shell's active state and never reloads startup files.
+Start a new configured shell after updating the startup files. In Zsh with the updated path already loaded, `rlcs` rebuilds completion discovery. Bash requires `bash-completion`; for immediate manual use, source `~/dots/profiles/termux/shells/bash/completions/termux-geo.bash`. Fish discovers files through its configured path; start a fresh shell after path changes. `--dir` exports require adding their directory to the appropriate shell search path yourself. The installer cannot change a parent shell's active state and never reloads startup files.
 
 ## Verification and platform limits
 

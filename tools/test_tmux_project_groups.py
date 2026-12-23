@@ -351,7 +351,7 @@ class ProjectGroups(unittest.TestCase):
             with self.subTest(variant=variant):
                 if variant != 'native':
                     self.publish(custom=variant == 'custom')
-                glyph = '' if variant == 'native' else '\u00a0'
+                glyph = '\u00a0'
                 digits = '₁₂₃₄₅' if variant == 'custom' else '12345'
                 expected = ('▏codex-termux▕▏1▕▏2▕▏dots▕▏3▕▏4 ' + glyph + '▕▏5 config▕'
                             ).translate(str.maketrans('12345', digits))
@@ -401,8 +401,9 @@ class ProjectGroups(unittest.TestCase):
                                  {'fg': fg, 'bg': DARKER_BACKGROUND})
         self.snapshot('working', 'plan', 'waiting', 'agents3')
         row = self.row(outer, head + '▏4  ³▕' + tail)
-        for cell in ('', '³'):
-            self.assertEqual(self.fx.colors_at(row, cell)['fg'], (221, 102, 204))
+        self.assertEqual(self.fx.colors_at(row, '')['fg'], (221, 102, 204))
+        self.assertEqual(self.fx.colors_at(row, '³')['fg'], (85, 85, 255))
+        self.assertTrue(self.fx.bold_at(row, '³'))
         outer('resize-window', '-t', 'view0', '-x', '40', '-y', '24')
         for index, label, overflow in ((5, '▏5 config▕', '<'), (1, '▏1▕', '>')):
             self.inner('select-window', '-t', f'{session}:{index}')
@@ -417,8 +418,8 @@ class ProjectGroups(unittest.TestCase):
         self.w.reconcile(session=first)
         self.snapshot('working')
         outer, _ = self.viewers([first, second])
-        self.row(outer, '▏codex-termux▕▏1▕▏2▕▏dots▕▏3▕▏4 editor ▕▏5 config▕', 'dots')
-        self.row(outer, '▏1 codex-termux▕▏dots▕▏4 editor ▕', 'codex-termux', 'view1')
+        self.row(outer, '▏codex-termux▕▏1▕▏2▕▏dots▕▏3▕▏4 editor \u00a0▕▏5 config▕', 'dots')
+        self.row(outer, '▏1 codex-termux▕▏dots▕▏4 editor \u00a0▕', 'codex-termux', 'view1')
         previous = self.inner('display-message', '-p', '-t', self.agent, '#{pane_id}')
         other = self.inner('split-window', '-d', '-P', '-F', '#{pane_id}', '-t', self.agent,
                            '-c', str(self.codex), 'sleep 180')
@@ -427,13 +428,13 @@ class ProjectGroups(unittest.TestCase):
         # either session. No window may disappear or inherit a stale heading.
         for session in (first, second):
             self.assertEqual(self.display(session, '#{E:@dots-grouped}'), '0')
-        self.row(outer, '▏1 codex-termux▕▏2 codex-termux▕▏3 dots▕▏4 editor ▕▏5 config▕')
+        self.row(outer, '▏1 codex-termux▕▏2 codex-termux▕▏3 dots▕▏4 editor \u00a0▕▏5 config▕')
         self.w.reconcile(pane=other)
-        self.row(outer, '▏codex-termux▕▏1▕▏2▕▏3 editor ▕▏dots▕▏4▕▏5 config▕', 'dots')
-        self.row(outer, '▏codex-termux▕▏1▕▏4 editor ▕', 'codex-termux', 'view1')
+        self.row(outer, '▏codex-termux▕▏1▕▏2▕▏3 editor \u00a0▕▏dots▕▏4▕▏5 config▕', 'dots')
+        self.row(outer, '▏codex-termux▕▏1▕▏4 editor \u00a0▕', 'codex-termux', 'view1')
         self.inner('select-pane', '-t', previous)
         self.w.reconcile(pane=previous)
-        self.row(outer, '▏1 codex-termux▕▏dots▕▏4 editor ▕', 'codex-termux', 'view1')
+        self.row(outer, '▏1 codex-termux▕▏dots▕▏4 editor \u00a0▕', 'codex-termux', 'view1')
 
     def test_directory_and_project_heading_colors_follow_selection(self):
         project = self.repo('dots')

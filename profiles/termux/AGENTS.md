@@ -2,22 +2,22 @@
 
 ## Project Structure & Module Organization
 
-`androidots` contains Android/Termux dotfiles, shell utilities, and application settings.
+The bundled `profiles/termux` directory contains Android/Termux dotfiles, shell utilities and application settings.
 
-- `bin/`: clipboard, battery, font, terminal-color, and X11 helper scripts.
+Use [dots-termux](../../.codex/skills/dots-termux/SKILL.md) for Termux session titles and Android app integration. The [Termux guide](../../docs/termux.md) covers the host, API, GUI, Widget, Tasker and Float with read-only checks. Establish Android package, command and permission evidence separately. The profile's `config/termux` directory may be the live `~/.termux` target. Keep local automation, logs and credentials out of tracked files.
+
+- `bin/` — Termux sessions, Android status, clipboard, location and X11 helpers.
 - `config/`: application settings; `config/fastfetch/` and `config/termux/`: terminal properties, colors, and font assets.
 - `system/`, `profile.json`, and `shells/<shell>/local.<ext>`: system metadata, profile configuration and personal shell hooks.
 
 ## Build, Test, and Development Commands
 
-There is no repository-wide build or test runner. Run checks from the repository root:
+Run these local checks from `profiles/termux`. The [parent testing guide](../../agents/guides/testing.md) covers cross-component checks from the Dots root.
 
-- `bash -n bin/chnf`: syntax-check a Bash helper without executing it; substitute the changed script.
-- `sh -n bin/cpy`: syntax-check a POSIX shell helper.
-- `zsh -n shells/zsh/local.zsh`: check Zsh syntax.
-- `bash bin/test_true_color.sh` or `bash bin/test_24_bit_color.sh`: display terminal-color diagnostics for visual inspection.
-- `stylua --check config/nvim/`: check Lua formatting when StyLua is installed.
-- `git diff --check`: detect whitespace errors before review.
+- Check shell syntax with `bash -n bin/termux-geo`, `sh -n bin/cpy` or `zsh -n shells/zsh/local.zsh`.
+- Check session discovery and attachment with `python3 -B tests/test_termux_sessions.py` and `python3 -B tests/test_termux_bar.py`.
+- Inspect terminal colors manually with `bash scripts/test_true_color.sh` or `bash scripts/test_24_bit_color.sh`.
+- Run `git diff --check` before review.
 
 ## Coding Style & Naming Conventions
 

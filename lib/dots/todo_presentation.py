@@ -85,20 +85,43 @@ def detail(ui,goal,*,goals=(),progress=None,styles=None):
         if goal.get(name):row(name,name.title(),goal[name])
 
 
-def compact(ui,goal,width,styles=None,*,context=False,child=False):
-    styles=styles or named_styles(ui)
-    label=fit(identity(goal),min(16,max(4,width//4))).rstrip()
-    suffix=tail(goal,styles,due=width>=80)
-    icon=(ui.icon('status.todo','󰄬')+' ') if ui.icons else ''
-    available=max(1,width-cells(label)-1-cells(icon)-sum(cells(s) for s,_ in suffix))
-    title=fit(clean(goal['title']),available).rstrip()
+def popup_id(goal):
+    return goal['id'][:9]
+
+
+def compact(ui, goal, width, styles=None, *, context=False, child=False, indent=0):
+    """Reserve the status and short UUID before fitting the popup title."""
     from style_config import current
-    prefs=current();icon_style=prefs.sgr('icons.status.todo',app='cli') if prefs and prefs.style('icons.status.todo',app='cli') else styles['emphasis']
-    spans=[(label+' ',field('alias' if goal.get('alias') else 'subgoal_id' if child else 'id',fallback=styles['accent'] if goal.get('alias') else styles['blue'])),
-           (icon,icon_style),(title,field('subgoal_title' if child else 'title',fallback=styles['emphasis'])),*suffix]
-    result=[];remaining=width
-    for text,code in spans:
-        if remaining<=0:break
-        text=fit(text,remaining) if cells(text)>remaining else text
-        result.append(ui.paint(text,styles['muted'] if context else code));remaining-=cells(text)
-    return ''.join(result)
+    styles = styles or named_styles(ui)
+
+    def paint(text, code):
+        return ui.paint(text, styles['muted'] if context else code, icon_styles=False)
+
+    identity = popup_id(goal)
+    status = state(goal)
+    separator = ' · '
+    suffix = paint(identity[:width], field('subgoal_id' if child else 'id', fallback=styles['blue']))
+    room = width - cells(identity) - cells(separator)
+    if room < cells(status):
+        return suffix
+    dot = paint(separator, styles['muted'])
+    suffix = paint(status, status_style(goal, styles)) + dot + suffix
+    room -= cells(status) + cells(separator)
+    if room < 1:
+        return suffix
+
+    complete = goal['status'] == 'done'
+    role = 'status.todo_complete' if complete else 'status.todo_incomplete'
+    glyph = clean(ui.icon(role, '󰄵' if complete else '󰄱')) if ui.icons else ''
+    icon = ''
+    if 0 < cells(glyph) < room - 1:
+        prefs = current()
+        code = (prefs.sgr('icons.' + role, app='cli') if prefs and prefs.style('icons.' + role, app='cli')
+                else styles['emphasis'])
+        icon = paint(glyph, code) + ' '
+        room -= cells(glyph) + 1
+    # Deep trees may use the spare title space, keeping a visible title.
+    indent = min(128, indent, max(0, room - 4))
+    title = fit(clean(goal['title']), room - indent).rstrip()
+    name = paint(title, field('subgoal_title' if child else 'title', fallback=styles['emphasis']))
+    return ' ' * indent + icon + name + dot + suffix

@@ -1,5 +1,78 @@
 # Project-aware todo
 
+## Footer progress and popup rows (2026-12-23)
+
+**Implemented.** Todo `c24a7717144649f99440845888ec61e8` covers the private
+progress snapshot, [tmux rendering](tmux-status-and-sessions.md), Todo FZF
+presentation and verification. Count completed nonremoved descendants and
+current Codex steps independently. Keep one fraction for equal counts and
+show labeled Todo and Steps when they differ. Only a verified active or
+completed goal supplies the single-unit fallback.
+
+**Menu update.** Both Todo goal pickers put the checkbox first and the
+nine-character ID last. Reserve the status and ID before clipping the title.
+Retain alias search, full previews and ancestor context. **Config update.**
+Add incomplete and complete glyphs with independent CLI styles. Reuse the
+existing footer field, icon, colors and layout. Ownership stays with
+dots-todo-maintenance. Existing routes, help, completion grammar, introductory
+README, bootstrap and Windows destinations need no changes for these display
+updates. The existing Bash and native PowerShell routes share the Python
+views. All six completion providers retain their command vocabulary and
+aliases. The shared default icon catalog supplies Config discovery.
+
+**Verification.** Private Termux clients covered the footer at 40, 53, 80 and
+120 columns and both FZF layouts at 40, 80 and 120. Tests covered disabled
+styles, Config inheritance, exact CLI data and Bash, Zsh, Fish and local
+PowerShell completion. A private Codex server confirmed the previous plan's
+checklist retired during implementation. A private runit worker observed
+child completion and unlinking between polls. In 100 samples per case, median
+snapshot reads took 3.6 ms for one thread and 3.2 ms for 16 threads. Checking
+16 unchanged paths took 0.2 ms per tick. These local timings exclude the
+client inventory. Plan mode redraws reuse the snapshot.
+
+The local Wiki rebuilt and passed verification. Native Linux, WSL, Windows
+PowerShell 5.1/7, Android font rendering and Android background continuity
+remain platform checks. Existing clients load the renderer on reattachment.
+The worker needs a refresh after a source update. No Codex restart or personal
+hook trust change is required.
+
+## Codex synchronization (2026-12-23)
+
+**Implemented, live setup separate.** Tracked under Todo `c81812cf64094d30b6c5f53dfc5861cb`.
+Keep the portable goal contract. Privately index all available active and archived
+threads, proposals, native objectives, checklist snapshots and agent relationships.
+Reconcile approved links using a common baseline and reviewed conflicts. Preserve
+existing links, completion, partial saves and uncertain submissions. Save paused,
+activate only on an authorized implementation or Run, and trust matching native
+completion once nonremoved children finish. Keep Plan Mode read-only.
+
+Delivery belongs to dots-todo-maintenance. Menu decision **update** the Todo menu with a task
+browser, revisions, checklists, linking, execution and recovery. Configuration decision **add** inherited
+Config controls for polling, history and browser visibility. Reuse Todo styles.
+Provide separate optional supervised setup with retained recovery and hook trust
+review. Keep bootstrap and the root README unchanged because the integration
+is optional and the initial commands and prerequisites remain unchanged.
+
+Check both entry points, Bash/Zsh/Fish/PowerShell/Nushell/Xonsh completion,
+typed configuration, 40/80/120-column private popups, exact data output, offline
+reads, lifecycle conflicts, replay, interruption and isolated native Codex.
+Verify canonical docs and Wiki. Native Linux, WSL, Windows PowerShell 5.1/7,
+Windows Task Scheduler and Android service continuity need native acceptance.
+Keep live activation, importing personal history and hook trust separate.
+
+Termux verification passed for the core, planning, tree, private tmux popup,
+shell, discovery, reconciliation, CLI/worker and service suites. The isolated
+native Codex PTY with a localhost model verified Plan Mode, the normal
+implementation transition, private proposals, turn matching, a paused native
+save and objective edit, two-way title changes and native completion. The private
+runsvdir test exercised actual supervision and a generated hook against a fake
+backend. Neither test established live client trust or autonomous model behavior.
+The shell suite exercised Bash, Zsh, Fish and pwsh on Termux plus Nushell/Xonsh
+provider records. All 113 focused completion contexts, Config preference checks,
+skill validation and the command/skill installation lifecycle passed. No changes
+to Windows application destinations or boot prerequisites. See [operating
+instructions](../docs/todo.md#codex-synchronization) and [test commands](../docs/testing.md#todo-goals).
+
 ## Approved follow-up: compact windows and plan implementation (2026-10-30)
 
 **Implemented and activated locally.** Popup-launched Codex windows use the configured Todo icon, keeping descriptive Codex thread names and existing status/attention formatting. Update safely identified existing Todo window labels after rechecking their goal/thread/process identities and retaining previous labels; no client or service restart.

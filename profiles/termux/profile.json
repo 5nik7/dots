@@ -368,6 +368,14 @@
       "strategy": "link"
     },
     {
+      "id": "termux-skill",
+      "source": "${DOTS}/.codex/skills/dots-termux",
+      "target": "${HOME}/.codex/skills/dots-termux",
+      "strategy": "directory-link",
+      "app": "codex",
+      "category": "skill"
+    },
+    {
       "id": "todo-skill",
       "source": "${DOTS}/.codex/skills/dots-todo",
       "target": "${HOME}/.codex/skills/dots-todo",

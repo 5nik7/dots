@@ -45,7 +45,7 @@ def register(socket, pid, tty):
     return record
 
 
-def original_tty(socket, pid, tty):
+def original_tty(socket, pid, tty, *, verify=None):
     """Fail closed on socket, process, terminal or ownership changes."""
     try:
         record = _record(pid)
@@ -55,7 +55,7 @@ def original_tty(socket, pid, tty):
             return ''
         data = json.loads(record.read_bytes())
         owner, original, _ = data['owner']
-        if data == _identity(socket, pid, tty, owner, original):
+        if data == _identity(socket, pid, tty, owner, original) and (verify is None or verify(owner, original)):
             return original
     except (OSError, ValueError, TypeError, IndexError, KeyError, RecursionError):
         pass

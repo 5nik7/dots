@@ -202,6 +202,9 @@ def value_candidates(root,key,current='',profile=None):
                 except ValueError:continue
                 accepted.append((value,label))
             rows=accepted
+    elif key == 'apps.wttr.unit_icon':
+        from wttr.configuration import UNIT_ICONS
+        rows = [(value, ' / '.join(glyphs)) for value, glyphs in UNIT_ICONS.items()]
     elif icon:
         from style_catalog import icon_preset_label
         try:rows=list(glyph_candidates(current))

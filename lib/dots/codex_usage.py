@@ -60,8 +60,10 @@ def render(value, prefs, stale):
     if not colored:
         return ''.join(plain_text(text) for _, text in parts)
     from style_config import ATTRS
-    base = {'bold': True, **style_fields('codex_usage', prefs), 'fg': COLORS[state],
-            **style_fields('codex_usage.' + state, prefs)}
+    widget = style_fields('codex_usage', prefs)
+    base = {'bold': True, **widget, 'fg': COLORS[state], **style_fields('codex_usage.' + state, prefs)}
+    if 'fg' in widget:
+        base['fg'] = widget['fg']
     spans = []
     for role, text in parts:
         if not text:

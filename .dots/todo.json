@@ -3070,6 +3070,1594 @@
       "updated": "2026-11-25T04:15:16.483186+00:00",
       "completed": "2026-11-25T04:15:16.483186+00:00",
       "removed": null
+    },
+    {
+      "id": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "alias": null,
+      "title": "Resolve tmux indicator and Dots Config audit findings",
+      "notes": "Approved implementation after the tmux audit. Preserve Termux slice, use  on idle, keep per-client quota suppression. Do not restart workers or sessions.\n\nAll ten groups and 25 tasks verified and closed. Shared and named/unnamed Codex use , Plan idle is magenta,  remains available to all harnesses and Termux retains slice. Profile valid and local Wiki healthy. Live server still has the previous idle glyphs because the preview covers ten consumers. No refresh or restarts performed.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Verify all ten work packages with isolated evidence and close children first.",
+        "Update existing Config menu, completion, guides and Wiki. No new launcher, installer or README change as setup is unchanged."
+      ],
+      "created": "2026-12-23T03:23:29.743988+00:00",
+      "updated": "2026-12-23T04:01:41.173072+00:00",
+      "completed": "2026-12-23T04:01:41.173072+00:00",
+      "removed": null
+    },
+    {
+      "id": "9428fb866cbb4e60af3bed1c1a787939",
+      "alias": null,
+      "title": "Codex harness and idle presets",
+      "notes": "lib/dots/harness_indicators.py and native tmux defaults\n\nNative and published protected-cell spacing, magenta Plan, glyph and count tests passed in the private Codex Plan and status suites at 40/53/80/120 columns.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Both thread states use , Plan stays magenta, all three harnesses offer  and Termux keeps slice.",
+        "Native and published markers keep one styled padding cell, including singleton and count layouts."
+      ],
+      "created": "2026-12-23T03:23:38.019627+00:00",
+      "updated": "2026-12-23T03:27:57.900208+00:00",
+      "completed": "2026-12-23T03:27:57.900208+00:00",
+      "removed": null
+    },
+    {
+      "id": "df48eb4799a2428e92acac236d749eb3",
+      "alias": null,
+      "title": "Set Codex defaults and share the hollow preset",
+      "notes": "lib/dots/harness_indicators.py and native tmux defaults. See parent for related checks.\n\nShared defaults and Config reads verified. All 11 marker unit checks passed including the hollow preset, Termux slice remains selected.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "9428fb866cbb4e60af3bed1c1a787939",
+      "acceptance": [
+        "Both thread states use , Plan stays magenta, all three harnesses offer  and Termux keeps slice."
+      ],
+      "created": "2026-12-23T03:23:40.035369+00:00",
+      "updated": "2026-12-23T03:23:52.948065+00:00",
+      "completed": "2026-12-23T03:23:52.948065+00:00",
+      "removed": null
+    },
+    {
+      "id": "0634df00e6924f3bafc4f833c0e2034d",
+      "alias": null,
+      "title": "Verify protected glyph spacing and focus",
+      "notes": "lib/dots/harness_indicators.py and native tmux defaults. See parent for related checks.\n\nNative and published protected-cell spacing, magenta Plan, glyph and count tests passed in the private Codex Plan and status suites at 40/53/80/120 columns.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "9428fb866cbb4e60af3bed1c1a787939",
+      "acceptance": [
+        "Native and published markers keep one styled padding cell, including singleton and count layouts."
+      ],
+      "created": "2026-12-23T03:23:41.947263+00:00",
+      "updated": "2026-12-23T03:27:49.035046+00:00",
+      "completed": "2026-12-23T03:27:49.035046+00:00",
+      "removed": null
+    },
+    {
+      "id": "ecfdf88441d44e74a47590d9eb26dde6",
+      "alias": null,
+      "title": "Session and window visibility",
+      "notes": "lib/dots/tmux_controls.py and session-status.py\n\nAttached private session helper received evaluated Termux widths at 40/53/80/120. Empty body, alert-only and missing session component checks passed.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Attached Termux clients pass an integer width to the helper and display session labels.",
+        "Custom layouts and multiple sessions preserve exactly one marker when a session cannot borrow it.",
+        "Single and multiple session rows omit empty bodies and separators without losing alerts."
+      ],
+      "created": "2026-12-23T03:23:55.341032+00:00",
+      "updated": "2026-12-23T03:29:43.054238+00:00",
+      "completed": "2026-12-23T03:29:43.054238+00:00",
+      "removed": null
+    },
+    {
+      "id": "3e954a4d1dd8483bb0dccc6b5b164263",
+      "alias": null,
+      "title": "Evaluate multiple-session width",
+      "notes": "lib/dots/tmux_controls.py and session-status.py. See parent for related checks.\n\nAttached private session helper received evaluated Termux widths at 40/53/80/120. Empty body, alert-only and missing session component checks passed.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "ecfdf88441d44e74a47590d9eb26dde6",
+      "acceptance": [
+        "Attached Termux clients pass an integer width to the helper and display session labels."
+      ],
+      "created": "2026-12-23T03:23:56.933812+00:00",
+      "updated": "2026-12-23T03:29:28.666658+00:00",
+      "completed": "2026-12-23T03:29:28.666658+00:00",
+      "removed": null
+    },
+    {
+      "id": "3b739db3d0944ccdaab459436bc73e32",
+      "alias": null,
+      "title": "Keep singleton markers visible once",
+      "notes": "lib/dots/tmux_controls.py and session-status.py. See parent for related checks.\n\nAttached private session helper received evaluated Termux widths at 40/53/80/120. Empty body, alert-only and missing session component checks passed.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "ecfdf88441d44e74a47590d9eb26dde6",
+      "acceptance": [
+        "Custom layouts and multiple sessions preserve exactly one marker when a session cannot borrow it."
+      ],
+      "created": "2026-12-23T03:23:58.622067+00:00",
+      "updated": "2026-12-23T03:29:33.659348+00:00",
+      "completed": "2026-12-23T03:29:33.659348+00:00",
+      "removed": null
+    },
+    {
+      "id": "10d5869e22df43df961a551e193a2cae",
+      "alias": null,
+      "title": "Suppress empty session frames",
+      "notes": "lib/dots/tmux_controls.py and session-status.py. See parent for related checks.\n\nAttached private session helper received evaluated Termux widths at 40/53/80/120. Empty body, alert-only and missing session component checks passed.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "ecfdf88441d44e74a47590d9eb26dde6",
+      "acceptance": [
+        "Single and multiple session rows omit empty bodies and separators without losing alerts."
+      ],
+      "created": "2026-12-23T03:24:02.319168+00:00",
+      "updated": "2026-12-23T03:29:38.513551+00:00",
+      "completed": "2026-12-23T03:29:38.513551+00:00",
+      "removed": null
+    },
+    {
+      "id": "a8f64007351b4b28be5dc341c3a97b80",
+      "alias": null,
+      "title": "Independent indicator presets",
+      "notes": "lib/dots/harness_indicators.py and termux-status.py\n\nVerified attached slice vs thread identity and Plan status, check, hidden, manual name and editor cases. Tab marker uses verified Todo identity only.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Todo harness and check work independently of thread mode, including visible slices and hidden identities.",
+        "Editor modes, manual names, alerts, custom icons and verified Todo identity survive transitions."
+      ],
+      "created": "2026-12-23T03:24:22.442635+00:00",
+      "updated": "2026-12-23T03:29:56.012208+00:00",
+      "completed": "2026-12-23T03:29:56.012208+00:00",
+      "removed": null
+    },
+    {
+      "id": "84762be8005e4b488f7d8a8b5eea572e",
+      "alias": null,
+      "title": "Decouple Todo idle from ordinary idle",
+      "notes": "lib/dots/harness_indicators.py and termux-status.py. See parent for related checks.\n\nVerified attached slice vs thread identity and Plan status, check, hidden, manual name and editor cases. Tab marker uses verified Todo identity only.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "a8f64007351b4b28be5dc341c3a97b80",
+      "acceptance": [
+        "Todo harness and check work independently of thread mode, including visible slices and hidden identities."
+      ],
+      "created": "2026-12-23T03:24:27.877674+00:00",
+      "updated": "2026-12-23T03:29:47.022998+00:00",
+      "completed": "2026-12-23T03:29:47.022998+00:00",
+      "removed": null
+    },
+    {
+      "id": "bb5fb4471fdb47c39a6bc1638702b0b6",
+      "alias": null,
+      "title": "Check transitions and overrides",
+      "notes": "lib/dots/harness_indicators.py and termux-status.py. See parent for related checks.\n\nVerified attached slice vs thread identity and Plan status, check, hidden, manual name and editor cases. Tab marker uses verified Todo identity only.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "a8f64007351b4b28be5dc341c3a97b80",
+      "acceptance": [
+        "Editor modes, manual names, alerts, custom icons and verified Todo identity survive transitions."
+      ],
+      "created": "2026-12-23T03:24:35.171814+00:00",
+      "updated": "2026-12-23T03:29:51.637055+00:00",
+      "completed": "2026-12-23T03:29:51.637055+00:00",
+      "removed": null
+    },
+    {
+      "id": "f3bb014def6f482b97a2a07f51234d5a",
+      "alias": null,
+      "title": "Quota and agent footer consistency",
+      "notes": "config/tmux/agent_rows.py and per-client bar control\n\nWeekly opt-outs verified with synthetic quota fields, fallback and overflow. 16 focused row/client checks passed. A private two-client probe verified independent numeric widget suppression and restoration.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Usage off or a hidden weekly field suppresses title and cache weekly readings without changing independent five-hour fields.",
+        "Visible footers suppress the native widget for that client only. No hidden footer reads, stale separators or duplicate counts."
+      ],
+      "created": "2026-12-23T03:24:54.572238+00:00",
+      "updated": "2026-12-23T03:28:18.121760+00:00",
+      "completed": "2026-12-23T03:28:18.121760+00:00",
+      "removed": null
+    },
+    {
+      "id": "7c45109c3fb84b7eb83595880fc7c4aa",
+      "alias": null,
+      "title": "Honor weekly usage opt-outs in both presets",
+      "notes": "config/tmux/agent_rows.py and per-client bar control. See parent for related checks.\n\nWeekly opt-outs verified with synthetic quota fields, fallback and overflow. 16 focused row/client checks passed. A private two-client probe verified independent numeric widget suppression and restoration.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "f3bb014def6f482b97a2a07f51234d5a",
+      "acceptance": [
+        "Usage off or a hidden weekly field suppresses title and cache weekly readings without changing independent five-hour fields."
+      ],
+      "created": "2026-12-23T03:24:59.443758+00:00",
+      "updated": "2026-12-23T03:28:06.761857+00:00",
+      "completed": "2026-12-23T03:28:06.761857+00:00",
+      "removed": null
+    },
+    {
+      "id": "39e0fb3c85614a299e8b325d8780bd54",
+      "alias": null,
+      "title": "Check client isolation and provider gates",
+      "notes": "config/tmux/agent_rows.py and per-client bar control. See parent for related checks.\n\nWeekly opt-outs verified with synthetic quota fields, fallback and overflow. 16 focused row/client checks passed. A private two-client probe verified independent numeric widget suppression and restoration.",
+      "status": "done",
+      "priority": "high",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "f3bb014def6f482b97a2a07f51234d5a",
+      "acceptance": [
+        "Visible footers suppress the native widget for that client only. No hidden footer reads, stale separators or duplicate counts."
+      ],
+      "created": "2026-12-23T03:25:11.372022+00:00",
+      "updated": "2026-12-23T03:28:14.387502+00:00",
+      "completed": "2026-12-23T03:28:14.387502+00:00",
+      "removed": null
+    },
+    {
+      "id": "6b834171cf7b4706942d51d994aff080",
+      "alias": null,
+      "title": "Native mode indicators",
+      "notes": "default/config.json and lib/dots/tmux_controls.py\n\nAll-mode and disabled/empty combinations verified with private tmux options and escaped custom labels.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "All default on. Each switch gates its own native condition and appears in Config.",
+        "Empty text and disabled modes produce no box or divider. Simultaneous modes preserve literal custom labels."
+      ],
+      "created": "2026-12-23T03:25:39.557927+00:00",
+      "updated": "2026-12-23T03:35:53.857398+00:00",
+      "completed": "2026-12-23T03:35:53.857398+00:00",
+      "removed": null
+    },
+    {
+      "id": "5dfb4ec8ac4c4eef9e76075b1805b18b",
+      "alias": null,
+      "title": "Add Copy, Prefix and Zoom switches",
+      "notes": "default/config.json and lib/dots/tmux_controls.py. See parent for related checks.\n\nAll-mode and disabled/empty combinations verified with private tmux options and escaped custom labels.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "6b834171cf7b4706942d51d994aff080",
+      "acceptance": [
+        "All default on. Each switch gates its own native condition and appears in Config."
+      ],
+      "created": "2026-12-23T03:25:42.339906+00:00",
+      "updated": "2026-12-23T03:35:46.440093+00:00",
+      "completed": "2026-12-23T03:35:46.440093+00:00",
+      "removed": null
+    },
+    {
+      "id": "9abd845a25474b13804791afa2eb34de",
+      "alias": null,
+      "title": "Remove empty mode frames",
+      "notes": "default/config.json and lib/dots/tmux_controls.py. See parent for related checks.\n\nAll-mode and disabled/empty combinations verified with private tmux options and escaped custom labels.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "6b834171cf7b4706942d51d994aff080",
+      "acceptance": [
+        "Empty text and disabled modes produce no box or divider. Simultaneous modes preserve literal custom labels."
+      ],
+      "created": "2026-12-23T03:25:45.911244+00:00",
+      "updated": "2026-12-23T03:35:50.591068+00:00",
+      "completed": "2026-12-23T03:35:50.591068+00:00",
+      "removed": null
+    },
+    {
+      "id": "2f7e7ee428ae4f02bcea5ce35e1f2cdc",
+      "alias": null,
+      "title": "Activity and waiting precedence",
+      "notes": "Shared marker selection, tmux compiler, Termux tabs and agent rows\n\nPrivate spinner, text, wait replacement, suffix and blocked cases verified across window, Plan, tab and footer fixtures. Preserved Plan color on a suffix and rechecked that case.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Explicit Plan, Thinking and Working text wins in order, including empty text. Spinner precedes identity when no text is set.",
+        "Combined work and background waits use Waiting formatting with Plan overlays. Suffixes preserve activity styling. Blocked is distinct.",
+        "The winning pane supplies marker style, counts and focus for labels, tabs and agent footer."
+      ],
+      "created": "2026-12-23T03:25:48.667060+00:00",
+      "updated": "2026-12-23T03:36:12.967424+00:00",
+      "completed": "2026-12-23T03:36:12.967424+00:00",
+      "removed": null
+    },
+    {
+      "id": "44ec6f680f0a46a6a0884b8d1b3da5ca",
+      "alias": null,
+      "title": "Prioritize custom activity text",
+      "notes": "Shared marker selection, tmux compiler, Termux tabs and agent rows. See parent for related checks.\n\nPrivate spinner, text, wait replacement, suffix and blocked cases verified across window, Plan, tab and footer fixtures. Preserved Plan color on a suffix and rechecked that case.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "2f7e7ee428ae4f02bcea5ce35e1f2cdc",
+      "acceptance": [
+        "Explicit Plan, Thinking and Working text wins in order, including empty text. Spinner precedes identity when no text is set."
+      ],
+      "created": "2026-12-23T03:25:51.501288+00:00",
+      "updated": "2026-12-23T03:35:58.593238+00:00",
+      "completed": "2026-12-23T03:35:58.593238+00:00",
+      "removed": null
+    },
+    {
+      "id": "2190b330e5bc430cae7f6ca72c2d09a5",
+      "alias": null,
+      "title": "Use Waiting styles for replacement waits",
+      "notes": "Shared marker selection, tmux compiler, Termux tabs and agent rows. See parent for related checks.\n\nPrivate spinner, text, wait replacement, suffix and blocked cases verified across window, Plan, tab and footer fixtures. Preserved Plan color on a suffix and rechecked that case.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "2f7e7ee428ae4f02bcea5ce35e1f2cdc",
+      "acceptance": [
+        "Combined work and background waits use Waiting formatting with Plan overlays. Suffixes preserve activity styling. Blocked is distinct."
+      ],
+      "created": "2026-12-23T03:25:57.187074+00:00",
+      "updated": "2026-12-23T03:36:03.575177+00:00",
+      "completed": "2026-12-23T03:36:03.575177+00:00",
+      "removed": null
+    },
+    {
+      "id": "1d9fc444428a4b81a06809f02d22c7ee",
+      "alias": null,
+      "title": "Check consistent styles across surfaces",
+      "notes": "Shared marker selection, tmux compiler, Termux tabs and agent rows. See parent for related checks.\n\nPrivate spinner, text, wait replacement, suffix and blocked cases verified across window, Plan, tab and footer fixtures. Preserved Plan color on a suffix and rechecked that case.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "2f7e7ee428ae4f02bcea5ce35e1f2cdc",
+      "acceptance": [
+        "The winning pane supplies marker style, counts and focus for labels, tabs and agent footer."
+      ],
+      "created": "2026-12-23T03:26:04.701422+00:00",
+      "updated": "2026-12-23T03:36:07.787428+00:00",
+      "completed": "2026-12-23T03:36:07.787428+00:00",
+      "removed": null
+    },
+    {
+      "id": "02747f2842bd447892b4218ff4d18d56",
+      "alias": null,
+      "title": "Attention and completion controls",
+      "notes": "lib/dots/harness_indicators.py, tmux_controls.py and alert lifecycle\n\nIndependent formats and text passed for all four alert states. Private Plan views, alert types, acknowledgement, editor and tab overflow checks passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Finished text and surrounds are independent from regular attention, confirmed questions and Plan choices.",
+        "Red input, persistent yellow choice, selected green flash, backgrounds and edges follow the existing lifecycle."
+      ],
+      "created": "2026-12-23T03:26:08.001398+00:00",
+      "updated": "2026-12-23T03:36:27.760788+00:00",
+      "completed": "2026-12-23T03:36:27.760788+00:00",
+      "removed": null
+    },
+    {
+      "id": "3fd17903b2084e99a605c0044d1fa583",
+      "alias": null,
+      "title": "Separate completion text and formatting",
+      "notes": "lib/dots/harness_indicators.py, tmux_controls.py and alert lifecycle. See parent for related checks.\n\nIndependent formats and text passed for all four alert states. Private Plan views, alert types, acknowledgement, editor and tab overflow checks passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "02747f2842bd447892b4218ff4d18d56",
+      "acceptance": [
+        "Finished text and surrounds are independent from regular attention, confirmed questions and Plan choices."
+      ],
+      "created": "2026-12-23T03:26:11.231733+00:00",
+      "updated": "2026-12-23T03:36:18.555767+00:00",
+      "completed": "2026-12-23T03:36:18.555767+00:00",
+      "removed": null
+    },
+    {
+      "id": "ed035c38c69442cdb0b04d27172da90b",
+      "alias": null,
+      "title": "Verify typed alerts and acknowledgement",
+      "notes": "lib/dots/harness_indicators.py, tmux_controls.py and alert lifecycle. See parent for related checks.\n\nIndependent formats and text passed for all four alert states. Private Plan views, alert types, acknowledgement, editor and tab overflow checks passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "02747f2842bd447892b4218ff4d18d56",
+      "acceptance": [
+        "Red input, persistent yellow choice, selected green flash, backgrounds and edges follow the existing lifecycle."
+      ],
+      "created": "2026-12-23T03:26:17.923140+00:00",
+      "updated": "2026-12-23T03:36:23.768446+00:00",
+      "completed": "2026-12-23T03:36:23.768446+00:00",
+      "removed": null
+    },
+    {
+      "id": "017dcd0c54c743baa90acf6e4d27e8bf",
+      "alias": null,
+      "title": "Unused and unreachable settings",
+      "notes": "lib/dots/style_catalog.py, tmux and Gitmux templates, cached widgets\n\nVerified clock fallback, Git stale warning, cyan stash, native reload with mode edges, both palette renderers and theme connector. Gitmux edge assertion now checks the documented bar background.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Remove ineffective tmux heading, active tab icon/spacer and unsupported Claude and Pi thinking controls. Existing overrides remain inspectable and removable.",
+        "Ordinary clock fallback, Git warnings and stash use their dedicated options. Retire obsolete hint projection.",
+        "Explicit numeric foreground wins over thresholds until reset. Span overrides remain more specific in tmux and standalone output.",
+        "Hidden repository icons skip git-it while Git status, freshness and re-enablement remain correct."
+      ],
+      "created": "2026-12-23T03:26:23.381788+00:00",
+      "updated": "2026-12-23T03:46:10.311676+00:00",
+      "completed": "2026-12-23T03:46:10.311676+00:00",
+      "removed": null
+    },
+    {
+      "id": "c0be799a75004bdcbce41a4459d79ba7",
+      "alias": null,
+      "title": "Retire unreachable projections",
+      "notes": "lib/dots/style_catalog.py, tmux and Gitmux templates, cached widgets. See parent for related checks.\n\nConfigLive fixture preserved removable obsolete overrides. Catalog and native template no longer advertise unsupported tmux roles.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "017dcd0c54c743baa90acf6e4d27e8bf",
+      "acceptance": [
+        "Remove ineffective tmux heading, active tab icon/spacer and unsupported Claude and Pi thinking controls. Existing overrides remain inspectable and removable."
+      ],
+      "created": "2026-12-23T03:26:33.972467+00:00",
+      "updated": "2026-12-23T03:43:44.701678+00:00",
+      "completed": "2026-12-23T03:43:44.701678+00:00",
+      "removed": null
+    },
+    {
+      "id": "de100b3ced0a43469b0eec81886695d1",
+      "alias": null,
+      "title": "Wire clock, Git warning and stash colors",
+      "notes": "lib/dots/style_catalog.py, tmux and Gitmux templates, cached widgets. See parent for related checks.\n\nVerified clock fallback, Git stale warning, cyan stash, native reload with mode edges, both palette renderers and theme connector. Gitmux edge assertion now checks the documented bar background.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "017dcd0c54c743baa90acf6e4d27e8bf",
+      "acceptance": [
+        "Ordinary clock fallback, Git warnings and stash use their dedicated options. Retire obsolete hint projection."
+      ],
+      "created": "2026-12-23T03:26:38.700740+00:00",
+      "updated": "2026-12-23T03:45:57.942203+00:00",
+      "completed": "2026-12-23T03:45:57.942203+00:00",
+      "removed": null
+    },
+    {
+      "id": "0662139cbd0741a6932fb2889a501f1f",
+      "alias": null,
+      "title": "Honor explicit numeric quota foreground",
+      "notes": "lib/dots/style_catalog.py, tmux and Gitmux templates, cached widgets. See parent for related checks.\n\nUTC widget and quota suites passed 23 and 24 tests, including fixed quota foreground, span precedence and host off/on/off cache behavior. Warm quota rendering stayed under 5 ms.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "017dcd0c54c743baa90acf6e4d27e8bf",
+      "acceptance": [
+        "Explicit numeric foreground wins over thresholds until reset. Span overrides remain more specific in tmux and standalone output."
+      ],
+      "created": "2026-12-23T03:26:42.412603+00:00",
+      "updated": "2026-12-23T03:43:50.760555+00:00",
+      "completed": "2026-12-23T03:43:50.760555+00:00",
+      "removed": null
+    },
+    {
+      "id": "5974e205f7464576aad9e67d1b78313c",
+      "alias": null,
+      "title": "Skip disabled Git host lookups",
+      "notes": "lib/dots/style_catalog.py, tmux and Gitmux templates, cached widgets. See parent for related checks.\n\nUTC widget and quota suites passed 23 and 24 tests, including fixed quota foreground, span precedence and host off/on/off cache behavior. Warm quota rendering stayed under 5 ms.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "017dcd0c54c743baa90acf6e4d27e8bf",
+      "acceptance": [
+        "Hidden repository icons skip git-it while Git status, freshness and re-enablement remain correct."
+      ],
+      "created": "2026-12-23T03:26:47.321857+00:00",
+      "updated": "2026-12-23T03:43:55.062273+00:00",
+      "completed": "2026-12-23T03:43:55.062273+00:00",
+      "removed": null
+    },
+    {
+      "id": "790f5b7e0d0340dba4ae9772a9f1cbb4",
+      "alias": null,
+      "title": "Config browser accuracy",
+      "notes": "Existing Config browser, list, explain, set, reset and completion surfaces\n\nAll 27 discovery and 14 completion tests passed, including Bash, Zsh with fzf-tab, Fish and Nushell/Xonsh/PowerShell completion data. Confirmed CLI and Config editor aliases, preset insertion, publish/reset, literal scalar and JSON responses, and retained unsupported entries.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "Offline examples show actual glyphs, inherited colors, masks and eligibility for the selected profile.",
+        "Config editor, aliases and six-shell completion agree with validation and supported fields. JSON and scalar output remain clean."
+      ],
+      "created": "2026-12-23T03:26:52.279301+00:00",
+      "updated": "2026-12-23T04:01:36.656004+00:00",
+      "completed": "2026-12-23T04:01:36.656004+00:00",
+      "removed": null
+    },
+    {
+      "id": "b65ce2e2e83b4a129dd252e653e88e97",
+      "alias": null,
+      "title": "Show effective marker examples and precedence",
+      "notes": "Existing Config browser, list, explain, set, reset and completion surfaces. See parent for related checks.\n\nConfig browser, tree and explain now trace the actual settings for idle, Plan, waiting, slice and spinner previews. Verified example provenance, literal JSON and scalar values, resets and 40/80/120-column output. No provider probes.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "790f5b7e0d0340dba4ae9772a9f1cbb4",
+      "acceptance": [
+        "Offline examples show actual glyphs, inherited colors, masks and eligibility for the selected profile."
+      ],
+      "created": "2026-12-23T03:26:57.064540+00:00",
+      "updated": "2026-12-23T03:57:24.106986+00:00",
+      "completed": "2026-12-23T03:57:24.106986+00:00",
+      "removed": null
+    },
+    {
+      "id": "4c1a9784506c47548a98b8880f2b4f3b",
+      "alias": null,
+      "title": "Verify controls, resets and discovery",
+      "notes": "Existing Config browser, list, explain, set, reset and completion surfaces. See parent for related checks.\n\nAll 27 discovery and 14 completion tests passed, including Bash, Zsh with fzf-tab, Fish and Nushell/Xonsh/PowerShell completion data. Confirmed CLI and Config editor aliases, preset insertion, publish/reset, literal scalar and JSON responses, and retained unsupported entries.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "790f5b7e0d0340dba4ae9772a9f1cbb4",
+      "acceptance": [
+        "Config editor, aliases and six-shell completion agree with validation and supported fields. JSON and scalar output remain clean."
+      ],
+      "created": "2026-12-23T03:27:00.956376+00:00",
+      "updated": "2026-12-23T04:01:31.913397+00:00",
+      "completed": "2026-12-23T04:01:31.913397+00:00",
+      "removed": null
+    },
+    {
+      "id": "a7251e54f6734e5a8ac43f5994ab4a2e",
+      "alias": null,
+      "title": "Documentation and regression coverage",
+      "notes": "plans/tmux-status-and-sessions.md and canonical guides\n\nVerified isolated Termux clients at 40/53/80/120, active and inactive labels, mock battery, widgets, quota, Gitmux, harness, Plan, agent client, publish/reset, Config checks and both diffs. Final Wiki follow-ups 162aded44d0f461eb481a2f1527aa171 and 3df27e80cb49409899722e3d73063ec1 passed full wiki check. No live activation because Config preview includes ten consumers. Workers and sessions left running. Native Linux, WSL and Windows remain untested.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "28a9bf3b4d5d494a9bc6d710b8c461e4",
+      "acceptance": [
+        "UTC and non-UTC process starts produce consistent isolated daylight fixtures and restore timezone state.",
+        "Guides cover state precedence, conditional switches, correct labels, placement and dormant features. Check local Wiki freshness and links.",
+        "Private clients at 40, 53, 80 and 120 columns, Config and provider fixtures, presentation, links and whitespace checked. Record platform gaps. Refresh only on a tmux-only preview."
+      ],
+      "created": "2026-12-23T03:27:05.130074+00:00",
+      "updated": "2026-12-23T03:59:13.158819+00:00",
+      "completed": "2026-12-23T03:59:13.158819+00:00",
+      "removed": null
+    },
+    {
+      "id": "1ba7564363e74970bbda3dd3b3f21dba",
+      "alias": null,
+      "title": "Stabilize daylight tests",
+      "notes": "plans/tmux-status-and-sessions.md and canonical guides. See parent for related checks.\n\nSolar day and night boundaries passed in UTC and Pacific/Honolulu. Test cleanup restores the process timezone.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "a7251e54f6734e5a8ac43f5994ab4a2e",
+      "acceptance": [
+        "UTC and non-UTC process starts produce consistent isolated daylight fixtures and restore timezone state."
+      ],
+      "created": "2026-12-23T03:27:09.441431+00:00",
+      "updated": "2026-12-23T03:44:00.570115+00:00",
+      "completed": "2026-12-23T03:44:00.570115+00:00",
+      "removed": null
+    },
+    {
+      "id": "c58c97af72624c08865eb7cf50c18a68",
+      "alias": null,
+      "title": "Synchronize documentation and Wiki",
+      "notes": "plans/tmux-status-and-sessions.md and canonical guides. See parent for related checks.\n\nUpdated the focused plan and canonical tmux, Config, command, data, theme, Termux and test guides. Wiki build 753fee1fc6a94384a92737fe06bcc3b3 passed full check and diff checks. All 1812 relative links in 186 files passed.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "a7251e54f6734e5a8ac43f5994ab4a2e",
+      "acceptance": [
+        "Guides cover state precedence, conditional switches, correct labels, placement and dormant features. Check local Wiki freshness and links."
+      ],
+      "created": "2026-12-23T03:27:14.344986+00:00",
+      "updated": "2026-12-23T03:53:19.498430+00:00",
+      "completed": "2026-12-23T03:53:19.498430+00:00",
+      "removed": null
+    },
+    {
+      "id": "7dab4a143c4542f5b8b27d446a51f402",
+      "alias": null,
+      "title": "Run regression and activation checks",
+      "notes": "plans/tmux-status-and-sessions.md and canonical guides. See parent for related checks.\n\nVerified isolated Termux clients at 40/53/80/120, active and inactive labels, mock battery, widgets, quota, Gitmux, harness, Plan, agent client, publish/reset, Config checks and both diffs. Final Wiki follow-ups 162aded44d0f461eb481a2f1527aa171 and 3df27e80cb49409899722e3d73063ec1 passed full wiki check. No live activation because Config preview includes ten consumers. Workers and sessions left running. Native Linux, WSL and Windows remain untested.",
+      "status": "done",
+      "priority": "low",
+      "tags": [
+        "tmux",
+        "config",
+        "dots"
+      ],
+      "due": null,
+      "parent": "a7251e54f6734e5a8ac43f5994ab4a2e",
+      "acceptance": [
+        "Private clients at 40, 53, 80 and 120 columns, Config and provider fixtures, presentation, links and whitespace checked. Record platform gaps. Refresh only on a tmux-only preview."
+      ],
+      "created": "2026-12-23T03:27:18.465074+00:00",
+      "updated": "2026-12-23T03:59:09.416999+00:00",
+      "completed": "2026-12-23T03:59:09.416999+00:00",
+      "removed": null
+    },
+    {
+      "id": "7188299b5e1342ac8ae14cc7b7823769",
+      "alias": null,
+      "title": "Refresh Codex footer activity, Plan feedback and context indicators",
+      "notes": "All eight checks completed. The Codex badge now carries activity and verified subagent counts. Idle Plan entry and exit repainted together in 107–299 ms over six private tmux trials. Five context levels, independent compaction styling and shared spinner 22 are documented and tested. Running sessions and workers were left alone. A fresh Dots attachment is required for the new client code.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Verify the agreed layout, Config controls, docs and isolated checks. Preserve running tmux clients and workers."
+      ],
+      "created": "2026-12-23T05:30:55.120511+00:00",
+      "updated": "2026-12-23T06:01:18.493249+00:00",
+      "completed": "2026-12-23T06:01:18.493249+00:00",
+      "removed": null
+    },
+    {
+      "id": "71a7eb90d40a45b086ce3a3343b6bf4c",
+      "alias": null,
+      "title": "Move the title spinner beside the Codex footer badge",
+      "notes": "Private client and unit tests passed at 40, 53, 80 and 120 columns. One title spinner moves beside the Codex badge, and task ratios and non-Codex counts remain.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Replace running/total in both presets. Show one title spinner, preserve task ratios, original state text and non-Codex views."
+      ],
+      "created": "2026-12-23T05:30:58.566434+00:00",
+      "updated": "2026-12-23T05:35:17.160223+00:00",
+      "completed": "2026-12-23T05:35:17.160223+00:00",
+      "removed": null
+    },
+    {
+      "id": "70ed19b8233549cdb550d4f34049faf7",
+      "alias": null,
+      "title": "Show verified running subagents beside the spinner",
+      "notes": "Verified focused and lower summary scopes, linked and repeated parent threads, hidden and invalid counts and the default hierarchy icon in a private client. Config preset checks follow.\n\nConfig fixture confirmed four selectable glyphs, literal completion values, active hierarchy default, profile override and separate styles for decimal children.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Use the focused thread or a deduplicated Codex summary. Hide zero and stale counts. Offer four icons with  selected and independent decimal styling."
+      ],
+      "created": "2026-12-23T05:30:59.913688+00:00",
+      "updated": "2026-12-23T05:43:22.664226+00:00",
+      "completed": "2026-12-23T05:43:22.664226+00:00",
+      "removed": null
+    },
+    {
+      "id": "04611e30a91a4b2db0d2acb626ff76f2",
+      "alias": null,
+      "title": "Repaint Plan mode as the footer changes",
+      "notes": "Removed inventory work from Plan-only repaint. Six idle private-client transitions with an unchanged title measured 120 to 237 ms. Confirmed a separate right-edge redraw race in the singleton alert test and await its complete style.\n\nPassed 18 footer tests, 12 Plan signal tests and all status and client cases, including thread, editor and foreground changes. Final six private-client transitions were 107–299 ms. No quota, compaction or process inventory work during a Plan-only redraw.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Update R and Ready together without user input on entry and exit. Check latency, priority, identity and scan cadence."
+      ],
+      "created": "2026-12-23T05:31:01.028494+00:00",
+      "updated": "2026-12-23T05:53:52.283858+00:00",
+      "completed": "2026-12-23T05:53:52.283858+00:00",
+      "removed": null
+    },
+    {
+      "id": "cd9c911fe10642b280b648ae1bb25d66",
+      "alias": null,
+      "title": "Add a five-level counting-rod context meter",
+      "notes": "All five ranges tested from both title fields. Verified two-cell placement in private tmux at four widths. Android fallback appearance still needs device inspection.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Set counting-rods as default, preserve  and other presets, check all boundaries and two-cell placement at narrow widths."
+      ],
+      "created": "2026-12-23T05:31:02.237495+00:00",
+      "updated": "2026-12-23T05:35:22.639933+00:00",
+      "completed": "2026-12-23T05:35:22.639933+00:00",
+      "removed": null
+    },
+    {
+      "id": "9e1ba7d3197f4642925e8f386db675c5",
+      "alias": null,
+      "title": "Separate compaction glyph and number styling",
+      "notes": "Private client verified a normal light_foreground compaction icon and bold foreground count. Individual overrides passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Verify regular light_foreground on 󰑐 and bold foreground on the count with independent overrides."
+      ],
+      "created": "2026-12-23T05:31:03.574300+00:00",
+      "updated": "2026-12-23T05:35:25.182887+00:00",
+      "completed": "2026-12-23T05:35:25.182887+00:00",
+      "removed": null
+    },
+    {
+      "id": "b70a69c2cae84490863f01cd1f6c8f11",
+      "alias": null,
+      "title": "Add counting-rods as shared spinner 22",
+      "notes": "All 24 progress and 17 debug tests passed. Bash and Zsh PTYs cycled 22 and counting-rods. The gallery at 40/80/120 columns now preserves all five frames and existing Nerd Font cycles. CLI and Codex defaults unchanged.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Test CLI selection, gallery, cell-aware progress in Bash and Python, and unchanged spinner defaults."
+      ],
+      "created": "2026-12-23T05:31:04.795037+00:00",
+      "updated": "2026-12-23T05:53:58.158074+00:00",
+      "completed": "2026-12-23T05:53:58.158074+00:00",
+      "removed": null
+    },
+    {
+      "id": "ba8430c582ce406790a6222409f05fd1",
+      "alias": null,
+      "title": "Reconcile Config and completion consumers",
+      "notes": "Termux Config and 331 command descriptors validated. Tested shared defaults, overrides, all four icon presets and Bash/Zsh/Fish/Nushell/Xonsh/PowerShell completion adapters. Old session label styles remain available to non-Codex summaries. The existing browser and Debug menu cover this change.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Update Config metadata, icon choices, inherited defaults, opt-outs and six-shell completion. Keep window switches independent and exercise active style consumers."
+      ],
+      "created": "2026-12-23T05:31:06.023350+00:00",
+      "updated": "2026-12-23T05:54:02.324174+00:00",
+      "completed": "2026-12-23T05:54:02.324174+00:00",
+      "removed": null
+    },
+    {
+      "id": "9937f53541834e418cf0e2ade5919d75",
+      "alias": null,
+      "title": "Document and validate the updated footer and spinner",
+      "notes": "The Config dry run targets ten consumers, so activation is intentionally skipped. No workers or sessions were restarted. Native Linux/WSL, Windows desktop and Android fallback-glyph appearance remain separate checks.\n\nVerified private tmux at 40/53/80/120 columns, six Config completion adapters, Bash/Zsh progress, Termux pwsh Config and spinner, 1,191 static completion contexts, all 1,812 local links and a rebuilt healthy Wiki. The unrelated Fish 4.10 whch parent-shell test also fails on pristine HEAD. Native Windows, desktop Linux/WSL and Android font fallback remain unverified. The Config preview covers ten consumers, so live refresh was skipped. Existing menus and commands cover these settings with no new setup or README changes.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "7188299b5e1342ac8ae14cc7b7823769",
+      "acceptance": [
+        "Update existing guides, menu assessment and Wiki. Check private tmux at 40/53/80/120 columns and scoped refresh preview. Record native platform gaps. No new commands, setup dependencies or README navigation changes."
+      ],
+      "created": "2026-12-23T05:31:07.282910+00:00",
+      "updated": "2026-12-23T06:01:14.320808+00:00",
+      "completed": "2026-12-23T06:01:14.320808+00:00",
+      "removed": null
+    },
+    {
+      "id": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "alias": null,
+      "title": "Integrate the Termux drawer, agent guide and compact Codex alerts",
+      "notes": "Verified all six deliveries. One managed Codex link installed. No live tmux reload, worker restart, session changes or device alerts. See plans/termux-integration.md for measurements and device acceptance.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Complete the agreed plan in isolated tests, keep existing sessions and workers running, install only the managed Codex skill link."
+      ],
+      "created": "2026-12-23T07:12:55.712760+00:00",
+      "updated": "2026-12-23T07:48:28.535636+00:00",
+      "completed": "2026-12-23T07:48:28.535636+00:00",
+      "removed": null
+    },
+    {
+      "id": "68dc3ab394464437a78526ef0f203763",
+      "alias": null,
+      "title": "Document Termux and its five add-ons for agents",
+      "notes": "Checked the six app roles, discovery and profile. Isolated installs covered backup, unchanged repeat and undo. Installed only the missing Codex link in transaction 5066b1f01525404f95d67420b7baf398 and verified unchanged.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Verify device inventory and upstream guidance, skill metadata, discovery and Termux profile references. Test managed link lifecycle and install the named Codex skill only."
+      ],
+      "created": "2026-12-23T07:13:08.428452+00:00",
+      "updated": "2026-12-23T07:28:26.180819+00:00",
+      "completed": "2026-12-23T07:28:26.180819+00:00",
+      "removed": null
+    },
+    {
+      "id": "5df651e4e75f498f96a93bb404e6345d",
+      "alias": null,
+      "title": "Deliver the title commands and Config controls",
+      "notes": "All nine title cases passed, including real plain-PTY stdout separation and private changes, 40/80/120 columns, Bash and PowerShell 7 on Termux, Config browser, saved labels, profile reset and six-shell providers. Native Fish completed both title routes. Filtered metadata and 332 command validation passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Provide dots termux title and termux-title, preview, literal safety, Config inheritance and browser, six-shell completion, Bash and PowerShell metadata and explicit platform bounds."
+      ],
+      "created": "2026-12-23T07:13:17.029403+00:00",
+      "updated": "2026-12-23T07:47:15.909670+00:00",
+      "completed": "2026-12-23T07:47:15.909670+00:00",
+      "removed": null
+    },
+    {
+      "id": "6c51cb93c26548a9bc88b7742166a629",
+      "alias": null,
+      "title": "Drive adaptive activity titles in direct and wrapped tmux",
+      "notes": "Verified direct and wrapped private tmux PTYs and the running private bar worker. Tested one-tab motion, stable multi-tab activity, Neovim, Ready, Working and Thinking, unchanged writes, profile reload, literal manual titles, ambiguity refusal and preserving the inner pane. Four bar, five client and 15 Codex status tests passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Verify private clients, foreground identity, Neovim, Codex states, single-tab motion, multi-tab stable activity, deduplication and no extra polling daemon."
+      ],
+      "created": "2026-12-23T07:13:28.032178+00:00",
+      "updated": "2026-12-23T07:44:27.315761+00:00",
+      "completed": "2026-12-23T07:44:27.315761+00:00",
+      "removed": null
+    },
+    {
+      "id": "284646e5c0e645fc94af7390659336ab",
+      "alias": null,
+      "title": "Update plain Termux Bash, Zsh and Fish titles",
+      "notes": "Verified private Bash, Zsh and Fish PTYs, SSH guards, manual titles and Fish ownership. Ten shell checks and three syntax checks passed. Reused a per-directory map to avoid Python on unchanged prompts and recognized application transitions. Bash uses existing bash-preexec only.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Verify interactive shell behavior, opt-out, nesting and unchanged prompt cost. Preserve status and avoid shell command text."
+      ],
+      "created": "2026-12-23T07:13:36.823466+00:00",
+      "updated": "2026-12-23T07:35:40.124306+00:00",
+      "completed": "2026-12-23T07:35:40.124306+00:00",
+      "removed": null
+    },
+    {
+      "id": "66ee82486c9045bc9fffd22ea4f32229",
+      "alias": null,
+      "title": "Compact the four Codex toast messages",
+      "notes": "113 focused tests passed across typed alerts, attention, Config, Plan worker, signal and rendering suites. No live delivery or worker restart.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Verify compact defaults, configurable detailed text and unchanged typed delivery, colors, vibrations and acknowledgement without live notifications."
+      ],
+      "created": "2026-12-23T07:13:42.908777+00:00",
+      "updated": "2026-12-23T07:28:32.137312+00:00",
+      "completed": "2026-12-23T07:28:32.137312+00:00",
+      "removed": null
+    },
+    {
+      "id": "0da2e639a77b4e0abdb229d040a0f03f",
+      "alias": null,
+      "title": "Verify Termux delivery and refresh the local Wiki",
+      "notes": "Checked startup and directory costs, verified both routes and desktop boundaries in the focused plan. Updated canonical guides, rebuilt the local Wiki and verified 1,845 Markdown links, clean whitespace and an empty repeat Wiki build. Separate existing Fish whch parent-function test still fails. Android UI and native desktop acceptance remain manual.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
+      "acceptance": [
+        "Cover CLI and Config, narrow presentation, integration, skill and docs validation. Use the existing Config menu, existing profile bin and shell setup, no Android dependency changes or root README change. Record remaining native and activation checks."
+      ],
+      "created": "2026-12-23T07:13:51.903886+00:00",
+      "updated": "2026-12-23T07:48:24.861674+00:00",
+      "completed": "2026-12-23T07:48:24.861674+00:00",
+      "removed": null
+    },
+    {
+      "id": "c81812cf64094d30b6c5f53dfc5861cb",
+      "alias": null,
+      "title": "Unify Dots Todo and Codex tasks, plans and goals",
+      "notes": "Implemented optional Codex synchronization and verified the scoped child work. The service and hooks remain uninstalled by this change. No personal import, trust change or activation. See docs/todo.md for setup and plans/todo.md for evidence and remaining native checks.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Bidirectional synchronization with private chat tracking, explicit activation and preserved existing goals."
+      ],
+      "created": "2026-12-23T08:50:36.586528+00:00",
+      "updated": "2026-12-23T09:30:07.387156+00:00",
+      "completed": "2026-12-23T09:30:07.387156+00:00",
+      "removed": null
+    },
+    {
+      "id": "1f242c6ea4fb4387abb38ddbd1cc4994",
+      "alias": null,
+      "title": "Index Codex tasks and preserve scoped associations",
+      "notes": "Implemented the private backend-scoped index and verified link discovery. Isolated tests covered read-only access, replay, permission checks, old receipts and unchanged completed goals.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Private storage, no read side effects and idempotent existing-link discovery."
+      ],
+      "created": "2026-12-23T08:50:46.078887+00:00",
+      "updated": "2026-12-23T09:29:32.895664+00:00",
+      "completed": "2026-12-23T09:29:32.895664+00:00",
+      "removed": null
+    },
+    {
+      "id": "06360692652e479a9801919fc8a265ba",
+      "alias": null,
+      "title": "Discover Codex threads, plans and checklists",
+      "notes": "All 12 discovery tests passed, including archived paging, interrupted scans, re-enabled history and notification filtering. An owned Codex server verified proposal retrieval and turn matching. No personal history was imported.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Paged active and archived history, bounded event handling, passive RPC and explicit gaps."
+      ],
+      "created": "2026-12-23T08:50:53.779564+00:00",
+      "updated": "2026-12-23T09:29:39.701044+00:00",
+      "completed": "2026-12-23T09:29:39.701044+00:00",
+      "removed": null
+    },
+    {
+      "id": "a033a50c32614a28a4a9f2351a5e03d8",
+      "alias": null,
+      "title": "Reconcile Todo edits, Codex goals and conflicts",
+      "notes": "All 26 reconciliation tests and 11 CLI and worker tests passed. The native fixture verified both rename directions, a paused objective edit and completion. Tests also covered unfinished descendants, replacement, stale edits and uncertain writes.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Guarded field merges, stale input rejection, completion and recovery without duplicate writes."
+      ],
+      "created": "2026-12-23T08:50:59.863477+00:00",
+      "updated": "2026-12-23T09:29:45.131713+00:00",
+      "completed": "2026-12-23T09:29:45.131713+00:00",
+      "removed": null
+    },
+    {
+      "id": "a6bfe7d548fc4b68b99188c5d7b11c80",
+      "alias": null,
+      "title": "Connect planning approval, saving and execution",
+      "notes": "Updated the brief and three skills for scoped Save, Implement and fresh-thread transfer. All 13 planning tests passed. The native PTY confirmed Plan Mode, implementation transition and a paused save. Transfer and explicit Run used isolated controller tests. Autonomous model compliance remains unverified.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Paused saves, explicit execution and fresh-thread handoff, preserving actual Plan Mode."
+      ],
+      "created": "2026-12-23T08:51:03.303594+00:00",
+      "updated": "2026-12-23T09:29:51.145082+00:00",
+      "completed": "2026-12-23T09:29:51.145082+00:00",
+      "removed": null
+    },
+    {
+      "id": "499cd30fbbb5422984feef45cee515e2",
+      "alias": null,
+      "title": "Provide a supervised Todo sync service and hooks",
+      "notes": "All 15 service-manager tests passed. An isolated Termux runsvdir with a test WebSocket also verified enable, discovery, generated Stop hook refresh, disable, uninstall and index retention. Production setup, trust, Android continuity and native host supervision remain separate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Independent optional runtime, controlled setup, deferred trust, reconnect and reversible lifecycle."
+      ],
+      "created": "2026-12-23T08:51:07.529063+00:00",
+      "updated": "2026-12-23T09:29:57.329439+00:00",
+      "completed": "2026-12-23T09:29:57.329439+00:00",
+      "removed": null
+    },
+    {
+      "id": "25fe0aa5ef6044a99a8454e2a2c24929",
+      "alias": null,
+      "title": "Deliver Todo CLI, browser, configuration and documentation",
+      "notes": "Updated the existing popup with Alt-T and task actions. Added inherited polling, history and visibility settings. Verified 41 core, 11 popup, two tree and five shell cases, 113 completion contexts, generated commands, Config, skill validation and installer lifecycle. The 33 Wiki tests, relative links and local build/check passed. Preserve optional setup outside bootstrap and the root README. Native Linux, WSL and Windows acceptance remains pending.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c81812cf64094d30b6c5f53dfc5861cb",
+      "acceptance": [
+        "Verify metadata, six-shell completion, popup, Config controls, isolated tests, native limits, installation and Wiki. Keep optional setup outside the introductory README."
+      ],
+      "created": "2026-12-23T08:51:12.960416+00:00",
+      "updated": "2026-12-23T09:30:02.138131+00:00",
+      "completed": "2026-12-23T09:30:02.138131+00:00",
+      "removed": null
+    },
+    {
+      "id": "db28ca8385ec402292ee3dbe8f511c40",
+      "alias": null,
+      "title": "Refine tmux indicators and Termux activity titles",
+      "notes": "Approved plan for Codex counts, context and compaction presentation, thread names, Neovim paths and verified delivery.\n\nAll five children verified. See plans/termux-integration.md and plans/tmux-status-and-sessions.md for implementation and evidence. The authorized rollout condition was not met because Config would publish to ten consumers. No live publication, worker or session restart, commit or push. The new title code takes effect with normal worker and client starts, and Neovim picks up its linked configuration on launch.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Complete the five agreed work packages, retain independent overrides, verify isolated displays and keep live sessions and workers running."
+      ],
+      "created": "2026-12-23T11:30:39.318921+00:00",
+      "updated": "2026-12-23T11:53:57.663196+00:00",
+      "completed": "2026-12-23T11:53:57.663196+00:00",
+      "removed": null
+    },
+    {
+      "id": "222034435cbe44dcac4f67272a2d3f0d",
+      "alias": null,
+      "title": "Subagent styling and glyph protection",
+      "notes": "Preserve numeral choices, explicit indicator colors and non-Codex styling. Protect the existing spacer.\n\nShared count and icon colors, bold counts and glyph spacing verified. The 32 harness tests, grouped markers, spinner and gap tests and all 19 footer checks passed across private tmux widths. Explicit override and other harness behavior are preserved. Physical Android font overhang remains a device check.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "db28ca8385ec402292ee3dbe8f511c40",
+      "acceptance": [
+        "Show a regular blue subagent glyph without clipping and bold bright_blue counts across Codex footer, windows, borrowed markers and Termux tabs."
+      ],
+      "created": "2026-12-23T11:30:44.789994+00:00",
+      "updated": "2026-12-23T11:43:39.903970+00:00",
+      "completed": "2026-12-23T11:43:39.903970+00:00",
+      "removed": null
+    },
+    {
+      "id": "9c0de7b504834fa39fd3d85d792c5ea0",
+      "alias": null,
+      "title": "Context and compaction presentation",
+      "notes": "Use  by default, retain 󰑐. Keep dynamic thresholds, hide zero used and preserve independent compaction styling.\n\nVerified regular rods and bold percentages, protected icon padding, all six presets and custom literals. All 19 row tests passed including live private tmux at 40/53/80/120. Config projection, preview, inheritance, reset and all six completion providers passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "db28ca8385ec402292ee3dbe8f511c40",
+      "acceptance": [
+        "Render one rod gap and bold percentage, support all six compacting icon presets and retain inherited resets."
+      ],
+      "created": "2026-12-23T11:30:47.016248+00:00",
+      "updated": "2026-12-23T11:41:15.664543+00:00",
+      "completed": "2026-12-23T11:41:15.664543+00:00",
+      "removed": null
+    },
+    {
+      "id": "f9993807f91c4b148844abe5f548b041",
+      "alias": null,
+      "title": "Codex drawer titles",
+      "notes": "Allow separate thread visibility. Use the existing title layout and worker. Keep steady activity on multiple tabs.\n\nAll 11 title tests and seven parser tests passed. Private direct and wrapped clients preserved literal text through activity, clipped IDs, approval, changes of title layout, single-tab animation and multi-tab steady display. No Codex configuration or hook changes.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "db28ca8385ec402292ee3dbe8f511c40",
+      "acceptance": [
+        "Show an active spinner before codex, state and verified thread text. Handle missing run-state during Action Required. Never display a thread ID."
+      ],
+      "created": "2026-12-23T11:30:49.015997+00:00",
+      "updated": "2026-12-23T11:48:42.290862+00:00",
+      "completed": "2026-12-23T11:48:42.290862+00:00",
+      "removed": null
+    },
+    {
+      "id": "5d34be494e174791b6f0659317960c49",
+      "alias": null,
+      "title": "Neovim drawer integration",
+      "notes": "Use a separate transient editor signal. Check normal and embedded Neovim, updates, owner exit, file visibility and disabled settings.\n\nVerified event delivery and cleanup in private Neovim PTYs. New integration and existing editor suites both passed, including Unicode, rename, disabled and SSH cases. Testing bar worker ownership and display next.\n\nPrivate direct and wrapped clients followed real Neovim file, unnamed buffer and exit changes. Synthetic Codex and Neovim foreground owners verified the Ctrl+G suffix, rejection of paths, ownership and stale signals, including after exit. Plain shell restore, disabled titles and separate visibility controls passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "db28ca8385ec402292ee3dbe8f511c40",
+      "acceptance": [
+        "Show verified project-relative or home-relative buffer names, a basename after the embedded separator for Ctrl+G, and a safe no-buffer fallback."
+      ],
+      "created": "2026-12-23T11:30:51.864685+00:00",
+      "updated": "2026-12-23T11:48:52.117416+00:00",
+      "completed": "2026-12-23T11:48:52.117416+00:00",
+      "removed": null
+    },
+    {
+      "id": "68fd44c887d34e55b7cb066e7badab54",
+      "alias": null,
+      "title": "Verification, documentation and activation",
+      "notes": "Update existing Config and menu surfaces. No added command, picker, installer or bootstrap steps. Root README remains unchanged because initial setup is unchanged. Leave workers and sessions alone.\n\nVerified all six completion adapters, Bash, PowerShell 7 on Termux, effective profile settings and isolated Config publication. Checked 40/80/120 columns. Five batches of 1,000 private draws measured medians of 84 µs while moving and 5.9 µs unchanged, excluding tmux I/O. All 59 editor and Plan checks passed. Synced guides and skills, rebuilt and checked local Wiki, verified 1,866 Markdown links and checked Git whitespace in all three checkouts. The refresh preview listed ten consumers, so no live refresh was applied. The active palette maps both blue roles to #89b4fa. Android visual appearance and native desktop platforms remain separate checks.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "db28ca8385ec402292ee3dbe8f511c40",
+      "acceptance": [
+        "Check private terminals at 40/80/120 columns, performance, Config, six completion providers, Bash and PowerShell, docs and Wiki. Refresh only a tmux-only preview."
+      ],
+      "created": "2026-12-23T11:30:54.143486+00:00",
+      "updated": "2026-12-23T11:53:40.881481+00:00",
+      "completed": "2026-12-23T11:53:40.881481+00:00",
+      "removed": null
+    },
+    {
+      "id": "c24a7717144649f99440845888ec61e8",
+      "alias": null,
+      "title": "Improve tmux goal progress and Todo popup presentation",
+      "notes": "All four agreed subgoals are verified. Progress appears before usage with separate Todo and Steps counts when different. Both goal pickers show completion state and keep the short UUID visible. Local Wiki and focused checks passed. The existing runit service remains enabled. Runtime loading of the new worker and reattaching wrapped tmux clients are separate from the code changes. The shared Codex server and personal hook trust were left alone.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Show synchronized Todo and checklist counts before quota in the tmux footer, and completion-aware Todo FZF rows ending with nine-character IDs. Verify progress, popup, Config and docs with isolated tests."
+      ],
+      "created": "2026-12-23T13:43:22.235605+00:00",
+      "updated": "2026-12-23T14:08:15.661834+00:00",
+      "completed": "2026-12-23T14:08:15.661834+00:00",
+      "removed": null
+    },
+    {
+      "id": "b6d2451925fc44ac91cc84288c276d43",
+      "alias": null,
+      "title": "Publish reliable per-thread Todo and Codex progress",
+      "notes": "The private index now publishes only timing and counts after exact thread checks. The worker observes linked documents and verifies the latest turn. Local-only progress refreshes skip unchanged plan history. Eight progress, 11 sync, 12 discovery, 26 reconciliation and 15 supervisor tests passed, plus private native Codex and runit integration. The nonblocking read had a 3.6 ms median with one UUID across 100 isolated Termux samples.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c24a7717144649f99440845888ec61e8",
+      "acceptance": [
+        "Use fresh verified counts from linked goals and the current checklist. Exclude removed work, stale links, old turns and private text."
+      ],
+      "created": "2026-12-23T13:43:26.488812+00:00",
+      "updated": "2026-12-23T14:05:45.173201+00:00",
+      "completed": "2026-12-23T14:05:45.173201+00:00",
+      "removed": null
+    },
+    {
+      "id": "c68b8bf380fd43259aa06606eb958a2b",
+      "alias": null,
+      "title": "Render distinct Todo and Steps progress in tmux agent rows",
+      "notes": "The focused footer inserts progress before quota. It uses native steps first, labels differing counts Todo and Steps, abbreviates to T and S, and deduplicates mirrors in the server total. Both presets and hidden fields passed 23 row and 5 client tests, including private terminals at 40, 53, 80 and 120 columns. Existing Config choices still control the field, icon and style.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c24a7717144649f99440845888ec61e8",
+      "acceptance": [
+        "Use one count when equal. Preserve grouped quota, per-thread totals, styling and narrow-client flow in both presets."
+      ],
+      "created": "2026-12-23T13:43:33.574738+00:00",
+      "updated": "2026-12-23T14:00:42.700496+00:00",
+      "completed": "2026-12-23T14:00:42.700496+00:00",
+      "removed": null
+    },
+    {
+      "id": "2c18e9cc8e5c4f50828c846a863f3072",
+      "alias": null,
+      "title": "Put completion icons first and short IDs last in Todo FZF",
+      "notes": "Tree and regular goal pickers show configurable incomplete and complete icons, title, status and nine-character ID. Aliases remain searchable and previews show metadata. Verified 43 core, 3 tree and 12 menu cases across full and focused runs. Private two-client checks at 40, 80 and 120 columns caught and verified the fix for scrollbar clipping. The last preview case passed six scenarios after waiting for the preview process.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c24a7717144649f99440845888ec61e8",
+      "acceptance": [
+        "Both layouts use state-aware configurable checkboxes, clipped titles, status and trailing UUIDs. Keep alias search, preview and machine interfaces."
+      ],
+      "created": "2026-12-23T13:43:40.473649+00:00",
+      "updated": "2026-12-23T14:04:39.612509+00:00",
+      "completed": "2026-12-23T14:04:39.612509+00:00",
+      "removed": null
+    },
+    {
+      "id": "088fb0b3000b4312800cb6a0dedb38cd",
+      "alias": null,
+      "title": "Verify footer and popup behavior and update Dots documentation",
+      "notes": "All 195 focused cases passed across the Todo, sync, Config, tmux agent and Codex status suites. The final menu rerun passed 12 of 12. Shared CLI, real local Bash, Zsh, Fish, PowerShell and private Codex, runit and tmux checks passed. Verified generated adapters, 340 commands, relative links, whitespace and the rebuilt local Wiki. Added checkbox settings to Config and updated the existing goal pickers. No changes to launcher routes, six-shell grammar, introductory README or bootstrap are needed for these views. Native Linux, WSL, Windows and physical Android rendering remain separate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "c24a7717144649f99440845888ec61e8",
+      "acceptance": [
+        "Check Config, Bash and shared PowerShell paths, counts, private tmux and FZF widths. Verify Wiki and relative links. Menu update uses existing Todo routes. Bootstrap, README and completion vocabulary remain unchanged."
+      ],
+      "created": "2026-12-23T13:43:49.343084+00:00",
+      "updated": "2026-12-23T14:07:56.250179+00:00",
+      "completed": "2026-12-23T14:07:56.250179+00:00",
+      "removed": null
+    },
+    {
+      "id": "72efe6f460d147139a050761c558988b",
+      "alias": null,
+      "title": "Add wttr unit presets and interactive configuration",
+      "notes": "Use the existing native weather TOML, shared Config transactions and FZF popups for wttr and dots wttr. Preserve weather queries, file selection and data contracts.\n\nVerified all four completed children. Both wttr and dots wttr now support native configuration, reviewed FZF edits, contextual completion and all three display presets. Weather field queries remain compatible. Termux verification, the unrelated reproducible Fish whch issue and pending native Windows, Linux and WSL checks are recorded in plans/wttr.md. The local Wiki is synchronized. No installation, live reload, external publication or Git commit was performed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Verify all four child goals, including both entry points and recorded native coverage limits."
+      ],
+      "created": "2026-12-23T14:20:48.399040+00:00",
+      "updated": "2026-12-23T14:53:48.913145+00:00",
+      "completed": "2026-12-23T14:53:48.913145+00:00",
+      "removed": null
+    },
+    {
+      "id": "bddaa3c1285e4136a9bc1c9422f4503e",
+      "alias": null,
+      "title": "Native unit icon presets",
+      "notes": "Use wttr.unit_icon in native TOML for default, nerdfont and unicode. Preserve weather get unit.\n\nImplemented unit_icon in native TOML, validation, Config explain and preset samples. Fourteen focused checks passed across the two unit systems, comments and undo, cached browser previews, scalar and JSON stability, plain, ANSI and tmux widgets and native Termux PTYs at 40, 80 and 120 columns. Windows and font appearance require separate native acceptance.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "72efe6f460d147139a050761c558988b",
+      "acceptance": [
+        "Verify both units, old configurations, reports, forecasts, previews and widgets including plain and disabled-icon behavior."
+      ],
+      "created": "2026-12-23T14:21:09.268012+00:00",
+      "updated": "2026-12-23T14:34:58.336846+00:00",
+      "completed": "2026-12-23T14:34:58.336846+00:00",
+      "removed": null
+    },
+    {
+      "id": "22a476035af14a7dbdd8c184c87bfd40",
+      "alias": null,
+      "title": "Weather configuration CLI and popups",
+      "notes": "Share guarded Config editing and read-only details. Preserve --config PATH, -C and weather get FIELD.\n\nBoth prefixes now expose the weather-only Config browser and direct CLI. Seven new settings checks, two existing Config editor tests and four native Config tests passed, including private two-client FZF at 40/80/120, aliases, data output, no-op and stale guards, TOML comments, cancellation and undo. Additional file- and location-name collision tests passed for Bash and native-controller dispatch.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "72efe6f460d147139a050761c558988b",
+      "acceptance": [
+        "Both entry points support config/--config list, ls, --list, get, set and the set shortcut, weather-only keys, review and cancellation, safe noninteractive output and undo."
+      ],
+      "created": "2026-12-23T14:21:13.034556+00:00",
+      "updated": "2026-12-23T14:35:48.005151+00:00",
+      "completed": "2026-12-23T14:35:48.005151+00:00",
+      "removed": null
+    },
+    {
+      "id": "cba0015271f9473299324da10009f574",
+      "alias": null,
+      "title": "Contextual shell completion",
+      "notes": "Offer editable saved and default free text, including the saved location, on explicit set value completion. Use existing FZF-tab.\n\nAll four new completion tests passed. Real ZLE and fzf-tab at 40, 80 and 120 columns covered action, key, preset, branch, cancellation, scoped preview and literal insertion of a location containing shell punctuation. Standalone Bash and Fish adapters, Termux PowerShell TabExpansion2 and Nu, Xonsh and PowerShell bridge records passed. Native Windows remains separate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "72efe6f460d147139a050761c558988b",
+      "acceptance": [
+        "Verify actions, aliases, keys, choices, literal text insertion and safe completion across Bash, Zsh, Fish, PowerShell, Nushell and Xonsh."
+      ],
+      "created": "2026-12-23T14:21:15.192963+00:00",
+      "updated": "2026-12-23T14:36:45.839681+00:00",
+      "completed": "2026-12-23T14:36:45.839681+00:00",
+      "removed": null
+    },
+    {
+      "id": "551487ec37b949a8803fb8598d059694",
+      "alias": null,
+      "title": "Integration, documentation and verification",
+      "notes": "Preserve existing edits, keep installation and first commands unchanged, and update weather guides and the local Wiki.\n\nVerified both entry points on Termux. All 91 weather, browser, native Config, popup and completion checks passed, plus 35 Bash dispatcher and 15 shared Config completion checks. All 48 wttr catalog contexts and 346 external commands validated. Fish 4.10.0 returned no local bindings for the separate whch catalog test, reproduced with the original completion files from HEAD. Both Fish weather paths and all Set aliases passed, as did real fzf-tab, Nushell, Xonsh and Termux PowerShell. Private tmux tests covered 40/80/120, review, cancellation and client isolation. Updated Config, menus, wrappers, hooks and guides. Generator, syntax, ShellCheck, 760 links, whitespace and local Wiki checks passed. Existing delivery and optional tomlkit suffice. Setup and first commands are unchanged, so the root README stays as is. Native Windows PowerShell 5.1/7, Linux/WSL terminals and local font appearance remain pending.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "72efe6f460d147139a050761c558988b",
+      "acceptance": [
+        "Verify metadata, human output at 40/80/120 columns, Config and popup integration, diagnostics, provider-free paths, generator, installer assessment, README rationale, Wiki checks and native coverage limits."
+      ],
+      "created": "2026-12-23T14:21:17.447527+00:00",
+      "updated": "2026-12-23T14:53:27.563226+00:00",
+      "completed": "2026-12-23T14:53:27.563226+00:00",
+      "removed": null
     }
   ]
 }

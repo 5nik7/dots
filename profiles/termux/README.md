@@ -1,10 +1,14 @@
-# androidots
+# Dots Termux profile
+
+Start with [Termux sessions and Android add-ons](../../docs/termux.md) for the installed-app audit, safe checks, and the API, GUI, Widget, Tasker and Float guides. See [Session titles](../../docs/termux.md#session-titles) for `dots termux title` and `termux-title`. Paths in this README are relative to `profiles/termux` unless stated otherwise.
+
+Agents can use the [dots-termux skill](../../.codex/skills/dots-termux/SKILL.md) in this checkout. The `dots:termux-skill` profile mapping makes the same skill available from other projects when installed. Inspect the link with `dots files list --repo dots --platform termux --category skill`.
 
 ## Location lookup
 
 `bin/termux-geo` obtains the phone's coordinates with Termux:API and resolves city, state, postal code, and address through Nominatim. It defaults to a 60-second device cache and network location. Terminals get Dots-style output and delayed progress; pipes get JSON. `get city`, `format '{city}, {state} {postcode}'`, and `--coords` provide script inputs; coordinate-only queries skip the address service. `--cached` is suitable for nonblocking status consumers. Requires Bash 5.3+ and the documented CLI/Android dependencies. See [options, service restrictions, and setup](docs/termux-geo.md).
 
-`termux-geo completion --all --install` installs static Bash/Zsh/Fish completions under this checkout's `shells/<shell>/completions`. The parent Dots Termux shell configurations load these local directories. Existing changed completion files are backed up; start a new shell after configuration changes. See [completion installation](docs/termux-geo.md#shell-completions).
+`termux-geo completion --all --install` installs static Bash/Zsh/Fish completions under this profile's `shells/<shell>/completions`. The parent Dots Termux shell configurations load these local directories. Existing changed completion files are backed up; start a new shell after configuration changes. See [completion installation](docs/termux-geo.md#shell-completions).
 
 Timeout errors identify the failing phase and return status 124. Use `termux-geo --coords --refresh` to check device acquisition independently of the address service; device responses are bounded without restricting the native API process's file-size limit.
 
@@ -33,7 +37,7 @@ printed or executed by migration.
 
 `bin/termux-bar` creates or reattaches a default tmux session specific to the current Termux tab. The Dots Bash/Zsh startup hook calls `termux-bar --auto` for original interactive app shells; child shells, tmux panes, SSH and scripts skip automatic attachment. Fish is unchanged. Set `DOTS_TERMUX_AUTOSTART=0` before shell initialization to opt out. `--help` works without tmux or session discovery.
 
-With the Dots tmux configuration, the default session shows the daylight-clock/battery row and the Termux-number/window row, but hides its session-name badge. Project sessions selected with `t` keep their names. The current Termux number expands with its optional tmux name and windows, followed by later Termux numbers; colored blocks and spaces separate the groups. During automatic attachment, `exit`/`q` on the final pane also exits the outer shell without switching sessions. Other panes and unrelated sessions retain their normal lifetime. Detach to return to the outer shell, then run `~/dots/androidots/bin/termux-bar` to reattach. Startup does not loop after detaching or reloading shell configuration.
+The [tmux status rows](../../docs/tmux.md#status-rows) show Termux tab numbers on the upper row when there are multiple tabs. The main row shows tmux sessions and windows. Project sessions selected with `t` keep their names. During automatic attachment, `exit`/`q` on the final pane also exits the outer shell without switching sessions. Other panes and unrelated sessions retain their normal lifetime. Detach to return to the outer shell, then run `~/dots/profiles/termux/bin/termux-bar` to reattach. Startup does not loop after detaching or reloading shell configuration.
 
 Requires Python 3, tmux, sibling `bin/termux-sessions`, readable procfs and inherited `TERMUX_APP__PID`. The launcher identifies the tab by its root process PID and start time, not its changing display number. It reuses only marked default sessions, preserves their windows and directory, refuses unmarked name collisions, and retains detached sessions without cleanup. Failure leaves a usable shell; no packages, service, shell links or tmux configuration are installed. The bar itself remains tmux's status display, so it disappears when detached.
 
@@ -47,14 +51,14 @@ It requires Python 3.9+ (`pkg install python` if needed), readable `/proc`, and 
 background tracker, or shell startup hook is needed.
 
 ```sh
-~/dots/androidots/bin/termux-sessions          # termux:3
-~/dots/androidots/bin/termux-sessions --count  # 3
-~/dots/androidots/bin/termux-sessions --list   # PID, TTY, COMMAND table
-~/dots/androidots/bin/termux-sessions --json   # count and sessions array
+~/dots/profiles/termux/bin/termux-sessions          # termux:3
+~/dots/profiles/termux/bin/termux-sessions --count  # 3
+~/dots/profiles/termux/bin/termux-sessions --list   # PID, TTY, COMMAND table
+~/dots/profiles/termux/bin/termux-sessions --json   # count and sessions array
 ```
 
-Use the full path, or add this repository's `bin/` directory to your `PATH`.
-The examples below assume the checkout is at `~/dots/androidots`; adjust that
+Use the full path, or add this profile's `bin/` directory to your `PATH`.
+The examples below assume the Dots checkout is at `~/dots`; adjust that
 path if necessary. Output has no colors and ends with a newline. JSON session
 records contain `pid`, `tty`, and `command` (the root process name).
 
@@ -166,7 +170,7 @@ example appends a segment to `status-right` and refreshes every five seconds:
 
 ```tmux
 set -g status-interval 5
-set -ag status-right ' #("$HOME/dots/androidots/bin/termux-sessions" --tty "#{client_tty}" --format "{number}/{total}" 2>/dev/null)'
+set -ag status-right ' #("$HOME/dots/profiles/termux/bin/termux-sessions" --tty "#{client_tty}" --format "{number}/{total}" 2>/dev/null)'
 set -ag update-environment ' TERMUX_APP__PID'
 ```
 
@@ -185,7 +189,7 @@ Allow enough `status-right-length` for the added segment. See the
 ```toml
 [custom.termux_sessions]
 description = 'Running Termux terminal sessions'
-command = '"$HOME/dots/androidots/bin/termux-sessions" --format "{number}/{total}" 2>/dev/null'
+command = '"$HOME/dots/profiles/termux/bin/termux-sessions" --format "{number}/{total}" 2>/dev/null'
 when = 'test -n "$TERMUX_APP__PID"'
 shell = ['sh']
 format = '[$output]($style) '
@@ -199,7 +203,7 @@ includes `$all` or `$custom`, the module is included automatically; otherwise ad
 `${custom.termux_sessions}` where you want it displayed. Keep output escaping
 enabled. See [custom commands](https://starship.rs/config/#custom-commands).
 
-Run the isolated helper checks from this repository root:
+Run the isolated helper checks from `profiles/termux`.
 
 ```sh
 python -B -m unittest discover -s tests -p 'test_termux_sessions.py'
@@ -309,8 +313,7 @@ extra-keys = [[ \
 
 ## Dots files and themes
 
-Configuration source now lives in `config/`; `configs -> config` is retained for
-compatibility. This repository owns `.dots/files.json` for Termux resources. From
+The [profile manifest](profile.json) maps configuration under `config/` to Termux destinations. The [core registry](../../.dots/files.json) declares platform eligibility. From
 the parent Dots checkout, use `dots files list --repo termux --platform termux`
 or `dots files locate QUERY` to inspect sources and observed destinations. Tracking
 updates metadata only. `dots theme set ID` publishes shared colors and backs up the

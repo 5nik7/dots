@@ -75,3 +75,6 @@ end
 
 # Set dots_shell_tools to a list (or an empty list) to override the defaults.
 source "$DOTS/lib/dots/shell/tools.fish" --personal
+if test "$DOTS_PLATFORM" = termux; and test -z "$TMUX"; and test -n "$TERMUX_APP__PID"
+    source "$DOTS/lib/dots/shell/termux-title.fish"
+end

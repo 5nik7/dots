@@ -251,6 +251,7 @@ unless you select a style. Spinner styles 0–20 keep their original numbers.
 Style 19 uses Braille to keep the hourglass animation within one cell.
 Style 21 (`ellipsis`) cycles through `.`, `..` and `...` using ASCII periods.
 It reserves three columns so the count and message stay aligned.
+Style 22 (`counting-rods`) cycles through `𝍠 𝍡 𝍢 𝍣 𝍤`, reserving two cells per frame.
 `cli.spinner` selects the animation for shared Dots commands. In automatic
 mode the bar helpers show a bar and the spinner helpers follow the configured
 progress mode. A disabled mode suppresses the display. `DOTS_PROGRESS` and

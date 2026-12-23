@@ -44,7 +44,7 @@ class Link:
             return None
         with os.fdopen(fd, 'r', encoding='utf-8') as stream:
             info = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_size > 16384 or
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 16384 or
                     os.name != 'nt' and (info.st_uid != os.getuid() or info.st_mode & 0o077)):
                 raise ValueError('Unsafe Todo Codex link')
             try: data = json.load(stream)
@@ -56,10 +56,12 @@ class Link:
                 not os.path.isabs(data['cwd']) or '\0' in data['cwd']):
             raise ValueError('Invalid Todo Codex link')
         submission = data.get('submission')
+        if any(type(data.get(key, False)) is not bool for key in ('planning', 'unlinked')):
+            raise ValueError('Invalid Todo Codex link flags')
         if submission is not None and (not isinstance(submission, dict) or
                 submission.get('state') not in ('sending', 'accepted')):
             raise ValueError('Invalid Todo Codex submission receipt')
-        return data
+        return None if data.get('unlinked') else data
 
     @contextmanager
     def locked(self):
@@ -72,7 +74,7 @@ class Link:
         fd = open_nofollow(path, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NONBLOCK', 0), 0o600)
         with os.fdopen(fd, 'r+b') as stream:
             info = os.fstat(stream.fileno())
-            if (not stat.S_ISREG(info.st_mode) or os.name != 'nt' and
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or os.name != 'nt' and
                     (info.st_uid != os.getuid() or info.st_mode & 0o077)):
                 raise ValueError('Unsafe Todo Codex launch lock')
             if not info.st_size:
@@ -108,7 +110,7 @@ def prepare(store, goal, link, backend, rpc, new=False):
     record = None if new else previous
     if record and record['backend'] != backend.identity:
         raise ValueError('The linked thread belongs to another Codex backend; use --new to create a new association')
-    cwd = (store.scope['root'] or (record['cwd'] if record else str(Path.cwd().resolve())))
+    cwd = record['cwd'] if record else store.scope['root'] or str(Path.cwd().resolve())
     if not Path(cwd).is_dir():
         raise ValueError('The linked working directory is unavailable; use --new from an existing directory')
     # Check the explicit capability before creating a conversation.
@@ -131,7 +133,13 @@ def prepare(store, goal, link, backend, rpc, new=False):
     status = thread_data.get('status', {}).get('type')
     if thread_data.get('id') != record['thread'] or status not in ('active', 'idle'):
         raise ValueError('Codex did not confirm the linked thread is ready; inspect it before retrying')
-    rpc.call('thread/name/set', dict(threadId=record['thread'], name=thread_name(store.scope, goal)))
+    # Existing synchronized names participate in three-way reconciliation.
+    # A resume must not erase a rename made in another Codex client.
+    from todo_index import opened
+    with opened(backend.identity) as index:
+        pair = index.get('pair', record['thread'])
+    if not pair and (not previous or new or not thread_data.get('name')):
+        rpc.call('thread/name/set', dict(threadId=record['thread'], name=thread_name(store.scope, goal)))
     active = status == 'active'
     uncertain = (record.get('submission') or {}).get('state') == 'sending'
     if not active and not uncertain:
@@ -140,12 +148,16 @@ def prepare(store, goal, link, backend, rpc, new=False):
         effort = (config.get('plan_mode_reasoning_effort') or session.get('reasoningEffort')
                   or plan.get('reasoning_effort'))
         text = body(store, goal)
+        if pair and pair.get('goal') == goal['id'] and pair.get('scope') == link.scope:
+            from todo_sync import plan_context
+            text += plan_context(backend.identity, record['thread'])
         model = session.get('model')
         if not isinstance(model, str) or not model:
             raise ValueError('Codex did not expose the effective model for Plan Mode')
         request = dict(key=str(uuid.uuid4()), state='sending',
                        brief_hash=hashlib.sha256(text.encode()).hexdigest())
         record['submission'] = request
+        record['planning'] = True
         link.write(record)
         result = rpc.call('turn/start', dict(threadId=record['thread'],
             clientUserMessageId=request['key'], input=[dict(type='text', text=text)],
@@ -235,7 +247,7 @@ def launch(store, goal, *, new=False, dry_run=False, popup_label=None):
         ui.heading('Plan in Codex · preview')
         for label, value in [('Goal', goal['id']), ('Thread name', thread_name(store.scope, goal)),
                 ('Thread', record['thread'] if record else 'New conversation'),
-                ('Directory', store.scope['root'] or (record['cwd'] if record else str(Path.cwd()))),
+                ('Directory', record['cwd'] if record else store.scope['root'] or str(Path.cwd())),
                 ('Connection', 'Existing Termux runit server' if detect()['platform'] == 'termux' else 'Native Codex local daemon'),
                 ('Mode', 'Plan'), ('Subgoals', str(sum(not g['removed'] for g in store.descendants(goal['id']))))]:
             ui.detail(label, value)
@@ -249,8 +261,12 @@ def launch(store, goal, *, new=False, dry_run=False, popup_label=None):
             record = prepare(store, goal, link, backend, rpc, new)
         try:
             with pane_marker(record['thread'], popup_label):
-                code = subprocess.call(backend.argv(record['thread'], record['cwd']), cwd=record['cwd'],
-                                       env=backend.environment)
+                argv = backend.argv(record['thread'], record['cwd'])
+                if hasattr(rpc, 'take_events'):
+                    from todo_worker import attached
+                    code = attached(argv, record, backend, rpc)
+                else:
+                    code = subprocess.call(argv, cwd=record['cwd'], env=backend.environment)
         except OSError:
             if record.get('_started_turn'):
                 rpc.call('turn/interrupt', dict(threadId=record['thread'], turnId=record['_started_turn']))
@@ -260,13 +276,14 @@ def launch(store, goal, *, new=False, dry_run=False, popup_label=None):
         return 128 - code if code < 0 else code
 
 
-def window(store, goal, context):
+def window(store, goal, context, *, thread=None):
     """Start a controller-owned process; no keys are sent into an existing pane."""
     from menu_tmux import request_file
-    unchanged(store, goal['id'])
+    if not thread:
+        unchanged(store, goal['id'])
     context.verify()
     label = window_name()
-    with request_file(dict(schema=1, scope=store.scope, goal=goal['id'], guard=store.guard,
+    with request_file(dict(schema=1, scope=store.scope, goal=goal['id'] if goal else None, thread=thread, guard=store.guard,
                            environment=dict(os.environ), popup_label=label)) as request:
         result = subprocess.run(context.command('new-window', '-d', '-P', '-F', '#{window_id}',
             '-t', context.session + ':', '-n', label.replace('#', '##'),
@@ -302,6 +319,10 @@ def worker(path):
     store = Goals(data['scope'])
     if store.guard != data['guard']:
         raise ValueError('Goals changed before the Codex window opened; reopen the goal')
+    if data.get('thread'):
+        from todo_sync_cli import open_thread
+        return open_thread(store.scope, data['thread'], popup_label=data['popup_label'],
+                           ready=Path(path).with_suffix('.accepted'))
     goal = store.find(data['goal'], False)
     Path(path).with_suffix('.accepted').touch(mode=0o600, exist_ok=False)
     return launch(store, goal, popup_label=data.get('popup_label'))

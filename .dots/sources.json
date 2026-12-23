@@ -15,6 +15,7 @@
         "shells",
         "scripts",
         "bin",
+        ".codex/skills/dots-termux",
         ".codex/skills/dots-todo",
         ".codex/skills/dots-todo-planning",
         ".codex/skills/dots-todo-maintenance"

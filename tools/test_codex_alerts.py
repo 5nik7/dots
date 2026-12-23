@@ -173,6 +173,7 @@ class Queue(unittest.TestCase):
         self.assertEqual(resolve(THREAD), '-')
 
     def test_linked_windows_and_location_snapshot(self):
+        self.prefs['termux']['finished'] = dict(toast_format='detailed')
         rows = alerts.parse_inventory((f'@2 %2 123 1 1 {THREAD} $1 10\n'
                                        f'@2 %2 123 1 1 {THREAD} $2 11\n').encode())
         self.assertEqual(len(rows), 1)
@@ -188,9 +189,26 @@ class Queue(unittest.TestCase):
         self.assertLessEqual(len(messages[0]), 240)
         self.assertIn('Termux 1', messages[0])
         self.assertIn('$1/@2/%2', messages[0])
+        self.assertIn('Codex finished: ', messages[0])
+        self.assertTrue(messages[0].endswith('…'))
         document = json.loads((alerts.status.alert_root() / 'overview.json').read_text())
         self.assertTrue(document['servers'][0]['panes'][0]['attention'])
         self.assertNotIn('message', document['servers'][0]['panes'][0])
+
+    def test_format_is_resolved_at_claim_time_including_already_queued_excerpts(self):
+        self.panes()
+        self.prefs['termux']['toast_format'] = 'detailed'
+        alerts.record(event(), self.prefs)
+        self.assertIn('Which option?', self.phases()[0]['message'])
+        self.prefs['termux']['toast_format'] = 'compact'
+        self.assertEqual(self.run_events(), ['Codex needs input'])
+        self.assertEqual(self.phases()[0]['message'], '')
+        self.prefs['termux']['toast_format'] = 'detailed'
+        self.assertEqual(self.run_events(), [])
+        alerts.record(event(request='second'), self.prefs)
+        self.assertEqual(self.run_events(), ['Codex needs input: Which option?'])
+        alerts.record(complete(), self.prefs)
+        self.assertEqual(self.run_events(), ['Codex finished'])
 
     def panes(self, focused=False, state='waiting', socket='socket-a', thread=THREAD, window='@2', pane='%2'):
         with alerts.database() as db:
@@ -208,7 +226,7 @@ class Queue(unittest.TestCase):
     def test_choice_focus_ack_reload_dedup_and_erasure(self):
         alerts.record(event(), self.prefs)
         self.panes()
-        self.assertEqual(self.run_events(), ['Codex needs input: Which option?'])
+        self.assertEqual(self.run_events(), ['Codex needs input'])
         self.assertEqual(self.phases()[0]['message'], '')
         self.assertEqual(self.phases()[0]['phase'], 'alert')
         alerts.record(event(), self.prefs)
@@ -233,7 +251,7 @@ class Queue(unittest.TestCase):
         self.panes(state='idle')
         self.assertEqual(self.run_events(), [])
         alerts.record(complete(), self.prefs)
-        self.assertEqual(self.run_events(), ['Codex finished: Finished the work.'])
+        self.assertEqual(self.run_events(), ['Codex finished'])
         alerts.record(event('UserPromptSubmit'), self.prefs)
         self.assertEqual(self.phases()[0]['phase'], 'ack')
         alerts.record(event('UserPromptSubmit') | {'turn_id': 'turn-2'}, self.prefs)
@@ -248,7 +266,7 @@ class Queue(unittest.TestCase):
         self.panes(state='working')
         self.assertEqual(self.run_events(), [])
         self.panes(state='waiting')
-        self.assertEqual(self.run_events(), ['Codex needs approval: Allow the command?'])
+        self.assertEqual(self.run_events(), ['Codex needs approval'])
         self.panes(state='working')
         self.assertEqual(self.run_events(), [])
         self.assertEqual(self.phases()[0]['phase'], 'ack')
@@ -261,7 +279,7 @@ class Queue(unittest.TestCase):
         alerts.record(payload | {'hook_event_name': 'PostToolUse', 'tool_input': {'command': 'true'}}, self.prefs)
         alerts.record(event(), self.prefs)
         self.panes(state='waiting')
-        self.assertEqual(self.run_events(), ['Codex needs input: Which option?'])
+        self.assertEqual(self.run_events(), ['Codex needs input'])
 
     def test_repeated_identical_approval_after_resolution_is_new_event(self):
         payload = event('PermissionRequest') | {'tool_name': 'Bash', 'tool_input': {'command': 'true', 'description': 'Run?'}}
@@ -281,11 +299,12 @@ class Queue(unittest.TestCase):
             alerts.record(complete(), self.prefs)
         self.assertEqual(self.phases()[0]['phase'], 'candidate')
         self.assertEqual(self.phases()[0]['selected'], 1)
-        self.assertEqual(self.run_events(), ['Codex finished: Finished the work.'])
+        self.assertEqual(self.run_events(), ['Codex finished'])
         self.assertGreater(self.phases()[0]['expires'], time.time())
         self.assertEqual(self.run_events(), [])
 
     def test_async_acceptance_is_not_answer_and_same_pane_waiting_wins(self):
+        self.prefs['termux']['toast_format'] = 'detailed'
         payload = event() | {'tool_name': 'functions.request_user_input_async',
                              'tool_input': {'questions': [{'title': 'A or B?'}]}}
         alerts.record(payload, self.prefs)
@@ -564,7 +583,7 @@ class Native(unittest.TestCase):
             alerts.record(event(), prefs)
             alerts.tick(socket, prefs)
             device.assert_called_once()
-            label = '▏1 agent  ▕'
+            label = '▏1 agent  ▕'
             for width in (40, 80, 120):
                 self.outer('resize-window', '-t', 'view', '-x', str(width), '-y', '24')
                 alerts.tick(socket, prefs)
@@ -594,11 +613,11 @@ class Native(unittest.TestCase):
                 db.execute("UPDATE events SET created=created-1 WHERE kind='complete'")
             alerts.tick(socket, prefs)
             self.inner('set', '-g', '@dots-window-finished-fg', '#55ff55')
-            self.color('▏1 agent ▕', (85, 255, 85))
+            self.color('▏1 agent \u00a0▕', (85, 255, 85))
             self.assertEqual(device.call_count, 2)
             session = self.inner('display-message', '-p', '#{session_name}')
             self.inner('rename-window', '-t', pane, session)
-            self.color('▏1 ▕', (85, 255, 85))
+            self.color('▏1 \u00a0▕', (85, 255, 85))
 
     def test_native_worker_exclusive_lock_callback_and_snapshot(self):
         import tomlkit
@@ -636,7 +655,7 @@ class Native(unittest.TestCase):
             worker.terminate()
             worker.wait(timeout=3)
         self.addCleanup(stop)
-        def check_delivery(count, prefix, color):
+        def check_delivery(count, message, color):
             deadline = time.monotonic() + 9
             while not calls.exists() or len(calls.read_text().splitlines()) < 2 * count:
                 self.assertLess(time.monotonic(), deadline)
@@ -645,7 +664,7 @@ class Native(unittest.TestCase):
             toasts = [cmd for cmd in commands if '-c' in cmd]
             self.assertEqual(len(toasts), count)
             self.assertEqual(len(commands), 2 * count)
-            self.assertIn(prefix, toasts[-1][-1])
+            self.assertEqual(toasts[-1][-2:], ['--', message])
             self.assertEqual(toasts[-1][toasts[-1].index('-c') + 1], color)
         check_delivery(1, 'Codex needs input', '#f38ba8')
         duplicate = subprocess.run([sys.executable, '-B', bridge, 'watch', '--socket', socket], env=env,
@@ -743,7 +762,7 @@ class NativeShortTitles(Native):
             approval = event('PermissionRequest') | {'tool_name': 'Bash', 'tool_input': {'description': 'Allow?'}}
             alerts.record(approval, prefs)
             alerts.tick(socket, prefs)
-            self.color('▏1 agent  ▕', (255, 85, 85))
+            self.color('▏1 agent  ▕', (255, 85, 85))
             device.assert_called_once()
             alerts.acknowledge_pane(socket, pane, thread=THREAD)
             self.assertEqual(alerts.status.attention(socket, '|@1:waiting|'), '@1:question|')

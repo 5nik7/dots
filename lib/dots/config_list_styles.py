@@ -10,17 +10,88 @@ from style_config import ATTRS
 from terminal_style import display_sgr
 
 
-def tmux_indicator_roles(state, *, focus='active'):
+def indicator_layers(state):
+    return {'thinking': ('working', 'thinking'), 'plan': ('working', 'plan'),
+            'plan_idle': ('open', 'plan_idle'), 'plan_ready': ('finished', 'plan_ready'),
+            'todo_idle': ('open',), 'unnamed': ('open',)}.get(state, (state,))
+
+
+def tmux_indicator_roles(state, *, focus='active', harness='codex'):
     """Match the marker layers used by the tmux window renderer."""
-    if state == 'plan_ready':
-        return ('window.attention', 'window.finished', 'window.plan_ready',
-                'indicators.finished', 'indicators.plan_ready')
-    base = {'thinking': 'working', 'plan': 'working', 'plan_idle': 'open'}.get(state, state)
-    roles = ('status.' + base, 'icons.status.' + base)
-    if base == 'open':
-        roles += ('indicators.open.' + focus,)
-    roles += ('indicators.' + base,)
-    return roles + (('indicators.' + state,) if state != base else ())
+    layers = indicator_layers(state)
+    from harness_indicators import marker_roles
+    return marker_roles(layers, harness, focus=focus)
+
+
+def tmux_marker_sample(styles, options, state, *, focus='active', harness='codex'):
+    """Model one window offline. Never probe a terminal, account or usage cache."""
+    from harness_indicators import SLICE_FALLBACK, marker_choice, slice_glyph, working_layer
+    from tmux_controls import ICONS
+    from config_view import Glyph
+    layers = indicator_layers(state)
+    settings = options.get('indicators', {})
+    thread = settings.get('open', {}).get('icon_mode') == 'thread'
+    named = state != 'unnamed' if thread and layers[0] == 'open' else None
+    suffix = state if state in ('question', 'waiting') else None
+    icons = {key: value for key in ICONS | {'status.working', 'status.waiting'}
+             if (value := styles.icon(key, None, app='tmux')) is not None}
+    (marker, source), (tail, tail_source) = marker_choice(
+        harness, layers, suffix, settings, icons, named=named, todo_idle=state == 'todo_idle')
+    if (marker != '' and harness == 'codex' and layers[0] == 'working'
+            and options.get('agents', {}).get('spinner', True) and working_layer(layers, settings) is None):
+        from progress_preferences import Appearance
+        source = 'spinner example · fallback ' + ('slice' if marker is None else marker)
+        marker = Appearance(spinner='nerd-font').spinner(0, True)
+    elif marker is None:
+        source += ' · 50% example · fallback ' + SLICE_FALLBACK[harness]
+        marker = slice_glyph(50)
+    if tail:
+        source = source + ' + ' + tail_source if marker else tail_source
+        marker = (marker + ' ' if marker else '') + tail
+    if not marker:
+        source += ' · hidden'
+    fields = {'bold': True} if layers[0] in ('working', 'finished', 'attention') else {}
+    for role in tmux_indicator_roles(state, focus=focus, harness=harness):
+        fields = styles.style(role, fields, app='tmux')
+    if fields.get('fg'):
+        foreground = fields['fg']
+        source += ' · ' + foreground
+        if foreground.startswith('colors.'):
+            source += ' (' + styles.color(foreground) + ')'
+    if harness == 'codex' and state.startswith('plan') and not settings.get('plan', {}).get('enabled', True):
+        source += ' · Plan detection disabled'
+    return Glyph(marker or '(empty)', '0;' + styles.sgr_fields(fields), source)
+
+
+def marker_example(styles, options, key, *, configured=None):
+    role = key.partition('apps.tmux.')[2]
+    parts = role.split('.')
+    harness = 'codex'
+    if parts[0] == 'harness' and len(parts) >= 2:
+        harness = parts[1]
+        state = parts[2] if len(parts) > 2 else 'open'
+    elif parts[0] in ('indicators', 'status') and len(parts) >= 2:
+        state = {'check': 'finished', 'question_suffix': 'question'}.get(parts[1], parts[1])
+    elif role == 'agents.spinner':
+        state = 'working'
+    else:
+        return ''
+    if state == 'thinking' and harness != 'codex':
+        return ''
+    if (state not in ('open','unnamed','todo_idle','working','thinking','plan','plan_idle',
+                      'plan_ready','waiting','question','finished','attention')
+            or harness not in ('codex','claude','pi')):
+        return ''
+    current = tmux_marker_sample(styles, options, state, harness=harness)
+    # Lists already show the configured glyph and its source. Explain only
+    # replacements there, keeping both focus examples in the detail view.
+    if configured == current.text:
+        return ''
+    example = current.text + ' · ' + current.annotation
+    if configured is None and state in ('open', 'unnamed', 'todo_idle', 'plan_idle'):
+        inactive = tmux_marker_sample(styles, options, state, focus='inactive', harness=harness)
+        return 'Current ' + example + ' / inactive ' + inactive.text + ' · ' + inactive.annotation
+    return example
 
 
 @dataclass
@@ -133,10 +204,10 @@ class ListStyleResolver:
                 return self.sample({'bold': True, **configured})
             if state in colors:
                 fields = self.styles.style('codex_usage', {'bold': True}, app='tmux')
-                fields['fg'] = colors[state]
-                fields.update(configured)
+                foreground = fields.get('fg') or configured.get('fg') or colors[state]
+                fields.update(configured, fg=foreground)
                 return self.sample(fields)
-        if component == 'indicators' and state in ('open', 'working', 'thinking', 'plan', 'plan_idle', 'plan_ready', 'waiting', 'question'):
+        if component == 'indicators' and state in ('open', 'working', 'thinking', 'plan', 'plan_idle', 'plan_ready', 'waiting', 'question', 'attention', 'finished'):
             fields = {'bold': True} if state in ('working','thinking','plan','plan_ready') else {}
             focus = parts[2] if role in ('indicators.open.active','indicators.open.inactive') else 'active'
             for name in tmux_indicator_roles(state, focus=focus):

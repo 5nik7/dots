@@ -634,6 +634,35 @@ def notification_kind(kind, plan_ready):
     return 'regular'
 
 
+def toast_message(event, kind, termux, matches, topology):
+    """Format at claim time, after a completed turn can become Plan ready."""
+    from codex_notifications import options
+    compact = options(termux, kind)['toast_format'] == 'compact'
+    location = ''
+    harness = None
+    for match in matches:
+        graph = topology.get(match['socket'], {})
+        pane = next((p for p in graph.get('panes', []) if p['pane'] == match['pane']), None)
+        if not pane:
+            continue
+        harness = pane.get('harness', 'codex')
+        if compact and harness == 'codex':
+            break
+        if pane['sessions']:
+            sid = pane['sessions'][0]['id']
+            location = f"tmux {match['socket'][:6]}:{sid}/{match['window']}/{match['pane']}"
+            owners = {c['tty'] for c in graph.get('clients', []) if c['session'] == sid}
+            numbers = [str(i) for i, t in enumerate(graph.get('tabs', []), 1) if t['tty'] in owners]
+            if numbers:
+                location = 'Termux ' + ','.join(numbers) + ' · ' + location
+            break
+    if compact and harness in (None, 'codex'):
+        return 'Codex plan ready' if kind == 'plan_ready' else PREFIXES[event['kind']]
+    message = (location + ' · ' if location else '') + event['message']
+    limit = termux['excerpt_chars']
+    return message if len(message) <= limit else message[:limit - 1].rstrip() + '…'
+
+
 def flash_seconds():
     try:
         controls = status.read_preferences().get('options', {}).get('indicators', {})
@@ -749,22 +778,8 @@ def reconcile(db, prefs, now, deliver=True, *, typed=False, observed_socket=None
                        "chooser_socket=? WHERE id=?",
                        ('alert' if visible else 'ack', plan_ready, expires,
                         observed_socket if plan_ready else None, event['id']))
-            location = ''
-            for match in matches:
-                graph = topology.get(match['socket'], {})
-                pane = next((p for p in graph.get('panes', []) if p['pane'] == match['pane']), None)
-                if pane and pane['sessions']:
-                    sid = pane['sessions'][0]['id']
-                    location = f"tmux {match['socket'][:6]}:{sid}/{match['window']}/{match['pane']}"
-                    owners = {c['tty'] for c in graph.get('clients', []) if c['session'] == sid}
-                    numbers = [str(i) for i, t in enumerate(graph.get('tabs', []), 1) if t['tty'] in owners]
-                    if numbers:
-                        location = 'Termux ' + ','.join(numbers) + ' · ' + location
-                    break
-            message = (location + ' · ' if location else '') + event['message']
-            limit = prefs['termux']['excerpt_chars']
-            message = message if len(message) <= limit else message[:limit - 1].rstrip() + '…'
             kind = notification_kind(event['kind'], plan_ready)
+            message = toast_message(event, kind, prefs['termux'], matches, topology)
             notifications.append(dict(message=message, kind=kind) if typed else message)
         elif matches:
             db.execute('UPDATE events SET seen=max(seen,1) WHERE id=?', (event['id'],))

@@ -278,7 +278,7 @@ def direct_owner(key):
         role = icon_role(name((app, *tail)))
         if role in icon_roles() or any(k.startswith(role + '.') for k in icon_roles()):
             return kind + '.' + role
-    if path[0] == kind and path[1] != 'apps' and app not in (*APPS, *FEATURES):
+    if path[0] == kind and path[1] != 'apps' and app not in (*APPS, 'termux', *FEATURES):
         return key  # shared role such as colors.ui.accent.fg
     return canonical(name((kind, 'apps', app, *tail)))
 

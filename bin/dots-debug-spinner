@@ -5,7 +5,7 @@
 # dots:option=--duration||string|Seconds per pass from 1 to 60 (default 4)
 # dots:option=--loop||flag|Repeat the preview until Ctrl-C in a terminal
 # dots:option=--json||flag|Print preset numbers and names without animation
-# dots:argument=1|choice:all,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,ascii,braille,pulse,arrows,blocks,quadrants,box,triangles,square,circle,halves,braille-ring,dots,stars,braille-dot,waves,corners,arcs,diamonds,hourglass,nerd-font,ellipsis|Spinner number or name (default all)
+# dots:argument=1|choice:all,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,ascii,braille,pulse,arrows,blocks,quadrants,box,triangles,square,circle,halves,braille-ring,dots,stars,braille-dot,waves,corners,arcs,diamonds,hourglass,nerd-font,ellipsis,counting-rods|Spinner number or name (default all)
 # dots:example=dots debug spinner
 # dots:example=dots debug spinner 20 --loop
 # dots:example=dots debug spinner ellipsis

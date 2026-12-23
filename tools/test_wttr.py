@@ -65,7 +65,7 @@ class Weather(unittest.TestCase):
                                     fixture_scale, self.path.read_text(encoding='utf-8')), encoding='utf-8')
         # Presentation expectations also belong to fixtures, not owner overrides.
         text=self.path.read_text(encoding='utf-8')
-        text=re.sub(r'(?m)^label_gap\s*=.*\n','',text)
+        text=re.sub(r'(?m)^(?:label_gap|unit_icon)\s*=.*\n','',text)
         text='label_gap = 3\n'+text
         for table, entries in {
                 'icons':dict(location='',sunrise='',sunset='󰖚',humidity='',precip=''),
@@ -112,6 +112,7 @@ class Weather(unittest.TestCase):
 
     def test_defaults_icons_and_config_errors(self):
         self.assertEqual(self.cfg['units'], 'us')
+        self.assertEqual(self.cfg['unit_icon'], 'default')
         self.assertEqual(self.cfg['default_location'], '')
         condition_icons={k:v for k,v in self.cfg['icons'].items() if k=='unknown' or k.isdigit()}
         self.assertEqual(len(condition_icons), 49)
@@ -120,6 +121,52 @@ class Weather(unittest.TestCase):
         with self.assertRaises(ValueError): core.config()
         self.path.write_text('[broken')
         with self.assertRaises(ValueError): core.config()
+        for value in ('"invalid"', 'false', '[]', '{}'):
+            self.path.write_text('unit_icon = ' + value)
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'unit_icon'):
+                core.config()
+
+    def test_unit_icon_changes_reports_and_widgets_only(self):
+        self.seed()
+        before = self.cache.path.read_bytes()
+        def output(*args):
+            with patch.dict(os.environ), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli.main([*args, '--cached']), 0)
+            return out.getvalue()
+        for preset, fahrenheit, celsius in [('default', '°F', '°C'), ('nerdfont', '󰔅', '󰔄'), ('unicode', '℉', '℃')]:
+            self.path.write_text(f'unit_icon = "{preset}"\nwidget = "{{temperature}}{{unit}}"\n')
+            for units, temp, feels, forecast, suffix, raw in (
+                    ('us', '72', '74', '50 / 75', fahrenheit, '°F'),
+                    ('metric', '22', '23', '10 / 24', celsius, '°C')):
+                with self.subTest(preset=preset, units=units):
+                    options = ['--units', units]
+                    report = output('--hourly', '--icons', 'always', '--color', 'never', *options)
+                    self.assertEqual(report.count(temp + suffix), 2)  # Now and hourly
+                    self.assertIn(feels + suffix, report)
+                    self.assertIn(forecast + suffix, report)
+                    self.assertIn(temp + raw, output('--current', '--icons', 'never', *options))
+                    self.assertEqual(output('--widget', *options), temp + suffix + '\n')
+                    self.assertEqual(output('--format', '{feels_like}{unit}', *options), feels + suffix + '\n')
+                    self.assertEqual(output('--format', '{unit}', '--icons', 'never', *options), raw + '\n')
+                    self.assertEqual(output('get', 'unit', '--icons', 'always', *options), raw + '\n')
+                    self.assertEqual(output('--get', 'unit', '--color', 'always', *options), raw + '\n')
+                    self.assertEqual(json.loads(output('--json', *options)), self.data)
+        self.assertEqual(self.cache.path.read_bytes(), before)
+
+    def test_unit_icon_retains_widget_style_and_tmux_boundaries(self):
+        self.seed()
+        for mode in ('ansi', 'tmux', 'plain'):
+            self.path.write_text(f'unit_icon = "nerdfont"\nwidget_color_format = "{mode}"\n')
+            result = self.run_cli('--format', '{bold}{temperature}{unit}{reset}!', '--cached', '--color', 'always')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            if mode == 'ansi':
+                self.assertEqual(result.stdout, '\x1b[1m72\x1b[0m\x1b[1m󰔅\x1b[0m!\n')
+            elif mode == 'tmux':
+                self.assertTrue(result.stdout.startswith('#[push-default]'))
+                self.assertIn('#[bold]󰔅#[default]!', result.stdout)
+                self.assertTrue(result.stdout.endswith('#[default]#[pop-default]\n'))
+            else:
+                self.assertEqual(result.stdout, '72󰔅!\n')
 
     def test_temperature_scale_boundaries_conversion_and_config_validation(self):
         cases=[(-10,0),(32,0),(32.01,1),(59.99,1),(60,2),(74.99,2),(75,3),(84.99,3),(85,4),(94.99,4),(95,5),(120,5)]
@@ -1168,6 +1215,7 @@ print(json.dumps(dict(version=1,city='Auto City',attribution='OpenStreetMap cont
         self.use_report_layout()
         self.palette()
         import fcntl, pty, select, struct, termios, re
+        from progress_terminal_fixture import visible_rows
         def terminal(argv, width):
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 30, width, 0, 0))
@@ -1188,7 +1236,9 @@ print(json.dumps(dict(version=1,city='Auto City',attribution='OpenStreetMap cont
             finally:
                 if child.poll() is None: child.kill()
                 child.wait();os.close(master)
-            return result.decode()
+            return visible_rows(result).decode()
+        metric = self.home / 'metric weather.toml'
+        metric.write_text('units = "metric"\nunit_icon = "nerdfont"\n')
         for width in (40,80,120):
             output=terminal([sys.executable,'-B',str(ROOT/'lib/dots/wttr/cli.py'),'--help'],width)
             self.assertIn('\x1b[',output)
@@ -1222,6 +1272,12 @@ print(json.dumps(dict(version=1,city='Auto City',attribution='OpenStreetMap cont
                 self.assertTrue(all(cli.Presentation.clean(line) == line for line in plain.splitlines()))
                 from resources import cells
                 self.assertTrue(all(cells(line)<=width for line in plain.splitlines()),plain)
+            view = terminal([sys.executable, '-B', str(ROOT/'lib/dots/wttr/cli.py'), '--cached',
+                             '--config', str(metric), '--icons', 'auto', '--hourly'], width)
+            plain = re.sub(r'\x1b\[[0-9;]*m', '', view)
+            self.assertEqual(plain.count('22󰔄'), 2)
+            self.assertIn('10 / 24󰔄', plain)
+            self.assertTrue(all(cells(line) <= width for line in plain.splitlines()), plain)
             widget=terminal([sys.executable,'-B',str(ROOT/'lib/dots/wttr/cli.py'),'--widget','--cached','--icons','always'],width)
             self.assertIn('\x1b[38;2;',widget)
             command=[sys.executable,'-B',str(ROOT/'lib/dots/wttr/cli.py'),'--cached','--format',

@@ -210,6 +210,8 @@
       "stashed": "",
       "success": "",
       "todo": "󰄬",
+      "todo_complete": "󰄵",
+      "todo_incomplete": "󰄱",
       "waiting": "",
       "warning": "",
       "working": ""
@@ -620,6 +622,37 @@
     },
     "icon": ""
   },
+  "termux": {
+    "settings": {
+      "title": {
+        "enabled": true,
+        "preset": "activity",
+        "project": true,
+        "application": true,
+        "state": true,
+        "thread_title": true,
+        "file": true,
+        "separator": " · ",
+        "embedded_separator": " | ",
+        "max_chars": 96,
+        "spinner": {
+          "enabled": true,
+          "preset": "braille",
+          "mode": "adaptive",
+          "interval_ms": 400
+        }
+      }
+    },
+    "icons": {
+      "title": {
+        "codex": "codex",
+        "claude": "Claude",
+        "pi": "Pi",
+        "nvim": "nvim",
+        "yazi": "Yazi"
+      }
+    }
+  },
   "tmux": {
     "settings": {
       "clock": {
@@ -651,12 +684,15 @@
       },
       "indicators": {
         "copy": {
+          "enabled": true,
           "text": "C"
         },
         "prefix": {
+          "enabled": true,
           "text": "PRFX"
         },
         "zoom": {
+          "enabled": true,
           "text": "ZOOM"
         },
         "working": {
@@ -678,7 +714,8 @@
         },
         "finished": {
           "icon_mode": "check",
-          "seconds": 2
+          "seconds": 2,
+          "text": null
         },
         "todo_idle": {
           "icon_mode": "check"
@@ -727,7 +764,7 @@
         "preset": "compact",
         "model_format": "compact",
         "reasoning_format": "labels",
-        "context_label": "icon",
+        "context_label": "counting-rods",
         "context_value": "used",
         "context_meter": "used",
         "context_color": "dynamic",
@@ -887,6 +924,11 @@
           "spacer": null
         },
         "plan_idle": {
+          "before": null,
+          "after": null,
+          "spacer": null
+        },
+        "finished": {
           "before": null,
           "after": null,
           "spacer": null
@@ -1180,10 +1222,26 @@
         "total_output_tokens": {
           "fg": "magenta"
         },
+        "subagents": {
+          "fg": "blue",
+          "bold": false
+        },
+        "subagent_count": {
+          "fg": "bright_blue",
+          "bold": true
+        },
+        "context_used": {
+          "bold": true
+        },
+        "context_remaining": {
+          "bold": true
+        },
         "compactions": {
-          "fg": "light_foreground"
+          "fg": "light_foreground",
+          "bold": false
         },
         "compaction_count": {
+          "fg": "foreground",
           "bold": true
         },
         "task_progress": {
@@ -1204,13 +1262,13 @@
         "unknown": ""
       },
       "harness": {
-        "codex": "",
+        "codex": "",
         "claude": "",
         "pi": ""
       },
       "status": {
-        "open": "",
-        "unnamed": "",
+        "open": "",
+        "unnamed": "",
         "waiting": "",
         "check": "󰄴",
         "question": "󰘥",
@@ -1232,7 +1290,8 @@
         "copilot": "",
         "gemini": "✦",
         "context": "",
-        "compactions": "󰑐",
+        "subagents": "",
+        "compactions": "",
         "tasks": "󰄬",
         "input": "↑",
         "output": "↓",
@@ -1298,6 +1357,15 @@
     }
   },
   "todo": {
+    "settings": {
+      "sync": {
+        "interval_seconds": 30,
+        "history": true
+      },
+      "show_archived": false,
+      "show_steps": true,
+      "show_agents": true
+    },
     "formatting": {
       "indent": 2,
       "indent_style": "spaces",

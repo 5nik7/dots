@@ -21,7 +21,7 @@ focus_policy = "conservative"
 vibration_ms = 500
 force_vibration = true
 vibration_count = 1
-# Exposed by dots config as codex.alerts.regular.toast.{bg,fg,position,short,bg_opacity}.
+# Exposed by dots config as codex.alerts.regular.toast.{bg,fg,position,short,bg_opacity,format}.
 # bg_opacity is 0..100 percent (100 by default), converted to Android #AARRGGBB.
 # Palette roles, palette.NAME/global color references or #RRGGBB colors.
 # short=true adds -s: shorter display duration, unchanged polling interval.
@@ -29,6 +29,8 @@ toast_background = "dark_background"
 toast_foreground = "bright_red"
 toast_gravity = "middle"
 toast_short = true
+# Codex compact shows just the event. Detailed includes location and a bounded excerpt.
+toast_format = "compact"
 excerpt_chars = 240
 
 # Independent completed-turn delivery, exposed as codex.alerts.finished.*.
@@ -41,6 +43,7 @@ toast_foreground = "bright_green"
 toast_gravity = "middle"
 toast_short = true
 toast_background_opacity = 100
+toast_format = "compact"
 
 # codex.alerts.plan_ready.* inherits Finished field by field, except that
 # the implementation prompt defaults to yellow even after a foreground reset.

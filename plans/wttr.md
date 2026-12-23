@@ -1,5 +1,25 @@
 # wttr and Termux daylight clock
 
+## Native settings and display units
+
+**Implemented on 2026-12-23.** Both standalone and Dots weather commands use the existing Python controller. The family owner remains [Weather maintenance](../.codex/skills/dots-wttr-maintenance/SKILL.md).
+
+- **Update Config** with the native `unit_icon` enum and its three preset pairs. Apply it on the next invocation in reports, cached browser previews and widget templates. Reuse existing temperature styles, row spacing, icon controls and widget placement. Scalar units, stock bytes, forecast values and raw JSON stay stable.
+- **Update menus** with a weather-only List/Get/Set popup under `config`, also available through `--config`. Reuse guarded native edits, typed controls and Cancel/Save review. Retain the Weather launcher and its separate session-only location and units controls. Keep weather field queries separate from Config and provide explicit file and location spellings for reserved words.
+- Complete actions, native keys and typed choices across Bash, Zsh, Fish, PowerShell, Nushell and Xonsh. Offer saved and default free text only in explicit setting-value contexts. Test literal insertion, fzf-tab previews and alias parity. Opening settings, completing and inspecting never acquire location or weather.
+- Verify both entry points with temporary homes, private tmux clients and the [presentation gate](../docs/presentation.md#acceptance-gate) at 40/80/120 columns, including a short review, cancellation, disabled color/icons, Unicode and invalid values. Exercise stale guards, no-op saves, comments, undo, generation, metadata and Wiki checks. Record Windows PowerShell 5.1/7, Linux and WSL native acceptance separately. Windows continues to use the native APPDATA or XDG location.
+- **Delivery** uses existing checkout wrappers, generated shell files, native completion registrations and optional tomlkit for edits. No new installation component or root README change is needed because setup and first commands are unchanged. Document the workflow in the [weather guide](../docs/wttr.md) and regenerate the local Wiki. Preserve owner edits and avoid live activation, publication and provider calls.
+
+### Native settings verification
+
+Termux fixtures covered both commands, all six display suffixes, legacy TOML, session overrides, scalar and JSON compatibility, stock responses, widget styling and the separate file and location spellings. Disposable terminals and two private tmux clients exercised FZF, read-only details, short reviews with Cancel and Save, selection and cancellation at 40, 80 and 120 columns. Edited files, caches and undo records belonged to the fixtures. The checkout's native edit lock is ignored as local runtime state.
+
+The four generated shell adapters share the weather completion provider with Dots. Shared Bash and Zsh hooks fill missing bindings and preserve existing ones. Fish uses the checkout completion path. Termux PowerShell 7, Nushell and Xonsh exercised runtime completion. Zsh with fzf-tab inserted a synthetic saved location as a single literal argument. Startup only registers the hooks. Tab performs the settings lookup on demand.
+
+The weather (53), browser (19), native Config (4), settings (7) and completion (8) tests passed, along with the Bash dispatcher (35), Config completion (15), command metadata validation and 48 weather completion contexts. In the wider catalog suite, Fish 4.10.0 returned no shell-local functions or aliases for `whch`. This also reproduced with the original Fish and Bash completion files from HEAD. Separate Fish tests passed for both weather entry points and all three Set spellings.
+
+The local Wiki was regenerated and checked. No live installation, reload, weather fetch, location request, commit or publication was part of verification. Native Windows PowerShell 5.1/7, Linux and WSL terminal acceptance and appearance in the user's installed font remain pending.
+
 ## Dots command and browser follow-up
 
 **Status: Implemented; native Windows/Linux/WSL terminal acceptance remains pending.** Approved on 2026-10-30. The existing standalone command stays in `bin`; its shared-style import ordering is repaired and the same controller is exposed as `dots wttr`, including `get`, `completion`, and explicit `browse` routes. Unrelated checkout work and existing provider, cache, rendering and data contracts are preserved.

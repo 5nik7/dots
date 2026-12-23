@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -22,6 +23,74 @@ def record(shell, stage):
 
 @unittest.skipIf(os.name == 'nt', 'Native Windows hooks are exercised by test_powershell_init.py')
 class ProfileHooks(unittest.TestCase):
+    def test_plain_termux_title_updates_are_scoped_to_real_prompt_changes(self):
+        for shell in ('bash', 'zsh', 'fish'):
+            if not executable(shell):
+                continue
+            with self.subTest(shell=shell), interactive_fixture(ROOT, shell, installed=False) as prepared:
+                env, home, argv, _ = prepared
+                env.update(TERMUX_VERSION='fixture', TERMUX_APP__PID=str(os.getpid()))
+                env['PREFIX'] = env['TERMUX__PREFIX'] = str(home/'prefix/usr')
+                repo = Path(env['DOTS'])
+                (repo/'lib/dots/termux_title.py').write_text("""\
+import os, pathlib, sys
+assert os.isatty(0) and os.getppid() == os.getsid(0)
+with (pathlib.Path.home()/'calls').open('a') as output:
+    print(*sys.argv[1:], file=output)
+for name, label in [('prompt', sys.argv[-1]), ('python3', 'python3')]:
+    print(name, 'tab-' + label + '-' + pathlib.Path.cwd().name, sep='\\t')
+print('true\\tbad\\x1b]2;injection')
+""")
+                manual = repo / 'bin/termux-title'
+                manual.write_text(f'#!{executable("sh")}\nprintf "\\033]2;manual\\007"\n')
+                manual.chmod(0o700)
+                session = Session(env, home, argv=argv)
+
+                def titles(command=None):
+                    if command:
+                        session.send(command + '\r')
+                    data = wait_for_output(session, b'\x1b[?2004h')
+                    return [v.decode() for v in re.findall(rb'\x1b\][02];([^\x1b\x07]*)', data)]
+
+                try:
+                    self.assertEqual(titles(), [f'tab-{shell}-home'])
+                    self.assertEqual(titles('termux-title --text manual'), ['manual'])
+                    self.assertEqual(titles('true'), [])
+                    self.assertEqual(titles('false'), [])
+                    idle = f'tab-{shell}-readiness-directory'
+                    self.assertEqual(titles('cd readiness-directory'), [idle])
+                    # Plain Bash has no preexec API. Do not install a DEBUG trap.
+                    programs = [] if shell == 'bash' else ['tab-python3-readiness-directory', idle]
+                    self.assertEqual(titles('python3 --version private-value'), programs)
+                    self.assertEqual(titles('set -gx SSH_TTY fixture' if shell == 'fish' else 'export SSH_TTY=fixture'), [])
+                    self.assertEqual(titles('cd ..'), [])
+                    self.assertEqual((home/'calls').read_text().splitlines(), [f'--shell {shell}'] * 2)
+                    session.send('exit\r')
+                    session.process.wait(timeout=10)
+                finally:
+                    session.close()
+
+    def test_termux_title_respects_existing_fish_owner(self):
+        if not executable('fish'):
+            self.skipTest('Fish unavailable')
+        with interactive_fixture(ROOT, 'fish', installed=False) as (env, home, argv, _):
+            env.update(TERMUX_VERSION='fixture', TERMUX_APP__PID=str(os.getpid()))
+            env['PREFIX'] = env['TERMUX__PREFIX'] = str(home/'prefix/usr')
+            repo = Path(env['DOTS'])
+            local = repo/'profiles/termux/shells/fish/local.fish'
+            local.parent.mkdir(parents=True)
+            local.write_text('function fish_title; echo personal-title; end\n')
+            (repo/'lib/dots/termux_title.py').write_text('import pathlib; (pathlib.Path.home()/"called").touch()\n')
+            session = Session(env, home, argv=argv)
+            try:
+                data = wait_for_output(session, b'\x1b[?2004h')
+                self.assertIn(b'personal-title', data)
+                self.assertFalse((home/'called').exists())
+                session.send('exit\r')
+                session.process.wait(timeout=10)
+            finally:
+                session.close()
+
     def test_bash_zsh_runtime_repair_is_interactive_and_bounded(self):
         for shell in ('bash', 'zsh'):
             if not executable(shell):

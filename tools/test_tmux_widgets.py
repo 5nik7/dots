@@ -33,7 +33,10 @@ class Widgets(unittest.TestCase):
         self.bin=self.root/'bin';self.bin.mkdir()
         env={key:os.environ[key] for key in ('PATH','PREFIX','LD_PRELOAD','LD_LIBRARY_PATH') if key in os.environ}
         env.update(HOME=str(self.home),XDG_CONFIG_HOME=str(self.root/'config'),XDG_CACHE_HOME=str(self.root/'cache'),XDG_STATE_HOME=str(self.root/'state'),XDG_DATA_HOME=str(self.root/'data'),TMPDIR=str(self.root),TZ='UTC',TERMUX_VERSION='fixture',PATH=str(self.bin)+os.pathsep+env.get('PATH',''))
+        # Restore the environment before restoring Python's cached timezone.
+        if hasattr(time, 'tzset'):self.addCleanup(time.tzset)
         self.env=env;self.environment=patch.dict(os.environ,env,clear=True);self.environment.start();self.addCleanup(self.environment.stop)
+        if hasattr(time, 'tzset'):time.tzset()
         preferences.cache_clear();self.addCleanup(preferences.cache_clear)
         self.cfg_path=self.root/'weather.toml';self.cfg_path.write_text('default_location="Fixture Town"\n')
         _,self.cfg=core.config(self.cfg_path)
@@ -222,10 +225,29 @@ class Widgets(unittest.TestCase):
         with patch.object(Cache,'schedule'),patch.object(Cache,'read',return_value={'value':{'gitmux':{'value':'old','updated':time.time()-31,'failed':True},'icon':{'value':'󰊤','updated':time.time(),'failed':True}}}):
             self.assertNotIn('~',git.cached_status(repo))
         with patch.object(Cache,'schedule'),patch.object(Cache,'read',return_value={'value':{'gitmux':{'value':'branch#{unsafe}','updated':time.time()-10,'failed':True},'icon':{'value':'󰊤','updated':time.time()}}}):
-            output=git.cached_status(repo);self.assertIn('󰊤|',output);self.assertIn('~',output);self.assertIn('branch##{unsafe}',output)
+            output=git.cached_status(repo);self.assertIn('󰊤|',output);self.assertIn('@dots-gitmux-warning}]~',output);self.assertIn('branch##{unsafe}',output)
         with patch.object(Cache,'schedule'),patch.object(Cache,'read',return_value={'value':{'gitmux':{'value':'old','updated':time.time()-31}}}):
             output=git.cached_status(repo);self.assertIn(' ?',output);self.assertNotIn('old',output)
         with patch.object(Cache,'schedule'),patch.object(Cache,'read',return_value={'value':{'gitmux':{'value':'unsafe\x1b','updated':time.time()}}}):self.assertNotIn('unsafe',git.cached_status(repo))
+
+    def test_git_host_provider_is_skipped_and_recovers_on_reenable(self):
+        repo=self.repo()
+        self.provider('gitmux','print("branch")')
+        self.provider('git-it','from pathlib import Path\n(Path.home()/"called").touch()\nprint(\'{"remote":"origin","icon":"󰊤"}\')')
+        published=Path(self.env['XDG_STATE_HOME'])/'dots/current/theme/preferences.json'
+        published.parent.mkdir(parents=True)
+        for enabled in (False,True,False):
+            published.write_text(json.dumps({'schema':1,'apps':{'tmux':{'options':{
+                'session':{'repository_icon':enabled}}}}}))
+            preferences.cache_clear()
+            deadline=time.monotonic()+6
+            expected=('󰊤' if enabled else '')+'|branch'
+            while git.cached_status(repo)!=expected:
+                self.assertLess(time.monotonic(),deadline)
+                time.sleep(.05)
+            self.assertEqual((self.home/'called').exists(),enabled)
+            if enabled:(self.home/'called').unlink()
+            else:self.assertEqual(git.cached_status(repo,icon_only=True),'')
 
     def test_git_unavailable_head_keeps_unknown_slot(self):
         repo=self.repo();(repo/'.git/HEAD').unlink()

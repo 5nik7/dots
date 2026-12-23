@@ -259,8 +259,45 @@ def style_spelling(group, key):
 
 def description(key):
     key=canonical(key)
+    if key.startswith('apps.todo.'):
+        return {
+            'sync.interval_seconds': 'Seconds between Todo synchronization cycles',
+            'sync.history': 'Include historical Codex threads when synchronizing',
+            'show_archived': 'Include archived threads in the Codex browser by default',
+            'show_steps': 'Show Codex plan steps in Todo',
+            'show_agents': 'Show Codex subagents in Todo',
+        }.get(key.removeprefix('apps.todo.'), 'Todo and Codex synchronization')
+    if key.startswith('icons.apps.termux.title.'):
+        return 'Termux drawer label for ' + key.split('.')[-1] + ' (Android system font)'
+    if key.startswith('apps.termux.title.'):
+        return {'enabled':'Automatically update Termux drawer titles',
+                'preset':'Show activity, project, application or workspace and window',
+                'project':'Include the project or current folder',
+                'application':'Include the foreground application',
+                'state':'Show verified agent activity in the activity preset',
+                'thread_title':'Show the Codex thread name, including in background title toasts',
+                'file':'Show the active Neovim file, including in background title toasts',
+                'embedded_separator':'Separate the Codex title from its Ctrl+G editor',
+                'separator':'Literal text between title sections',
+                'max_chars':'Maximum title length excluding the Android tab number',
+                'spinner.enabled':'Show a spinner during verified work',
+                'spinner.mode':'Adaptive animates with one live tab. Always can trigger background toasts.',
+                'spinner.preset':'Shared spinner style used only in the Termux drawer',
+                'spinner.interval_ms':'Minimum milliseconds between drawer frames'}.get(key[18:], 'Termux drawer titles')
     if key == 'apps.tmux.git_row':
         return 'Move Git to a separate left-aligned row in worktrees'
+    if key == 'apps.tmux.session.repository_icon':
+        return 'Look up the remote host icon beside the Git branch. The session badge is independent'
+    if key == 'apps.tmux.session.repository_color':
+        return 'Apply repository and host colors to eligible session labels and enabled Git host icons'
+    if key == 'apps.tmux.codex_usage.enabled':
+        return 'Enable the numeric status widget. A visible agent footer hides it for that client even without usage. Footer and slice have separate switches'
+    if key == 'colors.apps.tmux.codex_usage.fg':
+        return 'Override all quota thresholds. Icon and text colors still win. Reset to follow thresholds'
+    if key == 'apps.tmux.agents.fields.weekly_limit':
+        return 'Weekly title or cached quota in either preset. Requires agents.usage. Five-hour limits are independent'
+    if key == 'apps.tmux.agents.fields.activity':
+        return 'Show Codex title activity. Its spinner moves beside the footer badge. The window spinner is separate'
     if key.startswith('apps.tmux.agents.fields.'):
         return 'Codex terminal title field ' + key.rsplit('.', 1)[-1].replace('_','-') + ' (auto follows the preset)'
     if key.startswith('apps.tmux.agents.'):
@@ -269,17 +306,17 @@ def description(key):
                 'sessions':'Show all verified agents on this tmux server',
                 'overflow':'Continue focused details on the sessions row when space permits',
                 'preset':'Use compact fields or preserve the original Codex title',
-                'spinner':'Animate working Codex window markers with the Nerd Font spinner',
+                'spinner':'Animate Codex window activity when a frame is available. Explicit Plan, Thinking or Working text wins, then the spinner, then the icon or slice',
                 'context_color':'Change context color at 25%, 50% and 75% used or use a fixed style',
-                'context_meter':'Fill the context meter with used or remaining capacity',
-                'context_label':'Select a context meter, static icon, ctx or no label',
+                'context_meter':'Fill the dynamic context meter with used or remaining capacity',
+                'context_label':'Choose five counting rods (𝍠𝍡𝍢𝍣𝍤), the dynamic block meter, a static icon, ctx or no label',
                 'context_value':'Show positive context usage or the percentage remaining',
                 'model_format':'Separate the model name and version or keep the full identifier',
                 'reasoning_format':'Show reasoning as a short label, icon, letter or full title text',
                 'harness':'Show the agent identity badge',
-                'counts':'Show counts for two or more agents, with a running count when positive',
-                'usage':'Include weekly quota when available',
-                'compactions':'Show observed context compactions for this Codex thread'}.get(key.rsplit('.',1)[-1], 'Agent status rows')
+                'counts':'Show running children for the focused Codex thread or the Codex summary. Other harnesses retain session totals',
+                'usage':'Allow weekly quota in both footer presets unless weekly_limit is hidden. Independent of the numeric widget and harness slice',
+                'compactions':'Show observed Codex thread compactions in the compact preset'}.get(key.rsplit('.',1)[-1], 'Agent status rows')
     if key == 'apps.tmux.tabs.digits':
         return 'Numeral style for Termux tab numbers on the upper row'
     if key == 'apps.tmux.session.digits':
@@ -290,8 +327,22 @@ def description(key):
         return 'Order windows by directory hierarchy or keep their manual tmux order'
     if key == 'colors.apps.tmux.agents.bg':
         return 'Fill unused space on both agent rows'
-    if key.startswith('colors.apps.tmux.agents.compaction_count.'):
-        return 'Style the compaction number over the shared compaction style'
+    if key == 'icons.apps.tmux.agents.subagents':
+        return 'Icon before the running Codex subagent count in the footer. Empty hides just the icon'
+    if key == 'icons.apps.tmux.agents.compactions':
+        return 'Icon before the observed compaction count. Empty hides just the icon'
+    if key in ('colors.apps.tmux.agents.context_used.bold', 'colors.apps.tmux.agents.context_remaining.bold'):
+        return 'Bold the context percentage including the percent sign'
+    if key in ('colors.apps.tmux.agents.subagent_count.fg','colors.apps.tmux.agents.subagent_count.bold'):
+        return 'Style Codex counts in the footer, windows and Termux tabs. Explicit indicator foreground overrides the shared color'
+    if key.startswith('colors.apps.tmux.agents.'):
+        role = key.split('.')[4]
+        if role in ('running', 'slash', 'total'):
+            return 'Style the ' + role + ' part of the non-Codex session count'
+        if role in ('compactions', 'compaction_count', 'subagents', 'subagent_count'):
+            label = {'subagents':'running subagent icon', 'subagent_count':'running subagent number',
+                     'compactions':'compaction icon', 'compaction_count':'compaction number'}[role]
+            return 'Style the footer ' + label + ' independently'
     if key in ('colors.apps.tmux.agents.current.bg', 'colors.apps.tmux.agents.sessions.bg'):
         return 'Background behind agent sections and their padding'
     if key == 'colors.apps.tmux.windows.project.parent.fg':
@@ -301,22 +352,33 @@ def description(key):
     if key in ('colors.apps.tmux.indicators.open.active.fg', 'colors.apps.tmux.indicators.open.inactive.fg'):
         state = 'current' if key.endswith('.active.fg') else 'inactive'
         return 'Idle harness foreground in '+state+' windows when no shared override is set'
+    if key == 'icons.apps.tmux.status.todo':
+        return 'Automatic Todo window name. The idle check uses icons.tmux.status.check'
     if key == 'icons.apps.tmux.status.unnamed':
         return 'Idle Codex window when the terminal title has no thread name'
     if key == 'apps.tmux.indicators.plan.enabled':
-        return 'Recognize Plan mode and implementation prompts in foreground harnesses'
+        return 'Recognize Plan mode and implementation prompts in foreground Codex panes'
     if key.startswith('apps.tmux.indicators.'):
-        label = {'editor.enabled':'Follow Neovim modes during Codex prompt editing',
+        if key.endswith(('.working.text','.thinking.text','.plan.text')):
+            return 'Explicit Plan, Thinking then Working text precedes animation and icon presets. Empty hides the glyph. Reset to inherit'
+        if key.endswith(('.copy.text','.prefix.text','.zoom.text')):
+            return 'Literal mode label. Empty text or a disabled indicator hides the box and its spacing'
+        label = {'copy.enabled':'Show the Copy indicator while a pane is in mode',
+                 'prefix.enabled':'Show the Prefix indicator while a prefix is active',
+                 'zoom.enabled':'Show the Zoom indicator for a zoomed window',
+                 'attention.text':'Override the regular attention marker only',
+                 'finished.text':'Override the green completion marker only',
+                 'editor.enabled':'Follow Neovim modes during Codex prompt editing',
                  'open.icon_mode':'Show whether an idle Codex window has a thread name or keep the harness icon',
                  'editor.icon_mode':'Use mode icons, a single edit icon or the harness with mode colors',
                  'finished.icon_mode':'Icon during a green completion alert',
-                 'todo_idle.icon_mode':'Idle icon for Codex sessions opened through Todo',
+                 'todo_idle.icon_mode':'Independent of thread mode for verified idle Todo windows, including Plan mode',
                  'question.icon_mode':'Replace the harness, keep it or append a question mark while input is pending',
                  'plan_ready.icon_mode':'Icon when a completed plan awaits an implementation decision',
                  'waiting.icon_mode':'Keep the harness, replace it or append the background wait icon',
                  'finished.seconds':'Seconds to show completion in an already selected window',
                  'subagents.enabled':'Show the number of running subagents when positive',
-                 'subagents.format':'Label and count template for running subagents',
+                 'subagents.format':'Running subagent label. A star inserts the count and none shows the number alone',
                  'subagents.digits':'Numeral style for running subagents'}.get(key.removeprefix('apps.tmux.indicators.'))
         if label:return label
     if key == 'apps.config.list_view':

@@ -1,8 +1,7 @@
 """Trusted, on-demand todo completion. Never execute extensions or write state."""
-import os
 import subprocess
 import sys
-from todo_commands import COMMANDS, OPTIONS, SCOPE
+from todo_commands import COMMANDS, OPTIONS, option, option_names
 from completion_records import candidate_record, requested
 
 
@@ -20,7 +19,7 @@ def complete(words, standalone=False, *, display_types=False):
             name, equal, value = word[2:].partition('=')
             if name not in OPTIONS:
                 return
-            if OPTIONS[name][0] == 'flag':
+            if option(action, name)[0] == 'flag':
                 values[name] = True
             elif equal:
                 values[name] = value
@@ -38,37 +37,50 @@ def complete(words, standalone=False, *, display_types=False):
         from resources import clean
         if value.startswith(current) and not any(c in value for c in '\t\r\n\0'):
             print('\t'.join(candidate_record(lead + value, clean(description), role, display_types=display_types)))
-    names = (*SCOPE, *COMMANDS[action][2])
+    names = option_names(action, standalone)
     if pending:
         if pending not in names:
             return
-        kind = OPTIONS[pending][0]
+        kind = option(action, pending)[0]
         if kind.startswith('choice:'):
             for value in kind[7:].split(','): emit(value)
             return
         if kind == 'directory':
             print('directory\t' + lead + '\t')
             return
-        if kind not in ('todo-id', 'todo-tag'):
+        if pending != 'thread' and kind not in ('todo-id', 'todo-tag'):
             return
     elif current.startswith('-') and not literal:
         for name in names:
             if standalone or name not in ('project', 'global'):
-                emit('--' + name, OPTIONS[name][1], 'option')
+                if action == 'codex' and name == 'thread' and positionals:
+                    continue
+                emit('--' + name, option(action, name)[1], 'option')
         emit('--help', 'Show help', 'option')
         return
     elif not action:
         for name, row in COMMANDS.items():
             if name: emit(name, row[0], 'command')
         return
-    elif COMMANDS[action][1] and COMMANDS[action][1][1] == 'todo-id' and not positionals:
-        kind = 'todo-id'
+    elif COMMANDS[action][1] and not positionals:
+        kind = COMMANDS[action][1][1]
+        if kind.startswith('choice:'):
+            for value in kind[7:].split(','): emit(value)
+            return
+        if kind != 'todo-id' or action == 'codex' and 'thread' in values:
+            return
     else:
         return
     from todo_core import Goals, scope, alias_selector
     if values.get('global') and values.get('project'):
         return
-    store = Goals(scope(standalone=standalone, project=values.get('project'), global_=bool(values.get('global'))))
+    selected = scope(standalone=standalone, project=values.get('project'), global_=bool(values.get('global')))
+    if pending == 'thread':
+        from todo_index import cached_threads
+        for thread in cached_threads(selected):
+            emit(thread)
+        return
+    store = Goals(selected)
     if kind == 'todo-tag':
         for tag in sorted({tag for g in store.goals if not g['removed'] for tag in g['tags']}): emit(tag)
     else:

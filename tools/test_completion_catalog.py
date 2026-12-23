@@ -132,6 +132,7 @@ class CompletionCatalog(unittest.TestCase):
         self.assertEqual([row[1] for row in records('spinner', '--progress', 'b')], ['bar', 'both'])
         self.assertEqual(records('spinner', '123', '20'), [['candidate', '20', 'nerd-font', 'value']])
         self.assertEqual(records('spinner', '123', '21'), [['candidate', '21', 'ellipsis', 'value']])
+        self.assertEqual(records('spinner', '123', '22'), [['candidate', '22', 'counting-rods', 'value']])
         self.assertEqual(records('run_with_spinner', '-s', 'ell'), [['candidate', 'ellipsis', 'Style 21', 'value']])
         self.assertEqual([row[1] for row in records('run_with_progbar', '--', '--quiet-child', 'nerd')], ['nerd-font'])
         self.assertEqual([row[1] for row in records('run_with_spinner', 'true', '0', 'Label', '')], ['0', '1'])

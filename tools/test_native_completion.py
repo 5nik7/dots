@@ -231,7 +231,11 @@ let child = (_dots-python $env.TEST_CHILD)
     @unittest.skipUnless(os.name == 'nt', 'actual native Windows PowerShell acceptance')
     def test_powershell_tab_expansion_clipboard_weather_and_literal_context(self):
         self.wiki_heading_fixture()
+        weather = self.repo/'config/wttr/config.toml'
+        weather.parent.mkdir(parents=True)
+        weather.write_text('widget = "{temperature}{unit}"\n', encoding='utf-8')
         cases = ['wttr --h', 'wttr.ps1 --h', 'cpy --h', 'cpy.ps1 --h', 'pst --h', 'pst.ps1 --h', 'CPY.PS1 --h',
+                 'wttr.ps1 set unit_icon ', 'dots.ps1 wttr --config set widget ',
                  'cpy ', "cpy '' ", 'cpy -- ', 'pst -- ',
                  'whch --so', 'whch Find-DotsSourceFi', 'dots.ps1 debug command -s Find-DotsSourceFi',
                  'whch find-dotsaliasfi', 'dots.ps1 debug command -e find-dotsaliasfi',
@@ -280,7 +284,11 @@ $later = @((TabExpansion2 $line $line.Length).CompletionMatches | ForEach-Object
                 self.assertEqual(result.returncode, 0, result.stderr)
                 data = json.loads(result.stdout)
                 for row in data['rows']:
-                    if row['line'] in ('cpy -- ', 'pst -- '):
+                    if row['line'] == 'wttr.ps1 set unit_icon ':
+                        self.assertCountEqual(row['values'], ['default', 'nerdfont', 'unicode'])
+                    elif row['line'] == 'dots.ps1 wttr --config set widget ':
+                        self.assertIn("'{temperature}{unit}'", row['values'])
+                    elif row['line'] in ('cpy -- ', 'pst -- '):
                         self.assertNotIn('--help', row['values'])
                     elif row['line'] == 'whch --so':
                         self.assertIn('--source', row['values'])

@@ -1,5 +1,31 @@
 # Tmux battery status and named sessions
 
+## Todo and checklist progress (2026-12-23)
+
+**Implemented.** The [Todo plan](todo.md#footer-progress-and-popup-rows-2026-12-23) covers the shared progress field. Both presets keep the existing controls, use the verified title checklist first and show labeled counts when they differ. The server summary counts each verified thread once. A private two-server fixture exercised both narrow and wide attachments. Existing wrapped clients load the new renderer on reattachment. Native Windows has no tmux footer.
+
+## Codex counts and context
+
+**Implemented.** The [Termux title and indicator update](termux-integration.md#indicator-and-title-refinements) gives Codex counts a shared bold `bright_blue` default across footer, window, borrowed session and upper tab markers. The footer icon is regular `blue` with its first space in the same style. A marker-specific foreground still wins outside the footer. The `𝍣 62%  2` layout keeps the percentage bold and the rod regular. The existing Config menu offers six compaction symbols and custom text. This uses the existing Config and completion paths with no new command or package.
+
+**Verification.** The 19 footer tests and 32 harness indicator tests passed, including private terminals at 40, 80 and 120 columns. Tests used distinct palette colors to check exact spans, padding, active and inactive windows, multi-digit counts, alerts and overrides. Config tests covered six providers, inherited resets, previews and isolated publication. The current Catppuccin Mocha palette maps both blue roles to `#89b4fa`. Weight distinguishes them. Physical glyph overhang still needs an Android display check. Live publication was skipped because the preview included other applications.
+
+## Codex footer follow-up (2026-12-23)
+
+**Implemented.** Track the eight checks under Dots Todo `7188299b5e1342ac8ae14cc7b7823769`. Move the Codex title spinner next to the badge, show positive running children for the focused thread or a deduplicated Codex summary, and recheck Plan mode between inventory scans. Keep the separate window spinner, task totals, non-Codex counts and per-client quota suppression. Private tests covered transitions, stale probes and cell spans at 40, 53, 80 and 120 columns.
+
+**Config and delivery.** Update the Config browser with four footer icons (default ``), independent icon and count styles and the five-step `counting-rods` context label. Retain profile inheritance, explicit field choices and the static icon. Add shared spinner 22 to the Debug gallery and CLI preferences with cell-aware rendering. Use the existing Config menu and debug route, including aliases and six-shell completion. These settings need no new launcher, installer, Windows destination or introductory README guidance. Update the canonical guides and local Wiki. Check shared Python and Bash paths locally. Native PowerShell, Linux/WSL terminal rendering and Android fallback fonts need separate acceptance. The Config preview listed ten consumers. Live refresh was skipped to leave other applications, sessions and workers alone.
+
+**Verification.** The first six idle prompt transitions took 283–354 ms with a fresh inventory on each transition. Reusing the verified layout and batching client checks brought six further transitions to 107–299 ms. These private PTY timings include capture overhead and depend on local load. The 150 ms poll never runs process discovery, quota or compaction providers. The ordinary inventory still refreshes the layout. Bash and Zsh PTYs exercised the spinner by number and name. Config tested all six completion adapters.
+
+## Indicator audit and Config wiring (2026-12-23)
+
+**Implemented.** Track the ten work groups in Dots Todo under `28a9bf3b4d5d494a9bc6d710b8c461e4`. [Indicator states](../docs/tmux.md#attention-and-status) and [Config controls](../docs/configuration.md#codex-indicators-in-tmux) describe the behavior. The default and idle Codex glyph is ``, with normal magenta idle Plan styling. Keep Termux `slice` for eligible states and offer `` across harnesses. Preserve a single marker with empty, omitted or multiple session labels, independent Todo presets, literal state text before animation, separately styled wait suffixes and distinct attention, completion and decision settings.
+
+**Config and delivery.** Update the existing Config browser, human list and explain views with offline samples. Offer independent Copy, Prefix and Zoom switches and Finished text and spacing through the shared catalog. Retire unused projections while keeping existing overrides inspectable and removable. Honor the weekly field and footer gates in both presets and preserve per-client widget suppression. Wire fallback clock and Git colors, skip disabled host lookups and honor fixed quota foregrounds. The existing menu and popup already open Config. No new command, binding, installer dependency or root README change is needed because these are existing controls and consumers. Keep shell aliases and the six completion surfaces on the shared descriptor path.
+
+**Verification and activation.** Use isolated homes, mock providers, private tmux clients at 40, 53, 80 and 120 columns and the [presentation gate](../docs/presentation.md#acceptance-gate). Check literal and empty overrides, selection, focus, multi-client isolation, timezone boundaries, published defaults, reset, completion, JSON and plain output. The Bash and PowerShell launchers share Config and standalone quota logic. Native Windows has no tmux bar or destination. Native Windows PowerShell and Linux/WSL visual acceptance remain separate platform checks. The Config preview included all ten visual consumers, so no live refresh was run. Existing workers and sessions were left running.
+
 ## Codex Plan footer and implementation choice (2026-12-22)
 
 **Implemented.** The detector recognizes the visible `Plan mode · 82% context left` footer alongside space-aligned percentages. It keeps the existing foreground-process and position checks. Only an implementation choice with confirmed completion uses the Plan-ready foreground on both alert edges. Other cells keep the ordinary edge rule.
@@ -10,7 +36,7 @@
 
 ## Adjacent status edges (2026-12-22)
 
-**Implemented.** Native and generated bars join sections at `▕▏`, as in `▏dots▕▏1▕▏2 ▕▏3▕`. Default `▏` and `▕` edges use theme `background` as their foreground, including the first position, parent headings, inactive cells and red or green alerts. The Plan-ready exception is described above. Cell backgrounds, alert text colors, empty outer sides, interior spacing, quota/Git punctuation and model punctuation stay intact.
+**Implemented.** Native and generated bars join sections at `▕▏`, as in `▏dots▕▏1▕▏2 ▕▏3▕`. Default `▏` and `▕` edges use theme `background` as their foreground, including the first position, parent headings, inactive cells and red or green alerts. The Plan-ready exception is described above. Cell backgrounds, alert text colors, empty outer sides, interior spacing, quota/Git punctuation and model punctuation stay intact.
 
 **Config and delivery.** Update the existing tmux divider strings and consumer defaults. Keep explicit separator text and surround overrides, with selected profile over parents over shared defaults. Retain the optional divider colors. No new command, menu action, installation path or README setup change is needed for these visual defaults. Both shell frontends use shared Config. Native Windows has no tmux renderer. Refresh published settings and reattach older footer clients separately from source edits.
 
@@ -22,7 +48,7 @@ The linked-window and rendering checks passed on an isolated rerun after a timeo
 
 ## Status dividers and cell edges (2026-12-21)
 
-**Implemented.** Native and generated status layouts use `▏` and `▕` where padding existed. The initial divider and edge color defaults were superseded by the adjacent edges above. Empty sides stay empty. Internal gaps and wide icon spacing remain intact. The adjacent edge rules above also apply to alerts. Generic Codex markers use ``. Quota slices, custom harness icons, special states and other harnesses keep their own symbols.
+**Implemented.** Native and generated status layouts use `▏` and `▕` where padding existed. The initial divider and edge color defaults were superseded by the adjacent edges above. Empty sides stay empty. Internal gaps and wide icon spacing remain intact. The adjacent edge rules above also apply to alerts. Generic Codex markers use ``. Quota slices, custom harness icons, special states and other harnesses keep their own symbols.
 
 **Config and delivery.** The existing Config browser, completions and visual refresh expose `colors.tmux.ui.separator.{fg,bg}` (theme `background` on `darker_background`), tmux icons and literal surrounds. Profile overrides take priority over parents and shared defaults. A visual refresh upgrades older heading formats without reordering windows. Existing menu actions and installation paths cover these settings. The CLI routes, legacy split records and standalone quota output stay unchanged. The [tmux guide](../docs/tmux.md#status-rows) and Config guide cover the changes, which do not affect README setup or navigation. Bash and PowerShell share configuration. Native Windows has no tmux renderer or new destination.
 
@@ -30,9 +56,9 @@ The linked-window and rendering checks passed on an isolated rerun after a timeo
 
 ## Context usage, compactions and tokens (2026-12-21)
 
-**Implemented.** Compact rows show `` and positive context usage. Colors change
+**Implemented.** Compact rows show positive context usage with the counting-rod meter or optional `` icon. Colors change
 at 25%, 50% and 75% used independently of the weekly quota thresholds. Observed
-compactions use `light_foreground` with only the number bold. The existing Config
+compactions use a regular `light_foreground` icon and a bold `foreground` number. The existing Config
 menu and completion expose the count style through the shared catalog. This
 display change reuses the Bash and PowerShell controllers, linked tmux files
 and installation paths. It adds no command, Windows destination or setup step
@@ -75,7 +101,7 @@ One inventory collects attachment counts and previous numbers. A single attached
 
 ## Git and agent rows (2026-12-21)
 
-**Footer revision implemented.** The Codex badge and server count move together between the focused row and bottom summary. The badge and run state follow the selected window marker, including verified editor modes. Other windows use the quota color for the Codex badge. The compact layout shows context before the model and reasoning label. The shared `colors.tmux.agents.bg` fills both rows with `background`. Section contents and padding use `dark_background`. Both footer rows use `┃` in the `background` color by default. The top rows keep their existing dividers. Counts appear only with multiple agents. A bold accent running count and `dark_foreground` slash precede the bold `foreground` total when any agent is working. The Config browser and completion choices include short reasoning labels, separate divider strings and independent count styles. Profile overrides retain precedence. No new CLI route, menu action, installation step or README navigation is needed for this display change.
+**Footer revision implemented.** The Codex badge moves between the focused row and bottom summary with its title spinner and positive subagent count. The badge and run state follow the selected window marker, including verified editor modes. Other windows use the quota color for the Codex badge. The compact layout shows context before the model and reasoning label. The shared `colors.tmux.agents.bg` fills both rows with `background`. Section contents and padding use `dark_background`. Both footer rows join sections with `▕▏` by default. The top rows keep their existing dividers. Non-Codex session counts appear only with multiple agents. A bold accent running count and `dark_foreground` slash precede the bold `foreground` total when any agent is working. The Config browser and completion choices include short reasoning labels, separate divider strings and independent count styles. Profile overrides retain precedence. No new CLI route, menu action, installation step or README navigation is needed for this display change.
 
 **Footer verification.** Private captures at 40, 53, 80 and 120 columns checked section padding and unused cells through the last column, divider and count styles, transitions between one and two agents, focus changes, insert mode and stale editor rejection. Fixtures also covered linked panes, alert priority, idle totals, narrow overflow, exact title text and configurable reasoning formats. Refresh published preferences and reattach the Dots client to load the changed renderer. Device font appearance, native Linux, WSL and PowerShell remain separate acceptance checks.
 

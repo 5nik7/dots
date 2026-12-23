@@ -209,6 +209,7 @@ class Gallery(unittest.TestCase):
                     self.assertIn('', text)
                 else:
                     self.assertTrue(all(g in text for g in ''))
+                    self.assertTrue(all(g in text for g in '𝍠𝍡𝍢𝍣𝍤'))
                     self.assertEqual(set(re.findall(r'21 ellipsis +(\.+)', text)), {'.', '..', '...'})
             first, _ = meter.lines(2 * meter.family_ticks, width, False, True)
             self.assertIn(b' 0 ascii', visible_rows(first[0].encode()))
@@ -222,6 +223,7 @@ class Gallery(unittest.TestCase):
             expected = '\n'.join(self.invoke('--static', action=kind)[1] for kind in ('spinner', 'progbar'))
             self.assertIn('Spinner presets', expected)
             self.assertIn('', expected)
+            self.assertRegex(expected, r'22 counting-rods +𝍠𝍡𝍢𝍣𝍤')
             self.assertRegex(expected, r'21 ellipsis +\. \.\. \.\.\.')
             self.assertIn('Progress bar presets', expected)
             self.assertIn('', expected)

@@ -138,5 +138,10 @@ unset _dots_startup_prepared _dots_startup_shell _dots_startup_cache _dots_start
 # terminal, including when preparation fell back to minimal integration.
 if [[ ${_DOTS_STARTUP_MODE:-integration} == full ]]; then
   source "$DOTS/shells/shared/termux-tmux.sh"
+  # Only the plain prompt needs a title hook. Automatic attachment above
+  # owns the terminal until the user detaches.
+  if [[ ${DOTS_PLATFORM:-} == termux && -z ${TMUX:-} && -n ${TERMUX_APP__PID:-} ]]; then
+    source "$DOTS/lib/dots/shell/termux-title.bash"
+  fi
 fi
 true

@@ -979,6 +979,57 @@ with patch.object(install, 'source_plan', return_value=[{}]), patch.object(insta
         self.cli('uninstall', '--component', 'core', '--yes')
         self.assertFalse(target.exists())
 
+    @unittest.skipIf(os.name == 'nt', 'Termux profile uses POSIX directory links')
+    def test_termux_skill_preview_install_repeat_and_undo(self):
+        profile = json.loads((ROOT/'profiles/termux/profile.json').read_text())
+        skill = next(row for row in profile['files'] if row['id'] == 'termux-skill')
+        sources = json.loads((ROOT/'.dots/sources.json').read_text())
+        self.write('.dots/sources.json', dict(schema=sources['schema'], sources=[
+            src for src in sources['sources'] if src['id'] == 'dots']))
+        self.write('.dots/files.json', dict(schema=3, resources=[], renames={}))
+        (self.repo/'profiles/termux').mkdir(parents=True)
+        self.write('profiles/termux/profile.json', dict(schema=1, id='termux', files=[skill]))
+        source = self.repo/'.codex/skills/dots-termux'
+        shutil.copytree(ROOT/'.codex/skills/dots-termux', source)
+        prefix = self.base/'prefix/usr'
+        prefix.mkdir(parents=True)
+        self.env.update(PREFIX=str(prefix), TERMUX__PREFIX=str(prefix), TERMUX_VERSION='fixture')
+        target = self.home/'.codex/skills/dots-termux'
+        sibling = target.with_name('personal')
+        sibling.mkdir(parents=True)
+        (sibling/'SKILL.md').write_text('unrelated')
+        options = ('install', '--component', 'files', '--resource', 'dots:termux-skill', '--json')
+        for occupied in (False, True):
+            with self.subTest(occupied=occupied):
+                if occupied:
+                    target.mkdir()
+                    (target/'SKILL.md').write_text('original skill')
+                before = digest(self.home)
+                preview = json.loads(self.cli(*options, '--dry-run').stdout)
+                self.assertEqual(preview['status'], 'preview')
+                row = next(r for r in preview['items'] if r['id'] == 'dots:termux-skill')
+                self.assertEqual(row['status'], 'replace-with-backup' if occupied else 'create')
+                self.assertEqual(row['target'], str(target))
+                self.assertEqual(digest(self.home), before)
+                result = json.loads(self.cli(*options, '--yes').stdout)
+                self.assertTrue(target.is_symlink())
+                self.assertEqual(target.resolve(), source)
+                self.assertTrue((target/'SKILL.md').is_file())
+                entries = self.receipt()['entries']
+                self.assertEqual(set(entries), {str(target)})
+                if occupied:
+                    self.assertIn('backup_id', entries[str(target)])
+                self.assertEqual(json.loads(self.cli(*options, '--yes').stdout)['status'], 'unchanged')
+                store = Store(self.home/'.state/dots')
+                ops, guards, catalogs = store.inverse(result['transaction'])
+                store.apply('undo', ops, guards, retain=True, catalogs=catalogs)
+                self.assertFalse(target.is_symlink())
+                self.assertEqual(target.exists(), occupied)
+                if occupied:
+                    self.assertEqual((target/'SKILL.md').read_text(), 'original skill')
+                self.assertEqual((sibling/'SKILL.md').read_text(), 'unrelated')
+                self.assertTrue((source/'SKILL.md').is_file())
+
     def test_todo_command_and_skill_lifecycle(self):
         from profile_config import file_rows
         from profile_views import selected
@@ -1431,7 +1482,7 @@ p.apply('install')
         # Copy only versioned public inputs, never ignored connectors or local
         # submodule contents. Include this change's new source files before commit.
         names=set(subprocess.check_output(['git','-C',str(ROOT),'ls-files','--cached','--others','--exclude-standard','-z','--',
-            '.dots','.codex/skills/dots-todo','.codex/skills/dots-todo-planning',
+            '.dots','.codex/skills/dots-termux','.codex/skills/dots-todo','.codex/skills/dots-todo-planning',
             '.codex/skills/dots-todo-maintenance','bin','lib','plugins','default','themes','config','shells','ruby',
             'install.sh','uninstall.sh']).decode().rstrip('\0').split('\0'))
         # Profile implementations and visual inputs accompany the core registry.

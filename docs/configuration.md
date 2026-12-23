@@ -83,7 +83,7 @@ Choose a name in `dots config browse --query cli.spinner` or
 `dots config browse --query cli.progress_bar`. The default spinner is
 `braille` (`⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`). For a growing row of ASCII periods,
 run `dots config set cli.spinner ellipsis`. It cycles through `.`, `..` and `...`
-in three columns so the text beside it stays still.
+in three columns so the text beside it stays still. For a two-cell spinner that cycles through `𝍠 𝍡 𝍢 𝍣 𝍤`, use `dots config set cli.spinner counting-rods`. The Codex title and tmux window spinners are independent.
 The `nerd-font` spinner cycles through
 ``. Both Nerd Font presets require a compatible terminal font.
 
@@ -347,27 +347,44 @@ dots config set tmux.agents.reasoning_format letters
 dots config set tmux.agents.context_label compact
 dots config set colors.tmux.agents.version.italic true
 dots config set formatting.tmux.agents.separator ' · '
-dots config set colors.tmux.agents.slash.fg muted
+dots config set icons.tmux.agents.subagents ''
+dots config set tmux.agents.context_label icon
+dots config set colors.tmux.agents.subagent_count.bold true
 ```
 
 | Under `tmux.agents` | Effect |
 | --- | --- |
 | `enabled`, `current`, `sessions`, `overflow` | All default on. Turning off both rows bypasses the display wrapper at attachment. Overflow allows focused details to continue on the lower row. |
-| `spinner` | The Codex window marker uses spinner 20, ``, during work or thinking. Waiting, input, editor and completion markers keep their own meanings. Disable for the previous working icon. |
+| `spinner` | The Codex window marker uses spinner 20, ``, during work or thinking. Waiting, input, editor and completion markers keep their own meanings. Explicit Plan, Thinking or Working text takes priority. Disable the spinner to show the underlying marker. |
 | `preset` | `compact` by default. `codex` uses the source title order, words and separators with theme colors. |
-| `harness`, `counts`, `usage`, `compactions` | Show the identity badge, session counts, weekly quota and observed compaction count by default. Counts appear only with two or more agents. When none are running, only the total appears. |
+| `harness`, `counts`, `usage`, `compactions` | Show the badge, positive Codex subagent count, weekly quota and observed compactions by default. Non-Codex summaries keep running and total counts for multiple agents. |
 | `model_format` | `compact` displays `GPT-6.3-Astra` as `Astra 6.3`. `full` keeps the identifier. |
 | `reasoning_format` | `labels` by default for `low medium high xhigh persist max ultra`. Choose `icons` for `󰰎 󰰑  󰅙 󰰙 󰰐 󰰨`, `letters` for `L m H X P M U` or `full` for the original wording. |
-| `context_label` | `icon` for `` by default, `dynamic` for a meter, `compact` for `ctx` or `none`. |
+| `context_label` | `counting-rods` by default, `icon` for ``, `dynamic` for the block meter, `compact` for `ctx` or `none`. |
 | `context_meter`, `context_value` | Both default to `used`. Set either to `remaining` independently. The used percentage and its label disappear at 0%. |
 | `context_color` | `dynamic` uses green at 1–24% used, yellow at 25–49%, orange at 50–74% and red at 75–100%. `fixed` uses the configured style. |
 | `fields.NAME` | `auto` follows the preset. `show` and `hide` override it. Use underscores in place of Codex's hyphens, as in `task_progress`, `five_hour_limit`, `used_tokens`, `thread` and `thread_id`. |
 
-Context uses the four `colors.tmux.codex_usage` palette roles independently of the weekly quota thresholds. In the compact preset, `colors.tmux.agents.compactions.fg` sets both the `󰑐` icon and its count to `light_foreground`. Only the number is bold by default. Set `colors.tmux.agents.compaction_count.bold` to `false` for a regular weight.
+`tmux.agents.fields.task_progress` controls both [progress counts](tmux.md#agent-rows) in both presets. Set it to `hide` to skip the Todo lookup. Set `icons.tmux.agents.tasks` to change the default `󰄬` or leave it empty to keep just the text. Use `colors.tmux.agents.task_progress` for the section style.
+
+Both `compact` and `codex` require `tmux.agents.usage=true` and a visible `fields.weekly_limit` for weekly title or cached usage. Hiding weekly usage also skips its cache lookup. The five-hour field has a separate switch. Any visible footer suppresses the native numeric widget on that client, even with no quota field. Use `tmux.codex_usage.enabled` for the widget and `icons.tmux.harness.codex` for the independent slice. An explicit `colors.tmux.codex_usage.fg` overrides numeric thresholds until reset. Icon and text colors still take priority.
+
+Context uses the four `colors.tmux.codex_usage` palette roles independently of the weekly quota thresholds. The five rods advance in 20-point steps, so `𝍣 76%` is red while still showing the fourth rod. The `context_used.bold` and `context_remaining.bold` fields under `colors.tmux.agents` apply to the digits and percent sign in both presets. The same rod sequence is available separately as [CLI spinner 22](#progress-appearance).
+
+For `icons.tmux.agents.subagents` choose `` Hierarchy (default), `` Agent, `󰚩` Robot, `` Team or custom text. An empty icon keeps the number. The footer uses decimal digits and its own `counts` switch. Window and tab formatting under `tmux.indicators.subagents` stays independent. Use `tmux.agents.fields.activity` to hide or show the title spinner beside the badge.
+
+For `icons.tmux.agents.compactions` choose `` (default), `󰦛`, ``, ``, ``, the previous `󰑐` or custom text. An empty icon keeps the count. Unset a profile override to restore the inherited icon.
+
+| Role under `colors.tmux.agents` | Default foreground | Bold | Applies to |
+| --- | --- | --- | --- |
+| `subagents` | `blue` | No | Footer icon and its first padding space |
+| `subagent_count` | `bright_blue` | Yes | Codex footer, window, borrowed session marker and upper Termux tab counts |
+| `compactions` | `light_foreground` | No | Compaction icon |
+| `compaction_count` | `foreground` | Yes | Compaction number |
 
 Run `dots config list tmux` for the full field catalog. Field settings control rendering immediately after visual publication. Existing titles can only supply their own fields. The optional [status title setup](tmux.md#agent-rows) also uses explicit field choices when composing the next native title. Activity, run state and final thread ID remain in the source for attention matching even when hidden. Choosing the combined model or fallback thread title avoids redundant separate fields.
 
-Use `colors.tmux.agents.NAME` for individual field styles, including foreground, background and nullable attributes. The shared `colors.tmux.agents.bg` fills unused space on both rows with the theme's `background`. The sections and their padding use `current.bg` on the upper row and `sessions.bg` on the lower row. Both default to `dark_background`. The [section edges](#tmux-status-dividers-and-padding) use `background` on that fill. The bold `running` count uses the accent, `slash` uses `dark_foreground` and the bold `total` uses `foreground`. The Codex badge and run state inherit the window marker color while focused. Elsewhere the badge inherits the quota color.
+Use `colors.tmux.agents.NAME` for individual field styles, including foreground, background and nullable attributes. The shared `colors.tmux.agents.bg` fills unused space on both rows with the theme's `background`. The sections and their padding use `current.bg` on the upper row and `sessions.bg` on the lower row. Both default to `dark_background`. The [section edges](#tmux-status-dividers-and-padding) use `background` on that fill. For non-Codex session totals, the bold `running` count uses the accent, `slash` uses `dark_foreground` and the bold `total` uses `foreground`. The Codex badge and run state inherit the window marker color while focused. Elsewhere the badge inherits the quota color.
 
 The model and version start yellow with a bold version. Reasoning uses muted for low and medium, yellow for high, orange for extra high and persistent, red for max and bright red for ultra. Persistent and ultra are bold. Customize a level under `colors.tmux.agents.reasoning`, `icons.tmux.agents.reasoning` or `formatting.tmux.agents.reasoning` with keys `low`, `medium`, `high`, `xhigh`, `persistent`, `max`, `ultra`. The model divider `·` inherits the Git/quota divider color. Override it with `colors.tmux.agents.model_separator`. Set the two divider strings independently under `formatting.tmux.agents.separator` and `formatting.tmux.agents.model_separator`. Harness, context, task, compaction and token-arrow glyphs live under `icons.tmux.agents`.
 
@@ -402,9 +419,9 @@ Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-st
 
 | Config key | Choices and defaults |
 | --- | --- |
-| `icons.tmux.harness.codex` | ``, ``, ``, `slice`, Off or literal text |
-| `icons.tmux.harness.claude` | ``, ``, `slice`, Off or literal text |
-| `icons.tmux.harness.pi` | ``, `󰏿`, `Pi`, `slice` (Pi fallback only), Off or literal text |
+| `icons.tmux.harness.codex` | ``, ``, ``, `slice`, Off or literal text |
+| `icons.tmux.harness.claude` | ``, ``, ``, `slice`, Off or literal text |
+| `icons.tmux.harness.pi` | ``, ``, `󰏿`, `Pi`, `slice` (Pi fallback only), Off or literal text |
 | `colors.tmux.harness.NAME.STATE.fg` | Optional foreground for one harness and state, inheriting the shared style |
 | `tmux.indicators.finished.seconds` | 1–60 seconds, default 2 when already selected |
 | `tmux.indicators.subagents.enabled` | Show positive counts by default |
@@ -415,11 +432,11 @@ Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-st
 | `colors.tmux.windows.project.parent` | The active project foreground at regular weight on `lighter_background` for the direct parent of a selected Git submodule |
 | `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected directory, including a project subdirectory |
 | `colors.tmux.windows.directory.inactive` | Regular `muted` on `dark_background` for other directories, including ordinary parents |
-| `colors.tmux.indicators.subagents.fg` | Inherit the current marker color, or choose a color |
+| `colors.tmux.indicators.subagents.fg` | Override the count color on windows, borrowed session markers and tabs. Unset to use the shared Codex count color or the marker color for other harnesses. |
 | `tmux.indicators.editor.enabled` | Follow Neovim during Codex Ctrl+G editing by default |
 | `colors.tmux.indicators.editor.MODE.fg` | `normal`, `insert`, `visual`, `replace`, `command` or `terminal` |
 
-Shared defaults use `` for Codex, `` for Claude Code and Pi, and bare monospaced counts. The Termux profile selects `slice` for Codex, `` for Claude Code and `Pi` for Pi. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Triggered icons, alert edges, optional suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
+Shared defaults use `` for Codex, `` for Claude Code and Pi, and bare monospaced counts. The Termux profile selects `slice` for Codex, `` for Claude Code and `Pi` for Pi. Set a harness icon to `off`, `none`, `null` (literal string) or empty to hide only its identity. Triggered icons, alert edges, optional suffixes and counts remain available. Replace `NAME` with `codex`, `claude` or `pi` and `STATE` with `open`, `working`, `thinking`, `waiting`, `plan`, `plan_idle`, `question`, `attention`, `finished` or `plan_ready`. Thinking applies to Codex only. An explicit state text replaces its corresponding glyph. A harness-specific foreground takes precedence over the matching shared indicator color.
 
 Each unquoted `*` inserts the count. Write `'*'` to display a literal asterisk. Without a placeholder, Dots adds a space and the count after the label. For example, `team '*' *` gives `team * ³` for three running agents using superscripts.
 
@@ -437,9 +454,13 @@ Each `tmux.indicators.STATE.icon_mode` setting is independent. The first choice 
 | `tmux.indicators.waiting.icon_mode` | `wait`, `harness`, `suffix` | A verified background terminal wait |
 | `tmux.indicators.editor.icon_mode` | `modes`, `edit`, `harness` | Codex Ctrl+G prompt editing in Neovim |
 
-With `thread`, the generic dot and quota slice give way to `icons.tmux.status.open` (``) for a named Codex thread or `icons.tmux.status.unnamed` (``) when the [terminal title](tmux.md#agent-rows) supplies no name. Custom harness text and hidden identities keep their settings. Use `tmux.indicators.open.text` to override both dots. The editor, Todo and alert presets keep priority.
+With `thread`, the default Codex identity and quota slice give way to `icons.tmux.status.open` (``) for a named Codex thread or `icons.tmux.status.unnamed` (``) when the [terminal title](tmux.md#agent-rows) supplies no name. Custom harness text and hidden identities keep their settings. Use `tmux.indicators.open.text` to override both thread icons. The editor, Todo and alert presets keep priority.
 
-The `check` and `question` presets use `icons.tmux.status.check` (󰄴) and `icons.tmux.status.question` (󰘥). The `wait` preset shows `icons.tmux.status.waiting` () alone. Choose `suffix` to append the wait icon or `icons.tmux.status.question_suffix` () to the harness. Explicit question or waiting text still applies. A Plan-ready text or icon override takes precedence over the shared question glyph. The attention text override also applies to completed turns.
+The `check` and `question` presets use `icons.tmux.status.check` (󰄴) and `icons.tmux.status.question` (󰘥). The `wait` preset shows `icons.tmux.status.waiting` () alone. Choose `suffix` to append the wait icon or `icons.tmux.status.question_suffix` () to the harness. Explicit question or waiting text still applies. A Plan-ready text or icon override takes precedence over the shared question glyph. Use `tmux.indicators.attention.text` for ordinary attention and `tmux.indicators.finished.text` for a green completion. Plan decisions have their own `plan_ready.text`. Each has separate `before`, `after` and `spacer` values under `formatting.tmux.indicators`. The automatic Todo name uses `icons.tmux.status.todo`. Its idle check follows `todo_idle.icon_mode` independently of the ordinary thread icon.
+
+The Config browser shows a window example for the selected profile, including current and inactive idle colors. A sample frame or 50% slice is illustrative and never queries live usage. Explicit activity text wins in order of Plan, Thinking and Working, then a live Codex frame wins over the icon or slice. Empty text hides the glyph. Reset an override to inherit again. A replacement wait uses Waiting formatting. A suffix leaves the activity style in place and adds a separate Waiting span.
+
+Copy, Prefix and Zoom are independent. Each `tmux.indicators.{copy,prefix,zoom}.enabled` switch defaults to true. Shared labels are `C`, `PRFX` and `ZOOM`. Setting the corresponding `.text` to empty hides the frame and gap. Old overrides for the tmux heading, selected tab icon or spacer and Claude or Pi Thinking have no renderer. You can still inspect and unset saved values.
 
 All three editor presets follow `colors.tmux.indicators.editor.MODE.fg`. The `edit` preset always uses `icons.tmux.status.edit` (󰣕). The `modes` preset changes the icon too. Customize any of these under `icons.tmux.editor.MODE`.
 
@@ -504,9 +525,32 @@ dots config explain icons.tmux.harness.codex
 
 A displayed slice can [refresh usage through aistat](tmux.md#harness-usage-slices) even with the numeric percentage widget turned off. Choose a static icon to stop that harness's slice requests. Use `dots config unset icons.tmux.harness.codex --profile termux` to inherit the shared preference.
 
+## Termux drawer titles
+
+Use `dots config browse --query termux.title` to edit the [drawer title](termux.md#session-titles). Settings inherit through the normal profile layers and take effect without theme publication. The drawer uses plain text and Android controls its color, typeface and placement.
+
+| Key below `termux.title` | Shipped value | Effect |
+| --- | --- | --- |
+| `enabled` | `true` | Automatic updates. Explicit commands remain available. |
+| `preset` | `activity` | Project, foreground program and agent state. Alternatives are `project`, `application` and `workspace` (tmux session and window). |
+| `project`, `application`, `state` | `true` | Include these parts when the preset supports them. |
+| `thread_title` | `true` | Show a verified Codex thread name, including on background tabs. |
+| `file` | `true` | Show Neovim paths on all tabs. A Ctrl+G editor shows the basename only. |
+| `separator` | ` · ` | Up to 12 printable characters between fields. |
+| `embedded_separator` | ` \| ` | Up to 12 printable characters before the Ctrl+G editor. |
+| `max_chars` | `96` | 12–128 characters excluding Android numbering. Shorten the thread first, then the project. Keep the filename when possible. |
+| `spinner.enabled` | `true` | Show the activity frame before the application during Working or Thinking. |
+| `spinner.preset` | `braille` | Shared Dots spinner preset, independent of the tmux spinner. |
+| `spinner.mode` | `adaptive` | Animate only with one verified live tab. `static` holds a frame. `always` also animates background tabs and can trigger repeated Termux toasts. |
+| `spinner.interval_ms` | `400` | 200–4000 ms between animation frames. |
+
+`icons.termux.title.{codex,claude,pi,nvim,yazi}` sets the corresponding application label. The drawer defaults to `codex` and `nvim`. The presets include `R`, `Codex` and `Neovim`. An empty label hides that application name. Thread and file fields belong to the activity layout. Termux may repeat them in a background tab toast.
+
 ## Codex warning toast
 
-`codex.alerts.{regular,finished,plan_ready}.toast` exposes five fields per alert type in `config/tmux/codex-alerts.toml`. Regular uses `[termux]`, finished uses `[termux.finished]`, and the implementation prompt uses `[termux.plan_ready]`.
+`codex.alerts.{regular,finished,plan_ready}.toast` exposes six fields per alert type in `config/tmux/codex-alerts.toml`. Regular uses `[termux]`, finished uses `[termux.finished]`, and the implementation prompt uses `[termux.plan_ready]`.
+
+Compact alerts say `Codex needs input`, `Codex needs approval`, `Codex finished` or `Codex plan ready`. Choose `detailed` to include the location and an available message excerpt. The separate `short` setting only controls duration.
 
 The table shows regular reset values. Finished has the same defaults except for `fg=bright_green`. **Plan ready inherits each finished toast and vibration setting unless overridden**, with one exception. Its foreground resets to `yellow`. Use `dots config explain` to see the source of an inherited field.
 
@@ -519,6 +563,7 @@ The saved checkout uses `bright_red` for questions and approvals, `bright_green`
 | `codex.alerts.regular.toast.bg_opacity` | `toast_background_opacity` | `100`; integer 0–100 percent, transparent to opaque |
 | `codex.alerts.regular.toast.position` | `toast_gravity` | `middle`; `top`, `middle`, `bottom` |
 | `codex.alerts.regular.toast.short` | `toast_short` | `false`; `true` adds `-s` for a shorter visible duration |
+| `codex.alerts.regular.toast.format` | `toast_format` | `compact` or `detailed`, defaults to `compact` |
 
 ```sh
 dots config get codex.alerts.finished.toast
@@ -529,6 +574,7 @@ dots config set codex.alerts.regular.toast.bg dark_background
 dots config set codex.alerts.regular.toast.bg_opacity 50
 dots config set codex.alerts.regular.toast.position top
 dots config set codex.alerts.regular.toast.short true
+dots config set codex.alerts.finished.toast.format compact
 ```
 
 Tab offers colors, positions, booleans and example opacity percentages. The Config popup uses the same editors and guarded review/save flow. List shows the source of each value and previews the foreground and background colors. Opacity applies after resolving the background color. For example, 50% on `#123456` sends `-b "#80123456"` with the Android alpha byte first. The opaque default keeps the six-digit argument. Terminal samples show RGB and a numeric opacity.
@@ -563,6 +609,22 @@ worker polling remain independent; an already started sequence can finish after
 the event is acknowledged. Count and reset handling need an updated worker.
 
 [`dots debug alert`](debug.md#test-codex-alerts) sends a real test toast and vibration on Termux. It defaults to regular settings. Select `--type finished` or `--type plan-ready` to test the corresponding completion settings. It waits for the API requests and reports their results without creating a Codex event or restarting the worker.
+
+## Todo synchronization
+
+Use `dots config browse --query todo` or `dots config get todo.sync.interval_seconds`. These controls follow profile, parent and shared-default precedence. The worker rereads its settings on a sync cycle. Browser settings apply on the next view. Enabling the [service](todo.md#enable-background-sync) is a separate action.
+
+| Key | Default | Use |
+| --- | --- | --- |
+| `todo.sync.interval_seconds` | 30 | Poll interval in whole seconds, 5 through 3600 |
+| `todo.sync.history` | true | Include archived threads and earlier proposals. Turning this off preserves cached history and tracks current threads with recent plans. |
+| `todo.show_archived` | false | Show archived tasks by default |
+| `todo.show_agents` | true | Include child agent threads |
+| `todo.show_steps` | true | Display recorded checklist steps |
+
+The [Todo goal picker](todo.md#popup-and-agent-handoff) uses `icons.status.todo_incomplete` (`󰄱`) and `icons.status.todo_complete` (`󰄵`). Set either to an empty string to hide that glyph. Style each independently with `colors.icons.status.todo_incomplete` and `colors.icons.status.todo_complete`, for example `colors.icons.status.todo_complete.fg`. The same profile inheritance applies. The window icon `icons.status.todo` and [agent row settings](#tmux-agent-rows) are independent.
+
+Visibility controls affect human views. JSON clients receive the full selected data and can include archived rows with `--archived`. Sync settings stay local during appearance transfer.
 
 ## Launcher menu appearance
 
@@ -622,7 +684,7 @@ Use `dots config explain KEY` to check the actual consumer and activation rule. 
 | Root help logo | `cli.logo_gradient` (`classic` or `installer`) | [Application controls](profiles.md#application-and-formatting-controls) |
 | Neovim editor and highlights | `nvim`, `formatting.nvim.lualine.sections` | [Neovim integration](neovim.md) |
 | Yazi header and tab names | `yazi.tab_bar` | [Yazi tab bar](#yazi-tab-bar) |
-| Weather | `wttr` | [Native weather configuration](profiles.md#native-weather-configuration) |
+| Weather | `wttr` | [Native weather configuration](profiles.md#native-weather-configuration) and [unit icon presets](wttr.md#temperature-unit-icons) |
 | Files and source mappings | `files` in the selected profile | [Managed files](files.md) |
 
 This is a starting map, not a second settings catalog. Completion, Config details and `config explain` read the implemented declarations. The [profile reference](profiles.md#application-and-formatting-controls) documents supported controls and platform limits.

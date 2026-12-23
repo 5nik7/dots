@@ -10,6 +10,10 @@ home inside each context. Native Windows PowerShell exposes help and completion
 and reports the unsupported operation without accessing PSReadLine or WSL.
 Native desktop verification is tracked in the [history plan](../plans/zsh-history.md).
 
+## Termux drawer and add-ons
+
+The [Termux guide](termux.md) documents the Android host, API, GUI, Widget, Tasker and Float. The Termux profile supplies the `termux-title` executable and managed `dots:termux-skill` link. Bash and PowerShell expose the same `dots termux title` preview and flags. Only local Termux supports title writes. Linux, WSL and native Windows have no Android drawer destination. Android rendering and add-on delivery require separate device checks.
+
 ## Termux package frontend
 
 Termux resolves APT or pacman from `TERMUX_APP_PACKAGE_MANAGER`, the official helper and local database evidence. Only active Termux APT can select installed `akg`. The [frontend setting](packages.md#termux-package-frontend) defaults to automatic detection. The pkg path retains its APT mirror check and pacman flags. Direct [akg completion](shell-init.md#termux-akg-completion) is scoped to Termux shell initialization. Linux, WSL and native Windows package behavior and destinations are unchanged. Live upgrades and native Linux, WSL and Windows acceptance remain separate checks.
@@ -296,6 +300,8 @@ Separate owner-device checks verified network acquisition and cache reuse after 
 
 ## wttr weather
 
+The [settings interface](wttr.md#weather-settings) uses the same platform TOML as weather reports. FZF uses the initiating tmux client where available and runs inline elsewhere, including native Windows. Direct reads and explicit edits remain available without a popup. Editing requires tomlkit on the executing platform.
+
 The shared Python 3.11+ weather controller has Bash and native PowerShell entries for standalone `wttr` and `dots wttr`. Explicit `browse` routes use exact-client tmux popups on supported POSIX hosts and native terminal selection elsewhere, falling back to the ordinary report without FZF/terminal support. Unix config/cache use XDG defaults; Windows configuration uses APPDATA/wttr and cache uses LOCALAPPDATA/cache/wttr unless XDG overrides are explicit. The catalog Windows app destination is `${APP_CONFIG:wttr}`. Manual/default weather is portable. Stock wttr.in requests require native `curl` on Unix or `curl.exe` on Windows; JSON-backed views retain their Python standard-library transport. Automatic city lookup uses Windows Location Services on native Windows and Androidots on Termux. The tmux daylight integration is specific to Termux. See [weather behavior and verification limits](wttr.md).
 
 The Television connector is implemented in both publishers. Its [destination rules](themes.md#television) match Television 0.15.9, including native Windows LOCALAPPDATA and explicit overrides. An existing app directory is required; its missing `themes` child is journaled. Native Windows PowerShell 5.1/7, Linux and WSL acceptance remains pending; Termux and fixture evidence is recorded in [testing](testing.md#television-theme).
@@ -375,6 +381,8 @@ On Termux, Linux and WSL, Working and Thinking use the Codex terminal title. Pla
 The optional [Codex attention bridge](themes.md#codex-attention-notifications) uses the same Python implementation with Bash/Zsh/Fish-launched tmux on Termux, Linux and WSL. It requires Python 3.11+, tmux and same-user procfs observation; setup additionally capability-checks tomlkit. Android toast/vibration is enabled only in Termux and each executable is checked independently. Native Windows has no tmux/Termux consumer. Its private bridge now implements same-user PID/creation-time observation, protected native queue storage, metadata-only pending-event inspection and exact event acknowledgement. Pane/thread visibility and focus remain unknown; no native worker or duplicate notifier is installed. The setup helper still refuses until a separately reviewed hook/trust activation exists. Owned Windows filesystem/SQLite tests are distinct from live delivery acceptance. Native Termux fixture results do not establish Linux/WSL visuals, terminal-emulator focus reporting, real Android delivery or Codex hook trust/reload behavior.
 
 ## Todo goals
+
+[Todo sync](todo.md#enable-background-sync) uses a separate `dots-todo-sync` registration. Termux uses an owned runit directory and registration link under the active service root. Linux and WSL use a systemd user unit under the native configuration root. Native Windows uses a current-user scheduled task and protected local state. The service connects to the existing Codex backend with native paths. `todo service foreground` is available without a supervisor. Android process survival, Linux/WSL user sessions, native Windows Task Scheduler and PowerShell 5.1/7 need host acceptance. No Windows application destination tokens change.
 
 Both `dots todo` and standalone `todo` use the shared Python controller on Termux, Linux, WSL and native Windows. The native `todo.ps1` entry uses the existing literal argument bridge. Global data uses the native Dots state root; project registrations use the native configuration root. Project files live in the selected checkout without Windows/WSL translation. Setup includes a native standalone command adapter. The three Todo skill resources target their respective directories under the user's `.codex/skills`; custom skill destinations require an explicit managed override. They share directory-link, backup and recovery behavior across the four platform profiles; native Windows link privileges still require separate runtime verification.
 
