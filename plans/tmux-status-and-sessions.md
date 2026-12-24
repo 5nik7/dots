@@ -1,5 +1,13 @@
 # Tmux battery status and named sessions
 
+## Visual yank through the private display (2026-12-24)
+
+**Implemented.** Todo `bc406505af88421192615c6f23bc8fd3` restores [system clipboard delivery](../docs/tmux.md#copy-text-to-the-system-clipboard). The workspace already saved the selected text. The private display used tmux’s `external` default and dropped the workspace’s OSC 52 write. New displays accept those writes, keep one automatic buffer and disable clipboard queries where supported. Reattach to pick up the change. Workspace bindings, history and direct attachments are unchanged.
+
+**Verification.** Before the fix, a 50×23 Termux PTY received the exact multiline selection directly and no write through the wrapper. Afterward, each yank produced one matching request on capable terminals. The [private client tests](../docs/testing.md#dynamic-tmux-rows) covered 40, 50, 80 and 120 columns, cancellation, repeated yanks, paste, missing clipboard capability and attachment cleanup. All 48 client, row, key, bar and title tests passed with tmux 3.8a. Actual Android paste and native Linux and WSL terminal delivery remain manual checks.
+
+**Delivery.** No configuration integration change needed. The existing wrapper follows the terminal’s clipboard capability. It adds no human view or data interface under the [presentation gate](../docs/presentation.md#acceptance-gate). Existing menus, aliases and six-shell completion stay unchanged because the same keys and commands apply. The linked tmux directory already delivers the change, so no installer, bootstrap or introductory README change is needed. Bash users on Termux, Linux and WSL share the wrapper. Native Windows PowerShell has no tmux display or new app destination.
+
 ## Todo and checklist progress (2026-12-23)
 
 **Implemented.** The [Todo plan](todo.md#footer-progress-and-popup-rows-2026-12-23) covers the shared progress field. Both presets keep the existing controls, use the verified title checklist first and show labeled counts when they differ. The server summary counts each verified thread once. A private two-server fixture exercised both narrow and wide attachments. Existing wrapped clients load the new renderer on reattachment. Native Windows has no tmux footer.

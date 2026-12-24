@@ -192,7 +192,7 @@ dots_completion_children() {
 
 dots_complete() {
   local shell=${1:-} cursor=${2:-}
-  local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option akg_output=records
+  local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option akg_output=records weather_icons=''
   local -x _DOTS_FZF_BOOKMARK_ICONS=0
   # Private opt-in semantic metadata. Legacy invocations remain byte-identical.
   if [[ $shell == zsh && ${3:-} == --display-types ]]; then
@@ -203,6 +203,9 @@ dots_complete() {
       shift
     elif [[ ${1:-} == --akg-groups ]]; then
       akg_output=groups
+      shift
+    elif [[ ${1:-} == --weather-icons || ${1:-} == --weather-icons-plain ]]; then
+      weather_icons=$1
       shift
     fi
     set -- "$shell" "$cursor" "$@"
@@ -298,6 +301,7 @@ dots_complete() {
             ( weather_index+1 -eq cursor || $next == @(list|ls|--list|get|set|--json|-j|--color|--icons|--help|-h|--dry-run|--json-value) ) ) ]]; then
         local -a weather_flags=()
         [[ $DOTS_DISPLAY_TYPES != 1 ]] || weather_flags+=(--display-types)
+        [[ -z $weather_icons ]] || weather_flags+=("$weather_icons")
         python3 -B "$DOTS_LIB_DIR/wttr/config_complete.py" "${weather_flags[@]}" -- "${words[@]:weather_index:cursor-weather_index+1}"
         return
       fi

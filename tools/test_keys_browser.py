@@ -17,7 +17,7 @@ ROOT = test_keys.ROOT
 FZF = shutil.which('fzf')
 POWERSHELL = shutil.which('pwsh') or shutil.which('powershell')
 from keys import browser
-from keys.model import record
+from keys.model import APPS, record
 from keys.presentation import binding_label, binding_prompt, column_widths, fit, styles
 from resources import cells
 from files.catalog import Presentation
@@ -35,6 +35,91 @@ class Browser(unittest.TestCase):
             record('tmux', 'alpha', 'C-x', 'different', description='different', status='unverified'),
             record('tmux', 'alpha', 'C-y', 'needle-alpha', description='needle target alpha', status='unverified'),
         ], coverage=[dict(app='tmux',count=3,live=False,notes=[])])
+
+    def test_all_categories_open_their_snapshot_on_a_background_client(self):
+        from keys.presentation import menu_rows
+        rows = [record(app, 'test', 'x', app+'-action') for app in APPS]
+        coverage = [dict(app=app, count=1, live=False, notes=[]) for app in APPS]
+        ui = Presentation(io.StringIO())
+        categories = menu_rows(ui, coverage)
+        self.assertCountEqual([app for app, _ in categories], ['all', *APPS])
+        for index, (app, _) in enumerate(categories):
+            expected = rows if app == 'all' else [r for r in rows if r['app'] == app]
+            def run(argv, **kwargs):
+                if '--expect=alt-m' not in argv:
+                    return subprocess.CompletedProcess(argv, 0, f'{index}\tcategory\0'.encode())
+                self.assertEqual(argv[argv.index('--popup')+1], 'center,45,22')
+                self.assertIn('--preview-window=down,45%', argv)
+                preview = Path(kwargs['env']['DOTS_KEYS_DATA'])
+                self.assertEqual(json.loads(preview.read_text()), expected)
+                self.assertEqual(kwargs['input'].count(b'\0'), len(expected))
+                return subprocess.CompletedProcess(argv, 0, b'\0\0' + b'0\tbinding\0')
+            with self.subTest(app=app), patch.dict(os.environ, TMUX='owned,1,0'), \
+                 patch('keys_cli.collect', return_value=dict(rows=rows, coverage=coverage)) as collect, \
+                 patch('keys_cli.picker_ui', return_value=ui), patch('keys_cli.details') as details, \
+                 patch('keys_cli.shutil.which', return_value='/fixture/tool'), \
+                 patch('keys.browser.terminal_dimensions', return_value=(50,23)), \
+                 patch('menu_popup.preferences', return_value=dict(width='fit',height='auto')), \
+                 patch('interaction.subprocess.run', side_effect=run):
+                self.assertEqual(keys_cli.main(['--browse']), 0)
+                collect.assert_called_once()
+                details.assert_called_once_with(ui, expected[0])
+
+    def test_pane_only_popup_uses_fresh_client_bounds_after_mode_selection(self):
+        ui = Presentation(io.StringIO())
+        cases = [((40,12), 'fit', 'auto', 'center,36,11'),
+                 ((80,18), 'fit', 'auto', 'center,72,17'),
+                 ((80,24), 'auto', 'auto', 'center,99%'),
+                 ((120,30), 'fill', '50%', 'center,120,15'),
+                 ((50,23), 100, 50, 'center,50,23')]
+        for size, width, height, expected in cases:
+            with self.subTest(size=size), patch.dict(os.environ, TMUX='owned,1,0',
+                    DOTS_KEYS_TARGET_PANE='%27', TMUX_PANE='%1', COLUMNS='80', LINES='24'), \
+                 patch('keys.presentation.shutil.which', return_value='/fixture/tool'), \
+                 patch('menu_popup.preferences', return_value=dict(width=width, height=height)), \
+                 patch('keys.browser.choose_mode', return_value='alpha'), patch('keys_cli.details'), \
+                 patch('interaction.subprocess.run', side_effect=[
+                     subprocess.CompletedProcess([], 0, '100 30'),
+                     subprocess.CompletedProcess([], 0, b'needle\0alt-m\0'),
+                     subprocess.CompletedProcess([], 0, '%d %d' % size),
+                     subprocess.CompletedProcess([], 0, b'needle\0\0' + b'2\trow\0')]) as run:
+                keys_cli.browse(ui, self.data(), '', app='tmux')
+                probe, first, resized, second = run.call_args_list
+                for call in (probe, resized):
+                    argv = call.args[0]
+                    self.assertEqual(argv[argv.index('-t')+1], '%27')
+                self.assertEqual(first.kwargs['env']['DOTS_MENU_COLUMNS'], '100')
+                argv = second.args[0]
+                self.assertEqual(argv[argv.index('--popup')+1], expected)
+                self.assertIn('--query=needle', argv)
+                self.assertEqual(second.kwargs['env']['DOTS_MENU_LINES'], str(size[1]))
+                self.assertEqual(second.kwargs['env']['DOTS_MENU_COLUMNS'], str(size[0]))
+
+    def test_explicit_client_is_scoped_to_browsing_and_never_guessed(self):
+        from menu_tmux import TmuxContext
+        with patch.dict(os.environ, TMUX='/private/socket,123,0', DOTS_KEYS_TARGET_PANE='%27',
+                        DOTS_KEYS_TARGET_CLIENT='/dev/pts/4'), \
+             patch('keys_cli.shutil.which', return_value='/fixture/tool'), \
+             patch('keys_cli.subprocess.run', return_value=subprocess.CompletedProcess([],0,b'--popup')), \
+             patch.object(TmuxContext, 'capture', side_effect=ValueError('stale client')) as capture, \
+             patch('keys_cli.collect', return_value=self.data()) as collect, \
+             patch('interaction.RichSelector.fzf', side_effect=AssertionError('wrong client')):
+            with self.assertRaisesRegex(ValueError, 'stale client'):
+                keys_cli.main(['tmux', '--browse'])
+            collect.assert_not_called()
+            capture.assert_called_once_with(client='/dev/pts/4', pane='%27')
+            with patch.dict(os.environ, DOTS_KEYS_TARGET_CLIENT=''):
+                with self.assertRaisesRegex(ValueError, 'missing tmux client'):
+                    keys_cli.main(['tmux', '--browse'])
+            with patch.dict(os.environ, DOTS_MENU_CONTEXT='/fixture/context'), \
+                 patch.object(TmuxContext, 'from_environment') as inherited:
+                inherited.return_value.verify.return_value = (50,23)
+                self.assertIs(keys_cli.picker_ui(Presentation()).menu_context, inherited.return_value)
+            with patch('sys.stdout', io.StringIO()) as output:
+                keys_cli.main(['tmux', '--json'])
+                self.assertEqual(json.loads(output.getvalue()), self.data())
+                keys_cli.main(['tmux', '--print'])
+            capture.assert_called_once()
 
 
     def test_interactive_initial_mode_does_not_discard_other_modes(self):

@@ -4658,6 +4658,270 @@
       "updated": "2026-12-23T14:53:27.563226+00:00",
       "completed": "2026-12-23T14:53:27.563226+00:00",
       "removed": null
+    },
+    {
+      "id": "547b9814e27842329e8aecd78bee55fa",
+      "alias": null,
+      "title": "Responsive wttr icon tables and searchable weather conditions",
+      "notes": "Follow-up to completed goal 72efe6f460d147139a050761c558988b. Preserve its thread link. Weather owns rendering and metadata. No new config controls are needed because the current theme and native TOML own these styles. Update List in the existing menu and the FZF-tab view.\n\nAll four children verified. Both weather entry points now provide responsive icon tables for terminal and menu lists, retain flat text and JSON for scripts, and offer searchable conditions in Zsh fzf-tab. The existing completed goal remains linked to this thread. Follow-up work is recorded here in the Dots Todo project. No live installation, reload, publication or commit.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Complete all four checks for both entry points while preserving weather data and existing completion behavior outside weather."
+      ],
+      "created": "2026-12-23T21:50:28.796267+00:00",
+      "updated": "2026-12-23T22:13:27.081053+00:00",
+      "completed": "2026-12-23T22:13:27.081053+00:00",
+      "removed": null
+    },
+    {
+      "id": "9031fee09844443d941e3406af9af448",
+      "alias": null,
+      "title": "Shared condition descriptions",
+      "notes": "Shared checkout-only descriptions feed list rows, key candidates and previews. All 7 native Config tests passed on Termux, including 48 day codes, 4 night entries, private comment exclusion, hash and quote characters, missing descriptions and PowerShell, Nushell and Xonsh completion records.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "547b9814e27842329e8aecd78bee55fa",
+      "acceptance": [
+        "Use only the checkout icon comments for condition labels. Preserve privacy, safe defaults and provider-free reads."
+      ],
+      "created": "2026-12-23T21:50:46.666720+00:00",
+      "updated": "2026-12-23T21:58:27.526062+00:00",
+      "completed": "2026-12-23T21:58:27.526062+00:00",
+      "removed": null
+    },
+    {
+      "id": "9f9131bf0cdd40b5a118fec8743af511",
+      "alias": null,
+      "title": "Responsive configuration tables",
+      "notes": "Nine isolated weather settings checks passed, including both entry points, private two-client tmux List, 16/24/40/80/120-column PTYs, named, indexed and hexadecimal colors, style resets, disabled decoration, redirected output and JSON. The display derives pairs from the active maps and preserves ordinary output outside terminals and menu captures.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "547b9814e27842329e8aecd78bee55fa",
+      "acceptance": [
+        "Day, Night and Details render in the terminal and List popup with dark_foreground borders and accurate icon styles. Verify wrapping, disabled decoration and unchanged redirected and JSON output."
+      ],
+      "created": "2026-12-23T21:51:02.084466+00:00",
+      "updated": "2026-12-23T22:02:22.325983+00:00",
+      "completed": "2026-12-23T22:02:22.325983+00:00",
+      "removed": null
+    },
+    {
+      "id": "d8111afaf4df42a9bc81d190b2aaa84b",
+      "alias": null,
+      "title": "Searchable FZF-tab completions",
+      "notes": "All 8 weather completion tests passed, including real fzf-tab searches and insertion in Zsh at 40/80/120 columns, cancellation, day/night icon and color maps, alias forms, and the complete sunny to bold to true Set sequence. Bash, Fish, Termux PowerShell, Nushell and Xonsh tests passed. Condition labels keep literal insertion, descriptions on other routes and color-field continuation intact.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "547b9814e27842329e8aecd78bee55fa",
+      "acceptance": [
+        "Search by condition or code. Replace the space-separated group with a single quoted key, preserve cancellation and keep other providers unchanged."
+      ],
+      "created": "2026-12-23T21:51:11.857881+00:00",
+      "updated": "2026-12-23T22:10:46.944876+00:00",
+      "completed": "2026-12-23T22:10:46.944876+00:00",
+      "removed": null
+    },
+    {
+      "id": "a7e437aa0cb840b4acd5a95231ea7b84",
+      "alias": null,
+      "title": "Integration and verification",
+      "notes": "Passed the 96 weather checks on Termux, including individual unchanged-timeout reruns of one browser and one Bash case. Two shared fzf-tab regressions passed, along with 48 weather catalog contexts, 346 command definitions, generation, shell syntax, 562 relative links and both whitespace checks. Local Wiki rebuilt and verified. Existing wrapper and shell delivery are sufficient, and the root README remains focused on unchanged installation and first commands. Native Windows PowerShell 5.1/7, WSL, desktop Linux and personal font rendering remain unverified.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "547b9814e27842329e8aecd78bee55fa",
+      "acceptance": [
+        "Verify both entry points, aliases, six shell adapters, 40/80/120 widths and data contracts. Update docs and local Wiki. Check generated adapters, README and installer relevance and record platform limits."
+      ],
+      "created": "2026-12-23T21:51:21.899018+00:00",
+      "updated": "2026-12-23T22:13:18.953477+00:00",
+      "completed": "2026-12-23T22:13:18.953477+00:00",
+      "removed": null
+    },
+    {
+      "id": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "alias": null,
+      "title": "create new 'git-it/dots git *' subcommand(s)/opt(s)/flag(s) that will provide the same native functionality of gitmux, but faster and with more options. ",
+      "notes": "extended support for submodules. submodule(s) specific customizations: colors, icons, git status info recursed from parent, and vise versa\n\ndynamic positioning/rendering. example, if terminal width is wide enough to output on a specific line then it will, but as files are modified, added, removed, etc git status is also dynamic. when status info can np longer fit it will output elsewhere or output less/condensed. main priority is FAST!",
+      "status": "open",
+      "priority": "normal",
+      "tags": [
+        "dots",
+        "git",
+        "git-it",
+        "gitmux",
+        "tmux",
+        "submodule",
+        "native"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [],
+      "created": "2026-12-23T23:20:28.226945+00:00",
+      "updated": "2026-12-24T08:27:28.204508+00:00",
+      "completed": null,
+      "removed": null
+    },
+    {
+      "id": "08ebfb995b2d48f08bb00dab28d8b47a",
+      "alias": null,
+      "title": "tmux 'PREFIX, ?' keys popup returns error if 'tmux' keys submenu is selected.",
+      "notes": "error='DOTS_KEYS_TARGET_PANE=%27 dots keys --browse[0/0]ts_keys_status=$?; if [ \"$_dots_keys_status\" -eq 130 ]; then exit 0; fi; exit \"$_dots_keys_status\"' returned 2\n\nit errors for any/all submenu(s) selected\n\nThe 50×23 client received a 72-column binding popup computed against an 80×24 fallback. Restore all categories. Complete 111704c42c3c45e2956491b80fbfa324 before 1ae225d1e1504f2eacff9df7d2a02a47. Update the existing Keys menu using its current Config settings. Preserve navigation and cancellation. The private tmux/FZF matrix establishes acceptance. No live reload or publication.\n\nLocal Wiki preview was clean before the Keys documentation edits. Guarded local build 6fbbdd2a838f470e9a12ef435c788be7 updated five pages and the inventory. Wiki check was healthy and unrelated generated pages were preserved. No live server reload or publication.\n\nImplemented and verified on Termux. 150 automated checks passed on final runs, including private narrow and shared clients. Additional checks confirmed Bash, Zsh, Fish, PowerShell, Nu and Xonsh completion provider compatibility, exact JSON and print bytes on both frontends and the standalone alias, Alt-P, Alt-J/K, Enter and cleanup. Bash and Zsh syntax, scoped ShellCheck, Python parsing, 1,901 relative links, local Wiki and whitespace checks passed. Keys menu updated under dots-keys-maintenance. Existing Config settings cover sizing and appearance. Setup, delivery, public grammar and initial navigation are unchanged, so README, installer and bootstrap need no changes. No live reload. Native Linux, WSL and Windows PowerShell 5.1/7 remain unverified.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Both attached work packages are verified, including the complete category regression and original 50×23 failure with private tmux and FZF.",
+        "Public interfaces, aliases, exact data output and completion remain compatible across Bash, Zsh, Fish, PowerShell, Nushell and Xonsh. Document native evidence limits.",
+        "Verify readable styled and plain presentation and record the Keys menu update and existing Config control assessment.",
+        "Update canonical documentation, focused plan and local Wiki. Record any external blocker and the reasons no README, installer or bootstrap change is needed."
+      ],
+      "created": "2026-12-23T23:36:26.975575+00:00",
+      "updated": "2026-12-24T00:12:13.022936+00:00",
+      "completed": "2026-12-24T00:12:13.022936+00:00",
+      "removed": null
+    },
+    {
+      "id": "111704c42c3c45e2956491b80fbfa324",
+      "alias": null,
+      "title": "Fix Keys binding popup sizing on narrow and short tmux clients",
+      "notes": "No prerequisite. The reproduced failure occurs because background selection loses the measured viewport. Preserve the existing pane-only shortcut, shared sizing controls and browser behavior.\n\nReproduced returned 2 with the original pane-only shortcut at 50×23 using real FZF and repository defaults. The same private-server test passed after carrying both client dimensions into the selector. Deterministic tests passed for All and all ten apps, fresh size after Alt-M, and fit, auto, fill, percent and fixed settings.\n\nFinal tests passed for all app categories and All, disabled/empty data, direct and pane-only Keys, 40×12 through 120×30, 50×23 tmux, 80×18 Yazi, mode resize, identity, preview cleanup and status propagation. Browser 14, Keys 20, defaults 11, tmux 8. Existing client controls and data bytes preserved.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "08ebfb995b2d48f08bb00dab28d8b47a",
+      "acceptance": [
+        "The original 50×23 shortcut failure is covered by a regression test using the repository popup preferences and real FZF.",
+        "Every nonempty category and All opens its corresponding binding list without a sizing error. Empty categories remain omitted.",
+        "Narrow, short and wide clients use bounded dimensions, retain selectable rows and provide usable previews.",
+        "Direct app browsing, category selection and repeated mode switching preserve the snapshot, binding identities and search behavior.",
+        "Existing cancellation, error, print, JSON and nonexecution contracts remain intact."
+      ],
+      "created": "2026-12-23T23:52:26.957807+00:00",
+      "updated": "2026-12-24T00:11:40.050905+00:00",
+      "completed": "2026-12-24T00:11:40.050905+00:00",
+      "removed": null
+    },
+    {
+      "id": "1ae225d1e1504f2eacff9df7d2a02a47",
+      "alias": null,
+      "title": "Keep all Keys popups on the invoking tmux client",
+      "notes": "Depends on 111704c42c3c45e2956491b80fbfa324. Reuse the existing verified tmux context and selector adapter. Maintain compatibility with already-loaded pane-only bindings.\n\nPrefix ? passes the quoted client name alongside its source pane. Keys consumes the verified launcher context first and uses TmuxContext for this shortcut. The private source-pane test passed with a single live Zsh capture, preserved typed text and quiet cancellation. The existing Prefix m → Keys route and shared stale-client checks passed.\n\nVerified the real repository shortcut on each of two private clients sharing a session, including Alt-M and resizing 50×23 to 40×12 and 120×30 to 80×18. The other client did not show the picker. Prefix m restored the launcher query. Explicit stale clients were refused. Native preview scroll, toggle, Enter and cleanup passed at 80×24. Zsh IPC and cancellation checks passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "08ebfb995b2d48f08bb00dab28d8b47a",
+      "acceptance": [
+        "The repository shortcut passes both the originating pane and exact client safely.",
+        "Two differently sized clients sharing a session can independently open category, binding and mode selectors. No popup appears on the other client.",
+        "Resize and mode-return paths use fresh client dimensions. Stale explicit context fails safely.",
+        "The legacy shortcut works in a single-client session without reloading.",
+        "Live Zsh capture occurs once, preserves partially typed input and retains configured-only fallback when capture is unavailable.",
+        "Prefix m → Keys retains its existing client ownership, query restoration and navigation."
+      ],
+      "created": "2026-12-23T23:52:33.439881+00:00",
+      "updated": "2026-12-24T00:11:46.254511+00:00",
+      "completed": "2026-12-24T00:11:46.254511+00:00",
+      "removed": null
+    },
+    {
+      "id": "bc406505af88421192615c6f23bc8fd3",
+      "alias": null,
+      "title": "yank 'y' in tmux copy mode not copying/working.",
+      "notes": "to be more specific; copy mode, v(visual), y(yank)\n\nConfirmed that tmux paste already works. The private display wrapper suppresses workspace clipboard requests. Restore direct-tmux clipboard behavior for wrapped attachments. Isolated terminal evidence is sufficient for completion. Actual Android paste remains a separate device check.\n\nBoth packages verified on Termux. A fresh wrapped attachment forwards each yank once to a capable terminal and retains normal tmux paste. Detach with Prefix d and reattach through Dots to use the fix. The existing attachment and real system clipboard were left untouched. Android paste remains an optional manual check.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Visual yank exits copy mode and preserves the exact selected text in tmux’s paste buffer.",
+        "Wrapped attachments deliver the same clipboard request as direct attachments on supported terminals.",
+        "The regression tests and documentation are complete, with existing clipboard and workspace behavior preserved."
+      ],
+      "created": "2026-12-24T00:48:21.092881+00:00",
+      "updated": "2026-12-24T01:09:13.594514+00:00",
+      "completed": "2026-12-24T01:09:13.594514+00:00",
+      "removed": null
+    },
+    {
+      "id": "3d7c27f786bb4fc9b430d4b555597fd7",
+      "alias": null,
+      "title": "Restore clipboard forwarding through the tmux display wrapper",
+      "notes": "Depends on the existing workspace clipboard configuration and tmux terminal capabilities. Change only the private display configuration. Preserve direct attachments and existing copy-mode actions.\n\nUpdated only the private display. It forwards OSC 52, retains one temporary automatic buffer and disables clipboard requests on versions with get-clipboard. The six agent-client tests passed on Termux tmux 3.8a, including repeated yanks, cancellation, original workspace history, independent clients and detach. No live sessions or clipboard providers were used.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "bc406505af88421192615c6f23bc8fd3",
+      "acceptance": [
+        "The private display forwards workspace clipboard writes exactly once.",
+        "The workspace retains its existing bindings and paste history.",
+        "The private display retains at most one automatic clipboard buffer and disables readback where supported.",
+        "No additional clipboard commands, persistent history, configuration controls or runtime dependencies are introduced."
+      ],
+      "created": "2026-12-24T01:01:59.929942+00:00",
+      "updated": "2026-12-24T01:06:37.785972+00:00",
+      "completed": "2026-12-24T01:06:37.785972+00:00",
+      "removed": null
+    },
+    {
+      "id": "7b54d65dd10543908fb397735a70e486",
+      "alias": null,
+      "title": "Verify yank behavior and document activation",
+      "notes": "Depends on 3d7c27f786bb4fc9b430d4b555597fd7 for final passing acceptance. Develop the regression fixture before applying the fix where practical. Use private servers and synthetic content exclusively. Preserve unrelated source and Wiki changes.\n\nBefore the fix the 50×23 direct PTY received the exact multiline selection while the wrapper produced zero OSC 52 writes despite the correct workspace buffer. With the fix, direct and wrapped PTYs passed, including 40, 50, 80 and 120 columns and a wrapped linux terminal without Ms.\n\nAll 48 tests passed on Termux tmux 3.8a (6 agent client, 23 agent rows, 8 tmux keys, 4 bar control and 7 Codex title). Verified 1,905 Markdown links, both Git whitespace checks, canonical tmux, safety and testing docs and the focused plan. The local Wiki build updated only Tmux, Safety, Testing and the inventory. Its check passed and a repeat preview was empty. No configuration integration change needed. The existing keys and linked wrapper require no new menu, presentation, aliases, six-shell completions, installer, bootstrap or root README changes. Native Windows has no tmux display. Android app paste and native Linux/WSL delivery remain separate manual checks.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "bc406505af88421192615c6f23bc8fd3",
+      "acceptance": [
+        "A regression test demonstrates the original failure and verifies the corrected behavior using actual copy-mode keystrokes.",
+        "Direct and wrapped clients pass exact-text, cancellation, repeated-copy and attachment-lifecycle checks.",
+        "Canonical documentation, focused plan and local Wiki reflect the corrected behavior and activation procedure.",
+        "Platform evidence, remaining manual checks and the unchanged integration decisions are recorded."
+      ],
+      "created": "2026-12-24T01:02:03.926281+00:00",
+      "updated": "2026-12-24T01:09:06.811932+00:00",
+      "completed": "2026-12-24T01:09:06.811932+00:00",
+      "removed": null
     }
   ]
 }

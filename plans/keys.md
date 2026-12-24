@@ -18,6 +18,20 @@ Update docs and the local wiki. Native Windows runtime acceptance is separate.
 
 ## Local verification
 
+### Prefix → ? on small and shared tmux clients (2026-12-24)
+
+The original pane-only shortcut reproduced status 2 at 50×23. With the shipped `fit` width and `auto` height the binding selector sized itself from an 80×24 background fallback and requested 72×23. At 80×18 the same fallback exceeded the client height.
+
+Pass both measured dimensions to the existing selector on every binding-list opening. The earlier shortcut can use its pane immediately. The updated shortcut also identifies the invoking client and uses the launcher's verified tmux adapter for categories, bindings and modes. Preserve the original tmux server identity for Zsh capture. Recheck the current bounds after a mode change and refuse stale explicit clients. Keep FZF in charge of one popup at a time, retain a single inert snapshot and normalize only shortcut cancellation.
+
+Owner `dots-keys-maintenance`. **Menu update** covers the existing Keys browser and shortcut. **No configuration integration change needed** because the shared popup size, placement, frame, color, icon and row controls already apply on opening. Keep the 99% automatic budget and 45% preview. No new CLI grammar, aliases or metadata. Preserve Bash, Zsh, Fish, PowerShell, Nushell and Xonsh completion and the print, redirected and version-1 JSON contracts. **No README change needed** because getting started is unchanged. Existing controller, tmux configuration and completion delivery cover the fix without installer, bootstrap or prerequisite changes.
+
+Acceptance follows the [presentation gate](README.md#presentation-gate-for-every-plan) and [browser tests](../docs/testing.md#keybinding-browser-and-tmux-reference). Check narrow and wide private clients, readable plain and decorated output, all categories, live evidence, search, preview and mode navigation, status propagation, cleanup and the two entry points. Native Windows keeps inline FZF and its existing application destinations. Record Linux, WSL and Windows PowerShell 5.1/7 checks separately. Synchronize canonical Keys, tmux, command, transport and testing documentation with the local Wiki. No live reload, commit or publication.
+
+**Implemented and verified on Termux.** 150 checks passed across the Keys, defaults, browser, IPC, Zsh, tmux, popup configuration, shared menu, styling and Bash dispatcher suites plus two focused launcher and two native-controller cases. The isolated PowerShell tests include the Termux launcher's dotnet runtime. Private clients exercised 40×12, 50×23, 80×18, 80×24 and 120×30, including resize while choosing a mode, preview scrolling and toggling, Enter, cancellation, single capture and temporary cleanup. The earlier pane-only binding opened tmux and Yazi lists with shipped preferences. All ten app categories and All passed deterministic snapshot checks.
+
+Both routes passed six-shell completion provider checks. Both dispatchers and the standalone tmux alias returned matching print and JSON bytes. Bash, Zsh, Python and Markdown checks passed. ShellCheck covered the Bash code and Zsh checked its own sourced bridge. The local Wiki build and check passed. Native Linux, WSL, Windows PowerShell 5.1/7 and personal device rendering remain unverified.
+
 ### Middle-dot prompts and narrower keys (2026-10-26)
 
 Implemented locally: separate selected app/mode prompts with an unspaced

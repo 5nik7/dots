@@ -29,6 +29,11 @@ class Keys(unittest.TestCase):
         if os.name!='nt':
             for name in ('dots','dots-keys','dots-menu-tmux-keys'):
                 p=self.root/'bin'/name;p.write_text('#!'+shutil.which('bash')+'\n'+p.read_text().partition('\n')[2])
+            # Termux's pwsh launcher resolves dotnet on the isolated PATH.
+            if shutil.which('pwsh') and (dotnet := shutil.which('dotnet')):
+                (self.base/'commands/dotnet').symlink_to(dotnet)
+        self.env.update(POWERSHELL_TELEMETRY_OPTOUT='1', POWERSHELL_UPDATECHECK='Off',
+                        PSModuleAnalysisCachePath=str(self.base/'ps-module-cache'))
         self.env['PATH']=str(self.root/'bin')+os.pathsep+self.env['PATH']
         self.stack.enter_context(patch.dict(os.environ,self.env,clear=True))
         self.home=Path(self.env['HOME'])

@@ -14,18 +14,26 @@ _wttr() {
   if (( pos < CURRENT )) && [[ $words[pos] == (config|set) ||
         ( $words[pos] == --config && ( pos+1 -eq CURRENT || ${words[pos+1]%%=*} == (list|ls|--list|get|set|-j|--json|--json-value|--dry-run|--color|--icons|-h|--help) ) ) ]]; then
     if (( ${+functions[_dots]} )); then _dots "$@"; return; fi
-    local kind value label
-    local -a args=("${(@Q)words[1,CURRENT]}") labels matches branches
+    local kind value label wttr_map='' wttr_heading=''
+    local -i cursor=$CURRENT
+    local -a input_words=("${(@Q)words[1,CURRENT]}") descriptions candidates prefixes prefix_descriptions
+    if [[ ${IN_FZF_TAB:-0} == 1 ]]; then
+      local helper="${DOTS:-${commands[dots]:A:h:h}}/lib/dots/completion/wttr.zsh"
+      [[ ! -r $helper ]] || { source "$helper" && _dots_wttr_key_context; }
+    fi
     while IFS=$'\t' read -r kind value label; do
       if [[ $kind == file ]]; then _files
-      elif [[ $label == Branch ]]; then branches+=("$value")
+      elif [[ $label == Branch || $value == (icon_colors|night_icon_colors)(\[|.)*. ]]; then
+        prefixes+=("$value")
+        prefix_descriptions+=("$value${label:+ -- $label}")
       elif [[ $kind == candidate ]]; then
-        matches+=("$value")
-        labels+=("$value${label:+ -- $label}")
+        candidates+=("$value")
+        descriptions+=("$value${label:+ -- $label}")
       fi
-    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete zsh "$((CURRENT-1))" -- "${args[@]}" 2>/dev/null)
-    (( ! ${#matches} )) || compadd -U -d labels -a matches
-    (( ! ${#branches} )) || compadd -U -S '' -a branches
+    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete zsh "$((cursor-1))" -- "${input_words[@]}" 2>/dev/null)
+    if [[ -n $wttr_map ]]; then _dots_wttr_map_matches; return; fi
+    (( ! ${#candidates} )) || compadd -U -d descriptions -a candidates
+    (( ! ${#prefixes} )) || compadd -U -S '' -d prefix_descriptions -a prefixes
     return 0
   fi
   if [[ $words[2] == completion ]]; then

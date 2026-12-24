@@ -4,24 +4,65 @@
 
 ## Weather settings
 
-Run `wttr config` or `dots wttr config` in a terminal to open **List**, **Get** and **Set** in FZF. Use **Get** to inspect a setting's current value, source and available choices. **Set** opens the editor and shows the proposed change and destination before you choose Save or Cancel.
+Run `wttr config` or `dots wttr config` in a terminal to open **List**, **Get** and **Set** in FZF. **Get** lets you choose a setting and prints its value. Give `get` a key to print the value immediately. **Set** opens the editor and shows the proposed change and destination before you choose Save or Cancel.
 
 ```sh
 wttr config list                 # also ls or --list
 wttr --config get                # choose a setting
-wttr config get unit_icon        # read-only details
+wttr config get unit_icon        # print the preset name
+wttr config get 'icons["113"]'   # print the glyph
 wttr set                         # choose a setting to edit
 wttr config set unit_icon        # choose a preset and review
 dots wttr set unit_icon unicode  # save directly
 wttr set days 2 --dry-run        # preview an explicit edit
-wttr config get units --json     # read without a popup
+wttr config get units --json     # include the key and source
 ```
 
 `--config` at the start of a command is also a shortcut for `config` when used alone or before a settings action. `wttr set` is short for `wttr config set`. Use `wttr get temperature` for weather data. To select a TOML file for a weather report, keep using `--config PATH`. Use `-C PATH` or `--config=PATH` for a filename that matches an action, such as `get` or `list`. Use `--location config` or `--location set` for a place with a reserved name.
 
 Use short native keys such as `units`, `widget`, `temperature_scale.unit` and `'icons["113"]'`. These commands share [Dots Config's native weather adapter](profiles.md#native-weather-configuration). They edit the platform user TOML when present, otherwise the checkout file. Explicit saves and reviewed edits use the optional `tomlkit` dependency to preserve comments and unrelated values. Use `--json-value` for typed JSON, including `null` to remove an override. A saved change takes effect on the next invocation. Undo a saved transaction with `dots files undo ID`.
 
-Without an interactive terminal or FZF, bare Config lists settings and `get KEY` prints the value. Redirected reads and `--json` skip popups. Supply both a key and value for noninteractive edits. Reading settings, editing and completing never fetch weather or acquire a location.
+Without an interactive terminal or FZF, bare Config lists settings. Redirected reads and `--json` skip popups. Supply a key for noninteractive reads and both a key and value for noninteractive edits. Reading settings, editing and completing never fetch weather or acquire a location.
+
+### Temperature table
+
+`wttr config list` and the **List** popup show the active temperature scale below the general settings. The heading gives the scale's unit, which can differ from the report unit. The warmest band appears first. The checkout's Fahrenheit scale looks like this.
+
+```text
+┌──────────────────────────────┐
+│ >= 95 ▕░▏ bold bright red    │
+│ 85-94 ▕░▏ bold 216           │
+│ 75-84 ▕░▏ bold bright yellow │
+│ 50-74 ▕░▏ bold green         │
+│ 33-49 ▕░▏ bold 123           │
+│ 20-32 ▕░▏ bold 87            │
+│ <= 19 ▕░▏ bold 51            │
+└──────────────────────────────┘
+```
+
+Each range and its `░` sample use the band's configured style. To change the band count, edit `thresholds` and `colors` together under `[temperature_scale]` in the active TOML. List reads them again on the next invocation. Keep one more style than cutoffs, ordered coldest to hottest. For a single style, use `thresholds = []`. Use `wttr config get temperature_scale.thresholds` or `wttr config get temperature_scale.colors` to print the original array.
+
+Hyphenated ranges show whole degrees. The first cutoff belongs to the colder band and each subsequent cutoff starts a warmer band. The table uses inequalities for fractional boundaries and intervals with no whole degree. In those labels, `t` is the temperature in the scale's unit.
+
+### Icon and color tables
+
+Below the temperature table, three tables show **ID, glyph, condition, color**. **Day** lists weather codes. **Night** shows overrides, using the day glyph or color when only one changes. **Details** covers named entries such as humidity, sunrise and the unknown condition. Wind shows an example arrow because its direction depends on the weather.
+
+Here are the first three **Day** entries with the shipped settings. Long conditions wrap to the available width. On very narrow screens the fields stack.
+
+```text
+┌─────┬────┬───────────────┬────────┐
+│ 113 │   │ sunny / clear │ yellow │
+├─────┼────┼───────────────┼────────┤
+│ 116 │   │ partly cloudy │ yellow │
+├─────┼────┼───────────────┼────────┤
+│ 119 │   │ cloudy        │ 146    │
+└─────┴────┴───────────────┴────────┘
+```
+
+All four frames use the theme's `selection` color. Cells use the terminal background. Day IDs use `yellow`, Night and Details IDs use `blue`, and conditions use `foreground`. IDs and conditions have normal weight. Each glyph uses its configured weather style. Color names and codes use the theme's `foreground` with dim styling, even when you hide glyphs with `--icons never`. Use `--color never` for plain text. Piping the command keeps the flat setting list. Use `--json` for structured data.
+
+The tables and completion descriptions use the comments after numeric entries in the checkout's `[icons]` and `[night_icons]` sections of [config.toml](../config/wttr/config.toml). Personal TOML comments stay private. A missing night description falls back to the day description. An unfamiliar code appears as `condition` followed by its number.
 
 ### Temperature unit icons
 
@@ -142,7 +183,7 @@ Missing widget data prints `?`. Missing daylight prints `unknown`. Ordinary weat
 
 ## Temperature, icon and widget colors
 
-The custom current, feels-like, daily low/high and hourly temperatures use any number of configurable bands (six in the shipped configuration). Forecast descriptions now include their own condition icons: midday uses that forecast's noon condition; hourly icons use that date's sunrise/sunset when available. Missing astronomy uses the normal day glyph. Current night overrides and icon-disable controls remain supported.
+Current, feels-like, daily low/high and hourly temperatures use any number of configurable bands. The checkout uses [seven bands](#temperature-table). The example below shows a six-band alternative. Midday uses the forecast's noon condition. Hourly icons use that date's sunrise and sunset when available. Missing astronomy uses the normal day glyph. Current night overrides and icon-disable controls remain supported.
 
 ```toml
 show_location_attribution = false
@@ -333,6 +374,17 @@ tmux source-file "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf"
 The source config supplies terminal yellow/blue fallbacks before publication. Ordinary status jobs never contain `--refresh`; weather's bounded on-demand refresh supplies the necessary HTTP refresh source. Source edits do not reload the live server.
 
 ## Shell completion
+
+With Dots Zsh completion and fzf-tab, type `wttr config get icons ` including the trailing space, then press Tab. Search for `sunny` or `113` under the **icons** heading. The glyph uses the configured weather color, just as it does in List.
+
+```text
+󰅂 icons
+icons["113"]       --   sunny / clear
+```
+
+Selecting that row leaves the equivalent of `wttr config get 'icons["113"]'` on the command line. Escape keeps the original input.
+
+This works with `icons`, `night_icons`, `icon_colors` and `night_icon_colors` for Get and Set, including `wttr set`, `--config` and `dots wttr`. For a color entry, continue after the dot to select a field such as `fg` or `bold`. Other shells offer the same keys through ordinary single-word completion, for example by typing `wttr config get icons[` and pressing Tab.
 
 Press Tab after a space in `wttr config ` for actions, `wttr config get ` or `wttr set ` for setting keys and `wttr set unit_icon ` for presets with glyph samples. Use `..` followed by Tab to explore branches. Zsh uses your existing fzf-tab interface. Selection inserts an editable argument without saving. **Free-text completion can display personal values**, including the saved location and widget template, when completing that setting's value. Current and default suggestions appear once when identical.
 

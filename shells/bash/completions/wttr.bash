@@ -27,7 +27,9 @@ _wttr() {
           printf -v reply '%q' "$value"
           COMPREPLY+=("$reply")
           compopt -o noquote 2>/dev/null || :
-          [[ $label != Branch ]] || compopt -o nospace 2>/dev/null || : ;;
+          if [[ $label == Branch || $value == @(icon_colors|night_icon_colors)@(\[|.)*. ]]; then
+            compopt -o nospace 2>/dev/null || :
+          fi ;;
         file)
           mapfile -t paths < <(compgen -f -- "$cur")
           COMPREPLY+=("${paths[@]}")

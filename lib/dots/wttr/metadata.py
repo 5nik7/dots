@@ -1,4 +1,5 @@
 """One static option vocabulary for help, parser and completion. No providers."""
+DETAIL_ICONS = dict(sunrise_icon='', sunset_icon='󰖚', humidity_icon='', precip_icon='', location_icon='')
 FIELDS = ('location', 'attribution', 'condition', 'code', 'icon', 'temperature', 'unit', 'feels_like',
           'humidity', 'wind', 'wind_unit', 'wind_direction', 'precipitation', 'precipitation_unit',
           'sunrise', 'sunset', 'daylight', 'age', 'stale', 'stale_marker',

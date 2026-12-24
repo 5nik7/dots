@@ -1,10 +1,28 @@
 """In-memory views and compact mode selection over one inert binding snapshot."""
 import os
 import json
-from contextlib import nullcontext
+from contextlib import contextmanager
 
 from keys.presentation import binding_label, column_widths, menu_layout, picker_colors, styles, terminal_dimensions
 from menus import Entry, Menu, styled_labels
+
+
+@contextmanager
+def selector_viewport(ui):
+    """Use a single client measurement for row layout and FZF popup sizing."""
+    context = getattr(ui, 'menu_context', None)
+    if context:
+        from menu_popup import viewport
+        with context.selector_environment() as environment:
+            yield viewport(environment), environment
+        return
+
+    size = terminal_dimensions()
+    environment = None
+    if os.environ.get('TMUX'):
+        # A pane-only run-shell has no tty for the selector to measure.
+        environment = dict(DOTS_MENU_COLUMNS=str(size[0]), DOTS_MENU_LINES=str(size[1]))
+    yield size, environment
 
 
 def view(ui, rows, app, mode, columns):
@@ -31,13 +49,11 @@ def choose_mode(ui, rows, current):
         return Entry(identity, ui.clean(mode) or '(empty)')
     menu = Menu('keys:modes', 'Modes', tuple(entry(mode) for mode in modes))
     header = 'Enter: select  Esc: back\nCtrl-C: cancel'
-    context = getattr(ui, 'menu_context', None)
-    size = context.verify() if context else terminal_dimensions()
     popup = bool(os.environ.get('TMUX'))
-    labels, width, height = menu_layout(ui, lambda view: styled_labels(menu, view, compact=True),
-                                      size=size, header=header, popup=popup)
     focus = modes.index(current) + 1 if current in modes else 1
-    with context.selector_environment() if context else nullcontext(None) as environment:
+    with selector_viewport(ui) as (size, environment):
+        labels, width, height = menu_layout(ui, lambda view: styled_labels(menu, view, compact=True),
+                                          size=size, header=header, popup=popup)
         try:
             selected = RichSelector().fzf(((ui.icon('navigation.keys', '󰌆') + ' ') if ui.icons else '') + 'modes',
                 labels, False, None, ui.color, ui.icons, picker_colors(fzf_colors(ui)),

@@ -138,11 +138,25 @@ def color(value):
     raise ValueError('weather colors must be a supported theme color name, #RRGGBB, 0–255 or default')
 
 
+def palette_colors(colors):
+    if not isinstance(colors, dict):
+        return {}
+    return {key: shade for key, shade in colors.items()
+            if isinstance(shade, str) and HEX.fullmatch(shade)}
+
+
 class Colors:
     """One lazy snapshot per render, never a theme command or a persistent cache."""
     def __init__(self, enabled=True):
         self.enabled = enabled
         self.palette = None
+
+    @classmethod
+    def from_preferences(cls, prefs, *, enabled=True):
+        """Reuse the UI palette in settings and completion without loading weather providers."""
+        colors = cls(enabled)
+        colors.palette = palette_colors(prefs.palette if prefs else None)
+        return colors
 
     def resolve(self, value):
         if not self.enabled:
@@ -157,10 +171,8 @@ class Colors:
             self.palette = {}
             try:
                 doc = load_json(read_regular(state_root() / 'current/theme/palette.json', PALETTE_LIMIT))
-                colors = doc.get('colors') if isinstance(doc, dict) else None
-                if isinstance(colors, dict):
-                    self.palette = {key: shade for key, shade in colors.items()
-                                    if isinstance(shade, str) and HEX.fullmatch(shade)}
+                if isinstance(doc, dict):
+                    self.palette = palette_colors(doc.get('colors'))
             except (OSError, ValueError, RecursionError):
                 pass
         return self.palette.get(THEME_KEYS.get(name, name), FALLBACKS[name])

@@ -37,9 +37,13 @@ app route collects only that app.
 
 Menus fit their labels and row count, clamped to the terminal size, and have no
 preview. All key pickers use `--info=inline-right` for their match counts.
-Binding browsers inside tmux use `--popup center,99%`; outside tmux they
-use ordinary FZF. The binding preview occupies 45%, on the right in wide terminals
-and below in narrow terminals. `--browse` requests the
+Inside tmux, the binding browser starts with a centered 99% popup. The
+[popup preferences](profiles.md#dots-popup-appearance) apply to the invoking
+client's width and height each time the list opens, including after Alt-M.
+For example, on a 50×23 client, `fit` width and `auto` height give the binding
+list a 45×22 popup. Outside tmux the browser uses ordinary FZF. The binding
+preview occupies 45%, on the right in wide terminals and below in narrow
+terminals. `--browse` requests the
 picker explicitly, including from a tmux binding. An FZF version without popup
 support reports an error in tmux; `--print` remains available. Missing FZF falls
 back to a readable list. Redirected output prints by default, and `--json`
@@ -164,18 +168,20 @@ Project/profile/command-line layers, runtime conflict validation, feature gates 
 
 ## Tmux compatibility
 
-The [Dots workflow menu](commands.md#dots-workflow-menu) also offers Keybindings. When launched from Prefix m, category/app and binding choosers consume the launcher's exact client context, while preserving the live Zsh pane bridge, Alt-M mode selection and existing preview controls. Prefix s opens the separate session picker. These repository bindings take effect when the configuration is loaded; Prefix ? below retains its original invocation.
+Prefix → ? and [Prefix → m → Keys](commands.md#dots-workflow-menu) keep the category menu, binding list and Alt-M mode chooser on the client that opened them. This matters when a phone and a larger terminal share a session. If the identified client disconnects or the pane moves to another session, reopen the browser from the intended client. The source pane still supplies [live Zsh bindings](#live-zsh-bindings-from-the-tmux-shortcut).
 
 `dots menu tmux keys` and `dots-menu-tmux-keys` remain aliases of the tmux provider,
 with `--print`, `--json`, `--browse`, `--mode` and `--query` options. The repository
 binding now lets FZF own the popup:
 
 ```tmux
-bind -N "Browse keybinding categories" ? run-shell -b 'DOTS_KEYS_TARGET_PANE=#{pane_id} dots keys --browse; _dots_keys_status=$?; if [ "$_dots_keys_status" -eq 130 ]; then exit 0; fi; exit "$_dots_keys_status"'
+bind -N "Browse keybinding categories" ? run-shell -b 'DOTS_KEYS_TARGET_CLIENT=#{q:client_name} DOTS_KEYS_TARGET_PANE=#{pane_id} dots keys --browse; _dots_keys_status=$?; if [ "$_dots_keys_status" -eq 130 ]; then exit 0; fi; exit "$_dots_keys_status"'
 ```
 
-Keep Dots and FZF on tmux's PATH. Updating the configuration does not reload a
-running server. The active `?` binding must match this line: an old `display-popup`
+Keep Dots and FZF on tmux's PATH. A running server with the earlier pane-only
+`run-shell` binding gets the sizing fix the next time you open Keys. That
+binding cannot distinguish clients sharing the same pane. Exact targeting
+takes effect when tmux loads the updated binding. An older `display-popup`
 wrapper can nest popups and prevent the picker from opening correctly. Prefix → ?
 opens the same category menu as interactive `dots keys`; the compatibility command
 continues to open tmux bindings directly.

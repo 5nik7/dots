@@ -152,10 +152,13 @@ unrelated commands retain their native completion colors and search behavior.
 Ownership comes from Zsh's existing completion registrations; ordinary native
 tags alone do not opt another project into Dots styling.
 
-Inside these Dots FZF-tab menus, typing searches candidate names only: commands,
-flags, values and filenames. Descriptions remain visible but do not match the
-query. For example, searching `theme` at `dots <Tab>` selects `theme` rather than
-`blastoff` through its description. This also applies when coloring is disabled.
+Inside Dots FZF-tab menus, typing normally searches candidate names, flags,
+values and filenames. Descriptions stay visible. For example, `theme` at
+`dots <Tab>` matches the command name and skips `blastoff`'s description.
+[Weather icon and color keys](wttr.md#shell-completion) also match their
+condition names, so `sunny` finds `icons["113"]`. The configured glyph and its
+color appear alongside the condition. Only the key is inserted. Search works
+the same with coloring or icons disabled.
 
 Initially, group headings use their group's semantic style. `<` and `>` switch
 groups: the selected group's heading becomes bold cyan, and other headings keep

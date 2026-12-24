@@ -28,7 +28,8 @@ Register-ArgumentCompleter -Native -CommandName wttr,wttr.ps1 -ScriptBlock {
                     }
                     $tip = if ($fields[2]) { $fields[2] } else { $value }
                     $kind = if ($fields[3] -eq 'command') { 'Command' } elseif ($fields[3] -eq 'option') { 'ParameterName' }
-                            elseif ($fields[2] -eq 'Branch') { 'Namespace' } else { 'ParameterValue' }
+                            elseif ($fields[2] -eq 'Branch' -or $value -cmatch '^(night_)?icon_colors(\[|\.).*\.$') { 'Namespace' }
+                            else { 'ParameterValue' }
                     [System.Management.Automation.CompletionResult]::new($insert, $value, $kind, $tip)
                 }
             }

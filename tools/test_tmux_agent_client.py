@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Exercise the two-edge client on private tmux servers with synthetic rows."""
+import base64
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import re
+import select
+import shlex
 import shutil
 import signal
 import subprocess
@@ -67,6 +72,10 @@ def client_rows(socket, session, width, watch=None):
         return subprocess.run([TMUX, '-S', socket, '-f', '/dev/null', *args], env=self.env, cwd=self.root,
                               text=True, capture_output=True, timeout=4, check=check).stdout.rstrip('\n')
 
+    def tm_bytes(self, socket, *args):
+        # Clipboard comparisons must preserve line endings, including a final newline.
+        return subprocess.check_output([TMUX, '-N', '-S', socket, *args], env=self.env, cwd=self.root, timeout=4)
+
     def close(self):
         self.tm('kill-server', check=False)
         self.tm('kill-server', screen=True, check=False)
@@ -80,7 +89,7 @@ def client_rows(socket, session, width, watch=None):
             if check():
                 return
             time.sleep(.06)
-        self.fail('Timed out waiting for private client. ' + self.tm('capture-pane', '-p', screen=True))
+        self.fail('Timed out waiting for private client. ' + self.tm('capture-pane', '-p', screen=True, check=False))
 
     def screen(self):
         return self.tm('capture-pane', '-p', '-t', 'view:', screen=True).split('\n')
@@ -124,6 +133,89 @@ Path('rc').write_text(str(p.returncode))
         self.assertEqual(int((self.root / 'rc').read_text()), status)
         self.assertFalse(list(self.root.glob('dots-ai-*')))
         self.assertFalse(list(self.root.glob('cache/dots/tmux/agent-clients/*.json')))
+
+    @contextmanager
+    def terminal(self, width, term, wrapped):
+        # Capture the final terminal stream. An extra tmux server can consume OSC 52.
+        import termios
+        command = [TMUX, '-u', '-N', '-S', self.socket, 'attach-session', '-t', 'work']
+        if wrapped:
+            command = [sys.executable, '-B', self.lib / 'agent-client.py', *command]
+        master, slave = os.openpty()
+        try:
+            termios.tcsetwinsize(slave, (23, width))
+            process = subprocess.Popen(command, cwd=self.root, env=dict(self.env, TERM=term),
+                                       stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+            try:
+                self.wait(lambda: self.client().endswith(f' {width} {21 if wrapped else 23}'))
+                yield master
+                os.write(master, b'\x02d')
+                self.assertEqual(process.wait(timeout=8), 0)
+                self.assertFalse(self.client())
+                self.assertFalse(list(self.root.glob('dots-ai-*')))
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait(timeout=3)
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def clipboard_requests(self, fd, marker):
+        output = bytearray()
+        deadline = time.monotonic() + 8
+        while marker not in output:
+            if time.monotonic() >= deadline:
+                self.fail(f'Missing terminal marker {marker!r}: {output[-400:]!r}')
+            if select.select([fd], [], [], .1)[0]:
+                output.extend(os.read(fd, 65536))
+        payloads = re.findall(rb'\x1b\]52;[^;]*;([^\x07\x1b]*)(?:\x07|\x1b\\)', output)
+        return [base64.b64decode(data, validate=True) for data in payloads if data != b'?']
+
+    def test_visual_yank(self):
+        # Only load the shipped copy settings, never the live config or its hooks.
+        for line in (ROOT / 'config/tmux/tmux.conf').read_text().splitlines():
+            if line.startswith(('bind -N "Begin selection"', 'bind -N "Copy selection"',
+                                'setw -g mode-keys', 'set -g set-clipboard', 'set -as terminal-features')):
+                self.tm(*shlex.split(line))
+        first = "café $(echo literal) '#'"
+        multiline = (first + '\nYANK').encode()
+        cases = [(False, 50, 'xterm-256color')]
+        cases.extend((True, width, 'xterm-256color') for width in (50, 40, 80, 120))
+        cases.append((True, 50, 'linux'))  # The Linux console has no Ms clipboard capability.
+        for wrapped, width, term in cases:
+            with self.subTest(wrapped=wrapped, width=width, term=term):
+                self.tm('respawn-pane', '-k', BASH, '--noprofile', '--norc', '-c',
+                        'printf "%s\\nYANK" "$1"; exec cat', 'fixture', first)
+                with self.terminal(width, term, wrapped) as fd:
+                    self.assertEqual(self.clipboard_requests(fd, b'YANK'), [])
+                    before = self.tm('list-buffers', '-F', '#{buffer_name}').splitlines()
+                    for keys, action, marker, expected in (
+                            (b'k0vjlll', b'y', b'ONE', multiline),
+                            (b'0vl', b'q', b'TWO', multiline),
+                            (b'0vlll', b'y', b'THREE', b'YANK')):
+                        os.write(fd, b'\x02[' + keys)
+                        self.wait(lambda: self.tm('display', '-p', '#{selection_present}') == '1')
+                        # Wait for the pane to echo the marker after copy mode exits.
+                        os.write(fd, action + marker)
+                        requests = self.clipboard_requests(fd, marker)
+                        self.assertEqual(self.tm('display', '-p', '#{pane_in_mode}'), '0')
+                        self.assertEqual(self.tm_bytes(self.socket, 'save-buffer', '-'), expected)
+                        self.assertEqual(requests, [expected] if action == b'y' and term != 'linux' else [])
+                    after = self.tm('list-buffers', '-F', '#{buffer_name}').splitlines()
+                    self.assertEqual(after[2:], before)
+                    self.assertEqual(self.tm_bytes(self.socket, 'save-buffer', '-b', after[1], '-'), multiline)
+                    os.write(fd, b'\x02]')
+                    self.wait(lambda: 'THREEYANK' in self.tm('capture-pane', '-p'))
+                    if wrapped:
+                        display, = self.root.glob('dots-ai-*/s')
+                        self.assertEqual(self.tm_bytes(display, 'list-buffers', '-F', '#{buffer_size}'), b'4\n')
+                        self.assertEqual(self.tm_bytes(display, 'save-buffer', '-'), b'YANK')
+                        self.assertIn(self.tm_bytes(display, 'show', '-sqv', 'get-clipboard'), (b'', b'off\n'))
 
     def test_pty_rows_resize_focus_copy_mode_mouse_and_detach(self):
         self.tm('split-window', '-dh', 'cat')

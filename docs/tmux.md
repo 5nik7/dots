@@ -183,11 +183,21 @@ Gitmux prefixes the active pane’s branch with its remote host icon, including 
 
 The Termux upper row has battery and a daylight-colored clock; Wi-Fi/data and all other device-status indicators are disabled. The clock uses theme yellow during daylight, blue at night and the default foreground when no retained sun schedule is usable. Its optional attached-client worker may refresh location quietly; ordinary background weather requests still use a configured default or cached city. No weather widget is enabled. See [retained widget readings](#retained-widget-readings) and [clock activation](wttr.md#termux-upper-row); the live server is not reloaded automatically.
 
+## Copy text to the system clipboard
+
+Press **Prefix** (`Ctrl-Space` or `Ctrl-B`) then `[` to enter copy mode. Move to the start of the text, press `v`, extend the selection and press `y`. This exits copy mode and saves the selection in tmux. Press `q` instead of `y` to cancel.
+
+Use **Prefix** then `]` to paste in tmux. To paste elsewhere, use the destination app’s **Paste** action. The [agent rows](#agent-rows) wrapper forwards the workspace’s OSC 52 clipboard writes to the terminal. If the terminal lacks clipboard support, blocks writes or rejects a large selection, the tmux buffer still works.
+
+**After updating an existing wrapped session**, detach with **Prefix** then `d` and reattach to the same workspace through the Dots session browser, `termux-bar` or the `t` shell helper. This recreates the private display and keeps your programs running. **Prefix** then `q` reloads only the workspace configuration. To check Android paste, yank a short, harmless phrase and paste it into a blank note.
+
 ## Keybinding reference
 
 The shared config enables extended keys. On tmux 3.5 and newer it selects CSI-u encoding. On tmux 3.4, including WSL installations with that version, it uses tmux’s built-in encoding.
 
-`dots menu tmux keys` and `dots-menu-tmux-keys` remain compatibility entries for `dots keys tmux`. Prefix → ? invokes `dots keys --browse` through `run-shell -b`, opening the compact category menu before the binding browser. FZF owns each popup. Escape/Ctrl-C closes the shortcut quietly; genuine failures remain visible. Direct CLI cancellation still returns 130. `--print` bypasses the picker. No binding is executed and no tmux server is started or reloaded. Existing shared tmux popup styling remains available to other popups; this picker uses the published FZF theme. See [tmux compatibility](keys.md#tmux-compatibility).
+Prefix → ? invokes `dots keys --browse` through `run-shell -b`. Pick All or an application to see its bindings, then use Alt-M to choose a mode. FZF opens each popup on the invoking client and sizes it to that client's current dimensions. The previous pane-only shortcut also supports small screens. Load the [updated binding](keys.md#tmux-compatibility) for exact targeting when multiple clients share a session.
+
+`dots menu tmux keys` and `dots-menu-tmux-keys` remain compatibility entries for `dots keys tmux`. Escape/Ctrl-C closes the shortcut quietly. Genuine failures remain visible. Direct CLI cancellation returns 130. `--print` bypasses the picker. The picker uses the published FZF colors and shared popup preferences. Browsing never executes a binding, starts a server or reloads tmux.
 
 Key pickers show match counts inline on the right. The main/All prompt is
 `󰌆 :`; a specific app uses `󰌆 APP:` and omits the repeated app name from rows.

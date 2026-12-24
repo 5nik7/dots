@@ -178,13 +178,25 @@ _dots_completion_label() {
   done
   _dots_completion_safe_text "$name"; name=$REPLY
   _dots_completion_safe_text "$description"; description=$REPLY
-  _dots_completion_label_tail=$separator$description
+  local sample='' icon_sgr
+  if (( ${#_dots_completion_weather_icons} )) && [[ -n $separator && -n ${_dots_completion_weather_icons[$name]:-} ]]; then
+    sample=${_dots_completion_weather_icons[$name]#*|}
+    icon_sgr=${_dots_completion_weather_icons[$name]%%|*}
+    if (( color )); then
+      sample=$'\e[0'"${icon_sgr:+;$icon_sgr}m$sample"$'\e[0m'
+    fi
+    sample+='  '
+  fi
   if (( color )); then
     [[ $file == 1 ]] || name=$'\e[0;'${_DOTS_COMPLETION_STYLES[$role]:-39}m$name
-    [[ -z $separator ]] || _dots_completion_label_tail=$'\e[0;'${_DOTS_COMPLETION_STYLES[separator]:-90}m$separator$'\e[0;'${_DOTS_COMPLETION_STYLES[description]:-90}m$description$'\e[0m'
+    if [[ -n $separator ]]; then
+      separator=$'\e[0;'${_DOTS_COMPLETION_STYLES[separator]:-90}m$separator
+      description=$'\e[0;'${_DOTS_COMPLETION_STYLES[description]:-90}m$description$'\e[0m'
+    fi
     REPLY=$name$'\e[0m'
   else REPLY=$name
   fi
+  _dots_completion_label_tail=$separator$sample$description
   # REPLY in the caller, without exporting or evaluating display data.
   _dots_completion_label_result=$REPLY
 }
@@ -222,8 +234,8 @@ _dots_completion_ftb_complete() {
     return
   fi
   _dots_completion_refresh
-  local -A _dots_completion_groups _dots_completion_bookmark_icons
-  local _dots_completion_display=0 _dots_completion_owned=0
+  local -A _dots_completion_groups _dots_completion_bookmark_icons _dots_completion_weather_icons
+  local _dots_completion_display=0 _dots_completion_owned=0 _dots_completion_weather=''
   _dots_completion_original_complete "$@"
 }
 
@@ -274,6 +286,13 @@ _dots_completion_ftb_generate() {
     [[ -n ${captured_words[$key]+present} ]] || return 0
     role=${descriptions[$key]:-candidate}; file=${files[$key]:-0}
     _dots_completion_label "${labels[$key]-$key}" "${captured_words[$key]}" "$role" "$file" "$color"
+    # A condition identifies a weather key. Keep its styled description in
+    # the searchable field while leaving fzf-tab's lookup key untouched.
+    if [[ -n ${_dots_completion_weather:-} &&
+          ${(Q)captured_words[$key]} == (icons|night_icons|icon_colors|night_icon_colors)(\[|.)?* ]]; then
+      _dots_completion_label_result+=$_dots_completion_label_tail
+      _dots_completion_label_tail=''
+    fi
     if (( ! color_policy )); then
       # Retain the leading group marker for fzf-tab group switching; reset
       # before any visible glyph. Strip file-style escapes from the suffix.
@@ -294,10 +313,18 @@ _dots_completion_ftb_generate() {
 }
 
 _dots_completion_ftb_style() {
+  if [[ ${_dots_completion_weather:-} == (icons|night_icons|icon_colors|night_icon_colors) ]]; then
+    [[ $1:$2:$3 != -m:single-group:header ]] || return 0
+    if [[ $1:$2 == -a:query-string ]]; then
+      set -A "$3"
+      return 0
+    fi
+  fi
   _dots_completion_original_style "$@"
   local result=$?
   if [[ ${_dots_completion_display:-0} == 1 && $1 == -a && $2 == fzf-flags ]]; then
     local -a flags=("${(@P)3}")
+    [[ ${_dots_completion_weather:-} != (icons|night_icons|icon_colors|night_icon_colors) ]] || flags+=(--no-multi)
     if (( ${#_dots_completion_bookmark_icons} )); then
       flags+=('--delimiter=[\x00\x1f]' --with-nth=1,2,4 --nth=2)
     else

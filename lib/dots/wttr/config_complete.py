@@ -9,30 +9,53 @@ if __name__ == '__main__':
 from wttr.metadata import CONFIG_ACTIONS, CONFIG_OPTIONS, spellings
 
 PREFIX = 'apps.wttr.'
-ACTION_LABELS = {'list': 'List weather settings', 'get': 'Inspect a weather setting',
+ACTION_LABELS = {'list': 'List weather settings', 'get': 'Print a weather setting',
                  'set': 'Edit a weather setting'}
 OPTIONS = {name: (choices, label) for flag, choices, label in CONFIG_OPTIONS
            for name in spellings(flag)}
 
 
-def keys(native, current):
-    from config_completion import branches, prefixes
+def artwork_key(key):
+    from config_values import parts
+    from wttr.conditions import MAPS
+    path = parts(key.rstrip('.['))
+    if len(path) >= 2 and path[0] in MAPS:
+        return path[:2]
+
+
+def key_label(labels, key, *, branch=False):
     from config_keys import description
+    if pair := artwork_key(key):
+        return labels.get(*pair)
+    return 'Branch' if branch else description(PREFIX + key)
+
+
+def keys(native, current, *, labels=None):
+    from config_completion import branches, prefixes
+    from wttr.conditions import ConditionLabels, MAPS
+    labels = labels or ConditionLabels(native)
     names = [key.removeprefix(PREFIX) for key in native.keys()]
     if current.endswith(('.', '[')):
         starts = [current]
         if current.endswith('..'):
             parent = current[:-2]
-            starts = [parent + '.', parent + '['] if parent else ['']
+            # Lead with numbered conditions, followed by named details.
+            starts = [parent + '[', parent + '.'] if parent else ['']
         for start in starts:
             for key, branch in branches(names, start):
-                yield key, 'Branch' if branch else description(PREFIX + key)
+                yield key, key_label(labels, key, branch=branch)
         return
     parents = {parent for key in names for parent in prefixes(key)[:-1]}
     query = current.casefold().split()
     for key in names:
-        if key not in parents and all(word in key.casefold() for word in query):
-            yield key, description(PREFIX + key)
+        if key in parents:
+            continue
+        label = key_label(labels, key)
+        search = key.casefold()
+        if key.startswith(MAPS):
+            search += ' ' + label.casefold()
+        if all(word in search for word in query):
+            yield key, label
 
 
 def value_token(value, json_value):
@@ -81,7 +104,26 @@ def values(root, native, key, current, json_value):
                 yield token, label
 
 
-def candidates(root, words):
+def key_candidates(native, query, icon_mode):
+    """Only fzf-tab requests a separate, inert SGR|glyph field for display."""
+    from resources import clean
+    from wttr.conditions import artwork
+    colors = None
+    for key, label in keys(native, query):
+        row = key, label, 'value'
+        if icon_mode and (pair := artwork_key(key)):
+            glyph, style = artwork(native.values, *pair)
+            if glyph and clean(glyph) == glyph:
+                if icon_mode == 'color' and colors is None:
+                    from style_config import current
+                    from wttr.styling import Colors
+                    colors = Colors.from_preferences(current())
+                sgr = colors.sgr(style) if colors else None
+                row += (f'{sgr or ""}|{glyph}',)
+        yield row
+
+
+def candidates(root, words, *, icon_mode=None):
     current = words[-1]
     action = 'set' if words[0] == 'set' else None
     positionals = []
@@ -129,21 +171,23 @@ def candidates(root, words):
     if key or value:
         from config_wttr import Native
         native = Native(root)
-        rows = keys(native, current) if key else values(root, native, positionals[0], current, json_value)
-        for token, label in rows:
-            yield token, label, 'value'
+        if key:
+            yield from key_candidates(native, current, icon_mode)
+        else:
+            for token, label in values(root, native, positionals[0], current, json_value):
+                yield token, label, 'value'
 
 
-def complete(root, words, *, display_types=False):
+def complete(root, words, *, display_types=False, icon_mode=None):
     if len(words) < 2:
         return
     if len(words) == 2 and words[0] == '--config':
         print('file\t\t')
     from resources import clean
     try:
-        for value, label, role in candidates(root, words):
+        for value, label, *metadata in candidates(root, words, icon_mode=icon_mode):
             if value and clean(value) == value:
-                print('candidate', value, clean(label), *([role] if display_types else []), sep='\t')
+                print('candidate', value, clean(label), *(metadata if display_types else []), sep='\t')
     except (OSError, ValueError, KeyError):
         # A malformed optional TOML file must not break the shell.
         return
@@ -162,15 +206,16 @@ def preview(root, word):
         print(' / '.join(UNIT_ICONS[word]))
     else:
         from config_wttr import Native
-        from config_keys import description
+        from wttr.conditions import ConditionLabels
         from itertools import islice
         try:
             native = Native(root)
+            labels = ConditionLabels(native)
             if word.endswith(('.', '[')):
-                for key, label in islice(keys(native, word), 40):
+                for key, label in islice(keys(native, word, labels=labels), 40):
                     print(clean(key + ' · ' + label))
             elif PREFIX + word in native.keys():
-                print(clean(description(PREFIX + word)))
+                print(clean(key_label(labels, word)))
                 for value in constraints(PREFIX + word).get('choices', ()):
                     print(value_token(value, False), *UNIT_ICONS.get(value, ()))
         except (OSError, ValueError, KeyError):
@@ -181,11 +226,14 @@ if __name__ == '__main__':
     from profile_config import checkout
     args = sys.argv[1:]
     typed = args[:1] == ['--display-types']
+    icon_mode = None
     if typed:
         args = args[1:]
+        if args and args[0] in ('--weather-icons', '--weather-icons-plain'):
+            icon_mode = 'color' if args.pop(0) == '--weather-icons' else 'plain'
     if len(args) == 2 and args[0] == 'preview':
         preview(checkout(), args[1])
     elif args[:1] == ['--']:
-        complete(checkout(), args[1:], display_types=typed)
+        complete(checkout(), args[1:], display_types=typed, icon_mode=icon_mode)
     else:
         sys.exit(2)

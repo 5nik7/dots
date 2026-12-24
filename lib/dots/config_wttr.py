@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import re
+import tomllib
 
 from config_values import parts,name,lookup,MISSING,leaves
 from files.file_platform import state_root,config_root
@@ -23,15 +24,22 @@ def style_fields(value):
 
 class Native:
     def __init__(self,root,selected=None,*,guarded=False):
-        from wttr.configuration import config,read
+        from wttr.configuration import read, selected_path, validate
         self.root=Path(root)
         if selected and selected['current']!=context(root)['current']:
             raise ValueError('wttr uses the active native configuration; inactive-profile access is unavailable')
-        self.original,self.values=config(root=root)
+        self.original=selected_path(self.root)
         self.path=self.original.resolve()
         self.text=read(self.path)
-        self.declared=__import__('tomllib').loads(self.text)
-        self.defaults=config(self.root/'config/wttr/config.toml',root)[1]
+        self.values=validate(tomllib.loads(self.text))
+        # Only the checkout supplies public descriptions. Keep its source text
+        # alongside the defaults so a key lookup never has to reopen the file.
+        checkout = self.root/'config/wttr/config.toml'
+        if self.original == checkout:
+            self.defaults_text, self.defaults = self.text, self.values
+        else:
+            self.defaults_text = read(checkout.resolve())
+            self.defaults = validate(tomllib.loads(self.defaults_text))
         self.guards={}
         if guarded:
             from files.transactions import digest
@@ -95,7 +103,7 @@ class NativePlan:
         if unset or value is None:node.pop(path[-1],None)
         else:node[path[-1]]=value
         text=tomlkit.dumps(document)
-        candidate=__import__('tomllib').loads(text)
+        candidate=tomllib.loads(text)
         validate(copy.deepcopy(candidate))
         self.data=candidate
         self.items=[dict(action='unset' if unset or value is None else 'set',key=key)]

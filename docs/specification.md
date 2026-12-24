@@ -432,8 +432,9 @@ The wiki inventory `.dots-wiki.json` schema 1 records relative source `inputs` a
 
 Personal Zsh keyboard preferences are executable configuration in `shells/zsh/keys.zsh`, outside the shared literal settings schema. The environment registry attributes `KEYTIMEOUT` and `VI_MODE_SET_CURSOR` to that file. Plugin settings and lifecycle precedence are documented in the [Zsh keyboard reference](../shells/zsh/README.md#personal-keybindings-and-history-search).
 
-The private tmux bridge passes `DOTS_KEYS_TARGET_PANE` for the originating pane;
-it is transport context, not a public setting. An existing Zsh caller snapshot
+The private tmux shortcut passes `DOTS_KEYS_TARGET_PANE` for the originating pane and `DOTS_KEYS_TARGET_CLIENT` for the invoking client. Interactive Keys pickers use the launcher's verified `DOTS_MENU_CONTEXT` when supplied. Otherwise an explicit client requires a matching pane and session. The picker revalidates the client identity and dimensions on each opening. A missing or stale explicit target fails the request. The earlier pane-only shortcut uses the attached client's dimensions without guaranteeing ownership among multiple clients. These values are transient. Printed and JSON queries ignore popup targeting.
+
+An existing Zsh caller snapshot
 wins, and configured-only queries skip IPC. Successful IPC maps use the existing
 `live` evidence and merge rules; unavailable or ambiguous capture adds coverage
 notes without changing the version-1 schema. The client waits at most one second
@@ -769,9 +770,18 @@ The dispatcher scopes the private request to its trusted providers; an ambient
 environment flag cannot change ordinary or native-controller records. Semantic
 identity is captured before FZF-tab hides group headings, so heading visibility
 does not change the candidate's role.
+
+For [weather setting keys](wttr.md#shell-completion), the Zsh adapter can add
+`--weather-icons` or `--weather-icons-plain` to that private request. A key
+with a glyph then carries a final tab-separated field of the form `SGR|glyph`.
+The first pipe separates optional numeric style parameters from the literal
+glyph. Plain mode leaves the parameters empty. No escape sequences enter the
+record. Other shells and ordinary key and value requests keep their format.
+
 FZF-tab's private three-field display transport retains its original middle
 lookup field. The first field contains the visible candidate and is the only
-search field; the last contains its suffix and description. Selection and
+search field. Weather keys include their glyph and condition in that field.
+Other descriptions appear with the suffix in the last field. Selection and
 preview lookup remain literal. Native group markers stay distinct even when
 semantic styles coincide. The owned reload helper changes header styles only
 after the installed plugin selects and filters the group.

@@ -105,6 +105,10 @@ class TmuxKeys(unittest.TestCase):
     def test_repository_binding_opens_one_native_popup(self):
         binding=next(l for l in (ROOT/'config/tmux/tmux.conf').read_text().splitlines() if 'Browse keybinding categories' in l)
         self.assertIn('run-shell -b',binding);self.assertNotIn('display-popup',binding)
+        self.assertIn('DOTS_KEYS_TARGET_CLIENT=#{q:client_name}', binding)
+        # The shipped fit width converts the binding browser's percentage to
+        # cells. A background run-shell has no terminal of its own to measure.
+        shutil.copytree(ROOT/'default',self.root/'default')
         for name,source in (('tmux',TMUX),('fzf',FZF)):
             p=self.base/'commands'/name
             if p.exists():p.unlink()
@@ -117,13 +121,14 @@ class TmuxKeys(unittest.TestCase):
         output=bytearray();reaped=False
         def receive(needle):
             deadline=time.monotonic()+20
-            while needle not in output and time.monotonic()<deadline:
+            while needle not in output and b'_dots_keys_status' not in output and time.monotonic()<deadline:
                 if select.select([master],[],[],.1)[0]:
                     try:output.extend(os.read(master,65536))
                     except OSError:break
+            self.assertNotIn(b'_dots_keys_status',output[-1500:])
             self.assertIn(needle,output[-12000:])
         try:
-            fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',30,100,0,0))
+            fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',23,50,0,0))
             receive(b'fixture')
             for cancel in (b'\x1b',b'\x03'):
                 for stage in ('categories','bindings'):
@@ -131,6 +136,7 @@ class TmuxKeys(unittest.TestCase):
                         output.clear();os.write(master,b'\x02?');receive(b'Enter: open')
                         if stage=='bindings':
                             os.write(master,b'tmux');time.sleep(.4);os.write(master,b'\r');receive(b'tmux:')
+                            receive(b'Alt-M: mode');receive(b'Keys');receive(b'Action')
                         output.clear();os.write(master,cancel)
                         deadline=time.monotonic()+1
                         while time.monotonic()<deadline:
@@ -141,6 +147,16 @@ class TmuxKeys(unittest.TestCase):
             output.clear();os.write(master,b'\x02?');receive(b'Enter: open')
             os.write(master,b'All');time.sleep(.4);os.write(master,b'\r');output.clear();receive(b'Alt-M: mode')
             os.write(master,b'\x03');time.sleep(.3);output.clear();os.write(master,b'\x02D');receive(b'DOTS_PICKER_CLOSED')
+            # A server still running the pane-only shortcut must work before reload.
+            legacy = binding.replace('DOTS_KEYS_TARGET_CLIENT=#{q:client_name} ', '')
+            self.native(socket, *shlex.split(legacy))
+            for app, columns, lines in ((b'tmux',50,23), (b'yazi',80,18)):
+                fcntl.ioctl(master,termios.TIOCSWINSZ,struct.pack('HHHH',lines,columns,0,0))
+                output.clear();os.write(master,b'\x02?');receive(b'Enter: open')
+                os.write(master,app);time.sleep(.4);os.write(master,b'\r')
+                receive(app+b':');receive(b'Keys');receive(b'Action')
+                os.write(master,b'\x03');time.sleep(.3);output.clear();os.write(master,b'\x02D');receive(b'DOTS_PICKER_CLOSED')
+            self.assertNotRegex(self.native(socket,'show-messages'),r'returned (2|130)\b')
             self.native(socket,'detach-client','-s','fixture')
             os.waitpid(pid,0);reaped=True
         finally:

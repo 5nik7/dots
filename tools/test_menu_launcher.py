@@ -431,8 +431,9 @@ class NativeLauncher(NativeMenuFixture):
         self.control('send-keys','-t',self.pane,'cd -- '+shlex.quote(str(self.cwd)),'Enter')
         self.drain(self.first[1]);self.drain(self.second[1])
         config=ROOT/'config/tmux/tmux.conf'
-        bindings=[line for line in config.read_text().splitlines() if line.startswith(('bind -N "Open Dots menu"','bind -N "Choose tmux session"'))]
-        self.assertEqual(len(bindings),2)
+        bindings=[line for line in config.read_text().splitlines() if line.startswith((
+            'bind -N "Open Dots menu"', 'bind -N "Choose tmux session"', 'bind -N "Browse keybinding categories"'))]
+        self.assertEqual(len(bindings),3)
         path=self.base/'shortcuts.conf';path.write_text('\n'.join(bindings)+'\n')
         self.control('source-file',str(path))
 
@@ -715,6 +716,45 @@ class NativeLauncher(NativeMenuFixture):
         self.choose('fixture');out,err=p.communicate(timeout=15)
         self.assertEqual(p.returncode,0,err)
         self.assertFalse(list(self.base.glob('dots-menu-*')))
+
+    def test_keys_shortcut_stays_on_each_client_through_resize_and_mode_change(self):
+        from menu_tmux import TmuxContext
+        shutil.copytree(ROOT/'default', self.root/'default')
+        for platform in ('termux', 'linux', 'wsl'):
+            profile = self.root/'profiles'/platform
+            profile.mkdir(parents=True)
+            (profile/'profile.json').write_text(json.dumps(dict(schema=1, id=platform)))
+
+        def resize(client, columns, lines):
+            self.fcntl.ioctl(client[1], self.termios.TIOCSWINSZ, self.struct.pack('HHHH',lines,columns,0,0))
+            context = TmuxContext.capture(client=client[2])
+            for _ in range(30):
+                if context.verify() == (columns, lines):
+                    return
+                time.sleep(.05)
+            self.fail('client did not resize')
+
+        for client, other, size, resized in (
+                (self.first, self.second, (50,23), (40,12)),
+                (self.second, self.first, (120,30), (80,18))):
+            master = client[1]
+            def only_here(marker):
+                self.receive(master, marker)
+                self.assertNotIn(marker, self.drain(other[1]))
+            resize(client, *size)
+            self.drain(master);self.drain(other[1])
+            os.write(master, b'\x02?')
+            # The blank after Enter: may be a cursor movement on redraw.
+            only_here(b'open')
+            os.write(master, b'tmux');time.sleep(.25);os.write(master, b'\r')
+            only_here(b'tmux:')
+            os.write(master,b'\x1bm')
+            only_here(b'modes:')
+            resize(client, *resized)
+            os.write(master,b'prefix');time.sleep(.25);os.write(master,b'\r')
+            only_here('tmux·prefix:'.encode())
+            os.write(master, b'\x03');time.sleep(.3)
+            self.assertEqual(self.control('display-message','-p','-t',self.pane,'#{pane_in_mode}').strip(),'0')
 
     def test_keys_cancel_returns_to_root_with_query(self):
         p=self.picker('^keys$');self.receive(self.first[1],b'dots:');os.write(self.first[1],b'\r')

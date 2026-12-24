@@ -178,6 +178,10 @@ After selection has returned, `run_action` either inherits a normal terminal, op
 
 ## Application reports
 
+In terminals and menu reports, the [weather settings list](wttr.md#temperature-table) shows the temperature scale above the icon tables. Use `selection` for every frame and dim `foreground` for color and style labels. Each temperature band styles its range and `░` sample together. Draw `▕` and `▏` in `darker_background`. Keep the scale unit visible and list the warmest band first.
+
+The [weather icon tables](wttr.md#icon-and-color-tables) display ID, glyph, condition and color in that order. Use `yellow` for Day IDs, `blue` for Night and Details IDs, and `foreground` for conditions. Keep IDs and conditions at normal weight. Leave cells and padding unshaded. Apply any explicit glyph background only to the glyph itself, resetting its style before padding. Measure terminal cells before adding color, wrap long conditions and styles, and stack fields if even a compact table cannot fit.
+
 Package help, upgrades, upgrade dry-runs and upgrade listings start with the five-line PKGS wordmark in terminals and Dots menu captures at least 30 columns wide. Keep the artwork left-aligned in theme `cyan`, followed by one blank line and the existing heading. Render it once per command, in plain text when color is disabled. Omit the entire block below 30 columns.
 
 Blastoff current, theme list (including list aliases), theme save, backup list and doctor, plus pkgs help, operation previews, list, managers and doctor, use the shared Python presentation layer in terminals and menu readers. Reports have cyan headings/counts, blue labels/identities, quiet source prefixes, green current/success markers, yellow attention states and red errors. Paths use published resource styles and optional icons. Theme provenance retains its distinction between exact current content and last-loaded history. Package doctor expands FZF and completion records into labeled sections; package lists retain their installed/external markers. All views wrap complete values at narrow widths.
@@ -403,6 +407,8 @@ CLI/popup discovery, actual consumer checks and an explicit activation contract.
 Dots selector frames use [dedicated popup controls](profiles.md#dots-popup-appearance): centered placement, a rounded frame and a theme-accent border by default. Generic shell FZF border flags do not remove this frame. Popup colors override inherited picker colors only where configured; row-specific field styles remain intact. Terminal fallbacks retain the frame, plain mode stays readable, and native tmux hosts use the same applicable position/frame/colors without changing server defaults.
 
 ## Interactive shell completion
+
+For [weather setting keys](wttr.md#shell-completion), the condition description joins the searchable text in fzf-tab. Show the configured glyph after the separator, reset its style, then leave two spaces before the description. Omit that gap when the glyph is absent. Keep the group heading out of the selectable rows and preserve the original setting key for insertion and preview.
 
 Color belongs in the shell's rendered menu, after literal candidates have been
 captured. Completion records and inserted words remain undecorated. Zsh/FZF-tab

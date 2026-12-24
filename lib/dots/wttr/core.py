@@ -26,8 +26,7 @@ from transactions import private_directory
 
 LIMIT = 4 * 1024 * 1024
 VERSION = '1.2.0'
-from metadata import FIELDS
-DETAIL_ICONS = dict(sunrise_icon='', sunset_icon='󰖚', humidity_icon='', precip_icon='', location_icon='')
+from metadata import DETAIL_ICONS, FIELDS
 
 
 class Unavailable(ValueError):

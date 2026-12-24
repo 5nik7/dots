@@ -5,6 +5,8 @@ description: Maintain Dots wttr weather reports, cache/provider behavior, widget
 
 # Dots Weather Maintenance
 
+Keep table and completion labels in sync through `wttr/conditions.py`. Only checkout icon comments supply descriptions. Use active values for glyphs and styles. Keep the flat redirected list and JSON stable. When changing Zsh weather completion, verify searchable condition text, literal insertion after a map and a space, cancellation and ordinary name-only searches outside weather.
+
 Use `wttr/settings.py` for native settings routes, `wttr/config_complete.py` for weather-only candidates and the shared Config adapter for guarded TOML edits. Keep `get FIELD` and `--config PATH` compatible. Limit current and default free-text suggestions to explicit setting values. Preserve ordinary scalar units when changing the display presets. Run the [weather settings checks](../../../docs/testing.md#wttr-and-daylight-clock) in isolated homes.
 
 Read [weather behavior](../../../docs/wttr.md) and the [weather plan](../../../plans/wttr.md). `lib/dots/wttr/commands.py` owns grammar, `core.py` owns custom JSON/provider/cache behavior, `stock.py` owns curl passthrough, and styling/browser/completion remain separate. Standalone and Dots forms share the controller; keep stock bytes, upstream JSON and scalar fields undecorated.

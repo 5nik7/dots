@@ -29,6 +29,8 @@ undo cleanup or safely discard its receipt history.
 
 ## Clipboard runtime state
 
+The [tmux display wrapper](tmux.md#copy-text-to-the-system-clipboard) forwards OSC 52 writes from its workspace client, including writes the workspace accepts from applications. These can replace the system clipboard. Each private display keeps at most one automatic paste buffer until replaced or detached and disables clipboard queries where tmux supports that option. The workspace keeps its own paste history. Forwarding runs no external clipboard command and starts no history recorder.
+
 [Clipboard history](clipboard.md) is opt-in for automatic capture. Help, completion, status, previews and initialization never read the system clipboard or launch a watcher. Explicit history mutations use atomic SQLite transactions; installation and configuration still use their existing managed-file transactions. History removal intentionally has no retained content backup/undo: snapshot revisions guard exact selections, invalid imports roll back, pins survive automatic retention, and configured bounds constrain new data. POSIX files are owner-only; Windows relies on the user application-data boundary. Never place clipboard text in errors or Dots recovery journals. Secure-delete and normal private-preview/journal cleanup do not guarantee physical erasure from flash, exports, interrupted temporary files or snapshots. Insertion uses editor APIs or verified bracketed paste without submitting; escape/control text is refused. Watcher stop invalidates an owned token and never signals an arbitrary PID. Tests substitute every clipboard provider and own all storage/terminal contexts.
 
 **Status: Implemented managed file, theme, Git and checkout workflows**

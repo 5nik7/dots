@@ -25,7 +25,7 @@ class WeatherCompletion(unittest.TestCase):
         fixtures.Alignment.setUp(self)
         self.config = self.root/'config/wttr/config.toml'
         self.config.write_text('default_location = ' + json.dumps(PLACE) + '\nwidget = ' + json.dumps(TEMPLATE)
-                               + '\n[icons]\n"113" = "X"\n[icon_colors]\n"113" = "yellow"\n')
+                               + '\n[icons]\n"113" = "X" # sunny / clear\n[icon_colors]\n"113" = "yellow"\n')
         for file in [ROOT/'bin/dots.ps1', *ROOT.glob('bin/dots-wttr*')]:
             shutil.copy2(file, self.root/'bin')
         for command in ('wttr', 'termux-geo', 'curl'):
@@ -107,6 +107,7 @@ sys.path.insert(0,sys.argv[1])
 from wttr.config_complete import complete
 from profile_config import checkout
 complete(checkout(), ['config', 'get', 'unit_icon'])
+complete(checkout(), ['config', 'get', 'icons..'], display_types=True, icon_mode='color')
 assert not set(sys.modules).intersection({'core','wttr.core','wttr.cli','files.transactions','config_menu'})
 '''
         self.assertTrue(self.command(sys.executable, '-B', '-c', check, self.root/'lib/dots'))
@@ -149,28 +150,56 @@ complete -C "$argv[2]"'''
 
     def test_standalone_shells_without_loaded_dots_completions(self):
         if shutil.which('bash'):
+            import shlex
             code = r'''source "$1"; shift; COMP_WORDS=(wttr "$@"); COMP_CWORD=$#; _wttr; printf '%s\n' "${COMPREPLY[@]}"'''
             shell = ['bash', '--noprofile', '--norc', '-c', code, 'test', ROOT/'shells/bash/completions/wttr.bash']
             self.assertEqual(self.command(*shell, 'set', 'unit_icon', ''), PRESETS)
             self.assertEqual(self.command(*shell, '--config', 'get', 'unit_i'), ['unit_icon'])
+            self.assertEqual(shlex.split(self.command(*shell, 'config', 'get', 'icons[')[0]), ['icons["113"]'])
             self.assertIn('temperature', self.command(*shell, 'get', 'temp'))
         if shutil.which('fish'):
             code = 'source "$argv[1]"; complete -C "$argv[2]"'
             shell = ['fish', '--no-config', '-c', code, ROOT/'shells/fish/completions/wttr.fish']
             self.assertEqual([line.split('\t')[0] for line in self.command(*shell, 'wttr config set unit_icon ')], PRESETS)
             self.assertEqual(self.command(*shell, 'wttr --config get unit_i')[0].split('\t')[0], 'unit_icon')
+            self.assertIn('icons["113"]\tsunny / clear', self.command(*shell, 'wttr config get icons['))
         if shutil.which('pwsh'):
             script = ". '" + str(ROOT/'shells/powershell/completions/wttr.ps1').replace("'", "''") + "'\n"
             script += """foreach ($line in @('wttr --config set unit_icon ', 'wttr config get unit_i', 'wttr set default_location Saint')) {
     (TabExpansion2 $line $line.Length).CompletionMatches.CompletionText
-}"""
+}
+$line = 'wttr config get icons['
+(TabExpansion2 $line $line.Length).CompletionMatches.ToolTip
+$line = 'wttr --config get icon_colors['
+$matches = (TabExpansion2 $line $line.Length).CompletionMatches
+$matches.ToolTip
+$matches.ResultType"""
             self.assertEqual(self.command('pwsh', '-NoProfile', '-NonInteractive', '-Command', script),
-                             [*PRESETS, 'unit_icon', "'" + PLACE.replace("'", "''") + "'"])
+                             [*PRESETS, 'unit_icon', "'" + PLACE.replace("'", "''") + "'",
+                              'sunny / clear', 'sunny / clear', 'Namespace'])
 
     @unittest.skipUnless(os.name == 'posix' and shutil.which('zsh') and shutil.which('fzf') and
                          (FZF_TAB/'fzf-tab.plugin.zsh').is_file(), 'Zsh FZF-tab unavailable')
     def test_fzf_tab_insertion_and_cancel(self):
+        self.config.write_text('default_location = ' + json.dumps(PLACE) + '''
+[icons]
+"113" = "" # sunny / clear
+"116" = "Y|Z" # partly cloudy
+"119" = "" # cloudy
+[icon_colors]
+"113" = "yellow"
+"116" = "yellow"
+"119" = 146
+[night_icons]
+"113" = "☾" # clear night
+"116" = "☁" # partly cloudy night
+[night_icon_colors]
+"113" = "blue"
+"116" = "blue"
+''')
+        self.env.update(DOTS_ICONS='always')
         import fcntl
+        import re
         import shlex
         import struct
         import termios
@@ -183,11 +212,19 @@ complete -C "$argv[2]"'''
             setup = 'fpath=(' + shlex.quote(str(ROOT/'shells/zsh/completions')) + ' $fpath); autoload -Uz compinit; compinit -D'
             setup += '; source "$DOTS/lib/dots/completion/zsh"; source "$HOME/fzf-tab/fzf-tab.plugin.zsh"'
             setup += '; source ' + shlex.quote(str(ROOT/'shells/zsh/completions.zsh'))
-            setup += '; record_fzf() { printf "%s\\0" "$@" > "$HOME/fzf-args"; command fzf "$@" }; zstyle ":fzf-tab:*" fzf-command record_fzf'
+            setup += '; record_fzf() { printf "%s\\0" "$@" > "$HOME/fzf-args"; cat > "$HOME/fzf-input"; command fzf "$@" < "$HOME/fzf-input" }; zstyle ":fzf-tab:*" fzf-command record_fzf'
             setup += '; PROMPT="READY> "; cap() { print -rn -- "$BUFFER" > "$HOME/buffer"; BUFFER="" }; zle -N cap; bindkey "^X" cap; print INIT"I"ALIZED\r'
             shell.send(setup)
             shell.wait(b'INITIALIZED\r\n')
-            for width, typed, query, expected in [(40, 'wttr config ', 'get', 'get '),
+            for width, typed, query, expected in [(40, 'wttr config get icons ', 'sunny', 'icons["113"]'),
+                                                  (80, 'dots wttr --config set icons ', '116', 'icons["116"]'),
+                                                  (120, 'wttr set night_icons ', 'clear night', 'night_icons["113"]'),
+                                                  (80, 'wttr --config get icon_colors ', 'sunny', 'icon_colors["113"].'),
+                                                  (40, 'dots wttr config set night_icon_colors ', '116', 'night_icon_colors["116"].'),
+                                                  (80, 'wttr --icons never config get icons ', None, ''),
+                                                  (80, 'dots wttr --color never config get icons ', '119', 'icons["119"]'),
+                                                  (80, 'wttr config get icons..', 'sunny', 'icons["113"]'),
+                                                  (40, 'wttr config ', 'get', 'get '),
                                                   (80, 'wttr --config get ', 'unit_icon', 'unit_icon '),
                                                   (120, 'dots wttr config set ', 'unit_icon', 'unit_icon '),
                                                   (80, 'wttr set ..', 'temperature_scale.', 'temperature_scale.'),
@@ -201,6 +238,34 @@ complete -C "$argv[2]"'''
                     shell.send(typed+'\t')
                     shell.wait(b'\x1b[?1000h', timeout=40)
                     arguments = (self.home/'fzf-args').read_text().split('\0')
+                    rows = (self.home/'fzf-input').read_bytes().splitlines()
+                    if typed.split()[-1] in ('icons', 'night_icons', 'icon_colors', 'night_icon_colors'):
+                        self.assertIn(typed.split()[-1].encode(), rows[0], rows[:2])
+                        self.assertEqual('󰅂'.encode() in rows[0], '--icons never' not in typed)
+                        self.assertIn('--no-multi', arguments)
+                        night = typed.split()[-1].startswith('night_')
+                        fields = next(row.split(b'\0') for row in rows if b'113' in row.split(b'\0')[0])
+                        visible = re.sub(rb'\x1b\[[0-9;]*m', b'', fields[0]).decode()
+                        sample, condition = ('☾', 'clear night') if night else ('', 'sunny / clear')
+                        self.assertNotIn(sample.encode(), fields[1])
+                        if '--icons never' in typed:
+                            self.assertIn('-- ' + condition, visible)
+                            self.assertNotIn(sample, visible)
+                        else:
+                            self.assertIn('-- ' + sample + '  ' + condition, visible)
+                            if not night:
+                                self.assertIn(b'Y|Z', b''.join(row.split(b'\0')[0] for row in rows))
+                                cloudy = next(row.split(b'\0')[0] for row in rows if b'119' in row.split(b'\0')[0])
+                                if '--color never' in typed:
+                                    self.assertIn(''.encode(), cloudy)
+                                    self.assertNotIn(b'38;5;146', cloudy)
+                                else:
+                                    self.assertRegex(cloudy.decode(),
+                                                     r'\x1b\[0;38;5;146m\x1b\[0m  \x1b\[0;[0-9;]+mcloudy')
+                    if typed.endswith('config set '):
+                        self.assertTrue(any(b'sunny / clear' in row.split(b'\0')[0] for row in rows))
+                    if typed.endswith('unit_icon '):
+                        self.assertFalse(any('℉'.encode() in row.split(b'\0')[0] for row in rows))
                     if query:
                         shell.send("\x15'" + query)
                         shell.wait(b'1/', timeout=10)
@@ -213,10 +278,28 @@ complete -C "$argv[2]"'''
                     while not capture.exists() and time.monotonic() < deadline:
                         time.sleep(.05)
                     self.assertTrue(any('wttr/config_complete.py' in arg for arg in arguments))
-                    if expected == PLACE:
+                    if '["' in expected:
+                        self.assertEqual(shlex.split(capture.read_text()), [*typed.split()[:-1], expected])
+                        self.assertEqual(capture.read_text().endswith(' '), not expected.endswith('.'))
+                    elif expected == PLACE:
                         self.assertEqual(shlex.split(capture.read_text()), [*typed.split(), PLACE])
                     else:
                         self.assertEqual(capture.read_text(), typed.removesuffix('..') + expected)
+            # Continue from a completed color branch into a field and its value.
+            capture.unlink(missing_ok=True)
+            shell.send('wttr set icon_colors ')
+            for query in ('sunny', 'bold', 'true'):
+                shell.send('\t')
+                shell.wait(b'\x1b[?1000h', timeout=40)
+                shell.send("\x15'" + query)
+                shell.wait(b'1/', timeout=10)
+                shell.send('\r')
+                shell.wait(b'\x1b[?1000l')
+            shell.send('\x18')
+            deadline = time.monotonic() + 5
+            while not capture.exists() and time.monotonic() < deadline:
+                time.sleep(.05)
+            self.assertEqual(shlex.split(capture.read_text()), ['wttr', 'set', 'icon_colors["113"].bold', 'true'])
         finally:
             shell.close()
 

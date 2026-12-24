@@ -89,9 +89,10 @@ def terminal_dimensions():
     columns, lines = shutil.get_terminal_size((80, 24))
     if os.environ.get('TMUX') and shutil.which('tmux'):
         try:
-            command = ['tmux', 'display-message', '-p']
-            if os.environ.get('TMUX_PANE'):
-                command += ['-t', os.environ['TMUX_PANE']]
+            command = ['tmux', '-N', 'display-message', '-p']
+            pane = os.environ.get('DOTS_KEYS_TARGET_PANE') or os.environ.get('TMUX_PANE', '')
+            if re.fullmatch(r'%[0-9]+', pane):
+                command += ['-t', pane]
             result = subprocess.run(command + ['#{client_width} #{client_height}'],
                                     capture_output=True, text=True, timeout=3)
             if result.returncode == 0:

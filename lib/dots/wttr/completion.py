@@ -35,7 +35,9 @@ BASH_CONFIG = r'''  local pos=1
           printf -v reply '%q' "$value"
           COMPREPLY+=("$reply")
           compopt -o noquote 2>/dev/null || :
-          [[ $label != Branch ]] || compopt -o nospace 2>/dev/null || : ;;
+          if [[ $label == Branch || $value == @(icon_colors|night_icon_colors)@(\[|.)*. ]]; then
+            compopt -o nospace 2>/dev/null || :
+          fi ;;
         file)
           mapfile -t paths < <(compgen -f -- "$cur")
           COMPREPLY+=("${paths[@]}")
@@ -57,18 +59,26 @@ ZSH_CONFIG = r'''  local -i pos=2
   if (( pos < CURRENT )) && [[ $words[pos] == (config|set) ||
         ( $words[pos] == --config && ( pos+1 -eq CURRENT || ${words[pos+1]%%=*} == (CONFIG_WORDS) ) ) ]]; then
     if (( ${+functions[_dots]} )); then _dots "$@"; return; fi
-    local kind value label
-    local -a args=("${(@Q)words[1,CURRENT]}") labels matches branches
+    local kind value label wttr_map='' wttr_heading=''
+    local -i cursor=$CURRENT
+    local -a input_words=("${(@Q)words[1,CURRENT]}") descriptions candidates prefixes prefix_descriptions
+    if [[ ${IN_FZF_TAB:-0} == 1 ]]; then
+      local helper="${DOTS:-${commands[dots]:A:h:h}}/lib/dots/completion/wttr.zsh"
+      [[ ! -r $helper ]] || { source "$helper" && _dots_wttr_key_context; }
+    fi
     while IFS=$'\t' read -r kind value label; do
       if [[ $kind == file ]]; then _files
-      elif [[ $label == Branch ]]; then branches+=("$value")
+      elif [[ $label == Branch || $value == (icon_colors|night_icon_colors)(\[|.)*. ]]; then
+        prefixes+=("$value")
+        prefix_descriptions+=("$value${label:+ -- $label}")
       elif [[ $kind == candidate ]]; then
-        matches+=("$value")
-        labels+=("$value${label:+ -- $label}")
+        candidates+=("$value")
+        descriptions+=("$value${label:+ -- $label}")
       fi
-    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete zsh "$((CURRENT-1))" -- "${args[@]}" 2>/dev/null)
-    (( ! ${#matches} )) || compadd -U -d labels -a matches
-    (( ! ${#branches} )) || compadd -U -S '' -a branches
+    done < <(command "${DOTS:+$DOTS/bin/}dots" __complete zsh "$((cursor-1))" -- "${input_words[@]}" 2>/dev/null)
+    if [[ -n $wttr_map ]]; then _dots_wttr_map_matches; return; fi
+    (( ! ${#candidates} )) || compadd -U -d descriptions -a candidates
+    (( ! ${#prefixes} )) || compadd -U -S '' -d prefix_descriptions -a prefixes
     return 0
   fi
 '''.replace('CONFIG_WORDS', '|'.join(CONFIG_WORDS))
@@ -144,7 +154,8 @@ POWERSHELL_CONFIG = r'''    $pos = 1
                     }
                     $tip = if ($fields[2]) { $fields[2] } else { $value }
                     $kind = if ($fields[3] -eq 'command') { 'Command' } elseif ($fields[3] -eq 'option') { 'ParameterName' }
-                            elseif ($fields[2] -eq 'Branch') { 'Namespace' } else { 'ParameterValue' }
+                            elseif ($fields[2] -eq 'Branch' -or $value -cmatch '^(night_)?icon_colors(\[|\.).*\.$') { 'Namespace' }
+                            else { 'ParameterValue' }
                     [System.Management.Automation.CompletionResult]::new($insert, $value, $kind, $tip)
                 }
             }

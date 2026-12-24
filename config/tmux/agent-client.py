@@ -26,6 +26,11 @@ set -g prefix2 None
 unbind-key -a -T root
 set -g mouse off
 set -g history-limit 0
+# Relay OSC 52 from the workspace client. Limit the display's extra copy to
+# the latest selection and disable clipboard queries where supported.
+set -s set-clipboard on
+set -s buffer-limit 1
+set -sq get-clipboard off
 set -g destroy-unattached on
 set -g default-terminal tmux-256color
 set -s focus-events on

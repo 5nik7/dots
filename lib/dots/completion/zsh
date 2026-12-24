@@ -2,8 +2,8 @@
 # Works both as an autoloaded _dots function and when explicitly sourced.
 _dots() {
   local record kind value description display lead role glyph heading group
-  local -i width=0 i config_branch=0 glyph_choices=0
-  local glyph_point glyph_value
+  local -i width=0 i config_branch=0 glyph_choices=0 cursor=$CURRENT
+  local glyph_point glyph_value glyph_sgr
   local -a records candidates descriptions prefixes prefix_descriptions input_words candidate_types prefix_types typed
   if (( ${+functions[_dots_completion_role]} )); then
     _dots_completion_refresh
@@ -17,6 +17,17 @@ _dots() {
   [[ ${input_words[1]} != _dots_debug_which ]] || input_words[1]=whch
   # ZLE's PREFIX ends at the cursor, while words may include a suffix after it.
   if [[ -n ${compstate[context]:-} ]]; then input_words[CURRENT]=$PREFIX; fi
+  local wttr_map='' wttr_heading=''
+  if [[ ${input_words[1]:t} == (dots|wttr) ]] && (( ${input_words[(Ie)wttr]} )); then
+    # After a color branch, PREFIX still contains compadd's bracket quoting.
+    if [[ ${input_words[CURRENT]} == (icon_colors|night_icon_colors)'\['* ]]; then
+      input_words[CURRENT]=${(Q)input_words[CURRENT]}
+    fi
+    if [[ ${IN_FZF_TAB:-0} == 1 ]]; then
+      local helper="${DOTS:-${commands[dots]:A:h:h}}/lib/dots/completion/wttr.zsh"
+      [[ ! -r $helper ]] || { source "$helper" && _dots_wttr_key_context; }
+    fi
+  fi
   if [[ ${input_words[1]:t} == (dots|wttr) ]] &&
      (( ${input_words[(Ie)set]} && (${input_words[(Ie)config]} || ${input_words[(Ie)wttr]}) )); then
     glyph_choices=1
@@ -58,7 +69,7 @@ _dots() {
       _DOTS_DEBUG_ALIAS_NAMES="${(F)alias_names}"
     fi
   fi
-  records=("${(@f)$(command dots __complete zsh "$((CURRENT-1))" "${typed[@]}" -- "${input_words[@]}" 2>/dev/null)}")
+  records=("${(@f)$(command dots __complete zsh "$((cursor-1))" "${typed[@]}" -- "${input_words[@]}" 2>/dev/null)}")
   for record in "${records[@]}"; do
     kind=${record%%$'\t'*}; record=${record#*$'\t'}
     value=${record%%$'\t'*}; description=${record#*$'\t'}
@@ -71,6 +82,14 @@ _dots() {
       glyph=${description##*$'\t'}; description=${description%$'\t'*}
       [[ -z $glyph || $glyph == *[[:cntrl:]]* ]] || _dots_completion_bookmark_icons[$value]=$glyph
     fi
+    if [[ ${typed[2]:-} == (--weather-icons|--weather-icons-plain) && $description == *$'\t'*$'\t'* ]]; then
+      glyph=${description##*$'\t'}; description=${description%$'\t'*}
+      glyph_sgr=${glyph%%|*}
+      if [[ $glyph == *'|'?* && $glyph != *[[:cntrl:]]* && ${#glyph_sgr} -le 128 &&
+            $glyph_sgr != (*[^0-9\;]*|\;*|*\;|*\;\;*) ]]; then
+        _dots_completion_weather_icons[$value]=$glyph
+      fi
+    fi
     if [[ -n $typed && $description == *$'\t'* ]]; then
       role=${description##*$'\t'}; description=${description%$'\t'*}
       [[ $role == (command|option|value) ]] || role=candidate
@@ -78,7 +97,8 @@ _dots() {
     fi
     case $kind in
       candidate)
-        [[ ${input_words[CURRENT]} != *.. || $description != Branch ]] || config_branch=1
+        if [[ ${input_words[cursor]} == *.. && ( $description == Branch ||
+              ${_dots_completion_weather:-} == keys ) ]]; then config_branch=1; fi
         if [[ -n $description ]] && (( ${#value} > width )); then width=${#value}; fi
         if [[ $value == (*=|*.|*\[) || $group == archive && $value == */ ]]; then
           prefixes+=("$value"); prefix_descriptions+=("$description")
@@ -115,7 +135,10 @@ _dots() {
     [[ -z ${prefix_descriptions[i]} ]] || printf -v display '%-*s -- %s' "$width" "$display" "${prefix_descriptions[i]}"
     prefix_descriptions[i]=$display
   done
-  if [[ -n $typed && ${_DOTS_COMPLETION_ENABLED:-1} == 1 ]]; then
+  if [[ -n $wttr_map ]]; then
+    _dots_wttr_map_matches
+    return
+  elif [[ -n $typed && ${_DOTS_COMPLETION_ENABLED:-1} == 1 ]]; then
     local -a matches labels
     local _DOTS_COMPLETION_TYPE
     # Native group names and fzf-tab headings carry types without coloring the

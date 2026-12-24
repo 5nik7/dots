@@ -570,7 +570,7 @@
         },
         {
           "name": "flex",
-          "observed_version": "2.7.25",
+          "observed_version": "2.7.26",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -2825,7 +2825,7 @@
         },
         {
           "name": "zellij",
-          "observed_version": "0.46.1-1",
+          "observed_version": "0.46.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3636,7 +3636,7 @@
         },
         {
           "name": "pyee",
-          "observed_version": "16.1.1",
+          "observed_version": "16.1.2",
           "pin": null,
           "selection": "explicit",
           "enabled": true

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Browse binding metadata without running binding actions or app startup."""
 import argparse
-from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,7 @@ import sys
 import tempfile
 from keys.model import APPS
 from keys.providers import collect, snapshot, read_file
-from keys.presentation import binding_prompt, menu_rows, menu_layout, styles, picker_colors, terminal_dimensions, MENU_HEADER
+from keys.presentation import binding_prompt, menu_rows, menu_layout, styles, picker_colors, MENU_HEADER
 
 
 def details(ui,row):
@@ -83,9 +82,17 @@ def picker_ui(ui):
         result=subprocess.run(['fzf','--help'],capture_output=True,timeout=5)
         if result.returncode or b'--popup' not in result.stdout:raise ValueError('installed FZF does not support --popup; use --print or update FZF')
     elif not sys.stdout.isatty():raise ValueError('--browse requires a terminal outside tmux')
-    if os.environ.get('DOTS_MENU_CONTEXT'):
+    inherited = os.environ.get('DOTS_MENU_CONTEXT')
+    client = os.environ.get('DOTS_KEYS_TARGET_CLIENT')
+    if inherited or client is not None:
         from menu_tmux import TmuxContext
-        ui.menu_context=TmuxContext.from_environment()
+        if inherited:
+            ui.menu_context = TmuxContext.from_environment()
+        else:
+            pane = os.environ.get('DOTS_KEYS_TARGET_PANE')
+            if not client or not pane:
+                raise ValueError('missing tmux client or pane for the Keys shortcut')
+            ui.menu_context = TmuxContext.capture(client=client, pane=pane)
         ui.width=ui.menu_context.verify()[0]
     return ui
 
@@ -93,13 +100,13 @@ def picker_ui(ui):
 def choose_category(ui,coverage,*,include_all=True):
     from interaction import RichSelector
     from files.picker import fzf_colors
+    from keys.browser import selector_viewport
     rows=menu_rows(ui,coverage,include_all=include_all)
     if not rows:return None
-    context=getattr(ui,'menu_context',None)
-    labels,width,height=menu_layout(ui,lambda view:[label for _,label in menu_rows(view,coverage,include_all=include_all)],
-                                   size=context.verify() if context else None,popup=bool(os.environ.get('TMUX')))
-    popup=f'center,{width},{height}' if os.environ.get('TMUX') else False
-    with context.selector_environment() if context else nullcontext(None) as environment:
+    with selector_viewport(ui) as (size, environment):
+        labels,width,height=menu_layout(ui,lambda view:[label for _,label in menu_rows(view,coverage,include_all=include_all)],
+                                       size=size,popup=bool(os.environ.get('TMUX')))
+        popup=f'center,{width},{height}' if os.environ.get('TMUX') else False
         selected=RichSelector().fzf(binding_prompt(ui),
             labels,False,None,ui.color,ui.icons,picker_colors(fzf_colors(ui)),popup=popup,height=height,header=MENU_HEADER,info='inline-right',environment=environment,popup_resolved=bool(popup))
     return rows[selected[0]][0]
@@ -108,20 +115,18 @@ def choose_category(ui,coverage,*,include_all=True):
 def browse(ui,data,query,source='all',app=None,mode=None):
     from interaction import RichSelector, SelectionEvent
     from files.picker import fzf_colors
-    from keys.browser import view, choose_mode
+    from keys.browser import view, choose_mode, selector_viewport
     if not data['rows']:listing(ui,data);return
     with tempfile.TemporaryDirectory(prefix='dots-keys-') as directory:
         path=Path(directory)/'bindings.json';path.write_text(json.dumps(data['rows']));path.chmod(0o600)
         command='"$DOTS_KEYS_PYTHON" -B "$DOTS_KEYS_HELPER" --preview "$DOTS_KEYS_DATA" {1}'
         if os.name=='nt':command='& $env:DOTS_KEYS_PYTHON -B $env:DOTS_KEYS_HELPER --preview $env:DOTS_KEYS_DATA {1}'
         preview=(command,None,dict(DOTS_KEYS_PYTHON=sys.executable,DOTS_KEYS_HELPER=str(Path(__file__).resolve()),DOTS_KEYS_DATA=str(path),DOTS_PROGRESS='never',DOTS_KEYS_CAPTURE='',DOTS_COLOR='always' if ui.color else 'never',DOTS_ICONS='always' if ui.icons else 'never'))
-        context=getattr(ui,'menu_context',None)
         navigation={'query':query}
         while True:
-            columns=(context.verify() if context else terminal_dimensions())[0]
-            labels,indices,position=view(ui,data['rows'],app,mode,columns)
             try:
-                with context.selector_environment() if context else nullcontext(None) as adapter:
+                with selector_viewport(ui) as (size, adapter):
+                    labels,indices,position=view(ui,data['rows'],app,mode,size[0])
                     selected=RichSelector().fzf(binding_prompt(ui,app,mode),labels,False,preview,ui.color,ui.icons,
                         picker_colors(fzf_colors(ui)),popup='center,99%' if os.environ.get('TMUX') else False,
                         query=navigation['query'],preview_size=45,header=binding_header(),info='inline-right',

@@ -5,11 +5,12 @@ import sys
 
 from files.catalog import Presentation
 from interaction import SelectionEnded, terminal
+from wttr.conditions import MAPS
 from wttr.configuration import ROOT, constraints
 from wttr.metadata import CONFIG_ACTIONS, CONFIG_OPTIONS, spellings
 
 PREFIX = 'apps.wttr.'
-TABLES = {PREFIX + name for name in ('icons', 'night_icons', 'icon_colors', 'night_icon_colors', 'temperature_scale')}
+TABLES = tuple(PREFIX + name for name in (*MAPS, 'temperature_scale'))
 
 
 def help_view():
@@ -19,7 +20,9 @@ def help_view():
     ui.detail('Usage', 'wttr config [list|ls|--list|get [KEY]|set [KEY [VALUE]]]')
     ui.detail('Aliases', 'wttr --config [ACTION] or wttr set [KEY [VALUE]]')
     ui.detail('File', 'Use -C PATH or --config=PATH to select a file for a weather report.')
-    ui.detail('Get', 'Inspect a key in FZF. Pipe the result for its value or use --json.')
+    ui.detail('List', 'Preview temperature bands and weather icons with their colors. Pipe for individual keys.')
+    ui.detail('Get', 'Print the saved value. Omit the key to choose it in FZF.')
+    ui.detail('Zsh', 'With fzf-tab, type wttr config get icons followed by a space and Tab to search conditions.')
     ui.detail('Set', 'Omit the value to review a change in FZF. An explicit value saves directly.')
     ui.detail('Example', 'wttr set unit_icon unicode')
     ui.heading('Options')
@@ -58,6 +61,10 @@ def keys(native):
                   key=lambda key: (key.count('.') + key.count('['), key))
 
 
+def print_value(value):
+    print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+
+
 def browse(action, key, selected, context):
     import config_menu as menu
     from picker_style import fit
@@ -90,7 +97,7 @@ def browse(action, key, selected, context):
         if notice:
             Presentation().detail('Result', notice)
     else:
-        menu.show(menu.details(row), title='Weather setting', context=context)
+        print_value(row.value)
     return 0
 
 
@@ -103,8 +110,7 @@ def direct(args, key, selected):
         resolved = native.resolve(key)
         result.update(key=args.key, source=resolved['source'], value=resolved['value'])
         if not args.json:
-            value = result['value']
-            print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+            print_value(result['value'])
             return 0
     elif plan:
         value = args.value
@@ -124,15 +130,26 @@ def direct(args, key, selected):
             render(result)
             return 0
     else:
-        result['config'] = {owner.removeprefix(PREFIX): native.resolve(owner)['value'] for owner in keys(native)}
+        captured = os.environ.get('DOTS_MENU_CAPTURE') == '1'
+        tables = not args.json and (sys.stdout.isatty() or captured)
+        result['config'] = {owner.removeprefix(PREFIX): native.resolve(owner)['value']
+                            for owner in keys(native) if not tables or not owner.startswith(TABLES)}
         if not args.json:
             from config_cli import render_value
-            ui = Presentation()
-            ui.heading('Weather settings')
+            from resources import wrap
+            ui = Presentation(force_human=True, minimum_width=1) if tables else Presentation()
+            if captured:
+                # Leave space for the FZF reader's list gutters after capture.
+                ui.width = max(1, ui.width - 4)
+            for title in wrap('Weather settings', ui.width):
+                ui.heading(title)
             ui.resource_detail('File', native.original)
             for name, value in result['config'].items():
                 if value is not None:
                     render_value(ui, name, value)
+            if tables:
+                from wttr.settings_table import render_tables
+                render_tables(ui, native)
             return 0
     print(json.dumps(result))
     return 0
@@ -148,7 +165,9 @@ def main(argv):
     key = PREFIX + args.key if args.key is not None else None
     if key in TABLES:
         raise ValueError('choose an individual weather setting')
-    if args.action != 'list' and args.value is None and not args.json:
+    guided = (args.action is None or (args.action == 'get' and key is None)
+              or (args.action == 'set' and args.value is None))
+    if guided and not args.json:
         inherited = os.name != 'nt' and os.environ.get('DOTS_MENU_CONTEXT')
         if (terminal() or inherited) and os.environ.get('TERM') != 'dumb':
             from config_menu import TmuxContext, browser_available

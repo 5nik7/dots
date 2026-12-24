@@ -1,5 +1,37 @@
 # wttr and Termux daylight clock
 
+## Weather setting values and temperature bands
+
+**2026-12-24.** [Weather maintenance](../.codex/skills/dots-wttr-maintenance/SKILL.md) owns this follow-up.
+
+- **Update the Get and List menus.** Print the value immediately for an explicit key. Let Get without a key use FZF and print its selection. Keep Set review, FZF-tab insertion, JSON and the flat redirected list intact.
+- **Update native configuration** with the requested checkout cutoffs `[19, 33, 50, 75, 85, 95]`. The active TOML supplies all bands on each invocation. Keep the existing threshold rules and user-file precedence. No new Dots controls are needed.
+- Show the scale from hot to cold above the three icon tables. Use each band's style for its range and sample, `darker_background` for the sample edges and dim `foreground` for style names. Leave the icon table cells unshaded and preserve the existing `selection` frame.
+- Verify both frontends, the [presentation gate](../docs/presentation.md#acceptance-gate), short layouts, isolated tmux clients, cutoffs, scale edits, disabled decoration and machine output. The same controller serves native PowerShell. Windows 5.1/7, WSL and desktop Linux remain separate acceptance checks. All six shell adapters keep their existing grammar and installation. No new dependency, destination, bootstrap or README change is needed. Update help, the canonical weather guide, command and presentation references and local Wiki.
+
+**Implemented and verified on Termux.** All 101 isolated weather, browser, settings, completion and native Config tests passed. Direct terminal Get and the two-client picker printed just the chosen value. All 48 weather completion contexts passed. The checkout's seven bands matched the report at the cutoffs. Other fixtures covered changed styles, C and F scales, decimal, single and empty cutoff lists and widths from 1 to 120 cells. Colored captures at 40, 80 and 120 columns check unshaded cells and condition wrapping before the final color column. The generator, command catalog, relative links, whitespace and local Wiki checks passed. No installation, publication or live reload was performed.
+
+## Condition tables and searchable weather keys
+
+**Implemented on 2026-12-23.** [Weather maintenance](../.codex/skills/dots-wttr-maintenance/SKILL.md) owns this change for `wttr` and `dots wttr`.
+
+- **Update the List menu** and its terminal command with separate Day, Night and Details tables. Show ID, glyph, condition and color in that order. Use the checkout's condition comments and active glyphs and styles. Retain the original output when piping or requesting JSON.
+- **2026-12-24 follow-up.** Use the theme's `selection` for borders, `yellow` for Day IDs, `blue` for Night and Details IDs and `foreground` for conditions. Keep IDs and conditions at normal weight. Use dim theme `foreground` for all color labels, even with icons hidden. Show the styled glyph before the condition in Zsh fzf-tab. Preserve plain completions, the searchable key and condition, and the single literal argument.
+- **No configuration integration change needed.** The existing theme, native icon styles, CLI decoration controls and popup dimensions supply all inputs. Keep the existing Config editors, scalar settings, placement and spacing. Read labels only from the checkout, with no location query or personal comment exposure.
+- Share condition descriptions across the six completion adapters. In Zsh fzf-tab, support searching by condition as well as key and replacing a map name followed by a space with one escaped setting. Preserve cancellation, ordinary value completion and unrelated search behavior.
+- Verify aliases, the [presentation gate](../docs/presentation.md#acceptance-gate) at 40/80/120 columns, private tmux clients, narrow panes, styles and fallback pairs, machine output, real Zsh selection, generated adapters and documentation. Track Windows PowerShell 5.1/7, WSL and desktop Linux separately. No platform destinations change.
+- Update the weather guide, command and presentation references and local Wiki. Existing installer and completion delivery suffice. The root README's setup and first commands stay unchanged.
+
+### Table and completion verification
+
+The revised color pass on 2026-12-24 passed all ten settings tests. An isolated check covered all 59 shipped rows with both `selection` and the older `selection_background` fallback. The unknown condition kept its configured terminal-default glyph color.
+
+All 98 isolated weather cases passed on Termux across the weather, browser, native Config, settings and completion suites. The settings tests checked all 48 day codes, four night overrides, seven named details, checkout-only comments and the exact theme spans in the reordered table. Real terminals covered 16, 24, 40, 80 and 120 columns. Private tmux clients verified the List handoff and client isolation.
+
+Zsh with fzf-tab exercised all four maps, configured glyphs, indexed color, disabled colors and icons, condition and code search, heading display, cancellation and single-key insertion. A Set test continued from `sunny` through `bold` to `true`. An isolated palette gave the same RGB color for code 113 in List and completion. The generated Bash, Fish and Termux PowerShell adapters and registered Nushell and Xonsh hooks were exercised in isolated sessions. Native Windows PowerShell 5.1/7, WSL, desktop Linux and personal font rendering remain separate acceptance checks. The local Wiki was regenerated and checked without any publication, installation or live shell reload.
+
+The 35 Bash dispatcher tests and four shared fzf-tab checks passed, including name-only search outside weather, bookmark glyphs and group switching. Catalog validation covered all 48 weather completion contexts and 346 external commands. The generator, shell syntax, relative links and whitespace checks passed. Full ShellCheck analysis was stopped for memory use on Termux. Checking the Bash completion file in isolation returned the same four warnings as the original file.
+
 ## Native settings and display units
 
 **Implemented on 2026-12-23.** Both standalone and Dots weather commands use the existing Python controller. The family owner remains [Weather maintenance](../.codex/skills/dots-wttr-maintenance/SKILL.md).
