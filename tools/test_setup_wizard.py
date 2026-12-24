@@ -107,7 +107,11 @@ class SetupWizard(unittest.TestCase):
             installation=Installation(self.repo)
             args=SimpleNamespace(action='install',component=['core'],resource=None,packages=None,fonts=None,
                 font_target=None,with_dependencies=None,save_choices=False)
+            implicit = SimpleNamespace(**{**vars(args), 'component': None})
+            defaults(self.repo,installation,implicit)
+            self.assertTrue(implicit.implicit_components)
             defaults(self.repo,installation,args)
+            self.assertFalse(args.implicit_components)
             installation.plan_install(args.component,args.resource)
             before=list(installation.operations)
             save_plan(self.repo,installation,args)
@@ -125,6 +129,10 @@ class SetupWizard(unittest.TestCase):
             saved=json.loads((profile.parent/'config.json').read_text())
             self.assertEqual(saved['schema'],3)
             self.assertEqual(saved['setup']['settings']['components'],['core'])
+            implicit.component = None
+            defaults(self.repo,Installation(self.repo),implicit)
+            self.assertEqual(implicit.component,['core'])
+            self.assertFalse(implicit.implicit_components)
             with patch('config_refresh.refresh',side_effect=AssertionError('setup preferences refreshed live consumers')):
                 result=after_save(self.repo,previous)
             self.assertEqual(result['consumers'],[dict(app='setup',status='next invocation')])

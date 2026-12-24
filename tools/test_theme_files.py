@@ -126,6 +126,14 @@ class ThemeFiles(unittest.TestCase):
         journal.write_text(json.dumps(dict(schema=1,status='complete',operations=[dict(path=str(bat))])))
         connections=self.row('bat.tmTheme')['connections']
         self.assertTrue(any(c['app']=='bat' and c['origin']=='transaction' and c['status']=='linked' for c in connections))
+        # Large but valid guard metadata must not break an unrelated setup check.
+        record = journal.read_bytes()
+        journal.write_bytes(record.ljust(subject.MAX_CATALOG_BYTES))
+        self.assertTrue(self.doc()['healthy'])
+        self.assertTrue(any(c['origin']=='transaction' for c in self.row('bat.tmTheme')['connections']))
+        with journal.open('ab') as stream:
+            stream.write(b' ')
+        self.assertFalse(self.doc()['healthy'])
         journal.write_text('{')
         self.assertFalse(self.doc()['healthy'])
 

@@ -253,6 +253,60 @@ class NativeInstallation(unittest.TestCase):
         self.assertEqual(os.readlink(current), before)
         self.assertEqual(original.read_bytes(), b'package-managed config')
 
+    def test_missing_verified_build_preserves_engine_and_installs_remaining_components(self):
+        # This branch must not need a compiler or recreate the missing executable.
+        self.env['PATH'] = os.pathsep.join(dict.fromkeys(str(Path(p).parent)
+            for p in (sys.executable, *self.engines)))
+        self.assertIsNone(shutil.which('go', path=self.env['PATH']))
+        fixture = """import json, sys
+from pathlib import Path
+sys.path.insert(0, 'lib/dots/files')
+from install import Installation
+from setup_anodize import Build
+build = Build(Installation(Path.cwd()))
+build.cache.mkdir(parents=True)
+build.record.write_text(json.dumps(dict(schema=1, source=build.identity, binary='a'*64, toolchain='fixture')))
+print(build.binary)
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', fixture], env=self.env, cwd=self.repo,
+            capture_output=True, encoding='utf-8', timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cached = Path(result.stdout.strip())
+        self.assertTrue(cached.is_relative_to(self.base))
+        existing = self.repo/'plugins/anodize/engine/.build/anodize-engine.exe'
+        existing.parent.mkdir(exist_ok=True)
+        existing.write_bytes(b'previous inert fixture')
+        before = self.home_snapshot()
+        preview = self.wrapper('install.ps1', '-DryRun', '-Offline', '-Json')
+        self.assertEqual(preview['status'], 'preview')
+        self.assertEqual(set(preview['components']), {'core', 'files', 'themes', 'blastoff', 'pkgs'})
+        self.assertNotIn('anodize', {r['stage'] for r in preview['preparation']})
+        def engine_status(doc):
+            return [r['status'] for r in doc['items'] if r['id'] == 'dots:anodize:engine']
+        for mode in ('-DryRun', '-Yes'):
+            blocked = self.wrapper('install.ps1', '-Component anodize', mode, '-Offline', '-Json', ok=False)
+            self.assertEqual(blocked['status'], 'blocked')
+            self.assertEqual(engine_status(blocked), ['conflict'])
+            self.assertIn('possible quarantine', json.dumps(blocked))
+        self.assertEqual(engine_status(preview), ['skipped'])
+        self.assertEqual(self.home_snapshot(), before)
+        installed = self.wrapper('install.ps1', '-Yes', '-Offline', '-Json')
+        self.assertEqual(installed['status'], 'complete')
+        self.assertEqual(engine_status(installed), ['skipped'])
+        self.assertTrue(all(Path(path).is_symlink() for path in self.original_profiles))
+        self.assertTrue(all(path.is_symlink() for path in self.module_paths()))
+        first = self.receipt()
+        self.assertNotIn('dots:anodize:engine', {entry['id'] for entry in first['entries'].values()})
+        repeated = self.wrapper('install.ps1', '-Yes', '-Offline', '-Json')
+        self.assertEqual(repeated['status'], 'unchanged')
+        self.assertEqual(self.receipt(), first)
+        self.wrapper('uninstall.ps1', '-Yes', '-Json')
+        self.assertFalse(self.receipt()['entries'])
+        for path, data in self.original_profiles.items():
+            self.assertEqual(Path(path).read_bytes(), data)
+        self.assertFalse(cached.exists())
+        self.assertEqual(existing.read_bytes(), b'previous inert fixture')
+
     def test_default_install_repeat_drift_and_restore(self):
         for engine in self.engines:
             result = self.invoke('Import-Module Microsoft.PowerShell.Management,Microsoft.PowerShell.Utility; '

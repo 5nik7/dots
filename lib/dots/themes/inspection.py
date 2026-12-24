@@ -12,7 +12,7 @@ import sys
 LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB.parent))
 sys.path.insert(0, str(LIB.parent / 'files'))
-from catalog import Presentation, platform
+from catalog import MAX_CATALOG_BYTES, Presentation, platform
 from file_platform import config_root, state_root, open_nofollow, check_object, native_link_text
 from transactions import parents_safe
 from interaction import Selector, SelectionEnded, terminal
@@ -240,7 +240,8 @@ class Inspection:
                 if not re.fullmatch('[a-f0-9]{32}', item.name) or item.is_symlink(): continue
                 directory = Path(item.path)
                 try:
-                    doc = json.loads(bounded(directory / 'journal.json'))
+                    # Font updates can have large guard maps even for one operation.
+                    doc = json.loads(bounded(directory / 'journal.json', MAX_CATALOG_BYTES))
                     if doc.get('schema') != 1 or doc.get('status') != 'complete': continue
                     operations = doc.get('operations', [])
                     if not isinstance(operations, list) or len(operations) > 4096:

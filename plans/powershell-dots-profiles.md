@@ -46,6 +46,25 @@ and data edits. Exercise Windows and WSL separately. Native Linux and Termux
 checks remain pending until run on those systems. Preserve unrelated changes.
 Only the requested module links and disposable caches are in scope for live setup.
 
+## Windows setup follow-up
+
+**In progress.** Windows Defender removed a verified Anodize executable and its
+transaction copy during a later install. Check the failed journal against every
+original target. Keep the quarantined files unavailable. Distinguish a clean
+first build from a missing executable with an intact verification record for
+the selected sources. Skip that optional component in an implicit Windows
+plan, preserve its receipt entries, and refuse explicit requests before other
+preparation effects. Identify failed executable payloads by transaction and
+destination, with recovery status. Never retry a blocked executable.
+
+No configuration integration change needed. The existing component selector,
+saved choices and shared human output controls cover this case. Keep the
+current setup menu, commands, completions and popup routes. The root adapters
+share the controller. Test missing payloads, receipt retention, dry-run purity,
+replanning and rollback with disposable data on Windows and POSIX. Use native
+Windows previews only on the affected host. Document the exception in the
+installation guide. The quick start and README navigation stay the same.
+
 ## Acceptance record
 
 - Full Windows previews through Desktop, Core and Preview reported the managed

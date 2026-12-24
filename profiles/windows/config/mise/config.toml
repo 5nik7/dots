@@ -1,0 +1,25 @@
+[tools]
+antigravity-cli = "latest"
+codex = "latest"
+go = "latest"
+gofumpt = "latest"
+golangci-lint = "latest"
+golangci-lint-langserver = "latest"
+kotlin = "latest"
+lua-language-server = "latest"
+markdownlint-cli2 = "latest"
+mermaid-ascii = "latest"
+neovim = "latest"
+node = "latest"
+playwright = "latest"
+python = "latest"
+ruby = "latest"
+ruff = "latest"
+rust = "latest"
+rust-analyzer = "latest"
+upx = "latest"
+uv = "latest"
+zig = "latest"
+
+[settings.dotfiles]
+root = 'C:\Users\njen\dots'

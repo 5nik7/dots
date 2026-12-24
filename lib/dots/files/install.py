@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager
 import copy
+import errno
 from functools import cached_property
 import json
 import os
@@ -160,6 +161,32 @@ class Installation:
         path = str(path)
         parents_safe(path)
         self.guards.setdefault(path, digest(path))
+
+    def publication_error(self, error):
+        """Map opaque Windows payload names back to the journaled application."""
+        if self.platform != 'windows' or not isinstance(error, OSError):
+            return str(error)
+        candidates = [Path(os.fsdecode(name)) for name in (error.filename, error.filename2)
+                      if isinstance(name, (str, bytes, os.PathLike))]
+        payloads = {p for p in candidates if p.parent == self.store.root/self.transaction
+                    and p.suffix.lower() == '.exe'}
+        if not payloads:
+            return str(error)
+        try:
+            journal = self.store.load(self.transaction)
+            for index, entry in enumerate(journal['operations']):
+                if self.store.payload(self.transaction, index, 'after', entry) not in payloads:
+                    continue
+                name = Path(entry['path']).name
+                detail = f'Windows could not stage {name}. Transaction {self.transaction} ({journal["status"]}).'
+                if error.errno in (errno.EINVAL, errno.ENOENT, errno.EACCES) or getattr(error, 'winerror', None) in (225, 226):
+                    detail += ' Check Windows Security protection history for a possible quarantine.'
+                if name == 'anodize-engine.exe':
+                    detail += ' Deselect Anodize to continue with the other components.'
+                return detail+' '+str(error)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass  # Never obscure the original failure with a diagnostic read.
+        return str(error)
 
     def merge_plan(self, operations, guards, *, label):
         """Compose owner-produced operations without weakening their guards."""
@@ -1364,7 +1391,7 @@ def process_selection(root, installation, args, cleanup):
         installation.store.observer = output
         with phases.step('Plan '+args.action):
             if args.action == 'install':
-                installation.plan_install(args.component, args.resource, defer_theme=preparation.deferred_theme)
+                preparation.plan_install(installation, defer_theme=preparation.deferred_theme)
                 preparation.select_tools()
                 setup_wizard.save_plan(root, installation, args)
             elif args.action == 'migrate-apps':
@@ -1407,6 +1434,8 @@ def process_selection(root, installation, args, cleanup):
         if args.dry_run or (args.action == 'migrate-apps' and not args.yes):
             return int(installation.blocked)
         if installation.blocked:
+            if args.json:
+                display(doc, args, True)
             raise ValueError('resolve the displayed conflicts before applying setup')
         with phases.step('Prepare setup components'), sequence('Prepare setup components', 3) as preparation_steps:
             if preparation and doc['preparation']:
@@ -1437,7 +1466,7 @@ def process_selection(root, installation, args, cleanup):
                             installation.guards.update(previous_guards)
                             installation.store.observer = output
                             preparation.theme_tools(installation)
-                            installation.plan_install(args.component, args.resource)
+                            preparation.plan_install(installation)
                             setup_wizard.save_plan(root, installation, args)
                             preparation.installation = installation
                         installation.prepare()
@@ -1466,8 +1495,12 @@ def process_selection(root, installation, args, cleanup):
                 result = installation.apply(args.action)
         except (OSError, ValueError) as error:
             if preparation and preparation.outcomes:
-                preparation.save_outcome('publication', 'failed', reason=str(error))
-                raise ValueError('Managed setup failed; completed preparation effects remain: '+str(error)) from error
+                reason = installation.publication_error(error)
+                try:
+                    preparation.save_outcome('publication', 'failed', reason=reason)
+                except (OSError, ValueError) as record_error:
+                    reason += ' Could not save the preparation outcome. '+str(record_error)
+                raise ValueError('Managed setup failed. Completed preparation effects remain. '+reason) from error
             raise
         with phases.step('Finalize setup'):
             with permanent_output():

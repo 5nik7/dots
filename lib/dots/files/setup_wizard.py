@@ -58,6 +58,11 @@ def defaults(root, installation, args):
     args.font_document = None
     args.font_choices = []
     component_defaults = args.component is None
+    # Only the shared default list may be reduced automatically. A saved
+    # profile selection and a command-line selection are explicit requests.
+    args.implicit_components = component_defaults and not any(
+        path.parent != root/'default' and 'components' in layer.get('apps', {}).get('setup', {})
+        for path, layer in controls.layers)
     if component_defaults:
         args.component = (values.get('components', list(DEFAULTS)) if args.action == 'install'
                           else sorted({entry.get('component', component(entry['id']))
@@ -208,7 +213,10 @@ def run(root, installation, args):
             allowed = list(COMPONENTS) if args.action == 'install' else sorted({e.get('component', component(e['id'])) for e in installation.entries.values()})
             if args.action == 'uninstall' and installation.receipt.get('font_targets') and 'fonts' not in allowed:
                 allowed.append('fonts')
-            args.component = pick_many(selector, 'Components', [(c,c) for c in allowed], args.component)
+            chosen = pick_many(selector, 'Components', [(c,c) for c in allowed], args.component)
+            if set(chosen) != set(args.component):
+                args.implicit_components = False
+            args.component = chosen
         elif choice.startswith('Files:'):
             if args.action == 'uninstall':
                 ids = sorted({identity for e in installation.entries.values() for identity in

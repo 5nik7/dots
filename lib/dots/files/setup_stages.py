@@ -34,11 +34,19 @@ class Preparation:
         self.missing = []
         required = []
         self.anodize = None
+        self.anodize_notice = None
         if 'anodize' in args.component and (self.root/'plugins/anodize/engine/go.mod').is_file():
-            from setup_anodize import Build
-            self.anodize = Build(installation)
-            self.anodize.offline = getattr(args, 'offline', False)
-            required.append('go')
+            from setup_anodize import Build, MISSING_ENGINE
+            build = Build(installation)
+            if build.missing_verified_engine():
+                implicit = getattr(args, 'implicit_components', False) and not getattr(args, 'save_choices', False)
+                self.anodize_notice = ('skipped' if implicit else 'conflict', MISSING_ENGINE)
+                if implicit:
+                    args.component.remove('anodize')
+            else:
+                self.anodize = build
+                self.anodize.offline = getattr(args, 'offline', False)
+                required.append('go')
         theme_adapter = self.root/'lib/dots/themes'/('setup.py' if self.platform == 'windows' else 'setup.bash')
         if 'themes' in args.component and theme_adapter.is_file():
             if sys.version_info < (3, 11): raise ValueError('theme setup needs preinstalled Python 3.11 or newer')
@@ -63,6 +71,13 @@ class Preparation:
         self.outcomes = []
         self.results = {}
         self.record = installation.state/'setup-runs'/ (installation.transaction+'.json')
+
+    def plan_install(self, installation, *, defer_theme=False):
+        """Keep exclusions visible on both the initial and post-preparation plan."""
+        if self.anodize_notice:
+            status, reason = self.anodize_notice
+            installation.item('dots:anodize:engine', status, reason=reason)
+        installation.plan_install(self.args.component, self.args.resource, defer_theme=defer_theme)
 
     def select_tools(self):
         """Select shell integrations only when the chosen files include a startup entry."""
@@ -206,6 +221,7 @@ class Preparation:
             detail='Use installed Microsoft.WinGet.Client; if missing, explicitly install version 1.29.380 for CurrentUser. No provider or trust changes.'))
         if 'packages' in self.args.component: rows.append(dict(stage='packages', manifest=self.packages))
         for name in ('leaf', 'fonts', 'themes', 'anodize', 'blastoff'):
+            if name == 'anodize' and self.anodize_notice: continue
             if name in self.args.component:
                 row = dict(stage=name, status='prepare after approval')
                 if name == 'anodize' and self.anodize:
