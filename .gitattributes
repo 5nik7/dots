@@ -25,6 +25,8 @@
 /bin/*.ps1 text
 /shells/bash/* text eol=lf
 /shells/zsh/* text eol=lf
+# Native shell readers consume the last column literally, including any CR.
+/lib/dots/shell/*.tsv text eol=lf
 
 # Denote all files that are truly binary and should not be modified.
 *.png binary

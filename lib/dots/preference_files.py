@@ -716,6 +716,7 @@ def preference_guards(root, selected, defaults=False):
     from files.transactions import digest, parents_safe
     paths = [Path(root)/'default'/name for name in FILES]
     if not defaults:
+        if '_selector' in selected: paths.append(Path(selected['_selector']))
         for layer in selected['layers']:
             paths.extend(Path(layer['root'])/name for name in (*FILES, 'profile.json'))
     guards = {}

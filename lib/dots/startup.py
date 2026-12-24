@@ -138,7 +138,9 @@ class Compiler:
         context, self.mise_guard = mise_shims.startup_context(self.root, profile, generated.scalars)
         shim = mise_shims.resolve(context, False, shim_inputs)
         self.inputs.add(LIB / 'mise_shims.py')
-        for path in shim_inputs:
+        from profile_overrides import inputs
+        self.inputs.add(LIB/'profile_overrides.py')
+        for path in [*shim_inputs, *inputs(profile)]:
             (self.inputs if path.exists() else self.missing_inputs).add(path)
         release = Path(os.environ.get('TERMUX__PREFIX') or os.environ.get('PREFIX', '/usr')) / 'etc/os-release' if profile['facts']['platform'] == 'termux' else Path('/etc/os-release')
         if release.is_file(): self.inputs.add(release)
@@ -197,6 +199,7 @@ class Compiler:
         body += self.module('lib/dots/shell/environment_runtime.bash', self.read('lib/dots/shell/environment_runtime.bash')) + '\n'
         body += 'export DOTS_PROFILE=' + shlex.quote(profile['current']) + '\n'
         body += 'export DOTS_PROFILE_LAYERS=' + shlex.quote(' '.join(row['id'] for row in profile['layers'])) + '\n'
+        body += ('export DOTS_PROFILE_OVERRIDE=' + shlex.quote(profile['override']) if profile.get('override') else 'unset DOTS_PROFILE_OVERRIDE') + '\n'
         body += 'export DOTS_ARCH=' + shlex.quote(profile['facts']['architecture']) + '\n'
         body += generated.shell(self.shell)
         for key, (value, origin) in declarations(self.root, profile).items():
@@ -360,6 +363,8 @@ def prepare(root, shell, destination, early=False, observed=None):
             st = path.stat()
             if expected != (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns): raise ValueError('startup input changed during preparation')
         signature = subprocess.check_output(['stat','-c','%d:%i:%s:%y:%z','--', *map(str,inputs)], text=True).rstrip('\n')
+        from profile_overrides import verify_selection
+        verify_selection(profile)
         guard = '[[ $DOTS == ' + shlex.quote(str(root)) + ' && ${ZSH_VERSION:-${BASH_VERSION:-}} == ' + shlex.quote(os.environ.get('DOTS_BUILD_SHELL_VERSION','')) + ' ]] || return 1\n'
         if early:
             guard += '[[ ${_DOTS_STARTUP_MODE:-integration} == early ]] || return 1\n'

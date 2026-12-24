@@ -260,8 +260,9 @@ function Show-Command {
 }
 
 function datb($1) {
-  if ($catppuccin.Macchiato.Base) { $border = $catppuccin.Macchiato.Base.ToString() } else { $border = 'black' };
-  rich -y -a square -S $border -d 1 --theme catppuccin-mocha -m $1
+  $border = $global:dots_roles.background
+  if ($border -notmatch '^#[a-fA-F0-9]{6}$') { $border = 'black' }
+  rich -y -a square -S $border -d 1 -m $1
 }
 
 function dat($1) { rich --pager --text-full -y -e -d 1 -m $1 }
@@ -644,8 +645,9 @@ if ($FullProfile) {
       lg='lazygit'; g='git'; d='y'; dev='cdev'; fixhistory='Remove-DuplicatePSReadlineHistory'
     }
     foreach ($name in $bindings.Keys) {
-      $existing = $ExecutionContext.InvokeCommand.GetCommand($name, 'Alias,Function')
-      if ($existing -and ($name -ne 'ls' -or $existing.Definition -ne 'Get-ChildItem')) { continue }
+      if (Test-Path -LiteralPath ('Alias:\' + $name)) {
+        if ($name -ne 'ls' -or (Get-Item -LiteralPath 'Alias:\ls').Definition -ne 'Get-ChildItem') { continue }
+      } elseif (Test-Path -LiteralPath ('Function:\' + $name)) { continue }
       if ($name -eq 'ls') { Set-Alias ls Invoke-eza -Option AllScope -Scope Global }
       else { Set-Alias $name $bindings[$name] -Scope Global }
     }

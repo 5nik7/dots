@@ -110,6 +110,13 @@ dots files edit --new --repo dots --id example --source config/example \
   --strategy directory-link
 ```
 
+To prepare a mapping for [named overrides](profiles.md#named-overrides), run
+`dots files edit --pick --profile windows@work`. The editor saves the mapping
+in that definition. `${PROFILE}` continues to refer to the platform or distro
+directory. Omit `--apply` when preparing an inactive selection. Review a fresh
+installation preview after activation. Renaming an ID still updates the shared
+registry and every matching profile, including named definitions.
+
 Stashed entries have `enabled: false` in their profile mapping and remain visible
 with status `stashed`. Omitted `enabled` means true; other types are invalid.
 Disabled entries do not claim destinations, replace active resources or participate
@@ -618,7 +625,7 @@ except catalog and installation metadata. The shared filesystem adapter also sup
 
 `dots files install` links all applicable mapped resources and retains verified backups before replacing regular objects. `dots files uninstall` restores installation-owned targets, preserves drift and does not remove source catalog entries. Both share the transaction Store and expose existing history/undo/recovery. This differs from `files remove`, which materializes configs and removes catalog entries. See [installation](installation.md) for all options, source updating and platform boundaries.
 
-Catalog resources may provide an optional `targets` object mapping platform names to target strings or null, overriding `target` only on that platform. Native mappings add `${APPDATA}`, `${LOCALAPPDATA}`, `${NVIM_CONFIG}` and `${POWERSHELL_PROFILE}`. NVIM_CONFIG honors XDG_CONFIG_HOME, otherwise LOCALAPPDATA; the PowerShell adapter passes the current host's profile path. A missing native profile path remains unmapped instead of guessing. Inventory uses the same resolution as installation.
+Catalog resources may provide an optional `targets` object mapping platform names to target strings or null, overriding `target` only on that platform. Native mappings add `${APPDATA}`, `${LOCALAPPDATA}`, `${NVIM_CONFIG}`, `${POWERSHELL_PROFILE}` and `${POWERSHELL_MODULES}/NAME`. NVIM_CONFIG honors XDG_CONFIG_HOME, otherwise LOCALAPPDATA. Inventory uses the current host's all-hosts profile path. Setup and live edits expand the [Dots profile and module mappings](installation.md#windows-powershell-module-and-bat) across distinct installed hosts. A missing native profile path remains unmapped.
 
 ### Consolidated Git platform selector
 

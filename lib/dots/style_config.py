@@ -116,7 +116,8 @@ def validate(group, values):
 class Styles:
     def __init__(self, root=None, selected=None, *, defaults=False, replacements=None, palette=None):
         self.root = checkout(root)
-        self.selected = selected if selected is not None else context(self.root)
+        from profile_overrides import scoped
+        self.selected = scoped(selected) if selected is not None else context(self.root)
         self.defaults = defaults
         self.values, self.sources, self.paths, self.layers = {}, {}, [], {}
         self._palette = palette.get('colors', {}) if isinstance(palette,dict) and 'colors' in palette else palette
@@ -324,14 +325,14 @@ class Styles:
 
 
 @lru_cache(maxsize=1)
-def _current(root,identity,state):
-    try: return Styles(root,context(root,identity or None))
+def _current(root,state):
+    try: return Styles(root,context(root))
     except (OSError, ValueError, KeyError, TypeError): return None
 
 
 def current():
     from files.file_platform import state_root
-    return _current(str(checkout()),os.environ.get('DOTS_PROFILE',''),str(state_root()))
+    return _current(str(checkout()),str(state_root()))
 
 
 current.cache_clear=_current.cache_clear

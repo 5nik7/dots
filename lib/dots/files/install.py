@@ -3,6 +3,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager
 import copy
+from functools import cached_property
 import json
 import os
 from pathlib import Path
@@ -32,6 +33,11 @@ from backup_catalog import created_setup_parent, original_payload, setup_journal
 from plugin_paths import git_environment, recorded_submodule, submodule_initialized, submodule_worktree
 
 PUBLIC_SOURCES = ('termux', 'windows', 'nvim', 'git-it')
+POWERSHELL_MODULE = 'dots:powershell-module'
+POWERSHELL_TARGETS = {
+    'dots:powershell-profile': '${POWERSHELL_PROFILE}',
+    POWERSHELL_MODULE: '${POWERSHELL_MODULES}/Dots',
+}
 
 
 @contextmanager
@@ -117,6 +123,7 @@ class Installation:
         registry_path = self.root / '.dots/files.json'
         registry_before = digest(registry_path)
         identities = registry(self.root)
+        self.powershell_module = identities.resolve(POWERSHELL_MODULE) if identities else POWERSHELL_MODULE
         if identities:
             if digest(registry_path) != registry_before:
                 raise ValueError('registry changed while reading installation identities; retry the preview')
@@ -516,6 +523,65 @@ class Installation:
             self.receipt_changed = True
         return pending
 
+    @staticmethod
+    def powershell_targets(catalog):
+        if not catalog.registry:
+            return POWERSHELL_TARGETS
+        return {catalog.registry.resolve(key): spec for key, spec in POWERSHELL_TARGETS.items()}
+
+    @cached_property
+    def powershell_profiles(self):
+        """Reuse setup's probe or ask the same adapter once for a live mapping edit."""
+        payload = os.environ.get('DOTS_POWERSHELL_PROFILES')
+        if not payload:
+            engine = os.environ.get('DOTS_POWERSHELL')
+            if os.name != 'nt' or not engine:
+                raise ValueError('use native PowerShell to reconcile all-hosts destinations')
+            # Store app process paths can be inaccessible to unpackaged Python.
+            # Start discovery through the registered application execution alias.
+            if Path(engine).parent.parent.name.lower() == 'windowsapps':
+                alias = 'pwsh-preview.exe' if 'preview' in Path(engine).parent.name.lower() else 'pwsh.exe'
+                engine = shutil.which(alias) or shutil.which('powershell.exe') or engine
+            helper = Path(__file__).with_name('powershell_profiles.ps1')
+            self.guard(helper)
+            command = ("$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); "
+                       ". '" + str(helper).replace("'", "''") + "'; Get-DotsPowerShellProfiles")
+            try:
+                payload = subprocess.run([engine, '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+                                         stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8-sig',
+                                         check=True, timeout=60).stdout
+            except (OSError, subprocess.SubprocessError) as error:
+                raise ValueError('native PowerShell profile discovery failed') from error
+        profiles = json.loads(payload)
+        if not isinstance(profiles, list) or not profiles:
+            raise ValueError('invalid native PowerShell profile discovery')
+        paths = {}
+        for record in profiles:
+            target = record.get('path') if isinstance(record, dict) else None
+            if (not isinstance(target, str) or not Path(target).is_absolute()
+                    or Path(target).name.lower() != 'profile.ps1' or '..' in Path(target).parts
+                    or any(ord(c) < 32 for c in target)):
+                raise ValueError('invalid native all-hosts profile destination')
+            paths.setdefault(os.path.normcase(os.path.normpath(target)), target)
+        return tuple(paths.values())
+
+    def powershell_destinations(self, catalog, records):
+        """Bind each canonical template to every installed engine's actual Documents folder."""
+        templates = self.powershell_targets(catalog)
+        expanded = []
+        for row in records:
+            spec = templates.get(row['id'])
+            if not spec or row['target_spec'] != spec or not row['enabled'] or not row['applicable']:
+                expanded.append(row)
+                continue
+            for profile in self.powershell_profiles:
+                target = catalog.target(spec, powershell_profile=profile)
+                bound = dict(row, target=target)
+                if target != row['target']:
+                    bound['status'] = catalog.observe(bound)
+                expanded.append(bound)
+        return expanded
+
     def plan_install(self, components=None, resources=None, *, defer_theme=False):
         self.review_replacements = True
         self.shell_targets = set()
@@ -531,7 +597,11 @@ class Installation:
                 continue
             if self.platform in source['platforms'] and source['status'] != 'available':
                 self.item(source['id'], 'skipped', reason='optional source unavailable; select --with-source ' + source['id'])
-        observed = catalog.records()
+        if self.platform == 'windows' and 'files' in self.components and (
+                os.environ.get('DOTS_POWERSHELL_PROFILES') or os.environ.get('DOTS_POWERSHELL')):
+            observed = catalog.records(expand_targets=self.powershell_destinations)
+        else:
+            observed = catalog.records()
         self.catalog_records = observed
         for row in observed:
             if row['applicable'] and not row['enabled']:
@@ -539,25 +609,6 @@ class Installation:
         records = [r for r in observed if r['enabled'] and r['applicable'] and r['status'] != 'replaced']
         selected = [r for r in records if r.get('repository') != 'theme' and 'files' in self.components
                     and (self.resources is None or r['id'] in self.resources)]
-        if self.platform == 'windows' and os.environ.get('DOTS_POWERSHELL_PROFILES'):
-            # The native adapter asks each installed engine for its all-hosts
-            # destination. Keep the catalog identity and explicit file selection.
-            profiles = json.loads(os.environ['DOTS_POWERSHELL_PROFILES'])
-            if not isinstance(profiles, list):
-                raise ValueError('invalid native PowerShell profile discovery')
-            template = next((row for row in selected if row['id'] == 'dots:powershell-profile'), None)
-            if template:
-                selected.remove(template)
-                targets = set()
-                for record in profiles:
-                    target = record.get('path') if isinstance(record, dict) else None
-                    if not isinstance(target, str) or not Path(target).is_absolute() or Path(target).name.lower() != 'profile.ps1':
-                        raise ValueError('invalid native all-hosts profile destination')
-                    key = os.path.normcase(target)
-                    if key not in targets:
-                        status = 'available' if template['status'] == 'unsupported-platform' else template['status']
-                        selected.append(dict(template, target=target, status=status))
-                        targets.add(key)
         if self.resources is not None:
             missing = self.resources - {r['id'] for r in selected} - {
                 r['id'] for r in records if r.get('repository') == 'theme'}
@@ -570,8 +621,12 @@ class Installation:
         # setup and includes the real custom syntaxes on the first build.
         bat = next((r for r in records if r['app'] == 'bat' and r['strategy'] == 'directory-link'
                     and r['target'] and (r in selected or Path(r['target']).resolve() == Path(r['source']))), None)
-        if bat and not os.environ.get('BAT_CONFIG_DIR'):
-            self.theme_environment['BAT_CONFIG_DIR'] = bat['source']
+        if bat:
+            from app_paths import is_scoop_bat_directory
+            native = os.environ.get('BAT_CONFIG_DIR')
+            if not native or self.platform == 'windows' and (
+                    is_scoop_bat_directory(native) or Path(native) == Path(bat['target'])):
+                self.theme_environment['BAT_CONFIG_DIR'] = bat['source']
         if not defer_theme and 'themes' in self.components and (self.root / 'lib/dots/themes' / ('setup.py' if self.platform == 'windows' else 'setup.bash')).is_file():
             wt_paths = []
             if self.platform == 'windows' and (self.resources is None or 'theme:windows-terminal' in self.resources):
@@ -1426,6 +1481,11 @@ def process_selection(root, installation, args, cleanup):
                     and (root/'lib/dots/startup.py').is_file()):
                 from setup_shells import warm_startup
                 warm_startup(installation)
+            if (args.action == 'install' and installation.platform == 'windows'
+                    and any(row.get('id') == installation.powershell_module and row['status'] != 'preserved'
+                            for row in installation.items)):
+                from powershell_palette import prewarm
+                prewarm(root)
             if args.action == 'uninstall':
                 installation.prune_empty_parents()
             incomplete = any(x['status'] == 'preserved' for x in installation.items)

@@ -170,18 +170,18 @@ class Inventory(GuardedInventory):
                                  'Wiki display; next invocation or reopened popup, no theme refresh' if key.startswith(('apps.wiki.','formatting.apps.wiki.')) else
                                  ' · '.join(activation(key)),local,'json',
                                  constraints=constraints(self.controls.defaults,key), inherited_from=inherited_from))
-        if not self.defaults and self.selected['current']==profile_context(self.root)['current'] and (self.root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
+        if not self.defaults and not self.selected.get('override') and self.selected['current']==profile_context(self.root)['current'] and (self.root/'config/wttr/config.toml').is_file() and sys.version_info>=(3,11):
             weather = WeatherInventory(self.root, self.selected)
             self.guards.update(weather.guards)
             self.rows.extend(weather.row(key) for key in weather.native.keys())
-        if not self.defaults and self.selected['current']==profile_context(self.root)['current'] and (self.root/'plugins/pkgs').is_dir():
+        if not self.defaults and not self.selected.get('override') and self.selected['current']==profile_context(self.root)['current'] and (self.root/'plugins/pkgs').is_dir():
             from config_pkgs import Native, constraints as pkgs_constraints
             native=Native(self.root,self.selected,guarded=True);self.guards.update(native.guards)
             for key in native.keys():
                 result=native.resolve(key)
                 self.rows.append(Row(key,result['value'],str(native.original),str(native.original),
                                      'Native pkgs JSON; next invocation, no profile inheritance',True,'pkgs',constraints=pkgs_constraints(key)))
-        if not self.defaults and self.selected['current']==profile_context(self.root)['current'] and (self.root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
+        if not self.defaults and not self.selected.get('override') and self.selected['current']==profile_context(self.root)['current'] and (self.root/'config/tmux/codex-alerts.toml').is_file() and sys.version_info>=(3,11):
             from config_codex import Native, constraints as toast_constraints
             native=Native(self.root,self.selected,guarded=True);self.guards.update(native.guards)
             for key in native.keys():
@@ -202,8 +202,9 @@ class Inventory(GuardedInventory):
         if not self.defaults:
             destination = str(Path(self.selected['layers'][-1]['root'])/'profile.json')
             leaf = self.selected['layers'][-1]
-            self.rows.append(Row('profile.alias', leaf.get('alias'), destination if leaf.get('alias') else 'Canonical profile name only',
-                                 destination, 'Additional variable prefix and map; does not replace the canonical name', 'alias' in leaf))
+            if not self.selected.get('override'):
+                self.rows.append(Row('profile.alias', leaf.get('alias'), destination if leaf.get('alias') else 'Canonical profile name only',
+                                     destination, 'Additional variable prefix and map; does not replace the canonical name', 'alias' in leaf))
             declared_env = {}
             for layer in self.selected['layers']:
                 source = str(Path(layer['root'])/'profile.json')
@@ -767,7 +768,10 @@ def edit(inventory, row, context, *, reset=False):
 def file_action(root, scope, row, action, context, new_id=None):
     active = profile_context(root)
     if not active['layers'] or scope != active['layers'][-1]['id']:
-        raise ValueError('File workflows are available only for the active profile')
+        if action != 'mapping' or scope == 'defaults':
+            raise ValueError('Select the active profile to browse files or rename IDs')
+        route = ('files','edit',row.key[len('files.'):], '--profile', scope)
+        return run_action(dots_argv(route, root=root), kind='terminal', context=context, title='Config files')
     routes = {'mapping': ('files','edit',row.key[len('files.'):]), 'browse': ('files','browse'),
               'rename': ('files','edit',row.key[len('files.'):], '--id', new_id)}
     return run_action(dots_argv(routes[action], root=root), kind='terminal', context=context, title='Config files')
@@ -779,9 +783,10 @@ def actions(inventory, row, context):
         if row.kind == 'observed':
             pass
         elif row.mapping:
+            items.append(('mapping','Edit mapping with dots files'))
             active = profile_context(inventory.root)
             if active['layers'] and inventory.scope == active['layers'][-1]['id']:
-                items += [('mapping','Edit mapping with dots files'), ('rename','Rename ID'), ('browse','Browse managed files')]
+                items += [('rename','Rename ID'), ('browse','Browse managed files')]
         else:
             from style_catalog import supported
             if row.owner_group not in ('icons','colors') or supported(*row.style_parts):
@@ -869,7 +874,7 @@ def _browse(root, selected, args):
             if mode is None: return 0
             if mode == 'import':
                 from config_transfer import TransferPlan,review
-                source=select('Import from profile',([('defaults','Shared defaults')] if scope!='defaults' else [])+[(r['id'],r['id']) for r in available(root) if r['id']!=scope],context)
+                source=select('Import from profile',([('defaults','Shared defaults')] if scope!='defaults' else [])+[(r['id'],r['id']) for r in available(root, named=True) if r['id']!=scope],context)
                 if source:
                     target=profile_context(root,None if scope=='defaults' else scope)
                     plan=TransferPlan(root,target,source=source,defaults=scope=='defaults')
@@ -935,7 +940,7 @@ def _browse(root, selected, args):
                     category = select('Category', [(name,name.title()) for name in categories], context) or category
                     branch=None
                 elif event.action == 'scope':
-                    choices = [(item['id'],item['id']) for item in available(root)] + [('defaults','Shared defaults')]
+                    choices = [(item['id'],item['id']) for item in available(root, named=True)] + [('defaults','Shared defaults')]
                     scope = select('Scope', choices, context) or scope
                     if scope == 'defaults' and category not in ('all','colors','icons','formatting','apps'): category = 'all'
                 elif event.action == 'new' and mode == 'set':

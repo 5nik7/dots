@@ -127,8 +127,17 @@ def tool_paths(context, unavailable=None):
                 yield placement, str(path), variable if variable == 'GOBIN' else 'user-tools'
 
 
-def application_value(key, current, default):
-    """Keep inherited pager flags while adding the configured mouse default."""
+def application_value(key, current, default, *, platform=None, env=None):
+    """Preserve explicit values while replacing package defaults on Windows."""
+    if platform == 'windows' and key in ('BAT_CONFIG_DIR', 'BAT_CONFIG_PATH'):
+        from files.app_paths import is_scoop_bat_default, is_scoop_bat_directory
+        env = os.environ if env is None else env
+        if is_scoop_bat_default(key, current, env):
+            current = None
+        if key == 'BAT_CONFIG_DIR' and not current and env.get('DOTS_APP_BAT_CONFIG'):
+            current = env['DOTS_APP_BAT_CONFIG']
+            if is_scoop_bat_directory(current, env):
+                raise ValueError('DOTS_APP_BAT_CONFIG must not target the Scoop Bat package')
     if (key == 'LESS' and default == '--mouse' and current
             and not re.search(r'(^|\s)--(mouse|MOUSE)([=\s]|$)', current)):
         return '--mouse ' + current
@@ -141,11 +150,13 @@ def declarations(root, profile=None):
     if profile['facts']['platform'] == 'windows':
         # Let Yazi and the file catalog use the managed AppData directory link.
         del rows['YAZI_CONFIG_HOME']
+        rows['BAT_CONFIG_DIR'] = ('${APPDATA}/bat', 'platform:windows')
         rows['XDG_CONFIG_HOME'] = ('${APPDATA}', 'platform:windows')
         rows['XDG_CACHE_HOME'] = ('${LOCALAPPDATA}/cache', 'platform:windows')
         rows['XDG_DATA_HOME'] = ('${LOCALAPPDATA}', 'platform:windows')
         rows['XDG_STATE_HOME'] = ('${LOCALAPPDATA}', 'platform:windows')
-    for layer in profile['layers']:
+    from profile_overrides import scoped
+    for layer in scoped(profile)['layers']:
         rows.update({key: (value, 'profile:' + layer['id']) for key, value in layer.get('environment', {}).items()})
     return rows
 
@@ -161,20 +172,28 @@ def inspect(root):
     context.setdefault('HOME', str(Path.home()))
     context.setdefault('APPDATA', str(Path.home() / 'AppData/Roaming'))
     context.setdefault('LOCALAPPDATA', str(Path.home() / 'AppData/Local'))
+    dependents = {}
     for key, (template, origin) in declarations(root, profile).items():
+        for match in TOKEN.finditer(template):
+            dependents.setdefault(match[1], set()).add(key)
         if template == '@editor':
             default = next((name for name in ('nvim', 'vim', 'vi', 'code', 'nano') if shutil.which(name)), 'vi')
         else: default = TOKEN.sub(lambda m: context.get(m[1], ''), template)
-        value = application_value(key, context.get(key), default)
-        values[key] = dict(value=value, source='environment' if context.get(key) else origin, group='Applications', default=default, sensitive=bool(SENSITIVE.search(key) or any(SENSITIVE.search(m[1]) for m in TOKEN.finditer(template))))
+        value = application_value(key, context.get(key), default, platform=profile['facts']['platform'])
+        source = 'environment' if context.get(key) else origin
+        if key in ('BAT_CONFIG_DIR', 'BAT_CONFIG_PATH') and profile['facts']['platform'] == 'windows' and value != context.get(key):
+            source = 'environment' if key == 'BAT_CONFIG_DIR' and os.environ.get('DOTS_APP_BAT_CONFIG') else origin
+        values[key] = dict(value=value, source=source, group='Applications', default=default, sensitive=bool(SENSITIVE.search(key) or any(SENSITIVE.search(m[1]) for m in TOKEN.finditer(template))))
         context[key] = value
     for entry in os.environ.get('DOTS_ENV_ORIGINS', '').split(';'):
         key, separator, origin = entry.partition('|')
-        if separator and key in values and values[key].get('default') == values[key]['value'] and re.fullmatch(r'(?:default|environment|platform:[a-z]+|profile:[a-z0-9_./-]+)', origin):
+        if separator and key in values and values[key].get('default') == values[key]['value'] and re.fullmatch(r'(?:default|environment|platform:[a-z]+|profile:[a-z0-9_./@-]+)', origin):
             values[key]['source'] = origin
     facts = profile['facts']
     for key, value in dict(DOTS_PLATFORM=facts['platform'], DOTS_DISTRO=facts['distro'], DOTS_ARCH=facts['architecture'], DOTS_RUNTIME=facts['runtime'], DOTS_PROFILE=profile['current'], DOTS_PROFILE_LAYERS=' '.join(row['id'] for row in profile['layers'])).items():
         values[key] = dict(value=value, source='detected', group='Platform')
+    if profile.get('override'):
+        values['DOTS_PROFILE_OVERRIDE'] = dict(value=profile['override'], source='selected', group='Platform')
     paths = []
     for row in reversed(profile['layers']):
         for relative in row.get('path', ['bin', 'scripts']):
@@ -212,10 +231,18 @@ def inspect(root):
         if name in os.environ and name not in values:
             values[name] = dict(value=os.environ[name], source='inherited', owner=owner, group='Applications')
     setting_keys = {line.split('\t')[0] for line in (LIB / 'shell/settings.tsv').read_text().splitlines()}
+    # A derived default can contain a private value through several references.
+    private = {k for k,v in values.items() if v.get('sensitive') or SENSITIVE.search(k)}
+    pending = list(private)
+    while pending:
+        for name in dependents.get(pending.pop(), ()):
+            if name not in private:
+                private.add(name)
+                pending.append(name)
     for key, row in values.items():
         row.setdefault('group', 'Settings' if key in setting_keys else 'Paths')
         row['inherited'] = 'matches' if key in os.environ and os.environ[key] == row['value'] else 'different' if key in os.environ else 'unset'
-        if row.get('sensitive') or SENSITIVE.search(key):
+        if key in private:
             row['value'] = '[redacted]'; row.pop('default', None); row['sensitive'] = True
     for key in RETIRED: values.pop(key, None)
     return dict(version=1, values=values, platform=facts, profile=public_report(profile), path=paths)

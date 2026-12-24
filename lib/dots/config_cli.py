@@ -11,6 +11,7 @@ import sys
 LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB / 'files'))
 from config_namespace import public_key
+from profile_overrides import leaf as platform_leaf
 from profile_config import checkout, context, directory, legacy_directory, read_env, schema
 from profiles import definition, public_report, SENSITIVE
 from catalog import Catalog, Presentation, read_json, relative
@@ -37,9 +38,14 @@ def validate(root, selected, data):
     layer = selected['layers'][-1]
     definition(root, layer['id'], data)
     from profile_environment import Model
-    Model(root, selected, {layer['id']: data})
+    model = Model(root, selected, {layer['id']: data})
+    if layer.get('alias') != data.get('alias'):
+        from profile_overrides import names
+        for identity in names(root): model.validate_environment(definition(root, identity))
     candidate = copy.deepcopy(selected)
     candidate['layers'][-1] = dict(data, root=layer['root'])
+    if 'source_root' in layer:
+        candidate['layers'][-1]['source_root'] = layer['source_root']
     catalog = Catalog(root, candidate['facts']['platform'], profile=candidate)
     rows = catalog.records()
     if any(row['applicable'] and row['status'] == 'conflict' for row in rows):
@@ -94,7 +100,8 @@ class Plan:
         group, name = key_parts(key)
         if group == 'files' and not name:
             if unset:
-                self.data.pop('files', None)
+                if self.selected.get('override'): self.data['files'] = []
+                else: self.data.pop('files', None)
             else:
                 rows = json.loads(value)
                 if not isinstance(rows, list):
@@ -126,6 +133,7 @@ class Plan:
             self.items.append(dict(action='unset' if unset else 'set', key=key))
             return
         if group == 'profile':
+            if self.selected.get('override'): raise ValueError('edit profile aliases on the platform or distro base')
             if unset: self.data.pop(name, None)
             else:
                 self.data[name] = json.loads(value) if json_value else value
@@ -183,6 +191,11 @@ class Plan:
             self.items.append(dict(action='migrate', source=str(source), target=str(target)))
 
     def finish(self):
+        if self.data.get('alias') != self.before.get('alias'):
+            from profile_overrides import names, directory as override_directory
+            self.named = set(names(self.root))
+            for identity in self.named:
+                self.guard(override_directory(self.root, identity)/'profile.json')
         validate(self.root, self.selected, self.data)
         if self.data != self.before: self.operations.insert(0, dict(path=str(self.path), data=self.data))
         state = state_root()
@@ -196,6 +209,9 @@ class Plan:
             if digest(path) != before: raise ValueError('configuration changed during preview')
 
     def apply(self, action):
+        if hasattr(self, 'named'):
+            from profile_overrides import names
+            if self.named != set(names(self.root)): raise ValueError('profile inventory changed after preview')
         return Store(state_root()).apply('config-' + action, self.operations, self.guards,
                                         retain=True, catalogs=self.catalogs)
 
@@ -459,7 +475,7 @@ def full_config(root, selected, *, defaults, categories=(), work=None, highlight
         from profile_config import file_rows
         file_items = {identity: row for identity, layer_info, row in file_rows(root, selected)}
         merged['files'] = list(file_items.values())
-    if not defaults: merged['profile'] = dict(alias=selected['layers'][-1].get('alias'))
+    if not defaults: merged['profile'] = dict(alias=platform_leaf(selected).get('alias'))
     from profile_config import settings as resolved_settings
     if 'settings' in requested:
         merged['settings'].update({k:v['value'] for k,v in resolved_settings(root,selected,defaults=defaults).items()})
@@ -775,6 +791,8 @@ def main(argv=None):
     native_app = next((app for app in ('wttr','pkgs','codex') if args.key == 'apps.'+app or (args.key or '').startswith('apps.'+app+'.')), None)
     native_key = native_app is not None
     if native_key:
+        if selected.get('override') and args.profile and args.action in ('set','unset'):
+            raise ValueError(native_app+' has no named override file, omit --profile for active native edits')
         if args.defaults:raise ValueError(native_app+' uses its active native file; --defaults does not apply')
         if native_app == 'pkgs':
             from config_pkgs import Native,NativePlan
@@ -973,7 +991,9 @@ def main(argv=None):
                     value = False if key == 'files.backup' else schema()[key][1]
                     result['path'] = str(preference_path(directory, args.key, root))
             elif group == 'profile':
-                value = layer.get('alias')
+                owner = platform_leaf(selected)
+                value = owner.get('alias')
+                result['path'] = str(Path(owner['root'])/'profile.json')
             elif group == 'files':
                 if any(isinstance(item.get('files'), list) for item in selected['layers']):
                     from profile_config import file_rows
@@ -996,7 +1016,8 @@ def main(argv=None):
     if args.action == 'path':
         if group in ('files','profile','environment') and (args.key in ('environment','files') or '.' in args.key):
             if args.defaults: raise ValueError('structural configuration belongs to a profile')
-            path=Path(layer['root'])/'profile.json'
+            owner = platform_leaf(selected) if group == 'profile' else layer
+            path=Path(owner['root'])/'profile.json'
         elif not args.key or is_control or is_setting or is_style:
             from preference_files import preference_path
             directory = root/'default' if args.defaults else Path(layer['root'])
@@ -1025,6 +1046,8 @@ def main(argv=None):
             plan.edit(args.key,args.value,args.action=='unset',args.json_value)
             result['path']=str(plan.path)
         else:
+            if args.action == 'migrate' and selected.get('override'):
+                raise ValueError('migrate legacy files to the platform profile using --profile ' + selected['base_current'])
             plan = Plan(root, selected)
             if args.action == 'migrate': plan.migrate()
             else: plan.edit(args.key, args.value, args.action == 'unset', args.json_value)

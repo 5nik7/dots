@@ -33,7 +33,9 @@ class ProfileConfig(unittest.TestCase):
         for file in [ROOT / 'bin/dots', *ROOT.glob('bin/dots-config*'), *ROOT.glob('bin/dots-files*')]:
             shutil.copy2(file, self.root / 'bin' / file.name)
         self.env = {k: v for k, v in os.environ.items() if k in ('PATH','PREFIX','TERMUX_VERSION','TERMUX__PREFIX','SYSTEMROOT','SystemRoot','LD_PRELOAD')}
-        self.env.update(HOME=str(self.home), DOTS=str(self.root), TERM='dumb', DOTS_COLOR='never', DOTS_ICONS='never')
+        if os.name == 'nt':
+            self.env.update(USERPROFILE=str(self.home), APPDATA=str(self.home/'config'), LOCALAPPDATA=str(self.home/'local'))
+        self.env.update(PYTHONUTF8='1', HOME=str(self.home), DOTS=str(self.root), TERM='dumb', DOTS_COLOR='never', DOTS_ICONS='never')
         for kind in ('CONFIG','STATE','CACHE','DATA'): self.env['XDG_'+kind+'_HOME'] = str(self.home / kind.lower())
         self.platform = detect(env=self.env)['platform']
         for name in ('termux','linux','wsl','windows'):
@@ -53,7 +55,7 @@ class ProfileConfig(unittest.TestCase):
         # Historical profile-edit cases now select their scope explicitly.
         if profile_scope and args and args[0] in ('set','unset') and '--defaults' not in args and '--profile' not in args:
             args=(*args,'--profile',self.platform)
-        command = [sys.executable, '-B', str(self.root / 'lib/dots/cli.py'), 'config'] if native else [shutil.which('bash'), str(self.root / 'bin/dots'), 'config']
+        command = [sys.executable, '-B', str(self.root / 'lib/dots/cli.py'), 'config'] if native or os.name == 'nt' else [shutil.which('bash'), str(self.root / 'bin/dots'), 'config']
         result = subprocess.run([*command, *args], env=dict(self.env, **env), text=True, capture_output=True, timeout=20)
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         return result
@@ -152,7 +154,8 @@ class ProfileConfig(unittest.TestCase):
             self.assertEqual(Catalog(self.root,self.platform).records()[0]['target'],str(self.home/'config/different'))
             other='windows' if self.platform!='windows' else 'termux'
             self.assertEqual(Catalog(self.root,other).records()[0]['target'],str(self.home/'config/app'))
-        result=subprocess.run([shutil.which('bash'),str(self.root/'bin/dots'),'files','edit','dots:app','--target','${CONFIG}/third','--yes','--json'],env=self.env,text=True,capture_output=True,timeout=20)
+        command=[sys.executable,'-B',str(self.root/'lib/dots/cli.py')] if os.name=='nt' else [shutil.which('bash'),str(self.root/'bin/dots')]
+        result=subprocess.run([*command,'files','edit','dots:app','--target','${CONFIG}/third','--yes','--json'],env=self.env,text=True,capture_output=True,timeout=20)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertEqual(json.loads(self.path.read_text())['files']['dots'][0]['target'],'${CONFIG}/third')
         self.assertEqual((self.root/'.dots/files.json').read_bytes(),original)
@@ -192,7 +195,7 @@ class ProfileConfig(unittest.TestCase):
     def test_profile_values_in_native_shells_and_completion(self):
         self.run_config('set','DOTS_INIT_COLORS','0')
         for shell in ('bash','zsh','fish'):
-            if not shutil.which(shell): continue
+            if os.name == 'nt' or not shutil.which(shell): continue
             if shell=='fish':
                 code='python3 -B "$DOTS/lib/dots/native_startup.py" fish "$XDG_CACHE_HOME/environment.fish"; source "$XDG_CACHE_HOME/environment.fish"; source "$DOTS/lib/dots/shell/config.fish"; _dots_config_load; printf "%s|%s|%s" $_dots_option_DOTS_INIT_COLORS $_dots_source_DOTS_INIT_COLORS $_DOTS_CONFIG_PATH'
             else:
@@ -204,7 +207,7 @@ class ProfileConfig(unittest.TestCase):
         with patch.dict(os.environ,self.env,clear=True):
             values, origins, path=settings(self.root,self.env)
         self.assertEqual((values['DOTS_INIT_COLORS'],origins['DOTS_INIT_COLORS'],path),('0',str(self.path.parent/'config.json'),str(self.path.parent/'config.json')))
-        for native in (False,True):
+        for native in ((True,) if os.name == 'nt' else (False,True)):
             command=[sys.executable,'-B',str(self.root/'lib/dots/cli.py')] if native else [shutil.which('bash'),str(self.root/'bin/dots')]
             words=['__complete','config','set','DOTS_INIT_C'] if native else ['__complete','bash','3','--','dots','config','set','DOTS_INIT_C']
             result=subprocess.run([*command,*words],env=self.env,text=True,capture_output=True,timeout=20)

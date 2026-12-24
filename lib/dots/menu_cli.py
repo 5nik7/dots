@@ -180,7 +180,11 @@ FAMILIES = {
         Action('spinner-static', 'spinner snapshot', ('debug', 'demo'), ('spinner', '--static')),
     ),
     'profile': (*leaves('profile', 'show list paths layers files commands env check'),
-                Action('check-all', 'check all', ('profile','check'), ('--all',))),
+                Action('check-all', 'check all', ('profile','check'), ('--all',)),
+                Action('create', 'create overrides', ('profile','create'), ('--pick',), kind='terminal'),
+                Action('edit', 'edit overrides', ('profile','edit'), ('--pick',), kind='terminal'),
+                Action('activate', 'activate overrides', ('profile','activate'), ('--pick',), kind='terminal'),
+                Action('deactivate', 'deactivate overrides', ('profile','deactivate'), kind='terminal')),
     'wiki': (Action('browse', 'browse', ('wiki', 'browse'), kind='popup', icon='󰈙'),
              Action('search', 'search topics', ('wiki', 'browse'), kind='wiki-search', icon='󰈙'),
              *leaves('wiki', 'list check'),
@@ -398,10 +402,11 @@ def main(argv=None):
     from help_adapters import HelpArgumentParser
     parser = HelpArgumentParser(prog='dots menu', description='Browse Dots command families')
     add_arguments(parser)
-    parser.add_argument('family', nargs='?', choices=('blastoff', 'pkgs'), default='',
+    parser.add_argument('family', nargs='?', choices=('blastoff', 'pkgs'),
                         help='Open an application family directly')
     parser.add_argument('--client', help='Exact invoking tmux client (requires an inherited server and pane)')
     args = parser.parse_args(argv)
+    args.family = args.family or ''
     try:
         return run(args)
     except SelectionEnded as error:

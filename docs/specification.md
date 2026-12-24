@@ -352,6 +352,19 @@ claimable nested catalog target. See [managed Git selection](files.md#consolidat
 
 ## Implemented Windows catalog destination token
 
+Windows `${POWERSHELL_PROFILE}` identifies the current user's all-hosts
+`profile.ps1`. `${POWERSHELL_MODULES}/NAME` resolves the relative suffix
+under `Modules` beside that profile. An empty module suffix is invalid. With
+no discovered profile, the destination is unmapped. The canonical
+`dots:powershell-profile` and `dots:powershell-module` templates expand once
+per distinct discovered host path during setup and live mapping operations.
+Each destination has its own receipt entry and drift check.
+
+For `${APP_CONFIG:bat}` on Windows the explicit `DOTS_APP_BAT_CONFIG` wins.
+Otherwise Dots uses a custom `BAT_CONFIG_DIR` or `%APPDATA%/bat`. Scoop's
+`apps/bat/current` under a recognized Scoop root and the legacy checkout
+source are excluded from that fallback. See [Windows setup](installation.md#windows-powershell-module-and-bat).
+
 For Yazi on Windows, the connector uses the first configured value of `DOTS_APP_YAZI_CONFIG` and `YAZI_CONFIG_HOME`, then falls back to `%APPDATA%\yazi\config`. Windows shell startup supplies `YAZI_CONFIG_HOME` only when a profile declares it and preserves an inherited override.
 
 The existing bounded file catalog accepts `${APP_CONFIG:app}` with an optional relative suffix. On Windows, `files/app_paths.py` resolves the named application's directory and explicit `DOTS_APP_<APP>_CONFIG` override; unsupported or ambiguous locations yield an unmapped target. On other platforms the token is inapplicable. The Windows profile supplies its native destination independently of POSIX profiles. App-specific destinations do not redefine `${CONFIG}` globally. See [Windows app destinations](powershell.md#windows-app-destinations).
@@ -396,6 +409,30 @@ Environment JSON remains version 1 with `values.NAME.value` and `source`, adding
 metadata where applicable. Full reports also include `platform`, `profile` and
 `path`. Named queries retain the version/values envelope. Private values are
 redacted in every format. See [environment reporting](profiles.md#environment-reporting).
+
+### Named overrides
+
+`profiles/<platform>/.overrides/<name>/profile.json` is a bounded UTF-8 object
+with integer `schema` 1, exact `id` (`platform@name`), optional printable
+`description` of up to 240 characters, optional literal `environment` object
+and optional flat `files` array. Duplicate fields, structural declarations and
+legacy file groups are invalid here. New definitions start with an empty
+schema-3 `config.json`. Applied after the detected platform, distro and
+inherited layers, each key or qualified resource replaces just that entry.
+`${PROFILE}` in a named mapping is the detected leaf directory.
+Explicit runtime environment values retain precedence over defaults.
+
+The selection is one ASCII ID with a trailing newline in
+`<native Dots state>/profiles/<checkout key>/<platform>`. The checkout key is
+the lowercase SHA-256 hex digest of the filesystem-encoded, normalized-case
+resolved checkout path. Absence selects the detected layers alone. The
+output-only `DOTS_PROFILE_OVERRIDE` identifies a loaded override. The
+`DOTS_PROFILE` and `DOTS_PROFILE_LAYERS` exports keep structural IDs.
+The current summary adds `override` and `override_layer` when selected,
+plus `loaded_override` and `reload_required` for the invoking shell.
+Mutation JSON reports `schema`, `action`, `platform`, `profile`, `status`,
+`path`, `changes` and, on a committed change, `transaction`.
+[Workflows](profiles.md#named-overrides)
 
 ## Profile diagnostics and startup events
 

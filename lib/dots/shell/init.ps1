@@ -39,16 +39,37 @@ Write-DotsDebugEvent begin 'lib/dots/shell/init.ps1' module
 # Native Windows adapter. Shared profile/environment resolution uses Python.
 $dotsEnvironmentCacheRoot = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'cache' } else { Join-Path $HOME '.cache' }
 $dotsEnvironmentCache = Join-Path $dotsEnvironmentCacheRoot 'dots/startup/environment.ps1'
-$dotsEnvironmentReady = $false
-if ([IO.File]::Exists($dotsEnvironmentCache)) { $dotsEnvironmentReady = . $dotsEnvironmentCache }
+$readEnvironmentCache = {
+    if (-not [IO.File]::Exists($dotsEnvironmentCache)) { return $false }
+    for ($retry = 0; ; $retry++) {
+        try { . $dotsEnvironmentCache; return }
+        catch [System.Management.Automation.CommandNotFoundException] {
+            # Windows wraps script-open errors. Never retry errors from inside
+            # the adapter or evaluate cached text outside the execution policy.
+            if ($_.InvocationInfo.ScriptName -cne $PSCommandPath) { throw }
+            $cause = $_.Exception.InnerException
+            if (-not $cause -and -not [IO.File]::Exists($dotsEnvironmentCache)) { return $false }
+            if (-not $dotsWindowsPaths -or
+                ($cause -isnot [UnauthorizedAccessException] -and $cause -isnot [IO.IOException]) -or
+                ($cause.HResult -band 0xffff) -notin 5, 32, 33) { throw }
+            if ($retry -eq 3) { return $null } # Access failure, not evidence of a missing runtime.
+            [Threading.Thread]::Sleep(5 -shl $retry)
+        }
+    }
+}
+$dotsEnvironmentReady = & $readEnvironmentCache
 if (-not $dotsEnvironmentReady) {
     # No Python probe on a cache hit. Only a real, interactive personal profile
     # can ask the standalone installer to repair a missing or outdated runtime.
     for ($attempt = 0; $attempt -lt 2; $attempt++) {
         $runtimeFound = $false
+        $cachePrepared = $false
+        $nativePreference = $PSNativeCommandUseErrorActionPreference
         $dotsOldManagerInstall, $dotsOldLauncherInstall = $env:PYTHON_MANAGER_AUTOMATIC_INSTALL, $env:PYLAUNCHER_ALLOW_INSTALL
         $dotsOldLauncherAlways = $env:PYLAUNCHER_ALWAYS_INSTALL
         try {
+            # Probe exit codes are handled here, including cache write failures.
+            $PSNativeCommandUseErrorActionPreference = $false
             $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = 'false'; $env:PYLAUNCHER_ALLOW_INSTALL = $null; $env:PYLAUNCHER_ALWAYS_INSTALL = $null
             foreach ($candidate in @(Get-Command python3, python, py -CommandType Application -All -ErrorAction SilentlyContinue)) {
                 if ($candidate.Source -like '*\WindowsApps\*' -and $candidate.Name -ne 'py.exe') { continue }
@@ -57,20 +78,19 @@ if (-not $dotsEnvironmentReady) {
                 if ($candidate.Name -in 'py', 'py.exe') { $prefix = @('-3') }
                 try {
                     & $candidate.Source @prefix -B (Join-Path $env:DOTS 'lib/dots/native_startup.py') powershell $dotsEnvironmentCache
-                    if ($LASTEXITCODE -eq 0) {
-                        $runtimeFound = $true
-                        $dotsEnvironmentReady = . $dotsEnvironmentCache
-                        break
-                    }
+                    if ($LASTEXITCODE -eq 0) { $cachePrepared = $true; break }
+                    if ($LASTEXITCODE -eq 73) { $runtimeFound = $true; break } # Cache write denied.
                     & $candidate.Source @prefix -I -B -c 'import sys;sys.exit(sys.version_info < (3,11))' 2>$null
                     if ($LASTEXITCODE -eq 0) { $runtimeFound = $true; break }
                 } catch [System.Management.Automation.ApplicationFailedException] { continue }
             }
         } finally {
+            $PSNativeCommandUseErrorActionPreference = $nativePreference
             $env:PYTHON_MANAGER_AUTOMATIC_INSTALL = $dotsOldManagerInstall; $env:PYLAUNCHER_ALLOW_INSTALL = $dotsOldLauncherInstall
             $env:PYLAUNCHER_ALWAYS_INSTALL = $dotsOldLauncherAlways
         }
-        if ($runtimeFound -or $attempt -or $global:_DotsRuntimeRepairAttempted -or -not $FullProfile -or
+        if ($cachePrepared) { $dotsEnvironmentReady = & $readEnvironmentCache; break }
+        if ($runtimeFound -or $null -eq $dotsEnvironmentReady -or $attempt -or $global:_DotsRuntimeRepairAttempted -or -not $FullProfile -or
             -not $dotsInteractive -or -not $dotsWindowsPaths -or -not [Environment]::UserInteractive -or
             [Console]::IsInputRedirected -or [Console]::IsOutputRedirected -or [Console]::IsErrorRedirected -or
             $dotsArgs -match '^-(?:noni.*|command.*|c|file|f|enc.*|ec)$') { break }

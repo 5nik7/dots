@@ -609,7 +609,8 @@ class Controls:
         self.defaults_only = defaults
         default_document=combined(self.root/'default', replacements=replacements)
         self.defaults={g:default_document.get(g,{}) for g in GROUPS}
-        self.selected=selected if selected is not None else context(self.root)
+        from profile_overrides import scoped
+        self.selected=scoped(selected) if selected is not None else context(self.root)
         self.paths=[];self.layers=[];self.values=copy.deepcopy(self.defaults)
         inputs=layers(self.root/'default', replacements=replacements)
         for layer in [] if defaults else self.selected['layers']:
@@ -678,14 +679,15 @@ class Controls:
 
 
 @lru_cache(maxsize=1)
-def _current(root,profile):
+def _current(root,state):
     from profile_config import context
-    return Controls(root,context(root,profile or None))
+    return Controls(root,context(root))
 
 
 def current():
     from profile_config import checkout
-    return _current(str(checkout()),os.environ.get('DOTS_PROFILE',''))
+    from files.file_platform import state_root
+    return _current(str(checkout()),str(state_root()))
 
 
 current.cache_clear=_current.cache_clear

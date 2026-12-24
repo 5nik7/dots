@@ -579,6 +579,9 @@ def main(argv=None):
         configure(not options.dry_run)
         wallpaper = backgrounds(themes, 'select', [], preflight=True, identity=identity) if options.background else None
         publication(themes, identity, options.dry_run, verbose, refresh=action == 'refresh')
+        if action == 'refresh' and not options.dry_run and (os.name == 'nt' or os.environ.get('PSModulePath')):
+            from powershell_palette import prewarm
+            prewarm(themes.checkout)
         if wallpaper and not options.dry_run: backgrounds(themes, 'set', [wallpaper], identity=identity)
     elif action == 'switcher':
         if args: raise ValueError('unexpected switcher options')

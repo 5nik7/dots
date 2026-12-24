@@ -625,4 +625,7 @@ class Store:
                 op['delete'] = True
             operations.append(op)
             guards[entry['path']] = entry['after']
+        if doc.get('action') == 'profile-create':
+            from profile_overrides import guard_removal
+            guard_removal(operations, guards, self.state)
         return operations, guards, doc['catalogs']

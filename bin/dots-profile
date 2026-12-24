@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dots:summary=Inspect and validate active or available platform profiles
+# dots:summary=Inspect platform profiles and manage named overrides
 # dots:usage=[SUBCOMMAND] [OPTIONS]
 # dots:option=--json||flag|Print structured profile information
 # dots:option=--verbose|-v|flag|Show additional resolution evidence

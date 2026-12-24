@@ -3,21 +3,16 @@
   "app_specific_configuration_path": "$Env:USERPROFILE/applications.json",
   "window_hiding_behaviour": "Cloak",
   "cross_monitor_move_behaviour": "Insert",
-  "default_workspace_padding": 10,
-  "default_container_padding": 10,
+  "default_workspace_padding": 20,
+  "default_container_padding": 20,
   "border": true,
-  "border_style": "Square",
-  "border_width": 3,
+  "border_width": 8,
   "border_offset": -1,
   "theme": {
-    "palette": "Catppuccin",
-    "name": "Mocha"
-  },
-  "animation": {
-    "enabled": true,
-    "duration": 250,
-    "fps": 120,
-    "style": "EaseOutSine"
+    "palette": "Base16",
+    "name": "Ashes",
+    "unfocused_border": "Base03",
+    "bar_accent": "Base0D"
   },
   "monitors": [
     {

@@ -26,9 +26,8 @@ def settings(root, env, selected=None, *, shell_paths=None):
         values[key], origins[key] = value, 'config'
     if not env.get('DOTS_CONFIG_FILE'):
         if selected is None:
-            from platform_info import detect
             from profiles import resolve
-            selected = resolve(root, detect(env=env))
+            selected = resolve(root, env=env)
         if selected['layers']:
             config = Path(selected['layers'][-1]['root']) / 'config.json'
         for key, row in profile_settings(root, selected, kinds=kinds).items():

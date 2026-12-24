@@ -1,12 +1,13 @@
 # Explicit session opt-ins: dot-source this file so generated functions persist.
 param(
   [Parameter(Mandatory, Position=0)]
-  [ValidateSet('starship', 'blastoff', 'icons', 'catppuccin', 'pscompletions',
+  [ValidateSet('starship', 'blastoff', 'icons', 'dots', 'catppuccin', 'pscompletions',
     'fzf', 'completions', 'zoxide', 'mise', 'vfox', 'chocolatey', 'atuin', 'direnv', 'tv',
     'command-not-found', 'terminal', 'coreutils')]
   [string] $Feature
 )
 
+if ($Feature -eq 'catppuccin') { $Feature = 'dots' }
 if (-not $global:_DotsOptionalFeatures) { $global:_DotsOptionalFeatures = @{} }
 if ($global:_DotsOptionalFeatures[$Feature]) { return }
 if ($Feature -in 'starship', 'zoxide', 'mise', 'vfox', 'atuin', 'direnv', 'tv') {
@@ -17,7 +18,7 @@ if ($Feature -eq 'command-not-found' -and ($PSEdition -ne 'Core' -or $PSVersionT
   throw 'WinGet CommandNotFound requires PowerShell Core 7.4 or newer.'
 }
 $dotsOptionalModules = @{
-  icons = 'Terminal-Icons'; catppuccin = 'Catppuccin'
+  icons = 'Terminal-Icons'; dots = "$PSScriptRoot/Modules/Dots/Dots.psd1"
   pscompletions = 'PSCompletions'; fzf = 'PSFzf'
   'command-not-found' = 'Microsoft.WinGet.CommandNotFound'
 }

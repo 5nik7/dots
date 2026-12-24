@@ -152,6 +152,13 @@ Environment data should generate correctly quoted shell-specific files. Shell st
 
 ## Windows and WSL Boundary
 
+[Named overrides](profiles.md#named-overrides) are shared checkout data with
+a separate native selector per platform. A Windows selection cannot activate
+a WSL profile. The [Windows installer](installation.md#windows-powershell-module-and-bat)
+discovers PowerShell's per-user module paths without loading profiles and
+distinguishes the managed Bat path from Scoop's package junction. Other
+reparse points still require classification and preflight.
+
 Native Windows and WSL may share the same remote Git repository and source configuration, but they must use:
 
 - Separate machine configuration.

@@ -54,7 +54,8 @@ class Adapters(unittest.TestCase):
                       DOTNET_MultiCoreJitNoProfileGather='1',
                       PYTHONUTF8='1',PYTHONIOENCODING='utf-8',PYTHONDONTWRITEBYTECODE='1',
                       DOTS_COLOR='never',DOTS_ICONS='never',TERM='xterm-256color')
-        for key in ('EZA_CONFIG_DIR', 'DOTS_APP_EZA_CONFIG', 'DOTS_APP_LEAF_CONFIG'):
+        for key in ('EZA_CONFIG_DIR', 'DOTS_APP_EZA_CONFIG', 'DOTS_APP_LEAF_CONFIG', 'BAT_CONFIG_DIR',
+                    'BAT_CONFIG_PATH', 'DOTS_APP_BAT_CONFIG', 'DOTS_POWERSHELL', 'DOTS_POWERSHELL_PROFILE', 'DOTS_POWERSHELL_PROFILES'):
             self.env.pop(key, None)
 
     def run_command(self, argv, ok=True, **env):
@@ -223,15 +224,24 @@ ConvertTo-Json -InputObject $results -Compress
         doc['resources'][0]['targets']={'windows':'${APPDATA}/Code/User/settings.json'}
         doc['resources'].append(dict(id='profile',app='powershell',category='shell',source='settings',
                                     target='${POWERSHELL_PROFILE}',strategy='link',platforms=['windows']))
+        doc['resources'].append(dict(id='module',app='powershell',category='shell',source='bin',
+                                    target='${POWERSHELL_MODULES}/Dots',strategy='directory-link',platforms=['windows']))
         path.write_text(json.dumps(doc))
         cmd=[sys.executable,'-B',self.repo/'lib/dots/files/catalog.py','list','--platform','windows','--json']
         out=json.loads(self.run_command(cmd,DOTS_POWERSHELL_PROFILE='').stdout)
         rows={r['id']:r for r in out['resources']}
         self.assertEqual(Path(rows['dots:example']['target']),self.home/'Roaming/Code/User/settings.json')
         self.assertIsNone(rows['dots:profile']['target'])
+        self.assertIsNone(rows['dots:module']['target'])
         profile=self.home/'Documents/profile.ps1'
         out=json.loads(self.run_command(cmd,DOTS_POWERSHELL_PROFILE=str(profile)).stdout)
         self.assertEqual(Path(next(r for r in out['resources'] if r['id']=='dots:profile')['target']),profile)
+        self.assertEqual(Path(next(r for r in out['resources'] if r['id']=='dots:module')['target']),
+                         profile.parent/'Modules/Dots')
+        for suffix in ('', '/.', '/../elsewhere'):
+            doc['resources'][-1]['target'] = '${POWERSHELL_MODULES}' + suffix
+            path.write_text(json.dumps(doc))
+            self.run_command(cmd, ok=False, DOTS_POWERSHELL_PROFILE=str(profile))
         self.assertFalse(list(self.home.iterdir()))
 
     @unittest.skipUnless(PWSH, 'PowerShell unavailable; native check route not verified')

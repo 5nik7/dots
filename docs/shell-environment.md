@@ -105,7 +105,7 @@ Custom module formats cannot expand built-in modules directly, so the wrappers c
 
 ## Settings
 
-Use `dots config set NAME VALUE` to save Dots settings in `default/config.json`. Add `--profile NAME` to save an override in `profiles/NAME/config.json`. Native Windows resolves its own profile and state; shared preferences contain portable values. See [profile configuration](profiles.md#profile-configuration) for editing, inheritance and migration.
+Use `dots config set NAME VALUE` to save Dots settings in `default/config.json`. Add `--profile windows` to edit `profiles/windows/config.json` or `--profile windows@work` to save into the [named override](profiles.md#named-overrides) after creating it. `DOTS_PROFILE` identifies the detected layers' current profile. `DOTS_PROFILE_OVERRIDE` names the selected override when one is active. Open a new shell after changing the selection. Native Windows resolves its own profile and state; shared preferences contain portable values. See [profile configuration](profiles.md#profile-configuration) for editing, inheritance and migration.
 
 ```sh
 dots config set DOTS_THEME_DEFAULT catppuccin-mocha

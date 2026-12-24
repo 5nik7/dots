@@ -58,7 +58,7 @@ def matching(path, source):
 
 
 class MappingPlan:
-    def __init__(self, backup=False, selected_platform=None):
+    def __init__(self, backup=False, selected_platform=None, profile=None):
         self.manager = Manager()
         self.root = self.manager.root
         self.install = Installation(self.root)
@@ -72,10 +72,12 @@ class MappingPlan:
         self.renamed = False
         self.receipt_changed = False
         self.profile_paths = None
+        self.expand_targets = None
         self.install.guard(self.root / '.dots/sources.json')
         from profile_config import context
-        selected = context(self.root, selected_platform) if selected_platform and self.catalog.registry else self.catalog.profile
-        self.catalog = Catalog(self.root, selected_platform or self.catalog.platform, profile=selected)
+        if profile and not self.catalog.registry: raise ValueError('--profile requires a files registry')
+        selected = context(self.root, profile or selected_platform) if (profile or selected_platform) and self.catalog.registry else self.catalog.profile
+        self.catalog = Catalog(self.root, selected_platform or selected['facts']['platform'], profile=selected)
         for path in self.catalog.input_paths():
             self.install.guard(path)
         for owner in self.catalog.sources:
@@ -90,10 +92,16 @@ class MappingPlan:
         self.original_rows = self.catalog.records()
         self.verify()
 
+    def bind_native_targets(self, identities):
+        """Defer engine discovery until a multi-host resource is selected for live changes."""
+        if self.catalog.platform == 'windows' and set(identities).intersection(self.install.powershell_targets(self.catalog)):
+            self.expand_targets = self.install.powershell_destinations
+            self.original_rows = self.catalog.records(expand_targets=self.expand_targets)
+
     def verify(self):
         if self.profile_paths is not None:
             from profiles import available
-            if self.profile_paths != {Path(row['root'])/'profile.json' for row in available(self.root)}:
+            if self.profile_paths != {Path(row['root'])/'profile.json' for row in available(self.root, named=True)}:
                 raise ValueError('profile inventory changed after preview; review again')
         for path, before in self.install.guards.items():
             parents_safe(path)
@@ -207,10 +215,10 @@ class MappingPlan:
             raise ValueError('installation plan contains conflicts')
         self.live = self.live or bool(self.install.operations)
 
-    def retire_receipts(self, identity, keep=None):
+    def retire_receipts(self, identity, keep=()):
         """Retire verified owned links left by metadata-only mapping edits."""
         for path, entry in list(self.install.entries.items()):
-            if entry['id'] != identity or path == keep or any(op['path'] == path for op in self.install.operations):
+            if entry['id'] != identity or Path(path) in keep or any(op['path'] == path for op in self.install.operations):
                 continue
             self.install.guard(path)
             if self.install.guards[path] != entry['after']:
@@ -237,6 +245,7 @@ class MappingPlan:
 
     def stash(self, identities, restore=False):
         ids = list(dict.fromkeys(identities))
+        self.bind_native_targets(ids)
         for identity in ids:
             self.record(identity)
             self.raw(identity)['enabled'] = restore
@@ -248,20 +257,23 @@ class MappingPlan:
         for identity in ids:
             before = self.record(identity)
             self.source(before['repository'], self.raw(identity)['source'], before['strategy'], require=restore)
-            after = next(r for r in candidate if r['id'] == identity)
-            if restore:
-                self.link(after)
-                reason = 'Enable and link resource'
-            else:
-                # Do not remove a link still claimed by another enabled resource.
-                other = [r for r in candidate if r['enabled'] and r['applicable'] and r['target'] == before['target']]
-                if other and before['target'] and matching(Path(before['target']), before['source']):
-                    raise ValueError('target is still claimed by another enabled resource')
-                reason = self.unlink(before)
-                if before['strategy'] != 'copy':
-                    self.retire_receipts(identity)
-            self.rows.append(dict(id=identity, status='restore' if restore else 'stash',
-                                  source=after['source'], target=after['target'], reason=reason))
+            targets = candidate if restore else self.original_rows
+            for row in targets:
+                if row['id'] != identity:
+                    continue
+                if restore:
+                    self.link(row)
+                    reason = 'Enable and link resource'
+                else:
+                    # Do not remove a link still claimed by another enabled resource.
+                    other = [r for r in candidate if r['enabled'] and r['applicable'] and r['target'] == row['target']]
+                    if other and row['target'] and matching(Path(row['target']), row['source']):
+                        raise ValueError('target is still claimed by another enabled resource')
+                    reason = self.unlink(row)
+                self.rows.append(dict(id=identity, status='restore' if restore else 'stash',
+                                      source=row['source'], target=row['target'], reason=reason))
+            if not restore and before['strategy'] != 'copy':
+                self.retire_receipts(identity)
 
     def candidate(self, selected_platform=None):
         selected = selected_platform or self.catalog.platform
@@ -271,7 +283,7 @@ class MappingPlan:
             candidate.registry = Registry(self.catalog.registry.update(self.documents), candidate.identity_sources)
             return candidate.records()
         return Catalog(self.root, selected, self.documents, profile=self.catalog.profile,
-                       overrides=self.overrides).records()
+                       overrides=self.overrides).records(expand_targets=self.expand_targets if selected == 'windows' else None)
 
     def rename(self, identity, name):
         if not ID.fullmatch(name): raise ValueError('new ID must be a local resource ID')
@@ -287,12 +299,16 @@ class MappingPlan:
         registry = registry.renamed(identity, new)
         if identity == new: return identity
         from profiles import available
-        profiles = available(self.root)
+        profiles = available(self.root, named=True)
         self.profile_paths = {Path(row['root'])/'profile.json' for row in profiles}
         self.overrides[self.catalog.registry_path] = registry
         changed_profiles = []
         for profile in profiles:
+            if '@' in profile['id']:
+                from profile_views import selected
+                profile = selected(self.root, profile['id'])['override_layer']
             path = Path(profile['root'])/'profile.json'
+            self.install.guard(path)
             data = read_json(path)
             before = copy.deepcopy(data)
             files = data.get('files', {})
@@ -347,6 +363,10 @@ class MappingPlan:
             if expected != owner['id']:
                 raise ValueError('source belongs to a different owner: ' + owner['id'])
             args.source = path.relative_to(owner['root']).as_posix()
+        if args.apply:
+            if self.catalog.profile['current'] != self.manager.catalog.profile['current'] or self.catalog.platform != self.manager.catalog.platform:
+                raise ValueError('--apply cannot reconcile another platform')
+            self.bind_native_targets([f'{args.repo}:{args.id}' if args.new else args.values[0]])
         if args.new:
             if not args.repo or args.repo not in self.documents:
                 raise ValueError('new mappings require an available --repo')
@@ -378,8 +398,7 @@ class MappingPlan:
         if args.strategy:
             raw['strategy'] = args.strategy
         if args.target:
-            selected_catalog = Catalog(self.root, args.platform or self.catalog.platform)
-            spec = target_spec(selected_catalog, args.target)
+            spec = target_spec(self.catalog, args.target)
             if args.platform and not self.catalog.registry:
                 raw.setdefault('targets', {})[args.platform] = spec
             else:
@@ -389,29 +408,37 @@ class MappingPlan:
             self.source(owner_id, raw['source'], raw['strategy'])
         # Validate effective claims for every platform affected by shared fields.
         for selected in PLATFORMS:
-            row = next((r for r in self.candidate(selected) if r['id'] == identity), None)
-            if row and row['enabled'] and row['applicable'] and row['status'] == 'conflict':
+            if any(r['id'] == identity and r['enabled'] and r['applicable'] and r['status'] == 'conflict'
+                   for r in self.candidate(selected)):
                 raise ValueError('mapping conflicts on ' + selected + ': ' + identity)
-        after = next(r for r in self.candidate() if r['id'] == identity)
+        targets = [r for r in self.candidate() if r['id'] == identity]
+        if not targets:
+            raise ValueError('resource needs a mapping in the selected profile: ' + identity)
+        prior = {} if args.new else {r['target']: dict(r, id=identity) for r in self.original_rows if r['id'] == args.values[0]}
         if args.apply:
-            if self.catalog.profile['current'] != self.manager.catalog.profile['current'] or self.catalog.platform != self.manager.catalog.platform:
-                raise ValueError('--apply cannot reconcile another platform')
-            if not after['enabled']:
+            if not all(row['enabled'] for row in targets):
                 raise ValueError('resource is stashed; restore it before --apply')
-            if before and before['target'] != after['target']:
-                self.unlink(before, strict=True)
-            # Also reconcile known receipt-owned historical destinations for this ID.
-            self.retire_receipts(identity, keep=after['target'])
-            self.link(after, before)
-        self.rows.append(dict(id=identity, status='edit-and-link' if args.apply else 'edit',
-                              source=after['source'], target=after['target'],
-                              profile=self.catalog.profile['current'], platforms=after['platforms'],
-                              old_platforms=before['platforms'] if before else None,
-                              old_source=before['source'] if before else None,
-                              old_target=before['target'] if before else None,
-                              reason='Reconcile live links' if args.apply else 'Metadata only; existing links remain unchanged'))
-        if args.category is not None:
-            self.rows[-1].update(category=after['category'], old_category=before['category'] if before else None)
+            keep = {Path(row['target']) for row in targets if row['target']}
+            for old in prior.values():
+                if old['target'] and Path(old['target']) not in keep:
+                    reason = self.unlink(old, strict=True)
+                    if len(prior) > 1:
+                        self.rows.append(dict(id=identity, status='unlink', target=old['target'], reason=reason))
+            # Keep every current engine destination when retiring obsolete links.
+            self.retire_receipts(identity, keep=keep)
+        for after in targets:
+            previous = prior.get(after['target'], before)
+            if args.apply:
+                self.link(after, previous)
+            self.rows.append(dict(id=identity, status='edit-and-link' if args.apply else 'edit',
+                                  source=after['source'], target=after['target'],
+                                  profile=self.catalog.profile['current'], platforms=after['platforms'],
+                                  old_platforms=previous['platforms'] if previous else None,
+                                  old_source=previous['source'] if previous else None,
+                                  old_target=previous['target'] if previous else None,
+                                  reason='Reconcile live links' if args.apply else 'Metadata only; existing links remain unchanged'))
+            if args.category is not None:
+                self.rows[-1].update(category=after['category'], old_category=previous['category'] if previous else None)
 
     def finish(self):
         documents = {owner: doc for owner, doc in self.documents.items() if doc != self.original[owner]}
@@ -422,7 +449,7 @@ class MappingPlan:
             from profiles import available
             from profile_views import selected
             candidate_inputs = {Path(op['path']): op['data'] for op in updates.values()}
-            for profile in available(self.root):
+            for profile in available(self.root, named=True):
                 context = selected(self.root, profile['id'])
                 candidate = Catalog(self.root, context['facts']['platform'], profile=context, overrides=candidate_inputs)
                 if any(row['applicable'] and row['status'] == 'conflict' for row in candidate.records()):
@@ -484,7 +511,9 @@ def arguments(argv=None):
     for flag in ('repo', 'id', 'source', 'target', 'app', 'category'):
         p.add_argument('--' + flag)
     p.add_argument('--strategy', choices=['link', 'directory-link', 'copy'])
-    p.add_argument('--platform', choices=sorted(PLATFORMS))
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument('--platform', choices=sorted(PLATFORMS))
+    scope.add_argument('--profile')
     p.add_argument('--platforms', nargs='+', choices=sorted(PLATFORMS))
     group = p.add_mutually_exclusive_group()
     group.add_argument('--backup', action='store_true', default=None)
@@ -493,7 +522,7 @@ def arguments(argv=None):
     validate_cli(args, p)
     if args.json and not (args.yes or args.dry_run):
         p.error('--json requires --yes or --dry-run')
-    if args.action == 'stash' and any((args.new, args.apply, args.repo, args.id, args.source, args.target, args.app, args.category, args.strategy, args.platform, args.platforms)):
+    if args.action == 'stash' and any((args.profile, args.new, args.apply, args.repo, args.id, args.source, args.target, args.app, args.category, args.strategy, args.platform, args.platforms)):
         p.error('mapping options require edit')
     if args.action == 'edit':
         if args.restore or len(args.values) > 1 or (args.new and args.values):
@@ -542,7 +571,7 @@ def main(argv=None):
         p.error('--pick --dry-run edit requires explicit --id, --source, --target, --category, --strategy or --platforms')
     configure(not args.json and not args.dry_run)
     with Progress('Loading file mappings'):
-        plan = MappingPlan(args.backup if args.backup is not None else Manager().backup_default(), args.platform)
+        plan = MappingPlan(args.backup if args.backup is not None else Manager().backup_default(), args.platform, args.profile)
     output = OperationOutput.for_args(args)
     plan.install.store.observer = output
     interactive = not (args.json or args.yes or args.dry_run)

@@ -46,7 +46,7 @@ def augmented_sources(root, declared):
             dict(id='theme', virtual=True, platforms=['termux', 'linux', 'wsl', 'windows'], roots=['.'])]
 
 
-PROTECTED = {'.git', '.dots', '.ssh', '.gnupg'}
+PROTECTED = {'.git', '.dots', '.overrides', '.ssh', '.gnupg'}
 SOURCE = re.compile(r'\$\{(DOTS|PROFILE|THEME)\}(?:/(.+))?\Z')
 
 
@@ -63,7 +63,7 @@ class ProfileFiles:
 
     def profile_owner(self, layer=None):
         layer = layer or self.profile['layers'][-1]
-        return self.source_owner(Path(layer['root']))
+        return self.source_owner(Path(layer.get('source_root', layer['root'])))
 
     @cached_property
     def owner_roots(self):
@@ -105,7 +105,11 @@ class ProfileFiles:
             current = current.parent
         for part in reversed(pending):
             try:
-                mode = part.lstat().st_mode
+                info = part.lstat()
+                mode = info.st_mode
+                if (getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                        and not stat.S_ISLNK(mode)):
+                    raise ValueError('unsupported source reparse point: ' + str(part))
             except FileNotFoundError:
                 mode = 0
             physical_parent = checked[owner['id'], part.parent]
@@ -148,7 +152,8 @@ class ProfileFiles:
             identifier(suffix or '')
             path = self.theme_root / suffix
             return path, self.source_owner(path)
-        base = self.root if token == 'DOTS' else Path((layer or self.profile['layers'][-1])['root'])
+        layer = layer or self.profile['layers'][-1]
+        base = self.root if token == 'DOTS' else Path(layer.get('source_root', layer['root']))
         path = base / (suffix or '.')
         owner = self.source_owner(path)
         owner_root = Path(owner['root'])
@@ -167,8 +172,8 @@ class ProfileFiles:
         layer = layer or self.profile['layers'][-1]
         if owner['id'] == 'theme':
             token, base = 'THEME', self.theme_root
-        elif path.is_relative_to(Path(layer['root'])):
-            token, base = 'PROFILE', Path(layer['root'])
+        elif path.is_relative_to(Path(layer.get('source_root', layer['root']))):
+            token, base = 'PROFILE', Path(layer.get('source_root', layer['root']))
         else:
             token, base = 'DOTS', self.root
         suffix = path.relative_to(base).as_posix()

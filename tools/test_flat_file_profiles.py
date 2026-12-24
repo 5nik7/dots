@@ -163,6 +163,13 @@ class FlatProfiles(unittest.TestCase):
                            'dots:bashrc': 'bash/.bashrc', 'dots:zshenv': 'zsh/zshenv',
                            'dots:zshrc': 'zsh/zshrc', 'dots:fish': 'fish/config.fish'})
             manager = Manager(reader)
+            if platform == 'windows':
+                module = rows['dots:powershell-module']
+                destination = self.home/'Documents/PowerShell/Modules/Dots'
+                self.assertEqual((Path(module['target']), module['strategy']), (destination, 'directory-link'))
+                location, source, target = manager.mapping(destination)
+                self.assertEqual((location['kind'], source, target), (
+                    'root', self.root/'shells/powershell/Modules/Dots', '${POWERSHELL_MODULES}/Dots'))
             for identity, relative in rc.items():
                 row = rows[identity]
                 self.assertEqual((row['source_spec'], row['strategy']), ('${DOTS}/shells/' + relative, 'link'))

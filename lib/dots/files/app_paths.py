@@ -1,6 +1,6 @@
 """App configuration locations; no app execution or writes."""
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 
 def eza_config_directory(*, windows=None):
@@ -81,7 +81,61 @@ def terminal_fragment_directory(*, windows=None):
     return root / 'Microsoft/Windows Terminal/Fragments/Dots'
 
 
-def config_directory(app):
+SCOOP_BAT_SUFFIX = '/apps/bat/current'
+SCOOP_ROOTS = ('SCOOP', 'SCOOP_GLOBAL')
+
+
+def is_scoop_bat_directory(value, env=None):
+    """Scoop sets BAT_CONFIG_DIR to its package, never a safe link destination."""
+    if not value:
+        return False
+    env = os.environ if env is None else env
+    path = PureWindowsPath(value)
+    spelling = path.as_posix().casefold()
+    if not spelling.endswith(SCOOP_BAT_SUFFIX):
+        return False
+    return spelling.endswith('/scoop' + SCOOP_BAT_SUFFIX) or any(
+        env.get(key) and path == PureWindowsPath(env[key]) / SCOOP_BAT_SUFFIX.lstrip('/')
+        for key in SCOOP_ROOTS)
+
+
+def is_scoop_bat_default(name, value, env=None):
+    """Ignore only the package directory and its Dots-derived config filename."""
+    if not value or name not in ('BAT_CONFIG_DIR', 'BAT_CONFIG_PATH'):
+        return False
+    env = os.environ if env is None else env
+    directory = value if name == 'BAT_CONFIG_DIR' else env.get('BAT_CONFIG_DIR')
+    return is_scoop_bat_directory(directory, env) and (
+        name == 'BAT_CONFIG_DIR' or PureWindowsPath(value) == PureWindowsPath(directory) / 'bat.conf')
+
+
+def bat_config_directory(checkout=None, env=None):
+    """Resolve the Windows catalog target without following package junctions."""
+    env = os.environ if env is None else env
+    explicit = env.get('DOTS_APP_BAT_CONFIG')
+    value = explicit or env.get('BAT_CONFIG_DIR')
+    if value:
+        path = Path(value)
+        if (not path.is_absolute() or any(ord(c) < 32 for c in value)
+                or '..' in path.parts):
+            raise ValueError('app configuration override must be an absolute directory: bat')
+        package = is_scoop_bat_directory(value, env)
+        if explicit:
+            if package:
+                raise ValueError('DOTS_APP_BAT_CONFIG must not target the Scoop Bat package')
+            return path
+        # Older Dots profiles export their source directory as BAT_CONFIG_DIR.
+        # The managed destination must never replace that source with itself.
+        roots = (checkout, env.get('DOTS'), env.get('DOTS_PROFILE_CHECKOUT'))
+        if not package and not any(root and path == Path(root) / 'config/bat' for root in roots):
+            return path
+    home = Path(env.get('HOME') or env.get('USERPROFILE') or Path.home())
+    return Path(env.get('APPDATA') or home / 'AppData/Roaming') / 'bat'
+
+
+def config_directory(app, *, checkout=None):
+    if app == 'bat':
+        return bat_config_directory(checkout)
     if app == 'leaf':
         return leaf_config_directory(windows=True)
     if app == 'television':
@@ -94,7 +148,6 @@ def config_directory(app):
     xdg = Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config')
     defaults = {
         'lsd': (home / '.config/lsd', None),
-        'bat': (roaming / 'bat', 'BAT_CONFIG_DIR'),
         'wttr': (xdg / 'wttr' if os.environ.get('XDG_CONFIG_HOME') else roaming / 'wttr', None),
         'alacritty': (roaming / 'alacritty', None),
         'clink': (local / 'clink', 'CLINK_PROFILE'),

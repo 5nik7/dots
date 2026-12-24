@@ -35,10 +35,10 @@ dots_value_candidates() {
         [[ ! $value ]] || dots_candidate "$value" "$description"
       done <<< "$output"
       ;;
-    profile-id|profile-import)
+    profile-id|profile-import|profile-name|profile-local)
       [[ $type != profile-import ]] || dots_candidate "${lead}defaults"
       local output
-      output=$(python3 -B "$DOTS_LIB_DIR/profiles.py" __names 2>/dev/null) || return 0
+      output=$(python3 -B "$DOTS_LIB_DIR/profiles.py" __names "$type" 2>/dev/null) || return 0
       while IFS= read -r value; do [[ ! $value ]] || dots_candidate "$lead$value"; done <<< "$output"
       ;;
     config-value|config-key|config-list-filter|config-list-app)

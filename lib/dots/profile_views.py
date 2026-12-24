@@ -1,4 +1,4 @@
-"""Read-only profile inspection, with selected-context resolution."""
+"""Inspect detected profiles and named overrides."""
 import argparse
 import json
 import os
@@ -6,17 +6,20 @@ from pathlib import Path
 import sys
 from profiles import PLATFORMS, DIRECTORIES, definition, directory, resolve, available, public_report
 from platform_info import detect
+from profile_overrides import scoped, split, names
 
 
 def selected(root, identity=None):
+    if identity is None: return resolve(root)
     facts = detect()
-    if identity is None:
-        return resolve(root, facts)
-    if definition(root, identity) is None:
-        raise ValueError('unknown profile: ' + identity)
-    platform, _, distro = identity.partition('/')
+    named = '@' in identity
+    base = split(identity)[0] if named else identity
+    if definition(root, base) is None:
+        raise ValueError('unknown profile: ' + base)
+    platform, _, distro = base.partition('/')
     context = dict(facts, platform=platform, distro=distro or platform, family=[], runtime='not evaluated', architecture='not evaluated', version='', name=identity, evidence=['explicit-profile'], wsl_distribution='')
-    result = resolve(root, context)
+    if named and facts['platform'] == platform: context = facts
+    result = resolve(root, context, override=identity if named else None)
     result['inspection_only'] = True
     result['detected'] = facts
     return result
@@ -24,6 +27,7 @@ def selected(root, identity=None):
 
 def file_catalog(root, context):
     from files.catalog import Catalog, read_json, ID
+    context = scoped(context)
     if (root / '.dots/sources.json').is_file():
         reader = Catalog(root, context['facts']['platform'], profile=context)
         active_roots = {str(root), *[r['root'] for r in context['layers']]}
@@ -123,7 +127,7 @@ def identities(root):
         base = root/'profiles'/platform/'distros'
         if base.is_dir():
             result.extend(platform+'/'+p.name for p in sorted(base.iterdir()) if (p/'profile.json').exists())
-    return result
+    return [*result, *names(root)]
 
 
 def report(root, args):
@@ -132,13 +136,18 @@ def report(root, args):
     if args.operation == 'list':
         context = resolve(root)
         active = {r['id'] for r in context['layers']}
-        context['profiles'] = [dict(r, active=r['id'] in active) for r in available(root)
-                               if (not args.platform or r['id'].split('/')[0] == args.platform) and (not args.active or r['id'] in active)]
+        if context.get('override'): active.add(context['override'])
+        context['profiles'] = [dict(r, active=r['id'] in active) for r in available(root, named=True)
+                               if (not args.platform or r['id'].partition('@')[0].split('/')[0] == args.platform) and (not args.active or r['id'] in active)]
         return context
     context = selected(root, args.identity)
     operation = args.operation
-    if operation == 'show': return context
-    if operation == 'check': return dict(version=1, checks=validate(root, [args.identity or context['current']]))
+    if operation == 'show':
+        if not args.identity:
+            context['loaded_override'] = os.environ.get('DOTS_PROFILE_OVERRIDE') or None
+            context['reload_required'] = context['loaded_override'] != context.get('override')
+        return context
+    if operation == 'check': return dict(version=1, checks=validate(root, [args.identity or context.get('override', context['current'])]))
     rows = []
     if operation == 'layers':
         rows = [dict(id='universal', root=str(root), reason='Universal defaults')]
@@ -147,6 +156,8 @@ def report(root, args):
             reason = 'Explicit parent' if layer['id'] in parents else 'Platform base' if '/' not in layer['id'] else 'Distro or family match'
             if context['facts']['platform'] == 'wsl' and layer['id'].startswith('linux'): reason += '; Linux inherited by WSL'
             rows.append(dict(id=layer['id'], root=layer['root'], reason=reason))
+        if context.get('override'):
+            rows.append(dict(id=context['override'], root=context['override_layer']['root'], reason='Named overrides'))
     elif operation == 'paths':
         for layer in context['layers']:
             for kind in DIRECTORIES:
@@ -167,7 +178,7 @@ def report(root, args):
         from profile_environment import Model
         generated = Model(root,context)
         rows += [dict(name=key,template=value,layer=generated.origins[key][8:],selected=True,generated=True) for key,value in generated.scalars.items()]
-        for layer in context['layers']:
+        for layer in scoped(context)['layers']:
             for key, value in public_report(layer).get('environment', {}).items():
                 rows.append(dict(name=key, template=value, layer=layer['id'], selected=True))
         seen = set()
@@ -175,7 +186,7 @@ def report(root, args):
         if not args.all: rows = [r for r in rows if r['selected']]
     elif operation == 'files': rows = [r for r in manifests(root, context) if r['layer'] != 'universal']
     elif operation == 'commands': rows = command_rows(root, context)
-    return dict(version=1, current=context['current'], inspection_only=bool(args.identity), rows=rows)
+    return dict(version=1, current=context['current'], override=context.get('override'), inspection_only=bool(args.identity), rows=rows)
 
 
 def render(result, operation, verbose=False):
@@ -196,8 +207,10 @@ def render(result, operation, verbose=False):
             ui.detail('Arch' if key=='architecture' else key.capitalize(), facts[key])
         if result.get('inspection_only'): ui.detail('Context', 'Inspection only; detected platform is '+result['detected']['platform'])
         ui.detail('Profile', result['current']); ui.detail('Layers', ['universal']+[r['id'] for r in result['layers']])
+        if 'override' in result: ui.detail('Overrides', result['override'])
+        if result.get('reload_required'): ui.detail('Shell', 'Open a new shell to load the selected profile')
         if verbose: ui.detail('Evidence', facts.get('evidence',[]))
-        rows = result['layers']
+        rows = scoped(result)['layers']
     for row in rows:
         ui.emit()
         if operation=='paths':
@@ -209,7 +222,7 @@ def render(result, operation, verbose=False):
                 if key == 'files': ui.detail('Mappings', len(value) if isinstance(value,list) else sum(map(len,value.values())))
                 else: ui.detail('Saved settings', len(value))
                 continue
-            if key == 'generated': continue
+            if key in ('generated', 'source_root'): continue
             if key == 'template' and row.get('generated'):
                 ui.resource_detail('Path', value, kind='dir'); continue
             if key=='schema' and not verbose: continue

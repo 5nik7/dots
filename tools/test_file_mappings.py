@@ -338,7 +338,11 @@ raise SystemExit(mappings.main(sys.argv[2:]))
                         chunks.append(block)
                     self.assertEqual(proc.wait(timeout=5),0)
                     text=b''.join(chunks).decode()
-                    plain=re.sub(r'\x1b\[[0-9;]*m','',text)
+                    # Progress paints cells right-to-left with cursor addresses.
+                    # Check those separately from the printable width of the row.
+                    for column in re.findall(r'\x1b\[(\d+)G', text):
+                        self.assertIn(int(column), range(1, width+1))
+                    plain=re.sub(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|[78D])', '', text)
                     for frame in plain.replace('\r\n','\n').replace('\r','\n').splitlines():
                         self.assertLessEqual(cells(frame),width,repr(frame))
                     if dry:

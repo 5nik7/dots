@@ -108,14 +108,6 @@
       "strategy": "link"
     },
     {
-      "id": "yasb",
-      "source": "${PROFILE}/config/yasb",
-      "app": "yasb",
-      "category": "config",
-      "target": "${APP_CONFIG:yasb}",
-      "strategy": "directory-link"
-    },
-    {
       "id": "komorebi-bar",
       "source": "${PROFILE}/config/komorebi/komorebi.bar.json",
       "app": "komorebi",
@@ -246,6 +238,14 @@
       "target": "${APP_CONFIG:nushell}/config.nu",
       "strategy": "link",
       "app": "nushell",
+      "category": "shell"
+    },
+    {
+      "id": "powershell-module",
+      "source": "${DOTS}/shells/powershell/Modules/Dots",
+      "target": "${POWERSHELL_MODULES}/Dots",
+      "strategy": "directory-link",
+      "app": "powershell",
       "category": "shell"
     },
     {
@@ -410,6 +410,38 @@
       "app": "pi",
       "category": "theme",
       "strategy": "link"
+    },
+    {
+      "id": "config-yaml",
+      "source": "${PROFILE}/config/yasb/config.yaml",
+      "target": "${APP_CONFIG:yasb}/config.yaml",
+      "app": "config",
+      "category": "config",
+      "strategy": "link"
+    },
+    {
+      "id": "styles-css",
+      "source": "${PROFILE}/config/yasb/styles.css",
+      "target": "${APP_CONFIG:yasb}/styles.css",
+      "app": "config",
+      "category": "config",
+      "strategy": "link"
+    },
+    {
+      "id": "themes-dots-toml",
+      "source": "${DOTS}/config/blastoff/themes/dots.toml",
+      "target": "${APP_CONFIG:whkd}/starship.toml",
+      "strategy": "link",
+      "app": "blastoff",
+      "category": "config"
+    },
+    {
+      "id": "config-git",
+      "source": "${DOTS}/config/git",
+      "target": "${APP_CONFIG:whkd}/git",
+      "strategy": "directory-link",
+      "app": "git",
+      "category": "config"
     }
   ],
   "alias": "WINDOTS"

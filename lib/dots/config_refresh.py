@@ -208,12 +208,12 @@ def tmux_servers(root, selected, state):
             if result.returncode or not result.stdout.strip().isdigit(): raise ValueError('unavailable server')
             server=Server(executable,socket,int(result.stdout.strip()))
             env={}
-            for name in ('DOTS','DOTS_PROFILE','XDG_STATE_HOME','HOME'):
+            for name in ('DOTS','DOTS_PROFILE','DOTS_PROFILE_OVERRIDE','XDG_STATE_HOME','HOME'):
                 try: line=server.read('show-environment','-g',name).strip()
                 except ValueError: continue
                 if line.startswith(name+'='): env[name]=line[len(name)+1:]
             observed_state=Path(env['XDG_STATE_HOME']) if env.get('XDG_STATE_HOME') else Path(env['HOME'])/'.local/state' if env.get('HOME') else None
-            if (Path(env.get('DOTS','')).resolve()!=root or env.get('DOTS_PROFILE')!=selected['current'] or
+            if (Path(env.get('DOTS','')).resolve()!=root or (env.get('DOTS_PROFILE_OVERRIDE') or env.get('DOTS_PROFILE'))!=selected['current'] or
                     observed_state is None or observed_state.resolve()/'dots'!=state):
                 raise ValueError('checkout, profile or state could not be verified')
             if socket_key(socket)!=key: raise ValueError('server identity changed')
@@ -299,6 +299,7 @@ def refresh(root=None, *, dry=False, before=None, retry=True):
     from config_values import Controls
     inputs=[*Controls(root,selected).paths,LIB/'preference_files.py',*NVIM_INPUTS,*style.paths,*[Path(x['root'])/'profile.json' for x in selected['layers']],*templates,
             root/'config/tmux/tmux.conf',root/'default/config.json',LIB/'config_values.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',LIB/'harness_indicators.py',LIB/'codex_title.py',LIB/'config_keys.py',LIB/'fzf_config.py',LIB/'style_config.py',LIB/'style_catalog.py',LIB/'theme_styles.py',Path(__file__),root/'config/gitmux/gitmux.conf']
+    if '_selector' in selected: inputs.append(Path(selected['_selector']))
     guards={str(p):digest(p) for p in inputs}
     stamp=hashlib.sha256(json.dumps({str(p):guards[str(p)] for p in inputs if p not in style.paths and p.name!='profile.json'},sort_keys=True).encode()).hexdigest()
     metadata=generation/'visual.json'

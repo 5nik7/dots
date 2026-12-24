@@ -1,9 +1,9 @@
-# Discover native engines only during setup; never load their user profiles.
+# Discover engines for setup and live mappings without loading their user profiles.
 function Get-DotsPowerShellProfiles {
     $scriptText = '[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false); @{path=$PROFILE.CurrentUserAllHosts; version=$PSVersionTable.PSVersion.ToString()} | ConvertTo-Json -Compress'
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
     $engines = @((Get-Process -Id $PID).Path)
-    $engines += @(Get-Command pwsh, powershell -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+    $engines += @(Get-Command pwsh.exe, pwsh-preview.exe, powershell.exe -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
     $rows = @()
     foreach ($engine in @($engines | Select-Object -Unique)) {
         $info = New-Object Diagnostics.ProcessStartInfo

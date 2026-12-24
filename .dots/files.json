@@ -52,6 +52,15 @@
       ]
     },
     {
+      "id": "dots:config-git",
+      "platforms": [
+        "termux",
+        "linux",
+        "wsl",
+        "windows"
+      ]
+    },
+    {
       "id": "dots:dots-toml",
       "platforms": [
         "termux",
@@ -256,6 +265,12 @@
       ]
     },
     {
+      "id": "dots:powershell-module",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
       "id": "dots:powershell-profile",
       "platforms": [
         "windows"
@@ -299,6 +314,12 @@
         "termux",
         "linux",
         "wsl"
+      ]
+    },
+    {
+      "id": "dots:themes-dots-toml",
+      "platforms": [
+        "windows"
       ]
     },
     {
@@ -679,6 +700,12 @@
       ]
     },
     {
+      "id": "windows:config-yaml",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
       "id": "windows:fastfetch",
       "platforms": [
         "windows"
@@ -704,6 +731,12 @@
     },
     {
       "id": "windows:komorebi-bar",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows:styles-css",
       "platforms": [
         "windows"
       ]

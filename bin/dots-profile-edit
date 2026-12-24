@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# dots:summary=Edit a named profile description, settings or file mappings
+# dots:usage=[PLATFORM@NAME] [OPTIONS]
+# dots:option=--pick||flag|Choose a profile interactively
+# dots:option=--description||string|Single-line description, empty to clear
+# dots:option=--dry-run||flag|Preview changes without writing
+# dots:option=--yes||flag|Approve the explicit change without a prompt
+# dots:option=--json||flag|Print JSON with --dry-run or --yes
+# dots:option=--verbose|-v|flag|Show scope and activation details
+# dots:argument=1|profile-name|Named overrides such as windows@work
+# dots:example=dots profile edit windows@work --description "Work" --dry-run
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/profiles.py" profile edit "$@"

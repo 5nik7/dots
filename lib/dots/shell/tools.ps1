@@ -25,11 +25,16 @@ foreach ($dotsTool in $Selected) {
   try {
     $dotsToolSource = & {
       $PSModuleAutoLoadingPreference = 'None'
-      if ($AtStartup -and (
-          $ExecutionContext.InvokeCommand.GetCommand($dotsTool, 'Alias,Function') -or
-          ($dotsToolHooks[$dotsTool] -and
-           $ExecutionContext.InvokeCommand.GetCommand($dotsToolHooks[$dotsTool], 'Alias,Function')))) { return }
-      $tool = Get-Command $dotsTool -CommandType Application -TotalCount 1 -ErrorAction Ignore
+      if ($AtStartup) {
+        foreach ($name in $dotsTool, $dotsToolHooks[$dotsTool]) {
+          if ($name -and ((Test-Path -LiteralPath ('Alias:\' + $name)) -or
+                          (Test-Path -LiteralPath ('Function:\' + $name)))) { return }
+        }
+      }
+      # Exact enumeration stops at the first application on PATH. A miss with
+      # Get-Command can trigger module analysis even for Application on 5.1.
+      $tool = $ExecutionContext.InvokeCommand.GetCommands($dotsTool, 'Application', $false) |
+        Select-Object -First 1
       if (-not $tool) {
         if ($AtStartup) { return }
         throw "Executable unavailable: $dotsTool"
@@ -38,8 +43,13 @@ foreach ($dotsTool in $Selected) {
         starship { 'init', 'powershell', '--print-full-init' }
         zoxide {
           'init', 'powershell'
-          if ($ExecutionContext.InvokeCommand.GetCommand('z', 'Alias,Function,Application') -or
-              $ExecutionContext.InvokeCommand.GetCommand('zi', 'Alias,Function,Application')) { '--no-cmd' }
+          foreach ($name in 'z', 'zi') {
+            if ($ExecutionContext.InvokeCommand.GetCommands($name, 'Alias,Function,Application', $false) |
+                Select-Object -First 1) {
+              '--no-cmd'
+              break
+            }
+          }
         }
         atuin { 'init', 'powershell', '--disable-ctrl-r', '--disable-up-arrow' }
         direnv { 'hook', 'pwsh' }

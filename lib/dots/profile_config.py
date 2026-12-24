@@ -35,10 +35,11 @@ def validate_settings(values, *, kinds=None):
 
 def context(root=None, identity=None):
     from profiles import resolve
+    from profile_overrides import scoped
     if identity is not None:
         from profile_views import selected
-        return selected(checkout(root), identity)
-    return resolve(checkout(root))
+        return scoped(selected(checkout(root), identity))
+    return scoped(resolve(checkout(root)))
 
 
 def legacy_directory():
@@ -47,7 +48,8 @@ def legacy_directory():
 
 
 def directory(root=None, identity=None):
-    selected = context(root, identity)
+    from profile_overrides import structural
+    selected = structural(context(root, identity))
     return Path(selected['layers'][-1]['root']) if selected['layers'] else legacy_directory()
 
 
@@ -58,7 +60,8 @@ def config_path(name, root=None, *, write=False):
         raise ValueError('invalid configuration name')
     if relative.parts[0] == 'themes':
         return legacy_directory() / relative
-    selected = context(root)
+    from profiles import resolve
+    selected = resolve(checkout(root), override=None)
     if write and selected['layers']:
         return Path(selected['layers'][-1]['root']) / relative
     for layer in reversed(selected['layers']):
@@ -94,11 +97,12 @@ def configured_projects(config=None):
 
 def settings(root=None, selected=None, *, defaults=False, replacements=None, kinds=None):
     from preference_files import layers, setting_layers
+    from profile_overrides import scoped
     root = checkout(root)
     result = {}
     scopes = [(root/'default', None)]
     if not defaults:
-        scopes.extend((Path(layer['root']), layer) for layer in (selected or context(root))['layers'])
+        scopes.extend((Path(layer['root']), layer) for layer in scoped(selected or context(root))['layers'])
     if replacements:
         inputs = ((path, data.get('settings', {})) for directory, layer in scopes
                   for path, data in layers(directory, layer, replacements))
@@ -129,6 +133,8 @@ def read_env(path, *, kinds=None):
 
 def file_rows(root, selected):
     """Yield effective mappings with their qualified ID and declaring profile."""
+    from profile_overrides import scoped
+    selected = scoped(selected)
     if any(isinstance(layer.get('files'), list) for layer in selected['layers']):
         from files.catalog import Catalog
         catalog = Catalog(checkout(root), selected['facts']['platform'], profile=selected)
@@ -168,6 +174,7 @@ def file_rows(root, selected):
 def keys(root=None, identity=None, *, defaults=False, app=None, native=True):
     result = set(schema()) | {'settings.files.backup', 'profile.alias'}
     selected = context(root, identity or None)
+    if selected.get('override'): result.discard('profile.alias')
     for layer in [] if defaults else selected['layers']:
         for group in ('settings', 'environment'):
             result.update(group + '.' + key for key in layer.get(group, {}))

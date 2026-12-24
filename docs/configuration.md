@@ -1,5 +1,15 @@
 # Configuration: inspect, change and explain
 
+## Named profile preferences
+
+Use `dots config set DOTS_INIT_ALIASES 0 --profile windows@work` to save a
+single override. `dots config unset DOTS_INIT_ALIASES --profile windows@work`
+resumes inheritance. `dots config browse --profile windows@work` works before
+activation. The unqualified preference writer still targets shared defaults.
+Use `--profile windows` to work directly on the base. Native application files,
+package lists and path aliases stay with their original owners.
+[Create and select a profile](profiles.md#named-overrides)
+
 ## Markdown viewer
 
 `cli.markdown_viewer` selects the renderer for Dots CLI Markdown displays:

@@ -76,6 +76,76 @@ desktop registration, recovery, clipboard and visual checks.
 .\bin\dots.ps1 completion powershell
 ```
 
+## Dots PowerShell module
+
+Windows setup links `shells/powershell/Modules/Dots` into each detected host's
+current-user Modules directory. Windows PowerShell 5.1 and PowerShell 7 can
+load it on the first command. The profile never imports it automatically.
+PowerShell only auto-loads on a command, so import Dots explicitly when the
+first thing a script uses is a variable.
+
+```powershell
+Get-DotsTheme -List
+Get-DotsTheme                         # Published palette, or the default
+Get-DotsTheme nord
+(Get-DotsColor accent -Theme nord).Hex()
+Show-DotsTheme nord -Blocks
+Show-DotsTheme catppuccin-mocha -Native
+'Ready' | Format-DotsText -Theme nord -Foreground green -Bold
+Get-DotsContrast foreground background -Theme nord
+
+Import-Module Dots
+$DotsThemes['nord'].Background.Hex()
+$Catppuccin.Mocha.Mauve.Foreground()
+$Catppuccin.Latte.Blocks()
+$Catppuccin.Mocha.Table()
+```
+
+Both variables are exported on every import. `$Catppuccin` exposes the
+Latte, Frappe, Macchiato and Mocha native palettes. `$DotsThemes` uses
+the Dots IDs, including user themes. Use `.Native`, `.Resolved` and `.Roles`
+to disambiguate entries on a theme. Colors have `Red`, `Green` and `Blue`
+channels plus `Hex()`, `RGB()`, `HSL()`, `HSV()`, `CMYK()` and the corresponding
+`RGBString()`, `HSLString()`, `HSVString()` and `CMYKString()` methods.
+`Foreground()` and `Background()` return truecolor escapes.
+`Ansi256()`, `Foreground256()`, `Background256()`, `Brightness()`,
+`Luminance()` and `Contrast(other)` support terminal and contrast checks.
+Use `-Color never` or `-Color always` to control rendering in `Show-DotsTheme`
+and `Format-DotsText`.
+
+The first request for a named theme reads the [palette index](themes.md#powershell-palette-index).
+`Get-DotsTheme -Refresh` rereads palette data for this session. Use `Origin`
+to distinguish published, default and source data. Reading a palette leaves
+the active theme unchanged.
+
+### Manage the checkout
+
+```powershell
+Get-DotsProfile -List
+Get-DotsProfile -View layers
+Test-DotsProfile -All
+New-DotsProfile windows@work -Description 'Work PC' -DryRun
+Get-DotsConfig DOTS_INIT_ALIASES -Profile windows
+Set-DotsConfig DOTS_INIT_ALIASES 0 -Profile windows -DryRun
+Test-DotsConfig -Profile windows
+Sync-DotsConfig -DryRun
+Set-DotsTheme nord -DryRun
+Sync-DotsTheme -DryRun
+```
+
+`Edit-DotsProfile windows@work` opens the guided editor. Supply `-Description`
+for a scripted change. `Switch-DotsProfile windows@work` selects an existing
+definition for new processes. `Reset-DotsProfile` clears that selection.
+`Reset-DotsConfig KEY -Profile windows@work` removes one saved override.
+[Named overrides](profiles.md#named-overrides) explains precedence and undo.
+
+These commands delegate to the checkout's existing controllers. Use `-DryRun`
+to get a plan, `-WhatIf` to suppress the operation, and `-Confirm` to request
+PowerShell confirmation. `Get-DotsConfig -List` preserves case-sensitive keys,
+including names differing only in capitalization. Use dictionary indexing
+when a key is ambiguous. See `Get-Command -Module Dots` after import and
+`Get-Help Get-DotsTheme -Examples` for discovery.
+
 ## Install and configure the PowerShell profile
 
 To run the public installer in a new native Windows process, use the following command.
@@ -193,7 +263,7 @@ The catalog token `${APP_CONFIG:app}` resolves app-specific directories in `lib/
 | App | Native default / selection |
 | --- | --- |
 | lsd | `~/.config/lsd` (preferred Windows location) |
-| bat | `%APPDATA%/bat`; `BAT_CONFIG_DIR` override |
+| bat | `%APPDATA%/bat` with explicit `DOTS_APP_BAT_CONFIG` or custom `BAT_CONFIG_DIR` [overrides](installation.md#windows-powershell-module-and-bat) |
 | Television | `%LOCALAPPDATA%/television/config`; `TELEVISION_CONFIG` or absolute `XDG_CONFIG_HOME/television` override |
 | Leaf | `%APPDATA%/leaf`; unmapped without APPDATA unless explicitly overridden |
 | less | `${HOME}/_lesskey` through `dots:less`; persistent mouse features require less 702+ |
@@ -266,7 +336,7 @@ Git, checkout acquisition and managed setup. Scripted and redirected sessions
 never launch this repair.
 PowerShell prepares a native environment adapter with Python on a cold load;
 warm loads validate and apply it natively. No Bash invocation or Windows/WSL path
-translation is introduced. Actual Windows PowerShell 5.1/7 acceptance is pending.
+translation is introduced. The [focused verification record](../plans/powershell-dots-profiles.md) covers native startup on 5.1 and 7.
 See [profiles](profiles.md).
 
 The profile inspection and debug command families use the shared Python

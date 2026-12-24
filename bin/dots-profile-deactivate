@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# dots:summary=Return this checkout to the detected platform profile
+# dots:usage=[OPTIONS]
+# dots:option=--dry-run||flag|Preview changes without writing
+# dots:option=--yes||flag|Approve the explicit change without a prompt
+# dots:option=--json||flag|Print JSON with --dry-run or --yes
+# dots:option=--verbose|-v|flag|Show scope and activation details
+# dots:example=dots profile deactivate --dry-run
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/profiles.py" profile deactivate "$@"

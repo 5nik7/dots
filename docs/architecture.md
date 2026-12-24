@@ -407,6 +407,13 @@ transient snapshots carry opaque selection tokens and metadata, not file content
 
 ## Native PowerShell command adapter
 
+`shells/powershell/Modules/Dots` provides on-demand PowerShell palette objects
+and native commands. `lib/dots/powershell_palette.py` projects the existing
+theme resolver into a disposable, data-only index. Setup and explicit theme
+refresh can prepare that index. The PowerShell readers defer parsing a theme
+until lookup. Mutating commands call the existing controllers through the native
+argument bridge. No module import or palette scan runs during profile startup.
+
 `bin/dots.ps1` owns dependency-free native help/init and transports literal argument arrays through `lib/dots/native.py` to `lib/dots/cli.py`. Shared built-in headers live in `lib/dots/metadata/`; `command_metadata.py` reads extension headers without executing them. The native CLI reuses the existing file controllers, `Store`, presentation/resources, progress and interaction adapters. `files/app_paths.py` owns Windows app destinations and the shared cross-platform eza and Television destination resolvers used by both theme publishers. `git/cli.py` invokes Git with explicit argument vectors. `themes/palette_native.py`, `theme_cli.py`, `setup.py` and `bridge.py` supply native theme data, publication, inactive setup preparation and Anodize integration. Native generated commands have verified manifests; filesystem replacement stays in the existing transaction engine.
 
 Bash's established Git/theme frontends remain during native acceptance. Do not maintain competing catalogs, transaction implementations or shell-specific flag semantics. The [PowerShell reference](powershell.md) records actual capabilities and pending native checks; the [parity plan](../plans/powershell-parity.md) owns rollout status.
@@ -445,6 +452,14 @@ undecorated.
 `lib/dots/themes/inspection.py` owns read-only active-generation inventory, current template resolution, connector observation, content views and browsing for both shell frontends. It consumes the effective profile theme mappings, native app path adapters and bounded completed file-transaction metadata. Its `consumer_checks.py` helper reads bounded evidence, and `file_preview.py` owns directory listings and optional bounded bat rendering without cache generation. It never calls preparation, publication, recovery or plugin execution. Generic views use shared Python resource presentation and optional selectors; completion invokes only data readers. No new persistent state is introduced. See [theme files](themes.md#generated-theme-files).
 
 ## Platform profile resolution
+
+`profile_overrides.py` reads one checkout-local selection in native state and
+one sparse manifest when selected. `profile_manage.py` owns creation,
+editing, activation, deactivation and guided handoff to Config and Files.
+`profiles.resolve` keeps the detected leaf and structural layers. Only data
+consumers append the extra layer through `profile_overrides.scoped`.
+Command roots, generated variables, profile hooks and package paths stay
+structural. The startup compilers guard the selector even when absent.
 
 `lib/dots/platform_info.py` owns controller platform facts; native Bash/Zsh
 detection follows the same contract. `profiles.py` resolves literal definitions

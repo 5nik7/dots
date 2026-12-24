@@ -3,6 +3,7 @@ import json
 import hashlib
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -79,7 +80,7 @@ class PowerShellFixture(unittest.TestCase):
                                  str(self.repo / 'lib/dots/native_startup.py'),
                                  'powershell', str(cache)],
                                 env=dict(self.env, DOTS=str(self.repo)),
-                                cwd=self.home, capture_output=True, text=True, timeout=30)
+                                cwd=self.home, capture_output=True, encoding='utf-8', timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return cache
 
@@ -87,8 +88,26 @@ class PowerShellFixture(unittest.TestCase):
         if prepare:
             self.prepare_environment()
         return subprocess.run([PWSH, '-NoProfile', '-NonInteractive', *args],
-                              cwd=self.home, env=self.env, text=True,
+                              cwd=self.home, env=self.env, encoding='utf-8',
                               capture_output=True, timeout=30)
+
+    def install_tool_fixture(self, name, source='$global:toolActive=$true'):
+        """Exercise native application resolution and log the actual provider argv."""
+        target = self.repo / 'bin' / name
+        if os.name == 'nt':
+            target.with_suffix('.fixture').write_text(source + '\n')
+            target.with_suffix('.cmd').write_text(
+                f'@echo off\n>>"%USERPROFILE%\\tool-calls" echo {name} %*\n'
+                f'if "%DOTS_TEST_FAIL_TOOL%"=="{name}" (\n'
+                '  echo $global:badCodeRan=$true\n  exit /b 1\n)\n'
+                'type "%~dpn0.fixture"\nexit /b 0\n')
+        else:
+            target.write_text(
+                f'#!/bin/sh\nprintf "%s\\n" "{name} $*" >>"$HOME/tool-calls"\n'
+                f'if [ "$DOTS_TEST_FAIL_TOOL" = "{name}" ]; then\n'
+                "  echo '$global:badCodeRan=$true'\n  exit 1\nfi\n"
+                f"printf '%s\\n' {shlex.quote(source)}\n")
+            target.chmod(0o755)
 
 
 class PowerShellAdapterTests(PowerShellFixture):
@@ -217,7 +236,7 @@ class PowerShellInitTests(PowerShellFixture):
         def launch(engine):
             return subprocess.run([shutil.which(engine), '-NoProfile', '-NonInteractive', '-Command',
                                    f'. {entry}; $env:DOTS_PROFILE'], cwd=self.home, env=self.env,
-                                  capture_output=True, text=True, timeout=30)
+                                  capture_output=True, encoding='utf-8', timeout=30)
         with ThreadPoolExecutor(max_workers=4) as workers:
             for result in workers.map(launch, engines * 2):
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -281,6 +300,155 @@ class PowerShellInitTests(PowerShellFixture):
         self.assertEqual(warm.stderr, '')
         self.assertEqual(warm.stdout, cold.stdout)
         self.assertEqual(cache.read_bytes(), before)
+
+    def run_cache_profile(self, cache, script):
+        entry = self.repo / 'shells/powershell/profile.ps1'
+        p = self.run_ps('-Command', "$ErrorActionPreference='Stop'; "
+                        f"$fixtureCache={literal(cache)}; $fixtureEntry={literal(entry)}; " + script,
+                        prepare=False)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(p.stderr, '')
+        return json.loads(p.stdout)
+
+    def test_warm_cache_uses_native_guards_and_detects_a_replaced_input(self):
+        cache = self.prepare_environment()
+        script = """
+function Get-Item { throw 'unexpected provider lookup' }
+$ready = . $fixtureCache
+@{ready=$ready; applied=[bool]$global:DotsGeneratedPaths} | ConvertTo-Json -Compress
+"""
+        self.assertEqual(self.run_cache_profile(cache, script), dict(ready=True, applied=True))
+        # Preserve both timestamps to check that changing the input's type
+        # still invalidates the bundle before it updates the shell.
+        source = self.repo / 'lib/dots/shell/settings.tsv'
+        stamps = {path: path.stat() for path in (source, source.parent)}
+        source.unlink()
+        source.mkdir()
+        for path, stamp in stamps.items():
+            os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        self.assertEqual(self.run_cache_profile(cache, script), dict(ready=False, applied=False))
+
+    def test_editor_default_honors_overrides_and_uses_first_available_without_invocation(self):
+        for manifest in (self.repo / 'profiles').glob('*/profile.json'):
+            data = json.loads(manifest.read_text())
+            del data['environment']['EDITOR']
+            manifest.write_text(json.dumps(data))
+        self.install_tool_fixture('nano')
+        self.install_tool_fixture('code')
+        cache = self.prepare_environment()
+        result = self.run_cache_profile(cache, """
+function Get-Command { throw 'unexpected command discovery' }
+$env:EDITOR = 'my editor'
+if (-not (. $fixtureCache)) { throw 'initial guard' }
+$inherited = $env:EDITOR
+$env:EDITOR = $null
+if (-not (. $fixtureCache)) { throw 'second guard' }
+$native = $env:EDITOR
+function nvim { throw 'must not run' }
+if (-not (. $fixtureCache)) { throw 'third guard' }
+@{inherited=$inherited; native=$native; function=$env:EDITOR; visual=$env:VISUAL} | ConvertTo-Json -Compress
+""")
+        self.assertEqual(result, dict(inherited='my editor', native='code.cmd' if os.name == 'nt' else 'code',
+                                      function='nvim', visual='nvim'))
+        self.assertFalse((self.home / 'tool-calls').exists())
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows reader sharing violations')
+    def test_transient_cache_read_lock_retries_without_python(self):
+        cache = self.prepare_environment()
+        init = self.repo / 'lib/dots/shell/init.ps1'
+        # Release the handle at the first backoff, independent of process timing.
+        retry = next(i for i, line in enumerate(init.read_text().splitlines(), 1)
+                     if '[Threading.Thread]::Sleep' in line)
+        data = self.run_cache_profile(cache, """
+$held = [IO.File]::Open($fixtureCache, 'Open', 'Read', 'None')
+$global:retries = 0
+try {
+    $bp = Set-PSBreakpoint -Script ([Management.Automation.WildcardPattern]::Escape(INIT)) -Line RETRY -Action {
+        $global:retries++; $held.Dispose()
+    }
+    function Get-Command { throw 'unexpected Python discovery' }
+    . $fixtureEntry
+    @{profile=$env:DOTS_PROFILE; retries=$retries} | ConvertTo-Json -Compress
+} finally { $held.Dispose(); if ($bp) { Remove-PSBreakpoint -Breakpoint $bp } }
+""".replace('INIT', literal(init)).replace('RETRY', str(retry)))
+        self.assertEqual(data, {'profile': 'windows', 'retries': 1})
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows file permissions')
+    def test_denied_cache_read_rebuilds_once_without_changing_parent_acl(self):
+        startup = self.repo / 'lib/dots/native_startup.py'
+        startup.write_text("from pathlib import Path\n"
+                           "with Path(__file__).with_suffix('.calls').open('a') as log: log.write('x')\n"
+                           + startup.read_text())
+        cache = self.prepare_environment()
+        self.assertTrue(cache.resolve().is_relative_to(self.home.resolve()))
+        self.env['PATH'] = str(Path(sys.executable).parent)
+        data = self.run_cache_profile(cache, """
+$dir = [IO.Path]::GetDirectoryName($fixtureCache)
+$before = (Get-Acl -LiteralPath $dir).Sddl
+$original = Get-Acl -LiteralPath $fixtureCache
+$denied = Get-Acl -LiteralPath $fixtureCache
+$denied.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+    [Security.Principal.WindowsIdentity]::GetCurrent().User, 'ReadData', 'Deny'))
+try {
+    Set-Acl -LiteralPath $fixtureCache -AclObject $denied
+    if (-not [IO.File]::Exists($fixtureCache)) { throw 'fixture must have visible attributes' }
+    . $fixtureEntry
+    . $fixtureEntry
+    @{profile=$env:DOTS_PROFILE; sameAcl=($before -ceq (Get-Acl -LiteralPath $dir).Sddl)} | ConvertTo-Json -Compress
+} finally { Set-Acl -LiteralPath $fixtureCache -AclObject $original }
+""")
+        self.assertEqual(data, {'profile': 'windows', 'sameAcl': True})
+        self.assertEqual(startup.with_suffix('.calls').read_text(), 'xx')  # preparation and one repair
+        self.assertEqual(json.loads(cache.with_suffix('.ps1.json').read_bytes())['digest'],
+                         hashlib.sha256(cache.read_bytes()).hexdigest())
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows file sharing and replacement')
+    def test_persistent_cache_lock_keeps_last_good_or_minimal_profile(self):
+        cache = self.prepare_environment()
+        before = cache.read_bytes()
+        for mode in ('no-python', 'reload', 'locked-after-prepare'):
+            if mode != 'no-python':
+                self.env['PATH'] = str(Path(sys.executable).parent)
+            if mode == 'locked-after-prepare':
+                # A successful publisher cannot guarantee the next reader
+                # will have access. Simulate success with the lock still held.
+                startup = self.repo / 'lib/dots/native_startup.py'
+                startup.write_text("with open('calls', 'a') as log: log.write('x')\n")
+            data = self.run_cache_profile(cache, ('. $fixtureEntry; ' if mode == 'reload' else '') + """
+$previous = $global:DotsGeneratedPaths
+$PSNativeCommandUseErrorActionPreference = $true
+$held = [IO.File]::Open($fixtureCache, 'Open', 'Read', 'None')
+try {
+    $warnings = @(. $fixtureEntry 3>&1)
+    @{message=$warnings[0].Message; count=$warnings.Count; minimal=[bool]$global:dot.state;
+      retained=[object]::ReferenceEquals($previous,$global:DotsGeneratedPaths);
+      nativePreference=$PSNativeCommandUseErrorActionPreference; profile=$env:DOTS_PROFILE} | ConvertTo-Json -Compress
+} finally { $held.Dispose() }
+""")
+            message = data.pop('message')
+            self.assertIn('previous profile environment retained' if mode == 'reload' else 'retaining minimal integration', message)
+            self.assertEqual(data, dict(count=1, minimal=True, retained=True, nativePreference=True,
+                                        profile='windows' if mode == 'reload' else None))
+            self.assertEqual(cache.read_bytes(), before)
+            self.assertFalse(list(cache.parent.glob('.*-*')))
+        self.assertEqual((self.home / 'calls').read_text(), 'x')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows reader sharing violations')
+    def test_adapter_body_open_errors_are_not_retried_or_hidden(self):
+        cache = self.prepare_environment()
+        blocked = self.home / 'locked.ps1'
+        blocked.write_text("throw 'unreachable'")
+        cache.write_text('$global:executions++; . $blocked\n')
+        data = self.run_cache_profile(cache, f"$blocked={literal(blocked)}; " + """
+$held = [IO.File]::Open($blocked, 'Open', 'Read', 'None')
+$global:executions = 0
+try {
+    try { . $fixtureEntry } catch [Management.Automation.CommandNotFoundException] {
+        @{executions=$executions; cause=($_.Exception.InnerException.HResult -band 0xffff)} | ConvertTo-Json -Compress
+    }
+} finally { $held.Dispose() }
+""")
+        self.assertEqual(data, {'executions': 1, 'cause': 32})
 
     def python_guard_environment(self):
         aliases = self.root / 'Microsoft/WindowsApps'
@@ -376,7 +544,7 @@ $clipboard=Invoke-DotsClipboard $env:DOTS cpy @() @('owned input') $true; $clipb
         shutil.copytree(REPO / 'shells/bootstrap', self.repo / 'shells/bootstrap')
         generated = subprocess.run([sys.executable, '-B',
             str(self.repo / 'lib/dots/bootstrap_snippet.py'), 'powershell'],
-            env=self.env, capture_output=True, text=True, timeout=30)
+            env=self.env, capture_output=True, encoding='utf-8', timeout=30)
         self.assertEqual(generated.returncode, 0, generated.stderr)
         (self.repo / 'shells/powershell/profile.ps1').write_text('$global:bootstrapLoaded=$true\n')
         self.env['DOTS_BOOTSTRAP_DIR'] = str(self.repo)
@@ -527,7 +695,7 @@ if (($forwarded -join '|') -ne '__complete|--display-types|theme|fixturepalette-
             "$PROFILE.CurrentUserAllHosts=" + literal(self.home / "Documents" / "profile.ps1") + "; " +
             "$ErrorActionPreference='Stop'; try { " + code +
             " } catch { [Console]::Error.WriteLine($_); exit 1 }; exit 0"],
-            cwd=self.home, env=self.env, input='', text=True,
+            cwd=self.home, env=self.env, input='', encoding='utf-8',
             capture_output=True, timeout=30)
 
     def test_escape_variable_case_alias_and_readonly_reload(self):
@@ -592,30 +760,20 @@ function global:prompt { 'local' }
 function global:mise { 'own-mise' }
 function global:z { 'own-z' }
 """)
+        for name in ('starship', 'zoxide', 'icons', 'mise'):
+            self.install_tool_fixture(name)
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive("""
-$global:lookups = @()
 function Import-Module { throw 'unexpected module startup' }
-function Get-Command {
-    param($Name, $CommandType, $TotalCount, $ErrorAction)
-    $global:lookups += $Name
-    {
-        $global:observedArgs = @($args)
-        $global:LASTEXITCODE = 0
-        '$global:didRun=$true'
-    }
-}
 function global:mygit { 'own-g' }
 Set-Alias g mygit
 . ENTRY
 . ENTRY
-@{lookups=$global:lookups; observed=$global:observedArgs; ran=$global:didRun;
-  text=(prompt); g=(g); z=(z); mise=(mise)} | ConvertTo-Json -Compress
+@{ran=$global:toolActive; text=(prompt); g=(g); z=(z); mise=(mise)} | ConvertTo-Json -Compress
 """.replace('ENTRY', entry))
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(json.loads(p.stdout), dict(lookups=['zoxide'],
-            observed=['init', 'powershell', '--no-cmd'], ran=True,
-            text='local', g='own-g', z='own-z', mise='own-mise'))
+        self.assertEqual((self.home / 'tool-calls').read_text().splitlines(), ['zoxide init powershell --no-cmd'])
+        self.assertEqual(json.loads(p.stdout), dict(ran=True, text='local', g='own-g', z='own-z', mise='own-mise'))
 
     def test_profile_loads_every_tracked_layer_before_legacy_local_overrides(self):
         dirs = [self.repo / 'profiles' / name / 'shells' for name in ('parent', 'child')]
@@ -692,9 +850,7 @@ Set-Alias g mygit
     def test_lean_startup_and_repeat_preserve_prompt_exit_and_paths(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         p = self.run_interactive(
-            "$global:lookups=@(); function Get-Command { param($Name, $CommandType, $ErrorAction); "
-            "if ($CommandType -ne 'Application') { throw 'unexpected startup discovery' }; "
-            "$global:lookups += $Name }; "
+            "function Get-Command { throw 'unexpected startup discovery' }; "
             "function Get-Module { throw 'startup module discovery' }; "
             "function Import-Module { throw 'startup optional import' }; "
             f". {entry}; $first=$env:PATH; $wrapper=(Get-Item Function:prompt).ScriptBlock.ToString(); "
@@ -703,7 +859,7 @@ Set-Alias g mygit
             "samePrompt=($wrapper -eq (Get-Item Function:prompt).ScriptBlock.ToString()); "
             "wrapped=($wrapper -match 'Update-DotsTheme'); "
             "ready=$global:_DotsLeanPowerShellReady; alias=(Get-Alias ls).Definition; "
-            "lookups=$global:lookups; direnv=($PSVersionTable.PSVersion -ge [version]'7.2')} | ConvertTo-Json -Compress")
+            "tools=$global:_DotsOptionalFeatures.Count} | ConvertTo-Json -Compress")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(p.stderr, '')
         result = json.loads(p.stdout)
@@ -712,10 +868,22 @@ Set-Alias g mygit
         for key in ('samePath', 'samePrompt', 'wrapped', 'ready'):
             self.assertTrue(result[key], key)
         self.assertEqual(result['alias'], 'Invoke-eza')
-        expected = ['starship', 'zoxide', 'mise']
-        if result['direnv']:
-            expected.insert(2, 'direnv')
-        self.assertEqual(result['lookups'], expected)
+        self.assertEqual(result['tools'], 0)
+
+    def test_default_providers_activate_once_in_order(self):
+        self.install_tool_fixture('starship', 'function global:prompt { "fixture> " }')
+        for name in ('zoxide', 'direnv', 'mise', 'atuin', 'tv'):
+            self.install_tool_fixture(name)
+        entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        p = self.run_interactive(f'. {entry}; . {entry}; '
+            "@{prompt=(prompt); direnv=($PSVersionTable.PSVersion -ge [version]'7.2')} | ConvertTo-Json -Compress")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        data = json.loads(p.stdout)
+        self.assertEqual(data['prompt'], 'fixture> ')
+        expected = ['starship init powershell --print-full-init', 'zoxide init powershell', 'mise activate pwsh']
+        if data['direnv']:
+            expected.insert(2, 'direnv hook pwsh')
+        self.assertEqual((self.home / 'tool-calls').read_text().splitlines(), expected)
 
     @unittest.skipUnless(os.name == 'nt', 'mise installs this provider on Windows')
     def test_installed_mise_completion_registers_once_at_startup(self):
@@ -978,10 +1146,12 @@ if ($line -ne "Get-Item '.\blue folder\' -Force" -or
 
     def test_automatic_starship_failure_keeps_plain_prompt(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        self.install_tool_fixture('starship')
+        self.env['DOTS_TEST_FAIL_TOOL'] = 'starship'
         p = self.run_interactive(
-            "$DotsPowerShellTools=@('starship'); "
-            "function Get-Command { { $global:LASTEXITCODE=1; 'throw \"must not evaluate\"' } }; "
-            f". {entry}; $text=prompt; if ($text -ne ('['+$PWD.Path+'] $ ')) {{ throw 'lost fallback' }}")
+            f"$DotsPowerShellTools=@('starship'); . {entry}; "
+            "if ($global:badCodeRan) { throw 'failed provider output ran' }; "
+            "$text=prompt; if ($text -ne ('['+$PWD.Path+'] $ ')) { throw 'lost fallback' }")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn('Initialization failed: starship', p.stdout)
 
@@ -1032,6 +1202,7 @@ if ($line -ne "Get-Item '.\blue folder\' -Force" -or
         # The optional environment path supplies an inspected vendor file for
         # native acceptance; ordinary CI uses a small deterministic wrapper.
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        self.install_tool_fixture('starship', '$global:generations++; function global:prompt { "fixture-starship> " }')
         shared = literal(self.repo / 'lib/dots/shell/init.ps1')
         documents = self.home / 'Documents'
         for folder in ('PowerShell', 'WindowsPowerShell'):
@@ -1060,8 +1231,6 @@ __ShellInteg_Rearm
         code = ("$folder=if ($PSEdition -eq 'Core') {'PowerShell'} else {'WindowsPowerShell'}; "
             "$PROFILE.CurrentUserAllHosts=Join-Path " + literal(documents) + " ($folder+'/profile.ps1'); "
             "$DotsPowerShellTools=@('starship'); "
-            "function Get-Command { { $global:generations++; $global:LASTEXITCODE=0; "
-            "'function global:prompt { \"fixture-starship> \" }' } }; "
             f". {entry}; $wrapper=$function:prompt; . {entry}; . {shared}; "
             ". (Join-Path (Split-Path $PROFILE.CurrentUserAllHosts) 'shell-integration_v7.ps1'); "
             "$global:LASTEXITCODE=23; $text=prompt; "
@@ -1399,44 +1568,31 @@ $status=$LASTEXITCODE
 
     def test_native_tool_opt_in_arguments_retries_and_fzf_chords(self):
         optional = literal(self.repo / 'shells/powershell/optional.ps1')
+        for name in ('mise', 'zoxide', 'vfox', 'atuin', 'direnv'):
+            self.install_tool_fixture(name)
+        self.install_tool_fixture('tv', """function global:TvFixture { "tv" }
+Set-PSReadLineKeyHandler -Chord 'Ctrl+t' -ScriptBlock {}
+Set-PSReadLineKeyHandler -Chord 'Ctrl+r' -ScriptBlock {}""")
+        self.env['DOTS_TEST_FAIL_TOOL'] = 'atuin'
         script = """
-$global:providerCalls=@()
 $global:bound=@()
 function Get-Module { param($Name); if ($Name -eq 'PSReadLine') { 'loaded' } }
 function Get-PSReadLineKeyHandler { param([switch]$Bound)
     [pscustomobject]@{ Key='Ctrl+t'; Function='FzfProvider' }
 }
 function Set-PSReadLineKeyHandler { param($Chord, $ScriptBlock); $global:bound += $Chord }
-function Get-Command {
-    param($Name, $CommandType, $TotalCount, $ErrorAction)
-    $global:providerName=$Name
-    {
-        $global:providerCalls += ($global:providerName + ' ' + ($args -join ' '))
-        $global:LASTEXITCODE=0
-        if ($global:providerName -eq 'atuin' -and -not $global:retryAtuin) {
-            $global:LASTEXITCODE=1
-            '$global:partialRan=$true'
-        } elseif ($global:providerName -eq 'tv') {
-            'function global:TvFixture { "tv" }'
-            "Set-PSReadLineKeyHandler -Chord 'Ctrl+t' -ScriptBlock {}"
-            "Set-PSReadLineKeyHandler -Chord 'Ctrl+r' -ScriptBlock {}"
-        } else {
-            '$global:toolActive=$true'
-        }
-    }
-}
 foreach ($feature in 'mise','zoxide','vfox','tv') {
     . OPTIONAL $feature
     . OPTIONAL $feature
 }
 try { . OPTIONAL atuin } catch {}
-$global:retryAtuin=$true
+$env:DOTS_TEST_FAIL_TOOL=$null
 . OPTIONAL atuin
 . OPTIONAL atuin
 try { . OPTIONAL direnv } catch {
    if ($PSVersionTable.PSVersion -ge [version]'7.2') { throw }
 }
-@{calls=$global:providerCalls; bound=$global:bound; tv=(TvFixture); partial=[bool]$global:partialRan;
+@{bound=$global:bound; tv=(TvFixture); partial=[bool]$global:badCodeRan;
   direnvExpected=($PSVersionTable.PSVersion -ge [version]'7.2')} | ConvertTo-Json -Compress
 """
         result = self.run_ps('-Command', script.replace('OPTIONAL', optional), prepare=False)
@@ -1446,7 +1602,7 @@ try { . OPTIONAL direnv } catch {
                     *['atuin init powershell --disable-ctrl-r --disable-up-arrow'] * 2]
         if found['direnvExpected']:
             expected.append('direnv hook pwsh')
-        self.assertEqual(found['calls'], expected)
+        self.assertEqual((self.home / 'tool-calls').read_text().splitlines(), expected)
         self.assertEqual(found['bound'], ['Ctrl+r'])
         self.assertEqual(found['tv'], 'tv')
         self.assertFalse(found['partial'])
@@ -1459,26 +1615,27 @@ try { . OPTIONAL direnv } catch {
             (directory / 'local.ps1').write_text(
                 "if ($global:useLate) { function global:prompt { 'late' } }")
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
+        self.install_tool_fixture('starship')
         p = self.run_interactive(
             "$DotsPowerShellTools=@('starship'); "
-            "function Get-Command { throw 'custom prompt must not probe starship' }; "
             f". {entry}; $first=prompt; $firstWrapped=$function:prompt -eq $global:_DotsPromptWrapper; "
             f"$global:useLate=$true; . {entry}; $global:LASTEXITCODE=29; $last=prompt; "
             "@{first=$first; last=$last; status=$LASTEXITCODE; wrapped=($function:prompt -eq "
             "$global:_DotsPromptWrapper); firstWrapped=$firstWrapped} | ConvertTo-Json -Compress")
         self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertFalse((self.home / 'tool-calls').exists())
         self.assertEqual(json.loads(p.stdout), dict(first='early', last='late', status=29,
                                                    wrapped=True, firstWrapped=True))
 
     def test_optional_generated_prompt_keeps_dots_hooks_and_rejects_failed_code(self):
         entry = literal(self.repo / 'shells/powershell/profile.ps1')
         optional = literal(self.repo / 'shells/powershell/optional.ps1')
-        p = self.run_interactive(f'. {entry}; '
-            "function Get-Command { { $global:LASTEXITCODE=0; "
-            "'function global:prompt { \"fixture> \" }' } }; "
+        self.install_tool_fixture('starship', 'function global:prompt { "fixture> " }')
+        self.install_tool_fixture('mise')
+        self.env['DOTS_TEST_FAIL_TOOL'] = 'mise'
+        p = self.run_interactive(f'$DotsPowerShellTools=@(); . {entry}; '
             f". {optional} starship; $global:LASTEXITCODE=19; $text=prompt; "
             "$preserved=$LASTEXITCODE; "
-            "function Get-Command { { $global:LASTEXITCODE=1; '$global:badCodeRan=$true' } }; "
             f"try {{ . {optional} mise }} catch {{ }}; "
             "@{text=$text; code=$preserved; wrapped=((Get-Item Function:prompt).ScriptBlock.ToString() "
             "-match 'Update-DotsTheme'); failedCode=[bool]$global:badCodeRan; "

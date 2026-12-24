@@ -1,5 +1,7 @@
 # Implementation Plans
 
+- [PowerShell startup, palettes and named profiles](powershell-dots-profiles.md) — Windows setup, native palette access and checkout-specific profile overrides.
+
 - [Termux integration](termux-integration.md) — Android tools, drawer titles and compact Codex toasts.
 
 - [Zsh history maintenance](zsh-history.md) — private review, shared history, cleanup and recovery.

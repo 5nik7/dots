@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# dots:summary=Select named overrides for this checkout and platform
+# dots:usage=[PLATFORM@NAME] [OPTIONS]
+# dots:option=--pick||flag|Choose a profile interactively
+# dots:option=--dry-run||flag|Preview changes without writing
+# dots:option=--yes||flag|Approve the explicit change without a prompt
+# dots:option=--json||flag|Print JSON with --dry-run or --yes
+# dots:option=--verbose|-v|flag|Show scope and activation details
+# dots:argument=1|profile-local|Named overrides such as windows@work
+# dots:example=dots profile activate windows@work --dry-run
+DOTS=${DOTS:-$(cd -- "${BASH_SOURCE[0]%/*}/.." && pwd -P)}
+exec python3 -B "$DOTS/lib/dots/profiles.py" profile activate "$@"

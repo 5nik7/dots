@@ -168,15 +168,15 @@ def shadowed_identity_conflicts(directory):
 
 class KeyPlan:
     def __init__(self,root,selected,*,all_profiles=False):
-        from profiles import available,directory
+        from profiles import available
         from profile_config import context
         from preference_files import FILES, GROUPS, json_document, text, unified_document, unified_values
         self.root=Path(root);self.guards={};self.operations=[];self.items=[]
-        profiles = [r['id'] for r in available(root)]
+        profiles = {r['id']: Path(r['root']) for r in available(root, named=True)}
         identities=profiles if all_profiles else [selected['current']]
         paths=[self.root/'default/config.json',self.root/'default/colors.toml',self.root/'default/icons.toml'] if all_profiles else []
         for identity in identities:
-            profile_root=directory(self.root,identity)
+            profile_root=profiles[identity]
             paths.extend(profile_root/name for name in ('profile.json','config.json','colors.toml','icons.toml'))
         # Shared inputs and inherited profiles are guarded even for a one-profile migration.
         paths=list(dict.fromkeys(paths))
@@ -357,7 +357,7 @@ class UnifiedLayoutPlan:
         self.guards = {}
         replacements = {}
         problems = []
-        scopes = [context(root, item['id']) for item in available(root)] if all_profiles or defaults else [selected]
+        scopes = [context(root, item['id']) for item in available(root, named=True)] if all_profiles or defaults else [selected]
         targets = {shared} if all_profiles or defaults else set()
         if not defaults:
             targets.update(Path(scope['layers'][-1]['root']) for scope in scopes)

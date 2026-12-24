@@ -125,7 +125,7 @@ class ProfileBackend(unittest.TestCase):
         draft=Draft(inventory,row).prepare('MYDOTS')
         self.assertEqual(draft.proposed,'MYDOTS');draft.save()
         self.assertEqual(self.config('get','profile.alias').stdout,'MYDOTS\n')
-        for native in (False,True):
+        for native in ((True,) if os.name == 'nt' else (False,True)):
             front=[sys.executable,'-B',str(self.root/'lib/dots/cli.py'),'__complete'] if native else [str(self.root/'bin/dots'),'__complete','bash','3','--','dots']
             completed=subprocess.run([*front,'config','get','profile.'],env=self.env,text=True,capture_output=True,timeout=20)
             self.assertEqual(completed.returncode,0,completed.stderr);self.assertIn('profile.alias',completed.stdout)
@@ -188,7 +188,7 @@ class ProfileBackend(unittest.TestCase):
         self.config('set','environment.DOTFONTS','bad',code=1)
         self.config('set','profile.alias','MYDOTS')
         old=document(self.root,self.env)
-        self.assertEqual(old['exports']['APP_CONFIG'],str(self.path.parent/'config/app'))
+        self.assertEqual(old['exports']['APP_CONFIG'],str(self.path.parent/'config')+'/app')
         self.assertEqual(old['exports']['DOTFONTS'],str(self.root/'fonts'))
         inherited=dict(self.env,**old['exports'])
         self.config('unset','profile.alias')
@@ -203,7 +203,7 @@ class ProfileBackend(unittest.TestCase):
         for shell,flags,check in [('bash',['--noprofile','--norc'], 'test "${profile[bin]}" = "$PROFILEBIN" && test "${windots[configs]}" = "$WINDOTSCONFIGS" && test -z "${MYDOTSBIN-}"'),
                                   ('zsh',['-df'],'[[ $profile[bin] == $PROFILEBIN && $windots[configs] == $WINDOTSCONFIGS && -z ${MYDOTSBIN-} ]]'),
                                   ('fish',['--no-config'],'test "$profile_bin" = "$PROFILEBIN"; and test "$windots_configs" = "$WINDOTSCONFIGS"; and not set -q MYDOTSBIN')]:
-            if not shutil.which(shell): continue
+            if os.name == 'nt' or not shutil.which(shell): continue
             result=subprocess.run([shell,*flags,'-c',first.shell(shell)+second.shell(shell)+check],env=self.env,capture_output=True,text=True,timeout=20)
             self.assertEqual(result.returncode,0,shell+': '+result.stderr)
         powershell=second.shell('powershell')
@@ -218,7 +218,7 @@ class ProfileBackend(unittest.TestCase):
         shutil.copytree(self.root/'profiles',other/'profiles')
         second=Model(other)
         for shell,flags in [('bash',['--noprofile','--norc']),('zsh',['-df']),('fish',['--no-config'])]:
-            if not shutil.which(shell):continue
+            if os.name == 'nt' or not shutil.which(shell):continue
             script=first.shell(shell)+second.shell(shell)+'test "$DOTFONTS" = '+shlex.quote(str(other/'fonts'))
             result=subprocess.run([shell,*flags,'-c',script],env=self.env,capture_output=True,text=True,timeout=20)
             self.assertEqual(result.returncode,0,shell+': '+result.stderr)
@@ -248,10 +248,11 @@ class ProfileBackend(unittest.TestCase):
         self.registry.write_text(self.registry.read_text()+'\n')
         with self.assertRaises(ValueError): Store(state_root()).inverse(result['id'])
 
+    @unittest.skipIf(os.name == 'nt', 'requires a POSIX shell and native filesystem')
     def test_inactive_profile_cache_invalidation_and_failed_reload(self):
         from debug.fixtures import fixture
         for shell in ('bash','zsh'):
-            if not shutil.which(shell): continue
+            if os.name == 'nt' or not shutil.which(shell): continue
             with fixture(ROOT) as (root,env,base):
                 path=root/'profiles/windows/profile.json'
                 data=json.loads(path.read_text());data['alias']='MYWIN';self.write(path,data)

@@ -37,6 +37,32 @@ PowerShell provides native parameters and a native adapter:
 
 The file controllers require Python 3.9+. Setup with theme or font preparation requires Python 3.11+. POSIX setup additionally requires Bash 4.4+ and the existing publisher utilities. Updating or acquiring external sources requires Git; selecting bundled Termux/Windows resources does not. Native Windows invokes Python directly and prepares themes without Bash. Universal and bundled Windows catalogs map app-specific Windows paths; ambiguous and unsupported destinations remain unmapped. See [native PowerShell](powershell.md) for the app inventory, requirements and pending native acceptance.
 
+## Windows PowerShell module and Bat
+
+To add just the [Dots module](powershell.md#dots-powershell-module) from the
+checkout, inspect the targets first, then apply the same selection.
+
+```powershell
+./install.ps1 -Component files -Resource dots:powershell-module -Offline -NoDependencies -DryRun
+./install.ps1 -Component files -Resource dots:powershell-module -Offline -NoDependencies -Yes
+```
+
+Setup asks installed engines for their current-user profile paths with profiles
+disabled. It links `Modules/Dots` once per distinct directory, backs up approved
+replacements, and records links for undo and uninstall. On a typical PC,
+PowerShell 7 stable and preview share `Documents/PowerShell/Modules` and 5.1
+uses `Documents/WindowsPowerShell/Modules`. Custom Documents locations come from
+the engines. The independent Catppuccin installation stays separate.
+
+Scoop can set `BAT_CONFIG_DIR` to its `apps/bat/current` package junction.
+On Windows the managed Bat directory defaults to `%APPDATA%/bat`. Set
+`DOTS_APP_BAT_CONFIG` to choose a managed destination explicitly. A custom
+`BAT_CONFIG_DIR` also works when no managed destination override is set.
+Package paths and the checkout's own `config/bat` cannot become managed
+replacements. The shell honors a custom `BAT_CONFIG_DIR` and `BAT_CONFIG_PATH`
+and replaces Scoop's package default and the matching derived `bat.conf` path
+for that process. Setup leaves Scoop and registry variables untouched.
+
 ## Options and output
 
 Install/uninstall accept `-v`/`--verbose`, `--dry-run`, `--yes`, `--json`, `--color=auto|always|never`, `--icons=auto|always|never`, and `--help`. Install additionally accepts `--update`, repeatable `--with-source termux|windows|nvim`, and optional `--packages FILE` for the [package-first stage](packages.md#optional-setup-stage). The PowerShell equivalents are `-Verbose`, `-DryRun`, `-Yes`, `-Json`, `-Color`, `-Icons`, `-Update`, `-WithSource`, and `-Packages FILE`. Remaining arguments allow the long-option forms as well.

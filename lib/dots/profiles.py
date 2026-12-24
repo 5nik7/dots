@@ -23,20 +23,33 @@ def directory(root, identity):
     return path
 
 
+def manifest(path):
+    if path.is_symlink() or path.stat().st_size > 4 * 1024 * 1024:
+        raise ValueError('profile manifest must be a bounded regular file')
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result: raise ValueError('duplicate profile field: ' + key)
+            result[key] = value
+        return result
+    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+
+
+def validate_environment(data):
+    if not isinstance(data.get('environment', {}), dict): raise ValueError('profile environment must be an object')
+    for key, value in data.get('environment', {}).items():
+        if key in ('DOTRUBY','RUBYCOMP','DOTS','DOTBIN','DOTSCRIPTS','DOTFILES','DOTCONFIG','DOTSHHHH','SHELLS','ZSH','PWSH','DOTHEMES','THEMES','PATH','DOTS_PLATFORM','DOTS_PROFILE','DOTS_PROFILE_OVERRIDE','DOTS_PROFILE_CHECKOUT','DOTS_PROFILE_BIN_PATHS','DOTS_PROFILE_PATHS','DOTS_PROFILE_LAYERS','DOTS_DISTRO','DOTS_ARCH','DOTS_RUNTIME') or not re.fullmatch(r'[A-Z][A-Z0-9_]*', key) or not isinstance(value, str) or '\x00' in value:
+            raise ValueError('invalid profile environment declaration')
+
+
 def definition(root, identity, data=None):
+    if "@" in identity:
+        from profile_overrides import definition as named
+        return named(root, identity, data)
     path = directory(root, identity) / 'profile.json'
     if not path.is_file(): return None
     if not path.resolve().is_relative_to(Path(root).resolve()): raise ValueError('profile manifest escapes checkout')
-    if data is None:
-        if path.is_symlink() or path.stat().st_size > 4 * 1024 * 1024:
-            raise ValueError('profile manifest must be a bounded regular file')
-        def unique(pairs):
-            result = {}
-            for key, value in pairs:
-                if key in result: raise ValueError('duplicate profile field: ' + key)
-                result[key] = value
-            return result
-        data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    if data is None: data = manifest(path)
     if not isinstance(data, dict): raise ValueError('profile manifest must be an object')
     if data.get('schema') != 1 or data.get('id') != identity: raise ValueError('invalid profile manifest: ' + identity)
     if set(data) - {'schema', 'id', 'description', 'extends', 'environment', 'path', 'replaces_commands', 'settings', 'files', 'alias', 'formatting', 'apps', 'colors'}:
@@ -49,7 +62,6 @@ def definition(root, identity, data=None):
         if not isinstance(parent, str) or not IDENTITY.fullmatch(parent): raise ValueError('invalid parent profile')
         owner = identity.split('/')[0]
         if parent.split('/')[0] not in ({'wsl','linux'} if owner == 'wsl' else {owner}): raise ValueError('parent crosses platform boundary')
-    if not isinstance(data.get('environment', {}), dict): raise ValueError('profile environment must be an object')
     from profile_config import validate_settings
     validate_settings(data.get('settings', {}))
     if 'formatting' in data or 'apps' in data or 'colors' in data:
@@ -61,9 +73,7 @@ def definition(root, identity, data=None):
         raise ValueError('profile files must be a list of mappings or a legacy repository map')
     for field in ('path', 'replaces_commands'):
         if field in data and (not isinstance(data[field], list) or any(not isinstance(v, str) for v in data[field])): raise ValueError('profile ' + field + ' must be a string list')
-    for key, value in data.get('environment', {}).items():
-        if key in ('DOTRUBY','RUBYCOMP','DOTS','DOTBIN','DOTSCRIPTS','DOTFILES','DOTCONFIG','DOTSHHHH','SHELLS','ZSH','PWSH','DOTHEMES','THEMES','PATH','DOTS_PLATFORM','DOTS_PROFILE','DOTS_PROFILE_CHECKOUT','DOTS_PROFILE_BIN_PATHS','DOTS_PROFILE_PATHS','DOTS_PROFILE_LAYERS','DOTS_DISTRO','DOTS_ARCH','DOTS_RUNTIME') or not re.fullmatch(r'[A-Z][A-Z0-9_]*', key) or not isinstance(value, str) or '\x00' in value:
-            raise ValueError('invalid profile environment declaration')
+    validate_environment(data)
     for relative in data.get('path', ['bin', 'scripts']):
         p = Path(relative)
         if p.is_absolute() or '..' in p.parts or not (path.parent / p).resolve().is_relative_to(path.parent.resolve()):
@@ -73,12 +83,19 @@ def definition(root, identity, data=None):
     return dict(data, root=str(path.parent))
 
 
-def resolve(root, facts=None):
-    facts = detect() if facts is None else facts
+def resolve(root, facts=None, *, override=..., env=None):
+    """Resolve structural layers, with the local selection for native lookups.
+
+    Explicit facts alone describe another platform for inspection. Pass env to
+    bind a native state root, a named ID to inspect it, or override=None to
+    bypass the selection entirely (also used by command discovery).
+    """
+    use_saved = facts is None or env is not None
+    facts = detect(env=env) if facts is None else facts
     layers, visiting, loaded = [], set(), set()
     def add(identity, required=False):
         if identity in visiting: raise ValueError('profile inheritance cycle: ' + identity)
-        if identity in loaded: return
+        if identity in loaded: return True
         row = definition(root, identity)
         if row is None:
             if required: raise ValueError('missing parent profile: ' + identity)
@@ -88,6 +105,7 @@ def resolve(root, facts=None):
         visiting.remove(identity)
         loaded.add(identity)
         layers.append(row)
+        return True
     platforms = ['linux', 'wsl'] if facts['platform'] == 'wsl' else [facts['platform']]
     for selected in platforms:
         add(selected)
@@ -95,14 +113,15 @@ def resolve(root, facts=None):
             # An exact definition may explicitly inherit a family definition.
             for distro in (facts['distro'], *facts.get('family', [])):
                 identity = selected + '/' + distro
-                if definition(root, identity):
-                    add(identity)
-                    break
+                if add(identity): break
     current = layers[-1]['id'] if layers else facts['platform']
-    return dict(version=1, facts=facts, current=current, layers=layers)
+    result = dict(version=1, facts=facts, current=current, layers=layers)
+    if override is None or (override is ... and not use_saved): return result
+    from profile_overrides import attach
+    return attach(root, result, override, env)
 
 
-def available(root):
+def available(root, *, named=False):
     rows = []
     for selected in PLATFORMS:
         base = definition(root, selected)
@@ -120,6 +139,9 @@ def available(root):
         if identity not in by_id: raise ValueError('missing parent profile: ' + identity)
         for parent in by_id[identity].get('extends', []): visit(parent, stack | {identity})
     for identity in by_id: visit(identity, set())
+    if named:
+        from profile_overrides import names
+        rows.extend(definition(root, identity) for identity in names(root))
     return rows
 
 
@@ -127,14 +149,14 @@ def public_report(value):
     """Redact credential declarations in reports without changing resolver data."""
     if isinstance(value, list): return [public_report(row) for row in value]
     if not isinstance(value, dict): return value
-    result = {key: public_report(item) for key, item in value.items()}
+    result = {key: public_report(item) for key, item in value.items() if key != '_selector'}
     if isinstance(value.get('environment'), dict):
         result['environment'] = {key: '[redacted]' if SENSITIVE.search(key) or any(SENSITIVE.search(name) for name in re.findall(r'\$\{([A-Z][A-Z0-9_]*)\}', template)) else template for key, template in value['environment'].items()}
     return result
 
 
 def command_roots(root, facts=None):
-    return [Path(row['root']) / 'bin' for row in reversed(resolve(root, facts)['layers']) if (Path(row['root']) / 'bin').is_dir()]
+    return [Path(row['root']) / 'bin' for row in reversed(resolve(root, facts, override=None)['layers']) if (Path(row['root']) / 'bin').is_dir()]
 
 
 def replaces(path, stem):
@@ -142,6 +164,13 @@ def replaces(path, stem):
     if not manifest.is_file(): return False
     data = json.loads(manifest.read_text())
     return stem in data.get('replaces_commands', [])
+
+
+def candidates(root, kind='profile-id'):
+    from profile_overrides import names
+    if kind not in ('profile-name', 'profile-local'):
+        for row in available(root): yield row['id']
+    yield from names(root, detect()['platform'] if kind == 'profile-local' else None)
 
 
 def main(argv=None):
@@ -154,9 +183,13 @@ def main(argv=None):
         return
     if argv and argv[0] == '__replaces':
         sys.exit(0 if len(argv) == 3 and replaces(argv[1], argv[2]) else 1)
-    if argv == ['__names']:
-        for row in available(Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2]).resolve()): print(row['id'])
+    if argv[:1] == ['__names']:
+        root = Path(os.environ.get('DOTS') or Path(__file__).resolve().parents[2]).resolve()
+        for identity in candidates(root, *argv[1:]): print(identity)
         return 0
+    if len(argv) > 1 and argv[1] in ('create', 'edit', 'activate', 'deactivate'):
+        from profile_manage import main as manage
+        return manage(argv[1:])
     from profile_views import main as views
     return views(argv)
 

@@ -133,7 +133,8 @@ class Diagnostics(unittest.TestCase):
             if not shutil.which(shell,path=self.env['PATH']):continue
             private=self.root/'secrets';private.mkdir(exist_ok=True)
             (private/'secrets.env').write_text('export FIXTURE_SECRET=NEVER_PRINT_THIS\nprintf NEVER_PRINT_THIS >&2\n')
-            p=self.root/'profiles/termux/shells';p.mkdir(exist_ok=True)
+            from platform_info import detect
+            p=self.root/'profiles'/detect(env=self.env)['platform']/'shells';p.mkdir(exist_ok=True)
             (p/('init.'+shell)).write_text('_dots_debug_event begin repeated source\nsleep 0.01\n_dots_debug_event begin nested source\nsleep 0.01\n_dots_debug_event end nested source 0\n_dots_debug_event end repeated source 0\n_dots_debug_event begin repeated source\n_dots_debug_event end repeated source 7\n')
             result=one_run(self.root,self.env,shell,False,15,True,self.base)
             self.assertEqual(result['exit_code'],0)

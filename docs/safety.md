@@ -733,6 +733,21 @@ Project mutations retain the project-name tag and backfill missing tags througho
 
 Remove is a soft deletion requiring a separate interactive default-Cancel confirmation or explicit `--yes`; parent removal requires explicit subtree selection. Restore preserves previous fields/status apart from required project-tag repair and update timestamps. Existing file history/recover/undo controls apply to reported transaction IDs and retain their drift checks. A skill link uses the managed-file workflow and does not overwrite an unrelated existing skill. Briefs and stored goal text neither execute commands nor grant additional authorization. See [todo](todo.md).
 
+## Named profile changes
+
+Profile creation writes the definition and empty preferences together. Activation
+validates the profile and guards its selection, mappings and preference inputs.
+The native file transaction store handles preflight, retained recovery, rollback
+and drift-aware undo. Interactive changes show a preview and default to cancel.
+Redirected mutations require `--yes`. Use `--dry-run` for read-only planning.
+Deactivation can clear a stale selection without loading its definition.
+A selection never triggers installation, a package operation, shell hooks or theme
+publication. Dots refuses linked override paths and protects `.overrides` from
+use as a managed file source. Named overrides cannot contribute PATH entries,
+additional commands or generated namespaces. Undoing creation requires clearing
+the matching selection first. Undo of a description edit restores the original
+definition bytes, including hand-edited spacing.
+
 ## Profile configuration migration
 
 `dots config set/unset` and explicit migration submit guarded batches to the existing Store with retained backups. Migration previews by default, excludes user themes and named runtime stores, refuses conflicting destinations, symlinks, special objects, oversized files and recognizable credentials, and does not execute migrated hooks. It verifies all copies before removal, rolls back completed replacements in reverse order, and uses normal drift-aware undo/recovery. Explicit setting values are validated before writing; sensitive environment declarations must be references and inspection redacts them. Saved configuration never installs mappings or reloads a shell automatically. These are conservative checks, not a general secret scanner or protection against hostile filesystem races. See [migration](profiles.md#migrate-existing-configuration).

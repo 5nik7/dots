@@ -36,10 +36,9 @@ def command_names():
 def environment(root, env=None):
     from native_environment import document
     from shell.runtime import paths, settings
-    from platform_info import detect
     from profiles import resolve
     env = os.environ if env is None else env
-    profile = resolve(root, detect(env=env))
+    profile = resolve(root, env=env)
     result = document(root, env, profile)
     result['shell_paths'] = paths(root, env)
     values, origins, config = settings(root, env, selected=profile, shell_paths=result['shell_paths'])

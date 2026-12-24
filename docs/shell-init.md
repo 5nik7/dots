@@ -133,6 +133,15 @@ Tab checks for a local completion provider the first time you complete a support
 
 On Windows, `mise completion powershell --install` writes `%LOCALAPPDATA%\PowerShell\completions\mise.ps1`. Each new interactive PowerShell session loads that file if present. Type `mise ins` and press **Tab** to see matching subcommands, including `install`. Full mise activation is optional.
 
+PowerShell reads the generated environment adapter without starting Python
+on a warm hit. Both initial and post-generation reads retry transient Windows
+access or sharing errors after 5, 10 and 20 ms. A persistent cache failure can
+trigger one rebuild. If the cache stays inaccessible, Dots warns and retains
+the previous environment or minimal integration. Execution policy and errors
+inside the adapter remain visible. Changing a
+[named override](profiles.md#named-overrides) invalidates the corresponding
+startup cache. The next cold preparation picks up the new selection.
+
 Personal PowerShell startup enables installed Starship, zoxide, direnv, mise, Atuin and Television providers when supported. Set `$DotsPowerShellTools` in `profiles/<id>/shells/powershell/local.ps1` to select providers or use `@()` to disable automatic activation. Existing early hooks can still set the list. Atuin and Television need console input. You can also dot-source individual features from the current session or `shells/powershell/local.ps1`.
 
 ```powershell
@@ -141,7 +150,9 @@ Personal PowerShell startup enables installed Starship, zoxide, direnv, mise, At
 . "$env:PWSH/optional.ps1" mise
 ```
 
-Available feature names are `starship`, `blastoff`, `icons`, `catppuccin`, `pscompletions`, `fzf`, `completions`, `zoxide`, `mise`, `vfox`, `chocolatey`, `command-not-found`, `terminal`, `coreutils`, `atuin`, `direnv` and `tv`. The native direnv hook needs PowerShell 7.2 or newer. Each successful opt-in runs once per session; failed loads remain retryable. Choose the runtime manager you actually use. The loader uses installed tools only, checks generated-code exit status, and restores Dots refresh hooks after Starship activation. The coreutils vendor block is preserved in a separate opt-in file. Unrelated completion generators, module inventory and theme publication stay off the startup path. Starship prompt cost depends on the active configuration. Blastoff defaults `BLASTOFF_HOME` to the resolved checkout's `config/blastoff`, preserving an explicit override. Blastoff uses the bundled Dots launcher on both Desktop 5.1 and Core 7; the optional `blastoff` loader registers a forwarding function without importing a separately installed module. WinGet CommandNotFound requires Core 7.4+ and is not eagerly imported by the profile.
+The `dots` opt-in imports the [native Dots module](powershell.md#dots-powershell-module). The old `catppuccin` feature name invokes the same opt-in. Ordinary startup leaves the module unloaded.
+
+Available feature names are `starship`, `blastoff`, `icons`, `dots`, `catppuccin`, `pscompletions`, `fzf`, `completions`, `zoxide`, `mise`, `vfox`, `chocolatey`, `command-not-found`, `terminal`, `coreutils`, `atuin`, `direnv` and `tv`. The native direnv hook needs PowerShell 7.2 or newer. Each successful opt-in runs once per session; failed loads remain retryable. Choose the runtime manager you actually use. The loader uses installed tools only, checks generated-code exit status, and restores Dots refresh hooks after Starship activation. The coreutils vendor block is preserved in a separate opt-in file. Unrelated completion generators, module inventory and theme publication stay off the startup path. Starship prompt cost depends on the active configuration. Blastoff defaults `BLASTOFF_HOME` to the resolved checkout's `config/blastoff`, preserving an explicit override. Blastoff uses the bundled Dots launcher on both Desktop 5.1 and Core 7; the optional `blastoff` loader registers a forwarding function without importing a separately installed module. WinGet CommandNotFound requires Core 7.4+ and is not eagerly imported by the profile.
 
 Personal helpers remain explicit operations: `touch` creates or updates timestamps without truncating contents; `New-Backup` preserves literal paths, supports `-WhatIf`, uses unique destinations and defaults to moving the source (`-Copy` retains it). Yazi's `y`/`d` helper always removes its temporary cwd file. These personal helpers are separate from managed installation and its journals.
 

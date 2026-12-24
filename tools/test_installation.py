@@ -15,6 +15,7 @@ from vivid_fixture import install_vivid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'lib/dots/files'))
 from install import Installation
+from file_platform import link_target_matches
 from transactions import Store, digest
 
 
@@ -42,7 +43,9 @@ class InstallationTests(unittest.TestCase):
         self.env.update(CODEX_HOME=str(self.home/'.codex'), CLAUDE_CONFIG_DIR=str(self.home/'.claude'), PI_CODING_AGENT_DIR=str(self.home/'.pi/agent'),
                         XDG_CACHE_HOME=str(self.home/'.cache'), XDG_DATA_HOME=str(self.home/'.data'))
         self.env['SCOOP'] = str(self.home/'scoop')
-        for key in ('EZA_CONFIG_DIR', 'DOTS_APP_EZA_CONFIG', 'TELEVISION_CONFIG', 'DOTS_APP_TELEVISION_CONFIG', 'DOTS_APP_LEAF_CONFIG',
+        for key in ('BAT_CONFIG_DIR', 'BAT_CONFIG_PATH', 'DOTS_APP_BAT_CONFIG', 'DOTS_POWERSHELL_PROFILE',
+                    'DOTS_POWERSHELL_PROFILES', 'DOTS_POWERSHELL', 'DOTS_PROFILE_CHECKOUT', 'SCOOP_GLOBAL',
+                    'EZA_CONFIG_DIR', 'DOTS_APP_EZA_CONFIG', 'TELEVISION_CONFIG', 'DOTS_APP_TELEVISION_CONFIG', 'DOTS_APP_LEAF_CONFIG',
                     'WT_SETTINGS_DIR', 'DOTS_APP_WT_CONFIG'):
             self.env.pop(key, None)
         self.write('.dots/sources.json', {'schema':1,'sources':[dict(id='dots',path='.',roots=['config','bin'],platforms=['termux','linux','wsl','windows'])]})
@@ -76,6 +79,78 @@ class InstallationTests(unittest.TestCase):
 
     def receipt(self):
         return json.loads((self.home/'.state/dots/installation.json').read_text())
+
+    @unittest.skipUnless(os.name == 'nt', 'native Windows junctions')
+    def test_scoop_bat_package_is_never_a_managed_destination(self):
+        import _winapi
+        source = self.repo/'config/bat'
+        source.mkdir()
+        (source/'bat.conf').write_text('--paging=never\n')
+        self.write('.dots/files.json', dict(schema=1, repository='dots', resources=[dict(
+            id='bat', app='bat', category='config', source='config/bat',
+            target='${APP_CONFIG:bat}', strategy='directory-link', platforms=['windows'])]))
+        managed = Path(self.env['APPDATA'])/'bat'
+        package = self.home/'scoop/apps/bat/0.27.0'
+        package.mkdir(parents=True)
+        original = package/'config'
+        original.write_bytes(b'owned by the package manager')
+        current = package.parent/'current'
+        _winapi.CreateJunction(str(package), str(current))
+        before = os.readlink(current)
+        env = dict(self.env, BAT_CONFIG_DIR=str(current), BAT_CONFIG_PATH=str(current/'bat.conf'))
+        with mock.patch.dict(os.environ, env, clear=True):
+            fresh = Installation(self.repo)
+            fresh.plan_install(['files'])
+            self.assertEqual([op['path'] for op in fresh.operations], [str(managed)])
+            self.assertNotIn(str(current), fresh.guards)
+            self.assertEqual(fresh.theme_environment['BAT_CONFIG_DIR'], str(source))
+            self.assertFalse(managed.parent.exists())
+            self.assertEqual(fresh.apply('install')['status'], 'complete')
+            self.assertTrue(managed.is_symlink())
+            self.assertEqual(managed.resolve(), source)
+            repeat = Installation(self.repo)
+            repeat.plan_install(['files'])
+            self.assertEqual(repeat.apply('install')['status'], 'unchanged')
+            remove = Installation(self.repo)
+            remove.plan_uninstall(['files'])
+            remove.apply('uninstall')
+            self.assertFalse(os.path.lexists(managed))
+
+            # An existing matching AppData link remains unowned, even if an older
+            # profile exported the checkout source or Scoop changed the variable.
+            managed.parent.mkdir(parents=True, exist_ok=True)
+            managed.symlink_to(source, target_is_directory=True)
+            for inherited in (str(current), str(source), str(managed), ''):
+                with mock.patch.dict(os.environ, BAT_CONFIG_DIR=inherited):
+                    existing = Installation(self.repo)
+                    existing.plan_install(['files'])
+                    self.assertEqual(existing.apply('install')['status'], 'unchanged')
+                    self.assertNotIn(str(managed), existing.entries)
+            with mock.patch.dict(os.environ, DOTS_APP_BAT_CONFIG=str(current)):
+                with self.assertRaisesRegex(ValueError, 'Scoop'):
+                    Installation(self.repo).plan_install(['files'])
+            custom = self.home/'custom bat ü'
+            for key in ('BAT_CONFIG_DIR', 'DOTS_APP_BAT_CONFIG'):
+                with mock.patch.dict(os.environ, {key: str(custom)}):
+                    plan = Installation(self.repo)
+                    plan.plan_install(['files'], ['dots:bat'])
+                    self.assertEqual([op['path'] for op in plan.operations], [str(custom)])
+                    self.assertEqual(plan.theme_environment['BAT_CONFIG_DIR'], str(source))
+                    plan.apply('install')
+                    self.assertTrue(link_target_matches(custom, source))
+                    remove = Installation(self.repo)
+                    remove.plan_uninstall(['files'], ['dots:bat'])
+                    remove.apply('uninstall')
+                    self.assertFalse(os.path.lexists(custom))
+            unrelated = self.home/'another junction'
+            _winapi.CreateJunction(str(package), str(unrelated))
+            for key in ('BAT_CONFIG_DIR', 'DOTS_APP_BAT_CONFIG'):
+                with mock.patch.dict(os.environ, {key: str(unrelated)}):
+                    with self.assertRaisesRegex(ValueError, 'unsupported reparse point'):
+                        Installation(self.repo).plan_install(['files'])
+        self.assertEqual(os.readlink(current), before)
+        self.assertEqual(original.read_bytes(), b'owned by the package manager')
+        self.assertTrue(managed.is_symlink())
 
     def test_windows_terminal_setup_merges_user_files_in_the_setup_journal(self):
         settings = self.home/'wt/settings.json'
@@ -530,6 +605,7 @@ class InstallationTests(unittest.TestCase):
             self.shell_plan(*names).apply('install')
             first = self.receipt()
             data = self.home/'.local/share/dots/bootstrap'
+            locator = data/('locate.ps1' if os.name == 'nt' else 'locate.sh')
             rc = self.home/'.bashrc'
             rc.unlink()
             rc.symlink_to(self.repo/'shells/bootstrap/rc.sh')
@@ -539,13 +615,13 @@ class InstallationTests(unittest.TestCase):
             one = self.shell_plan('bashrc')
             self.assertEqual([op['path'] for op in one.operations], [str(rc)])
             one.apply('install')
-            self.assertEqual(rc.readlink(), self.repo/'shells/bash/.bashrc')
-            self.assertTrue((data/'locate.sh').is_file())
+            self.assertTrue(link_target_matches(rc, self.repo/'shells/bash/.bashrc'))
+            self.assertTrue(locator.is_file())
             self.assertTrue((data/'checkout').is_file())
             before = self.receipt()
             other = self.shell_plan('zshrc', 'xonshrc')
             result = other.apply('install')
-            self.assertFalse((data/'locate.sh').exists())
+            self.assertFalse(locator.exists())
             self.assertFalse((data/'checkout').exists())
             for name in names:
                 key = str(self.home/('.' + name))
@@ -561,7 +637,7 @@ class InstallationTests(unittest.TestCase):
             other.store.apply('undo', ops, guards, catalogs=catalogs, retain=True)
             self.assertEqual(self.receipt(), before)
             self.assertEqual((self.home/'.zshrc').read_text(), 'edited old rc')
-            self.assertTrue((data/'locate.sh').is_file())
+            self.assertTrue(locator.is_file())
             self.shell_plan(*names).apply('install')
             self.shell_plan(*names, action='uninstall').apply('uninstall')
             for name in names:
@@ -599,7 +675,7 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(digest(self.repo), before)
             for family, name, state in paths:
                 self.assertEqual((config/family).resolve(), data/family)
-                self.assertEqual((config/family/name).readlink(), self.repo/'shells'/family/name)
+                self.assertTrue(link_target_matches(config/family/name, self.repo/'shells'/family/name))
                 self.assertFalse((config/family/state).is_symlink())
                 self.assertEqual((config/family/state).read_text(), 'fixture mutable data')
                 self.assertEqual((config/family/'custom').read_text(), 'preserve me')
@@ -640,7 +716,7 @@ class InstallationTests(unittest.TestCase):
             plan.apply('install')
             self.assertFalse((bridge.parent/'entry.nu').exists())
             self.assertEqual(self.receipt()['entries'][str(dest)], before)
-            self.assertEqual((dest/'config.nu').readlink(), self.repo/'shells/nushell/config.nu')
+            self.assertTrue(link_target_matches(dest/'config.nu', self.repo/'shells/nushell/config.nu'))
             self.assertFalse((dest/'history.txt').is_symlink())
             self.assertEqual((dest/'history.txt').read_text(), 'fixture history')
             (dest/'history.txt').write_text('new private history')
@@ -783,7 +859,7 @@ class InstallationTests(unittest.TestCase):
         before = digest(self.flavor)
         first_id = doc['entries'][str(self.logical_flavor/flavor.name)]['backup_id']
         result = self.yazi_action('install')
-        self.assertEqual(self.flavor.readlink(), self.active/'yazi')
+        self.assertTrue(link_target_matches(self.flavor, self.active/'yazi'))
         self.assertEqual(set(self.receipt()['entries']), {str(self.flavor)})
         with self.assertRaisesRegex(ValueError, 'no separate uninstall receipt'):
             Installation(self.repo).plan_uninstall({'files','themes'}, {'theme:yazi-flavor'})
@@ -866,7 +942,7 @@ class InstallationTests(unittest.TestCase):
                          [oldest[k] for k in ('before','backup','index','backup_id')])
         self.assertEqual(now['catalog_ids'], ['theme:yazi'])
         self.yazi_action('uninstall')
-        self.assertEqual(self.flavor.readlink(), self.active/'yazi')
+        self.assertTrue(link_target_matches(self.flavor, self.active/'yazi'))
 
     def test_yazi_refuses_unexpected_files_and_missing_first_backup(self):
         self.yazi_profile()

@@ -132,6 +132,8 @@ matching destinations; restore enables and relinks. `dots files edit [RESOURCE |
 Both offer selection/review, `--yes`, `--dry-run`, `--json`, `--backup` and
 `--no-backup`, static help/completion and native PowerShell routing. Edit supports
 new-record metadata, strategies, base-profile selection and registry platform eligibility.
+Use `--profile ID` to edit a platform, distro or named override. It excludes
+`--platform`. Live `--apply` requires the active profile.
 `--id NEW` also renames an existing qualified resource across all profiles and
 retains recovery history; it can be combined with selected-profile mapping edits
 and explicit live apply. See [ID renames](files.md#file-id-renames) and
@@ -338,7 +340,7 @@ Interactive rows show each action’s icon and label. The root menu uses a stabl
 | `theme` | `show`, `list`, `switcher`, `files` (`dots theme files browse`), `backgrounds` (`dots theme bg switcher`), `plugins`; plugins contains `list`, `doctor`, `help`. |
 | `anodize` | `create`, `edit`, `patina`, `preview`, `apply` use `--interactive`; `list` shows authored palettes. |
 | `debug` | `check`, `startup`, `path`, `cache`; no live tracing is enabled. |
-| `profile` | `show`, `list`, `paths`, `layers`, `files`, `commands`, `env`, `check`, `check all` (`profile check --all`). |
+| `profile` | `show`, `list`, `paths`, `layers`, `files`, `commands`, `env`, `check`, `check all` (`profile check --all`), `create`, `edit`, `activate`, `deactivate`. |
 | `wiki` | `browse`, `search topics`, `list`, `check`, Markdown viewer and Wiki configuration. |
 | `env` | Opens the existing environment report. |
 
@@ -784,6 +786,23 @@ read-only. `dots env [NAME] [--json]` now includes application defaults, context
 PATH contributions and observed hook provenance in addition to settings/paths.
 `dots init --bootstrap bash|zsh|fish|powershell|nu|xonsh` emits a standalone startup snippet;
 printing it does not clone or install anything. See [profiles](profiles.md).
+
+### Manage named overrides
+
+| Route | Effect |
+| --- | --- |
+| `dots profile create PLATFORM@NAME [--description TEXT]` | Add empty overrides and preferences to this checkout |
+| `dots profile edit PLATFORM@NAME [--description TEXT]` | Set the description or open the guided editor |
+| `dots profile activate PLATFORM@NAME` | Validate the effective profile and save this checkout's selection on the detected platform |
+| `dots profile deactivate` | Clear the selection while preserving the definition |
+
+Use `--dry-run` to preview or `--yes` to approve an explicit change. Add
+`--json` for one schema-1 result, or `-v` / `--verbose` for human scope details.
+Interactive create, edit and activate support `--pick` instead of an ID.
+Cancel leaves the plan unapplied. A malformed ID or invalid selection fails with
+status 2. Completion uses `profile-id` for all definitions, `profile-name` for
+named edits and `profile-local` for valid activation candidates.
+See [named overrides](profiles.md#named-overrides).
 
 ## Profile and debug diagnostics
 

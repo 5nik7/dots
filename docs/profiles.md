@@ -18,7 +18,7 @@ dots env --json
 ```
 
 `profile` explains the detected execution platform, distro, architecture,
-runtime, and active inheritance layers. `profiles` lists definitions in this
+runtime, and active inheritance layers. `dots profile list` lists definitions in this
 checkout. Both are read-only. Inspection does not install applications, switch
 platforms, execute profile hooks, or initialize optional sources.
 
@@ -29,6 +29,53 @@ families come from literal `os-release` fields. MSYS/Cygwin are reported as
 Windows runtimes; this does not establish full Git Bash/Cygwin support or
 translate Windows and WSL paths. MSYS/Cygwin setup is refused; use native
 Windows Python for Windows installation.
+
+## Named overrides
+
+Keep the detected platform and its files, then add settings for a particular
+machine or task. For example, to turn off Dots shortcuts on a work PC, run
+
+```powershell
+dots profile create windows@work --description "Work PC" --dry-run
+dots profile create windows@work --description "Work PC" --yes
+dots config set DOTS_INIT_ALIASES 0 --profile windows@work
+dots profile check windows@work
+dots profile activate windows@work --dry-run
+dots profile activate windows@work --yes
+dots profile show
+```
+
+The next Dots process reads the selection. Open a new shell for the updated
+environment and startup options. `DOTS_PROFILE` remains `windows` and
+`DOTS_PROFILE_OVERRIDE` reports `windows@work`. The profile directory stays
+`profiles/windows`. PowerShell's built-in `$PROFILE`, Dots path maps, command
+directories, packages and shell hooks stay with the detected layers.
+Selection alone leaves installed files, the active theme and running programs
+alone. Run the usual installation preview before applying changed file mappings.
+
+```powershell
+dots profile edit windows@work
+dots profile edit windows@work --description "Office" --yes
+dots config browse --profile windows@work
+dots files edit --pick --profile windows@work
+dots config unset DOTS_INIT_ALIASES --profile windows@work
+dots profile deactivate --yes
+```
+
+The guided editor offers description, settings, environment and file mappings.
+Open `dots menu` and choose `profile` for these workflows. Omit `--yes` for interactive review.
+For scripts, use `--json` with `--dry-run` or `--yes`. Successful changes
+return a transaction ID for `dots files undo ID`. Deactivation clears only
+the selection and also works if a checkout update removed its definition.
+
+Use a lowercase platform and a name beginning with a lowercase letter, followed
+by up to 47 lowercase letters, digits, underscores or hyphens. Windows device
+names are reserved everywhere. `linux@work` follows the detected Linux distro.
+`wsl@work` follows the Linux and WSL layers. You can edit an inactive profile
+but can activate only the detected platform. The selector is local to this
+checkout and native state directory. Share definitions by versioning
+`profiles/<platform>/.overrides/<name>/profile.json` and `config.json`.
+Keep credentials out of both files.
 
 ## Definitions and inheritance
 
@@ -137,7 +184,11 @@ Python or directory scans. Failed generation leaves the prior profile environmen
 
 ## Profile configuration
 
-`dots config` edits configuration in the selected checkout. The detected profile is the default; `--profile ID` selects a definition for inspection or editing without activating it. Configuration belongs to that profile, including on native Windows. Runtime state, generated themes and installation receipts retain their existing platform state directories.
+`dots config` reads effective preferences in the selected checkout.
+Use `--profile ID` to edit a specific platform, distro or named definition
+without activating it. Unscoped preference writes retain the shared defaults
+behavior. Runtime state, generated themes and installation receipts retain
+their existing platform state directories.
 
 For implementation work, use [dots-config](../.codex/skills/dots-config/SKILL.md) and the [configuration integration review](../agents/guides/commands.md#configuration-integration-review). Track defaults, precedence and supported consumers in the existing schema/catalog and canonical references; command changes record an add/update/no-change decision without creating a second configuration registry.
 

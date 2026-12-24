@@ -12,9 +12,12 @@ import unittest
 from unittest.mock import patch
 
 import test_themes as fixture
+import test_powershell_init as powershell
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lib/dots/themes'))
+sys.path.insert(0, str(ROOT / 'lib/dots/files'))
+from app_paths import bat_config_directory, is_scoop_bat_default, is_scoop_bat_directory
 import bat_cache
 from palette_native import Themes
 
@@ -29,6 +32,67 @@ contexts:
     - match: 'HELLO'
       scope: keyword.control.fixture-one
 '''
+
+
+class WindowsLocations(unittest.TestCase):
+    def test_package_roots_checkout_and_custom_overrides(self):
+        with tempfile.TemporaryDirectory(prefix='dots bat paths ü ') as tmp:
+            base = Path(tmp)
+            checkout = base/'checkout'
+            roaming = base/'Roaming'
+            env = dict(APPDATA=str(roaming), DOTS=str(checkout), SCOOP=str(base/'user packages'),
+                       SCOOP_GLOBAL=str(base/'global packages'))
+            for root in (base/'user/scoop', base/'ProgramData/Scoop', base/'user packages', base/'global packages'):
+                package = root/'apps/BAT/current'
+                env['BAT_CONFIG_DIR'] = str(package) + '/'
+                self.assertTrue(is_scoop_bat_directory(env['BAT_CONFIG_DIR'], env))
+                self.assertTrue(is_scoop_bat_default('BAT_CONFIG_PATH', str(package/'bat.conf'), env))
+                self.assertFalse(is_scoop_bat_default('BAT_CONFIG_PATH', str(package/'custom.conf'), env))
+                self.assertEqual(bat_config_directory(env=env), roaming/'bat')
+            env['BAT_CONFIG_DIR'] = str(checkout/'config/bat')
+            self.assertEqual(bat_config_directory(env=env), roaming/'bat')
+            custom = base/'unrelated/apps/bat/current'
+            env['BAT_CONFIG_DIR'] = str(custom)
+            self.assertEqual(bat_config_directory(env=env), custom)
+            env['DOTS_APP_BAT_CONFIG'] = str(base/'named config')
+            self.assertEqual(bat_config_directory(env=env), base/'named config')
+            for invalid in ('relative', str(base/'..'/'other'), str(base/'scoop/apps/bat/current')):
+                env['DOTS_APP_BAT_CONFIG'] = invalid
+                with self.assertRaises(ValueError):
+                    bat_config_directory(env=env)
+            self.assertEqual(list(base.iterdir()), [])
+
+
+@unittest.skipUnless(os.name == 'nt' and powershell.PWSH, 'native Windows PowerShell')
+class WindowsPowerShellDefaults(powershell.PowerShellFixture):
+    def test_warm_cache_uses_roaming_for_scoop_and_preserves_explicit_overrides(self):
+        # One generated cache, no Python on the shell PATH. Switch inputs across
+        # launches as a Scoop install or a caller's custom environment would.
+        cache = self.prepare_environment()
+        body = cache.read_bytes()
+        managed = Path(self.env['APPDATA'])/'bat'
+        override = self.home/'custom directory'
+        custom_file = self.home/'other.conf'
+        explicit = self.home/'explicit bat'
+        user = self.home/'scoop/apps/Bat/current'
+        shared = self.home/'global packages/apps/Bat/current'
+        code = ('$ErrorActionPreference = "Stop"; $cache = ' + powershell.literal(cache) + '; '
+                'if (-not (. $cache)) { throw "warm cache refused" }; '
+                'if (-not (. $cache)) { throw "reload refused" }; '
+                '@{directory=$env:BAT_CONFIG_DIR; config=$env:BAT_CONFIG_PATH} | ConvertTo-Json -Compress')
+        for inputs, directory, config in (
+                (dict(BAT_CONFIG_DIR=user, BAT_CONFIG_PATH=str(user)+'/bat.conf'), managed, managed/'bat.conf'),
+                (dict(BAT_CONFIG_DIR=shared, SCOOP_GLOBAL=self.home/'global packages'), managed, managed/'bat.conf'),
+                (dict(BAT_CONFIG_DIR=user, DOTS_APP_BAT_CONFIG=user), managed, managed/'bat.conf'),
+                (dict(BAT_CONFIG_DIR=user, DOTS_APP_BAT_CONFIG=override, BAT_CONFIG_PATH=custom_file), override, custom_file),
+                (dict(BAT_CONFIG_DIR=explicit, DOTS_APP_BAT_CONFIG=override, BAT_CONFIG_PATH=custom_file), explicit, custom_file)):
+            with self.subTest(inputs=inputs), patch.dict(self.env, {k: str(v) for k,v in inputs.items()}):
+                result = self.run_ps('-Command', code, prepare=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                observed = json.loads(result.stdout)
+                self.assertEqual(Path(observed['directory']), directory)
+                self.assertEqual(Path(observed['config']), config)
+        self.assertEqual(cache.read_bytes(), body)
 
 
 @unittest.skipUnless(BAT, 'Bat unavailable')
@@ -90,6 +154,10 @@ class Inputs(unittest.TestCase):
             self.assertEqual(Path(bat_cache.inputs().source), checkout / 'config/bat')
             shutil.copytree(self.source, managed)
             self.assertEqual(Path(bat_cache.inputs().source), managed)
+            with patch.dict(os.environ, BAT_CONFIG_DIR=str(self.home/'scoop/apps/bat/current')):
+                self.assertEqual(Path(bat_cache.inputs().source), managed)
+                with patch.dict(os.environ, DOTS_APP_BAT_CONFIG=str(self.source)):
+                    self.assertEqual(Path(bat_cache.inputs().source), self.source)
             with patch.dict(os.environ, BAT_CONFIG_DIR=str(self.source)):
                 self.assertEqual(Path(bat_cache.inputs().source), self.source)
 

@@ -69,15 +69,18 @@ if ($enabled -and $global:_DotsPersonalShortcuts -and $env:DOTS_PLATFORM -eq 'wi
 }
 if (-not $global:_DotsShortcutFunctions) { $global:_DotsShortcutFunctions = @{} }
 foreach ($name in @($global:_DotsShortcutFunctions.Keys)) {
-  $current = Get-Item -LiteralPath ('Function:\' + $name) -ErrorAction Ignore
+  $path = 'Function:\' + $name
+  $current = Get-Item -LiteralPath $path -ErrorAction Ignore
   if ([object]::ReferenceEquals($current.ScriptBlock, $global:_DotsShortcutFunctions[$name])) {
     if ($functions.ContainsKey($name)) { $functions.Remove($name); continue }
-    Remove-Item -LiteralPath ('Function:global:' + $name)
+    Remove-Item -LiteralPath $path
   }
   $global:_DotsShortcutFunctions.Remove($name)
 }
 foreach ($name in $functions.Keys) {
-  if ($ExecutionContext.InvokeCommand.GetCommand($name, 'Alias,Function')) { continue }
+  # Missing names must not trigger PowerShell's module discovery on startup.
+  if ((Test-Path -LiteralPath ('Alias:\' + $name)) -or
+      (Test-Path -LiteralPath ('Function:\' + $name))) { continue }
   Set-Item -LiteralPath ('Function:global:' + $name) -Value $functions[$name]
   $global:_DotsShortcutFunctions[$name] = (Get-Item -LiteralPath ('Function:\' + $name)).ScriptBlock
 }

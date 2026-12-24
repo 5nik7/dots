@@ -1,0 +1,79 @@
+TOPIC
+    about_Dots
+
+SHORT DESCRIPTION
+    Use Dots themes, named profile overrides and configuration from PowerShell.
+
+LONG DESCRIPTION
+    Import-Module Dots exports $DotsThemes and $Catppuccin. Installed modules
+    also load on the first Dots cmdlet. PowerShell cannot autoload a module
+    from a variable reference alone. The module leaves $PROFILE and $DOTS
+    alone and never runs profile hooks, changes a prompt or publishes a theme
+    on import.
+
+    Get-DotsTheme reads a published generation without Python. On a machine
+    without a published theme, it uses the configured selection. Check Origin
+    for Published, Default or Source. Named reads resolve current source data
+    without switching themes. Setup and explicit theme refresh prepare a
+    disposable index. A missing or outdated index is resolved in one read-only
+    batch using the Dots Python runtime. Get-DotsTheme -Refresh bypasses caches.
+
+    The Colors map and direct properties combine upstream colors and resolved
+    application colors. Resolved colors win on overlap. Use Native, Resolved
+    and Roles for explicit maps. The -Native option restricts direct names
+    and swatches to the upstream palette. The compatibility table provides
+    Latte, Frappe, Macchiato and Mocha from the same Dots sources.
+    Keys lists the selectable IDs without materializing color objects.
+    Values and GetEnumerator() load the palettes. Unavailable entries such
+    as Pywal before its first export have a null value during enumeration.
+    Get-DotsTheme with an unavailable ID explains what is missing.
+
+    Colors expose Red, Green and Blue bytes. Hex() and ToString() return
+    uppercase #RRGGBB. RGB(), HSL(), HSV() and CMYK() return numeric arrays.
+    Hue is in degrees. Other HSL, HSV and CMYK channels are fractions.
+    RGBString(), HSLString(), HSVString() and CMYKString() return readable
+    strings. Luminance() returns relative luminance, Brightness() returns
+    a 0-255 value and Contrast(otherColor) returns a ratio.
+
+    Foreground() and Background() produce raw ANSI truecolor escapes.
+    Ansi256() returns a palette index. Foreground256() and Background256()
+    produce its raw ANSI escapes. Blocks() returns a strip of colored cells
+    and a reset. Table() displays a host-only table. Use Format-DotsText or
+    Show-DotsTheme for automatic plain output when redirected.
+
+EXAMPLES
+    Import-Module Dots
+    Get-DotsTheme -List
+    $theme = Get-DotsTheme
+    $theme.Roles.accent.Hex()
+    $DotsThemes['catppuccin-mocha'].Mauve.HSLString()
+    $Catppuccin.Mocha.Table()
+    $Catppuccin.Latte.Red.Foreground()
+    Show-DotsTheme nord -Blocks
+    Get-DotsColor background -Theme nord
+    'Saved' | Format-DotsText -Foreground green -Bold
+    Get-DotsContrast foreground background
+
+    Get-DotsProfile -List
+    New-DotsProfile windows@work -Description 'Work settings' -DryRun
+    Get-DotsConfig DOTS_INIT_THEME -Profile windows
+    Set-DotsConfig DOTS_INIT_THEME 1 -Profile windows -DryRun
+    Set-DotsTheme nord -DryRun
+    Sync-DotsTheme -WhatIf
+
+    Use -WhatIf to skip a change, -DryRun to request a controller preview
+    and -Confirm for PowerShell confirmation. Edit-DotsProfile without a
+    description opens the guided editor. Switching a named set leaves the
+    detected platform and profile paths intact. Open a new shell to load
+    changed startup settings. File installation and theme publication remain
+    separate operations.
+
+    Get-DotsConfig -List preserves case-sensitive application keys. Access
+    keys differing only in capitalization by index, for example
+    (Get-DotsConfig -List).config.colors.nvim['Bold'].
+
+SEE ALSO
+    Get-Command -Module Dots
+    Get-Help Get-DotsTheme -Examples
+    Get-Help Switch-DotsProfile
+    Get-Help Set-DotsConfig

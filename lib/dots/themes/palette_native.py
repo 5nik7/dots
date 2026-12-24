@@ -107,8 +107,8 @@ def styles():
 
 
 class Themes:
-    def __init__(self):
-        self.checkout = Path(os.environ.get('DOTS') or LIB.parents[2]).resolve()
+    def __init__(self, *, checkout=None):
+        self.checkout = Path(checkout or os.environ.get('DOTS') or LIB.parents[2]).resolve()
         self.root = Path(os.environ.get('DOTHEMES') or os.environ.get('THEMES') or self.checkout / 'themes')
         self.config, self.state = config_root() / 'dots', state_root()
         self.user = self.config / 'themes'
@@ -169,20 +169,37 @@ class Themes:
                 return candidate
         return directory
 
-    def load(self, identity):
+    def load(self, identity, *, observe=None):
+        # The optional PowerShell index tracks negative lookups too. Observe
+        # before reading so a concurrently changed source cannot look fresh.
+        if observe:
+            for base in (self.root, self.user):
+                for name in ('colors.toml', 'palette.toml', 'theme.toml'):
+                    observe(base / identity / name)
         directory = self.directory(identity)
         meta = literal(directory / 'theme.toml', 'metadata') if (directory / 'theme.toml').exists() else {}
         family, flavor = meta.get('family', identity), meta.get('flavor', 'default')
+        if not ID.fullmatch(family) or not re.fullmatch('[a-z][a-z0-9_]*', flavor):
+            raise ValueError('invalid family or flavor')
         family_meta = self.root / family / 'theme.toml'
+        if observe:
+            observe(family_meta)
+            observe(self.root / family / 'flavors')
         if family_meta.exists(): meta = {**literal(family_meta, 'metadata'), **meta}
         for key, value in list(meta.items()):
             if key.startswith('roles.' + flavor + '.'): meta['roles.' + key.rsplit('.', 1)[1]] = value
         # Pywal's bundled file is a placeholder; its palette comes from the export.
         palette = literal(directory / 'palette.toml', 'palette') if family != 'pywal16' and (directory / 'palette.toml').exists() else {}
-        if family != 'pywal16' and not palette and (self.root / family / 'flavors' / (flavor + '.toml')).is_file():
-            palette = literal(self.root / family / 'flavors' / (flavor + '.toml'), 'palette')
+        if family != 'pywal16' and not palette:
+            fallback = self.root / family / 'flavors' / (flavor + '.toml')
+            if observe:
+                observe(fallback)
+            if fallback.is_file():
+                palette = literal(fallback, 'palette')
         if family == 'pywal16':
             cache = cache_directory(os.environ, Path.home()) / 'colors.json'
+            if observe:
+                observe(cache)
             doc = json.loads(regular(cache))
             colors = {**doc['colors'], **doc['special']}
             if not all(HEX.fullmatch(v) for v in colors.values()): raise ValueError('invalid pywal palette')

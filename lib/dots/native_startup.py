@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import time
@@ -81,6 +82,29 @@ def expression(template, shell):
     return '('+' + '.join(pieces)+')' if shell=='powershell' else ''.join(pieces)
 
 
+def powershell_bat_defaults():
+    """Recognize Scoop at runtime without caching caller paths or probing Bat."""
+    from files.app_paths import SCOOP_BAT_SUFFIX, SCOOP_ROOTS
+    checks = ["$batDir -like '*/scoop" + SCOOP_BAT_SUFFIX + "'"]
+    checks.extend(rf"($env:{key} -and $batDir -eq ($env:{key}.Replace('\','/').TrimEnd('/') + '{SCOOP_BAT_SUFFIX}'))"
+                  for key in SCOOP_ROOTS)
+    package = ' -or '.join(checks)
+    return r"""if ($env:BAT_CONFIG_DIR) {
+    $batDir = $env:BAT_CONFIG_DIR.Replace('\','/').TrimEnd('/')
+    if (""" + package + r""") {
+        $global:DotsEnvironmentApplied['BAT_CONFIG_DIR'] = $env:BAT_CONFIG_DIR
+        if ($env:BAT_CONFIG_PATH -and $env:BAT_CONFIG_PATH.Replace('\','/') -eq ($batDir + '/bat.conf')) {
+            $global:DotsEnvironmentApplied['BAT_CONFIG_PATH'] = $env:BAT_CONFIG_PATH
+        }
+    }
+}
+$batOverride = $env:DOTS_APP_BAT_CONFIG
+if ($batOverride) {
+    $batDir = $batOverride.Replace('\','/').TrimEnd('/')
+    if (""" + package + r""") { $batOverride = $null }
+}"""
+
+
 def generate(root,shell, metadata=None):
     profile=resolve(root)
     from profile_environment import Model
@@ -102,8 +126,14 @@ def generate(root,shell, metadata=None):
     paths.extend((LIB/'mise_shims.py', shim_adapter))
     paths.extend(path for path in shim_inputs if path.exists())
     missing = [path for path in shim_inputs if not path.exists()]
+    from profile_overrides import inputs
+    paths.append(LIB/'profile_overrides.py')
+    for path in inputs(profile):
+        (paths if path.exists() else missing).append(path)
     if shell == 'powershell':
         from files.file_platform import state_root
+        if profile['facts']['platform'] == 'windows':
+            paths.append(LIB / 'files/app_paths.py')
         palette = state_root()/'current/theme/palette.json'
         if not palette.exists():
             missing.append(palette)
@@ -111,25 +141,32 @@ def generate(root,shell, metadata=None):
         missing.extend(sorted({p.parent for p in styles.preference_inputs() if not p.parent.exists()}))
     paths = list(dict.fromkeys(paths))
     if Path('/etc/os-release').exists():paths.append(Path('/etc/os-release'))
+    # Use the same observation in the diagnostic manifest and native guard.
+    observed = {path: path.stat() for path in paths} if shell == 'powershell' or metadata is not None else {}
     if metadata is not None:
-        metadata.extend(dict(path=str(p),size=p.stat().st_size,mtime_ns=p.stat().st_mtime_ns) for p in paths)
+        metadata.extend(dict(path=str(path), size=item.st_size, mtime_ns=item.st_mtime_ns)
+                        for path, item in observed.items())
     def q(value):return quote(str(value),shell)
     from profile_config import settings as profile_settings
     options = profile_settings(root, profile)
     config_path = str(Path(profile['layers'][-1]['root']) / 'config.json') if profile['layers'] else ''
     facts=profile['facts']
     identity=dict(DOTS_PLATFORM=facts['platform'],DOTS_DISTRO=facts['distro'],DOTS_ARCH=facts['architecture'],DOTS_RUNTIME=facts['runtime'],DOTS_PROFILE=profile['current'],DOTS_PROFILE_LAYERS=' '.join(r['id'] for r in profile['layers']),DOTS_PROFILE_CHECKOUT=str(root),DOTS_PROFILE_BIN_PATHS=os.pathsep.join(str(Path(r['root'])/'bin') for r in reversed(profile['layers'])))
+    if profile.get('override'): identity['DOTS_PROFILE_OVERRIDE'] = profile['override']
     if shell=='powershell':
         lines=["if ($env:DOTS -cne "+q(root)+") { return $false }"]
-        for path in paths:
-            stat=path.lstat() if path in shim_inputs and path.is_symlink() else path.stat()
+        for path, item in observed.items():
+            stamp = path.lstat() if path in shim_inputs and path.is_symlink() else item
             # Python epoch seconds -> .NET ticks. Milliseconds avoid filesystem
             # precision conversion differences while detecting normal changes.
-            milliseconds=stat.st_mtime_ns//1_000_000
-            lines.append("$item = Get-Item -LiteralPath "+q(path)+" -Force -ErrorAction SilentlyContinue")
-            lines.append("if (-not $item -or [math]::Floor(($item.LastWriteTimeUtc.Ticks - 621355968000000000) / 10000) -ne "+str(milliseconds)+") { return $false }")
+            milliseconds = stamp.st_mtime_ns // 1_000_000
+            # One filesystem metadata read also distinguishes a replaced file
+            # from a directory, without PowerShell provider work per input.
+            kind = 'DirectoryInfo' if stat.S_ISDIR(item.st_mode) else 'FileInfo'
+            lines.append("$item = [IO."+kind+"]::new("+q(path)+")")
+            lines.append("if (-not $item.Exists -or [math]::Floor(($item.LastWriteTimeUtc.Ticks - 621355968000000000) / 10000) -ne "+str(milliseconds)+") { return $false }")
         for path in missing:
-            lines.append("if (Test-Path -LiteralPath "+q(path)+") { return $false }")
+            lines.append("if ([IO.File]::Exists("+q(path)+") -or [IO.Directory]::Exists("+q(path)+")) { return $false }")
         for key, values in shim_guard.items():
             lines.append("if (" + ' -and '.join("[string]$env:"+key+" -cne "+q(v) for v in values) + ") { return $false }")
         for key in ('TERMUX_VERSION','TERMUX__PREFIX','PREFIX','WSL_DISTRO_NAME','WSL_INTEROP','OS'):
@@ -144,24 +181,32 @@ def generate(root,shell, metadata=None):
         for key, row in options.items():
             if key == 'files.backup': continue
             lines += ["$global:DotsProfileSettings["+q(key)+"] = "+q(row['value']), "$global:DotsProfileSettingOrigins["+q(key)+"] = "+q(row['source'])]
-        lines += ["if (-not $global:DotsEnvironmentApplied) { $global:DotsEnvironmentApplied = @{} }",r'''function Set-DotsEnvironmentDefault([string]$Name, [string]$Value) {
+        lines += ["if (-not $global:DotsEnvironmentApplied) { $global:DotsEnvironmentApplied = @{} }",r'''function Set-DotsEnvironmentDefault([string]$Name, [string]$Value, [switch]$Editor) {
     $current = [Environment]::GetEnvironmentVariable($Name)
     if ($Name -ceq 'LESS' -and $Value -ceq '--mouse' -and $current -and $current -cnotmatch '(^|\s)--(mouse|MOUSE)([=\s]|$)') {
         $current = '--mouse ' + $current
         [Environment]::SetEnvironmentVariable($Name, $current, 'Process')
     }
     if (-not $current -or ($global:DotsEnvironmentApplied.ContainsKey($Name) -and $current -ceq $global:DotsEnvironmentApplied[$Name])) {
+        if ($Editor) {
+            $Value = 'vi'
+            foreach ($candidate in 'nvim', 'vim', 'vi', 'code', 'nano') {
+                $command = $ExecutionContext.InvokeCommand.GetCommands($candidate, 'All', $false) | Select-Object -First 1
+                if ($command) { $Value = $command.Name; break }
+            }
+        }
         [Environment]::SetEnvironmentVariable($Name, $Value, 'Process')
         $global:DotsEnvironmentApplied[$Name] = $Value
     }
 }''']
         lines += generated.shell(shell).splitlines()
+        if facts['platform'] == 'windows':
+            lines.append(powershell_bat_defaults())
         for key,(value,_) in declarations(root,profile).items():
             if SENSITIVE.search(key) and value and not TOKEN.fullmatch(value): raise ValueError('sensitive defaults must reference an environment variable')
-            if value=='@editor':
-                lines.append("$editor = Get-Command nvim,vim,vi,code,nano -ErrorAction SilentlyContinue | Select-Object -First 1")
-                expr="$(if ($editor) { $editor.Name } else { 'vi' })"
-            else:expr=expression(value,shell)
+            expr = '-Editor' if value == '@editor' else expression(value, shell)
+            if key == 'BAT_CONFIG_DIR' and facts['platform'] == 'windows':
+                expr = '$(if ($batOverride) { $batOverride } else { '+expr+' })'
             lines.append('Set-DotsEnvironmentDefault '+q(key)+' '+expr)
         lines.append("$toolPaths = @($env:PATH -split [regex]::Escape([string][IO.Path]::PathSeparator))")
         for placement, variable, suffix in TOOL_PATHS:
@@ -175,6 +220,7 @@ def generate(root,shell, metadata=None):
                       f"  if ($toolPaths -notcontains $directory -and (Test-Path -LiteralPath $directory -PathType Container)) {{ $toolPaths = {operation} }}", "}"]
         lines.append("$env:PATH = $toolPaths -join [IO.Path]::PathSeparator")
         lines.append("$previousProfilePaths = @($env:DOTS_PROFILE_PATHS -split [regex]::Escape([string][IO.Path]::PathSeparator))")
+        if not profile.get('override'): lines.append('$env:DOTS_PROFILE_OVERRIDE = $null')
         lines.extend('$env:'+key+' = '+q(value) for key,value in identity.items())
         paths=[str(Path(row['root'])/p) for row in reversed(profile['layers']) for p in row.get('path',['bin','scripts'])]
         lines.append("$profilePaths = @("+','.join(map(q,paths))+")")
@@ -214,6 +260,7 @@ def generate(root,shell, metadata=None):
                 continue
             lines += [f'if test -n "${variable}"; and test -d {path}; and not contains -- {path} $PATH',
                       f'  set -gx {flag} PATH {path}', 'end']
+        if not profile.get('override'): lines.append('set -e DOTS_PROFILE_OVERRIDE')
         lines.extend('set -gx '+key+' '+q(value) for key,value in identity.items())
         paths=[str(Path(row['root'])/p) for row in reversed(profile['layers']) for p in row.get('path',['bin','scripts'])]
         lines += ['set -l previous_profile_paths (string split : -- "$DOTS_PROFILE_PATHS")', 'set -l profile_paths']
@@ -221,6 +268,8 @@ def generate(root,shell, metadata=None):
         lines.append('set -l shim '+q(str(shim) if shim else ''))
         lines.append(shim_adapter.read_text(encoding='utf-8'))
         lines += ['set -l clean_path $profile_paths','for entry in $inherited_path', '  contains -- "$entry" $previous_profile_paths; and continue','  contains -- "$entry" $clean_path; or set -a clean_path "$entry"','end', 'set -gx DOTS_PROFILE_PATHS (string join : -- $profile_paths)','set -gx PATH $clean_path','return 0']
+    from profile_overrides import verify_selection
+    verify_selection(profile)
     return '\n'.join(lines)+'\n'
 
 
@@ -271,4 +320,11 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('shell',choices=('powershell','fish'));parser.add_argument('target',type=Path)
     args=parser.parse_args()
-    prepare(Path(os.environ.get('DOTS') or LIB.parents[1]).resolve(),args.shell,args.target)
+    try:
+        prepare(Path(os.environ.get('DOTS') or LIB.parents[1]).resolve(),args.shell,args.target)
+    except PermissionError as error:
+        # The PowerShell caller retains the last good environment and emits a
+        # single warning. Keep failures reading actual profile inputs visible.
+        if args.shell != 'powershell' or not error.filename or not Path(error.filename).is_relative_to(args.target.parent):
+            raise
+        raise SystemExit(73) from None

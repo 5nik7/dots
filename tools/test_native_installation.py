@@ -30,6 +30,8 @@ class NativeInstallation(unittest.TestCase):
         self.assertTrue(ENGINE, 'select an installed native PowerShell engine')
         self.engines = [shutil.which(name) for name in ('powershell', 'pwsh')]
         self.assertTrue(all(self.engines), 'both native PowerShell engines are required')
+        if preview := shutil.which('pwsh-preview'):
+            self.engines.append(preview)
         self.go = shutil.which('go')
         self.git = shutil.which('git')
         self.assertTrue(self.go and self.git, 'preinstalled native Go and Git are required')
@@ -106,7 +108,7 @@ class NativeInstallation(unittest.TestCase):
     def copy_public_sources(self):
         result = subprocess.run([self.git, '-C', str(ROOT), 'ls-files', '--stage', '-z'],
                                 env=self.env, capture_output=True, check=True, timeout=30)
-        links = []
+        sources = {}
         for row in result.stdout.split(b'\0'):
             if not row:
                 continue
@@ -115,7 +117,20 @@ class NativeInstallation(unittest.TestCase):
             self.assertEqual(stage, '0', 'unmerged source index')
             if mode == '160000':
                 continue  # Optional/private repositories are never copied.
-            name = name.decode('utf-8')
+            sources[name.decode('utf-8')] = mode
+        # Exercise new public inputs in a working tree before they have an
+        # index entry. Do not enroll the rest of the user's untracked files.
+        module = 'shells/powershell/Modules/Dots/'
+        extras = subprocess.run([self.git, '-C', str(ROOT), 'ls-files', '--others', '--exclude-standard',
+                                 '-z', '--', module+'Dots.psd1', module+'Dots.psm1',
+                                 module+'Palette.ps1', module+'Commands.ps1', module+'Management.ps1',
+                                 module+'en-US/about_Dots.help.txt', 'lib/dots/powershell_palette.py',
+                                 'lib/dots/profile_overrides.py', 'lib/dots/profile_manage.py',
+                                 *('bin/dots-profile-'+op for op in ('create','edit','activate','deactivate'))],
+                                env=self.env, capture_output=True, check=True, timeout=30)
+        sources.update((name.decode('utf-8'), None) for name in extras.stdout.split(b'\0') if name)
+        links = []
+        for name, mode in sources.items():
             source, target = ROOT/name, self.repo/name
             if private_shell_input(source):
                 continue
@@ -169,6 +184,75 @@ class NativeInstallation(unittest.TestCase):
     def receipt(self):
         return json.loads((Path(self.env['XDG_STATE_HOME'])/'dots/installation.json').read_text())
 
+    def module_paths(self):
+        return {Path(profile).parent/'Modules/Dots' for profile in self.original_profiles}
+
+    def test_selective_bat_and_module_install_repeat_and_undo(self):
+        import _winapi
+        package = self.base/'custom Scoop root/apps/bat/0.27.0'
+        package.mkdir(parents=True)
+        original = package/'config'
+        original.write_bytes(b'package-managed config')
+        current = package.parent/'current'
+        _winapi.CreateJunction(str(package), str(current))
+        before = os.readlink(current)
+        self.env.update(SCOOP=str(self.base/'custom Scoop root'), BAT_CONFIG_DIR=str(current),
+                        BAT_CONFIG_PATH=str(current/'bat.conf'))
+        # Reproduce a preexisting Dots link that the installer does not own.
+        bat = Path(self.env['APPDATA'])/'bat'
+        bat.symlink_to(self.repo/'config/bat', target_is_directory=True)
+        options = ('-Offline', '-NoDependencies', '-Component files',
+                   "-Resource 'dots:bat','dots:powershell-module'", '-Json')
+        preview = self.wrapper('install.ps1', '-DryRun', *options)
+        modules = self.module_paths()
+        self.assertEqual({Path(row['target']) for row in preview['items']
+                          if row['id'] == 'dots:powershell-module'}, modules)
+        self.assertEqual([(Path(row['target']), row['status']) for row in preview['items']
+                          if row['id'] == 'dots:bat'], [(bat, 'unchanged')])
+        self.assertFalse(any(os.path.lexists(path) for path in modules))
+        palettes = Path(self.env['XDG_CACHE_HOME'])/'dots/powershell/palettes-v1.json'
+        self.assertFalse(palettes.exists())
+        installed = self.wrapper('install.ps1', '-Yes', *options)
+        self.assertEqual(installed['status'], 'complete')
+        self.assertEqual(set(map(Path, self.receipt()['entries'])), modules)
+        self.assertIn('catppuccin-mocha', json.loads(palettes.read_bytes())['entries'])
+        warmed = palettes.stat().st_mtime_ns
+        for path in modules:
+            self.assertTrue(path.is_symlink())
+            self.assertEqual(path.resolve(), self.repo/'shells/powershell/Modules/Dots')
+        for engine in self.engines:
+            result = self.invoke(
+                '$ErrorActionPreference="Stop"; '
+                '$env:PSModulePath = [IO.Path]::Combine($env:DOTS_TEST_PROFILE_ROOT,$fixtureFolder,"Modules") '
+                '+ [IO.Path]::PathSeparator + [IO.Path]::Combine($PSHOME,"Modules"); '
+                '$env:PATH = $null; $m=Import-Module Dots -PassThru; '
+                'if (-not $m.ExportedFunctions.ContainsKey("Get-DotsTheme")) { throw "missing function" }; '
+                'if ((Get-DotsTheme -Name catppuccin-mocha).Id -ne "catppuccin-mocha") { throw "missing palette" }; '
+                '[Console]::WriteLine($m.ModuleBase)', engine, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(result.stdout.strip()).resolve(), self.repo/'shells/powershell/Modules/Dots')
+        repeated = self.wrapper('install.ps1', '-Yes', *options)
+        self.assertEqual(repeated['status'], 'unchanged')
+        self.assertEqual(palettes.stat().st_mtime_ns, warmed)
+        # Direct CLI calls have no setup discovery payload. They must independently
+        # keep both destinations when retiring obsolete installation receipts.
+        edit = self.invoke("& (Join-Path $env:DOTS 'bin/dots.ps1') files edit "
+                           "dots:powershell-module --apply --yes --json; exit $LASTEXITCODE")
+        self.assertEqual(edit.returncode, 0, edit.stderr)
+        result = json.loads(edit.stdout)
+        self.assertEqual(result['status'], 'unchanged')
+        self.assertEqual({Path(row['target']) for row in result['items']}, modules)
+        self.assertTrue(all(path.is_symlink() for path in modules))
+        undo = self.invoke("& (Join-Path $env:DOTS 'bin/dots.ps1') files undo "
+                           + installed['transaction'] + ' --yes --json; exit $LASTEXITCODE')
+        self.assertEqual(undo.returncode, 0, undo.stderr)
+        self.assertFalse(any(os.path.lexists(path) for path in modules))
+        for path, data in self.original_profiles.items():
+            self.assertEqual(Path(path).read_bytes(), data)
+        self.assertTrue(bat.is_symlink())
+        self.assertEqual(os.readlink(current), before)
+        self.assertEqual(original.read_bytes(), b'package-managed config')
+
     def test_default_install_repeat_drift_and_restore(self):
         for engine in self.engines:
             result = self.invoke('Import-Module Microsoft.PowerShell.Management,Microsoft.PowerShell.Utility; '
@@ -182,6 +266,8 @@ class NativeInstallation(unittest.TestCase):
         self.assertEqual(set(preview['components']), {'core','files','themes','anodize','blastoff','pkgs'})
         profiles = {row['target'] for row in preview['items'] if row['id'] == 'dots:powershell-profile'}
         self.assertEqual({Path(p) for p in profiles}, {Path(p) for p in self.original_profiles})
+        self.assertEqual({Path(r['target']) for r in preview['items'] if r['id'] == 'dots:powershell-module'},
+                         self.module_paths())
         self.assertEqual(self.home_snapshot(), before)
         self.assertEqual(self.files(self.repo), self.original_sources)
         for path, data in self.original_profiles.items():
@@ -199,6 +285,10 @@ class NativeInstallation(unittest.TestCase):
             self.assertTrue(Path(path).is_file(), path)
             self.assertTrue(Path(path).is_symlink(), path)
             self.assertEqual(Path(path).resolve(), self.repo/'shells/powershell/profile.ps1')
+        for path in self.module_paths():
+            self.assertTrue(path.is_symlink())
+            self.assertEqual(path.resolve(), self.repo/'shells/powershell/Modules/Dots')
+            self.assertEqual(first['entries'][str(path)]['id'], 'dots:powershell-module')
         for target, source in ((self.home/'.xonshrc', 'xonsh/.xonshrc'),
                                (Path(self.env['XDG_CONFIG_HOME'])/'nushell/config.nu', 'nushell/config.nu')):
             self.assertTrue(target.is_symlink(), target)
@@ -239,11 +329,11 @@ class NativeInstallation(unittest.TestCase):
             self.assertFalse(Path(path).is_symlink(), path)
             self.assertEqual(Path(path).read_bytes(), data)
         self.assertFalse(launcher.exists())
+        self.assertFalse(any(os.path.lexists(path) for path in self.module_paths()))
         self.assertFalse(active.exists())
         self.assertFalse(binary.exists())
         self.assertEqual(self.files(self.repo), self.original_sources)
-        for name in ('config/nvim', 'secrets', 'shells/powershell/Modules/catppuccin',
-                     'profiles/windows/rainmeter/5ui7e'):
+        for name in ('config/nvim', 'secrets', 'profiles/windows/rainmeter/5ui7e'):
             self.assertFalse((self.repo/name/'.git').exists())
 
 

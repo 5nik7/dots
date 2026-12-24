@@ -626,7 +626,8 @@ def resolve_request(root, selected, key, action, *, defaults=False, value=None, 
         if action in ('get', 'explain'):
             if defaults:
                 raise ValueError('profile metadata belongs to a profile')
-            return key, dict(schema=1, profile=selected['current'], value={'alias': selected['layers'][-1].get('alias')})
+            from profile_overrides import leaf
+            return key, dict(schema=1, profile=selected['current'], value={'alias': leaf(selected).get('alias')})
         if action == 'path':
             return 'profile.alias', None
         raise ValueError('choose an individual profile field')

@@ -112,18 +112,6 @@
       "excluded": true
     },
     {
-      "id": "powershell-catppuccin",
-      "path": "shells/powershell/Modules/catppuccin",
-      "platforms": [
-        "termux",
-        "linux",
-        "wsl",
-        "windows"
-      ],
-      "roots": [],
-      "excluded": true
-    },
-    {
       "id": "rainmeter-suite",
       "path": "profiles/windows/rainmeter/5ui7e",
       "platforms": [

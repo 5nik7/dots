@@ -11,6 +11,7 @@
 # dots:option=--app||string|Application for a new mapping
 # dots:option=--category||string|Set the mapping's category in the selected profile
 # dots:option=--strategy||choice:link,directory-link,copy|Source strategy; live copy is unsupported
+# dots:option=--profile||profile-id|Edit mappings for this profile or named override
 # dots:option=--platform||choice:termux,linux,wsl,windows|Edit this platform's base profile (default: active profile)
 # dots:option=--platforms||string|Resource eligibility in the core registry
 # dots:option=--apply||flag|Also reconcile live links on this platform

@@ -1055,6 +1055,14 @@ Run sequentially with owned roots; native Termux evidence is not Windows evidenc
 
 ## Native PowerShell parity
 
+Run `python -B tools/test_dots_powershell_module.py -v` with `DOTS_TEST_POWERSHELL`
+set to each installed engine. Check discovery from managed links, exported
+variables, palette and table behavior, compatibility colors, custom themes,
+cache invalidation and profile/config management. Keep the Python-free warm
+probe separate from the cold compiler. The [startup and palette measurements](../plans/powershell-dots-profiles.md)
+use prepared disposable inputs. `tools/bench_powershell_profile.py` times fresh
+processes with the environment already generated.
+
 Set `DOTS_TEST_POWERSHELL` to `powershell` or `pwsh` and run `python -B tools/test_powershell_init.py` and `python -B tools/test_powershell_tab.py` once per engine. The console-only profile cases need a terminal. The picker fixtures check the editor replacement range, quoted paths, cancellation, semantic and file colors, and the native fallback. For keyboard acceptance, press Tab then Escape twice after `dots files list `, choose a flag, and inspect the complete line. Check the beam and block after `Esc`, `i`, a prompt redraw and exiting Neovim.
 
 `python3 -B tools/test_native_cli.py` covers static route coverage, encoded literal arguments, file preview/completion, Windows path validation and app variants, palette comparison with Bash, native publication idempotence/drift/undo, setup inspection and available PowerShell engines. Set `DOTS_TEST_POWERSHELL=powershell` or `pwsh` to require an engine; absence becomes a failure. Otherwise unavailable engines are explicitly skipped. Use `python` on Windows. All roots and mutation targets are disposable fixtures.
@@ -1153,6 +1161,12 @@ establish Windows PowerShell 5.1/7 execution, native Bat directory defaults or
 Windows link behavior; run those checks in a disposable Windows account.
 
 ## Platform profiles and startup bundles
+
+Run `python -B tools/test_profile_overrides.py -v` on native Windows and POSIX.
+It exercises selection, config and mapping scopes, guided handoffs, cancellation,
+redaction, checkout separation, activation guards, rollback, undo, shell cache
+invalidation and literal paths. Select each PowerShell engine separately via
+`DOTS_TEST_POWERSHELL`. The POSIX startup case uses Bash and any installed Zsh.
 
 Use `python3 -B tools/bench_shell_readiness.py --baseline PATH --layout migration --with-tools --enable-native-tools --command-latency --reload` to compare the previous standalone entries with linked entries. Use `--layout linked` when both snapshots already use direct links. The baseline must be a public source snapshot containing the original templates and libraries. Run serially, with other tests stopped. The fixture enables the same available providers on both sides, using a minimal Starship theme. Include cold and warm first input, Tab and directory change, the next command, first uv completion where applicable and reload. Run `tools/test_shell_profile_hooks.py`, `tools/test_native_shell_tools.py`, `tools/test_nu_optional_tools.py` and `tools/test_shell_link_aliases.py` in addition to the startup suite. Test profiles cannot copy private history or universal variables.
 

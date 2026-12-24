@@ -17,6 +17,12 @@ configuration. Keep these responsibilities shared by all native adapters.
 An alias adds a namespace; it neither replaces the canonical namespace nor
 inherits into child profiles. Validate all namespaces before emitting assignments.
 
+Keep [named overrides](../../../docs/profiles.md#named-overrides) in
+`profile_overrides.py` and journal their lifecycle through `profile_manage.py`.
+Scope preferences and files to the named layer. Leave shells, generated paths,
+commands and aliases on the detected structural layers. Exercise selection
+and cache invalidation with `tools/test_profile_overrides.py`.
+
 Keep active `PROFILE*`, canonical `DOTS<PROFILE>*`, aliases and native maps in
 sync. Standard paths exist as values even without directories. Only visible
 immediate directories add keys. Preserve config/configs aliases, root shared

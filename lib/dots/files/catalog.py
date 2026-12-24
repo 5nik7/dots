@@ -465,12 +465,15 @@ class Catalog(ProfileFiles):
         from profiles import resolve
         from platform_info import detect
         facts = detect()
-        if facts['platform'] != selected:
+        native = facts['platform'] == selected
+        if not native:
             facts = dict(facts, platform=selected, distro=selected, family=[])
-        self.profile = profile or resolve(self.root, facts)
+        from profile_overrides import scoped
+        self.profile = scoped(profile or resolve(self.root, facts, env=os.environ if native else None))
         if self.overrides:
             self.profile = dict(self.profile, layers=[
-                dict(self.overrides.get(Path(layer['root'])/'profile.json', layer), root=layer['root'])
+                dict(self.overrides.get(Path(layer['root'])/'profile.json', layer), root=layer['root'],
+                     **({'source_root': layer['source_root']} if 'source_root' in layer else {}))
                 for layer in self.profile['layers']])
         self.flat = any(isinstance(layer.get('files'), list) for layer in self.profile['layers'])
         known_paths = {(self.root / row['path']).resolve() for row in source_rows}
@@ -486,6 +489,7 @@ class Catalog(ProfileFiles):
         if composition.get('schema') == 2 and self.registry is None:
             raise ValueError('core files registry is required: .dots/files.json (schema 2 or 3)')
         for layer in self.profile['layers']:
+            if 'source_root' in layer: continue
             path = Path(layer['root'])
             if path.resolve() not in known_paths and (path / '.dots/files.json').is_file():
                 doc = read_json(path / '.dots/files.json')
@@ -538,7 +542,8 @@ class Catalog(ProfileFiles):
 
     def input_paths(self):
         from profiles import available
-        return list(dict.fromkeys([self.root / '.dots/sources.json',
+        from profile_overrides import inputs
+        return list(dict.fromkeys([self.root / '.dots/sources.json', *inputs(self.profile),
             *([self.registry_path, *[Path(row['root'])/'profile.json' for row in available(self.root)]] if self.registry else []),
             *[self.base_path(s) for s in self.sources if s['status'] != 'excluded'],
             *[Path(r['root']) / 'profile.json' for r in self.profile['layers']]]))
@@ -650,7 +655,7 @@ class Catalog(ProfileFiles):
                     raise ValueError("invalid replacement ID")
         return doc
 
-    def target(self, value):
+    def target(self, value, *, powershell_profile=None):
         if not isinstance(value, str) or any(ord(c) < 32 for c in value):
             raise ValueError("invalid target")
         application = re.fullmatch(r'\$\{APP_CONFIG:([a-z][a-z0-9-]*)\}(?:/(.*))?', value)
@@ -661,7 +666,7 @@ class Catalog(ProfileFiles):
                 from app_paths import connector_directory
                 base = connector_directory(application[1], self.platform)
             elif self.platform == 'windows':
-                base = config_directory(application[1])
+                base = config_directory(application[1], checkout=self.root)
             else:
                 return None
             if base is None:
@@ -675,13 +680,23 @@ class Catalog(ProfileFiles):
         tokens.update(APPDATA=os.environ.get('APPDATA', home + '/AppData/Roaming'),
                       LOCALAPPDATA=os.environ.get('LOCALAPPDATA', home + '/AppData/Local'),
                       NVIM_CONFIG=os.environ.get('XDG_CONFIG_HOME') or os.environ.get('LOCALAPPDATA', home + '/AppData/Local'),
-                      POWERSHELL_PROFILE=os.environ.get('DOTS_POWERSHELL_PROFILE', ''))
-        match = re.fullmatch(r"\$\{(HOME|CONFIG|BIN|TERMUX|PREFIX|APPDATA|LOCALAPPDATA|NVIM_CONFIG|POWERSHELL_PROFILE)\}(?:/(.*))?", value)
+                      POWERSHELL_PROFILE=(os.environ.get('DOTS_POWERSHELL_PROFILE', '') if powershell_profile is None
+                                          else powershell_profile))
+        match = re.fullmatch(r"\$\{(HOME|CONFIG|BIN|TERMUX|PREFIX|APPDATA|LOCALAPPDATA|NVIM_CONFIG|POWERSHELL_PROFILE|POWERSHELL_MODULES)\}(?:/(.*))?", value)
         if not match:
             raise ValueError("target must start with a supported destination token")
         if match[1] == 'POWERSHELL_PROFILE' and match[2]:
             raise ValueError('POWERSHELL_PROFILE names a file, not a directory')
         suffix = relative(match[2]) if match[2] else Path(".")
+        if match[1] == 'POWERSHELL_MODULES':
+            if not suffix.parts:
+                raise ValueError('POWERSHELL_MODULES requires a module name')
+            if self.platform != 'windows' or not tokens['POWERSHELL_PROFILE']:
+                return None
+            profile = Path(tokens['POWERSHELL_PROFILE'])
+            if not profile.is_absolute() or profile.name.lower() != 'profile.ps1' or '..' in profile.parts:
+                raise ValueError('invalid native all-hosts profile destination')
+            return str(profile.parent / 'Modules' / suffix)
         if match[1] == 'PREFIX':
             from file_platform import termux_prefix
             prefix = termux_prefix(self.platform)
@@ -698,7 +713,7 @@ class Catalog(ProfileFiles):
         return str(Path(base) / suffix)
 
     @tracked('Inspecting file catalog')
-    def records(self, *, include_inactive=False):
+    def records(self, *, include_inactive=False, expand_targets=None):
         if getattr(self, '_names_only', False):
             raise ValueError('name completion does not observe resources')
         result = []
@@ -723,6 +738,10 @@ class Catalog(ProfileFiles):
                 row["applicable"] = self.applicable(row["platforms"]) and self.applicable(source["platforms"])
                 row["status"] = self.observe(row)
                 result.append(row)
+        # Setup may bind one resource to multiple native engine destinations.
+        # Check all of those against the full catalog, even for a selective apply.
+        if expand_targets:
+            result = expand_targets(self, result)
         by_id = {r["id"]: r for r in result}
         claims = {}
         for row in result:
@@ -772,7 +791,7 @@ class Catalog(ProfileFiles):
         from profiles import available
         from profile_views import selected
         seen = {row['id'] for row in result}
-        for layer in available(self.root):
+        for layer in available(self.root, named=True):
             if layer['id'] == self.profile['current']:
                 continue
             context = selected(self.root, layer['id'])
@@ -1016,7 +1035,7 @@ def completion_ids(root, kind, selected_platform=None, include_inactive=False, r
                         names.add(value)
     collect(catalog)
     if include_inactive and catalog.flat:
-        for layer in available(root):
+        for layer in available(root, named=True):
             if layer['id'] != catalog.profile['current']:
                 context = profile_context(root, layer['id'])
                 collect(Catalog(root, context['facts']['platform'], profile=context, _names_only=True))

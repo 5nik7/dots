@@ -176,6 +176,16 @@
       "exclusions": []
     },
     {
+      "id": "windows-powershell-module",
+      "kind": "root",
+      "target": "${POWERSHELL_MODULES}/Dots",
+      "source": "shells/powershell/Modules/Dots",
+      "platforms": [
+        "windows"
+      ],
+      "exclusions": []
+    },
+    {
       "id": "windows-powershell-profile",
       "kind": "file",
       "target": "${POWERSHELL_PROFILE}",

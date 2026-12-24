@@ -134,7 +134,10 @@ class LauncherContracts(MenuFixture):
                 (n+'-presets','debug '+n,'','terminal') for n in ('progress','spinner','progbar')]+[
                 ('sample-help' if n=='help' else n,'debug demo',n+' --static','output') for n in ('pkgs','git','files','messages','help','all')]+[
                 (n+'-static','debug demo',n+' --static','output') for n in ('progress','spinner')],
-            'profile': [(n,'profile '+n,'','output') for n in ('show','list','paths','layers','files','commands','env','check')]+[('check-all','profile check','--all','output')],
+            'profile': [(n,'profile '+n,'','output') for n in ('show','list','paths','layers','files','commands','env','check')]+[
+                ('check-all','profile check','--all','output'),
+                *[(n,'profile '+n,'--pick','terminal') for n in ('create','edit','activate')],
+                ('deactivate','profile deactivate','','terminal')],
             'wiki': [('browse','wiki browse','','popup'),('search','wiki browse','','wiki-search'),('list','wiki list','','output'),('check','wiki check','','output'),('markdown-viewer','config set','cli.markdown_viewer','popup'),('configuration','config browse','--query wiki','popup')],
         }
         expected['blastoff'] = [('pick','blastoff pick','','terminal'),('current','blastoff current','','output'),

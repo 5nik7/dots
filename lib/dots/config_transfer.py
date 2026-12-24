@@ -61,7 +61,7 @@ class TransferPlan:
                 guard_values(plan.guards)
             return self.plans[directory]
         if source is None:
-            identities = [r['id'] for r in available(root)] if all_profiles else [selected['current']]
+            identities = [r['id'] for r in available(root, named=True)] if all_profiles else [selected['current']]
             if all_profiles: scope_plan(selected,True)
             for identity in identities: scope_plan(context(root,identity))
         else:

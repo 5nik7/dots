@@ -254,10 +254,10 @@ def complete(root, directories, words, *, display_types=False):
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
             if result.returncode == 0:
                 for value in result.stdout.splitlines(): add(value)
-        elif kind in ('profile-id','profile-import'):
+        elif kind in ('profile-id','profile-import','profile-name','profile-local'):
             if kind=='profile-import':add('defaults')
-            from profiles import available
-            for row in available(root): add(row['id'])
+            from profiles import candidates
+            for identity in candidates(root, kind): add(identity)
         elif kind in ('config-key','config-value'):
             from config_completion import key_candidates,value_candidates
             choices=(key_candidates(root,current,option_values.get('--profile')) if kind=='config-key' else
@@ -450,7 +450,8 @@ def main(argv=None):
     if not args or args[0] in ('help', '--help', '-h'):
         return help_view(directories, args[1:])
     from environment import settings
-    preferences = settings(root)
+    # Recovery must work even after a checkout drops the selected definition.
+    preferences = {} if args[:2] == ['profile', 'deactivate'] else settings(root)
     for key in ('DOTS_COLOR', 'DOTS_ICONS', 'DOTS_PROGRESS'):
         if args[0] != 'env' and key in preferences and not os.environ.get(key): os.environ[key] = preferences[key]['value']
     if args[0] == '__complete':

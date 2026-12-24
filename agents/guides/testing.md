@@ -394,6 +394,8 @@ the shared syntax suite and focused publication/recovery, file-color and native
 controller checks. Preserve owned input roots, immutable snapshots, refusal of
 preparation drift and the shell-startup boundary. See [Bat cache verification](../../docs/testing.md#custom-bat-cache-inputs).
 
+For named overrides, run `tools/test_profile_overrides.py` on Windows and POSIX. For the on-demand Dots module, run `tools/test_dots_powershell_module.py` and the [native tests](../../docs/testing.md#native-powershell-parity) for each engine. Keep generated adapters, palette indexes and selectors in disposable user roots. Time fresh-process profile loads and first palette use separately.
+
 For profile, environment bundle or bootstrap changes, run `python3 -B tools/test_profiles.py` and the focused shell/environment/installation regressions. Use only local bootstrap repositories and owned caches. See [profile verification](../../docs/testing.md#platform-profiles-and-startup-bundles).
 
 For profile/debug changes, run `python3 -B tools/test_profile_debug.py` with

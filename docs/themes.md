@@ -8,6 +8,24 @@ See [decision 0016](decisions/0016-core-command-families-and-file-identities.md)
 
 Theme preparation, rendering, bat caches, publication, quiet reloads and installed-source validation use [terminal progress](presentation.md#operation-progress). Overall completion follows reserved preparation, publication and finalization steps, with current activity on a second row. Batch updates give selected checkouts equal shares and nest their steps inside those shares. Downloads, tmux reloads and wallpaper adapters use static phase messages to keep child output readable. `DOTS_PROGRESS=never` disables these displays. Raw queries, shell initialization and dry runs stay undecorated.
 
+## PowerShell palette index
+
+The [Dots module](powershell.md#dots-powershell-module) reads a published
+generation directly. For named palettes it reads an inert JSON index under
+`<cache>/dots/powershell/palettes-v1.json`, normally
+`%LOCALAPPDATA%/cache/dots/powershell/palettes-v1.json` on Windows.
+The module resolves only the requested color objects. A valid warm lookup
+starts no Python process. The index tracks the checkout, bundled and user
+theme roots, resolver files and selected palette inputs. Dynamic
+`pywal16-current` needs the user's Pywal `colors.json`.
+A missing or stale index causes one batched lookup through the shared Python
+resolver in memory. A bad theme leaves the other palettes usable.
+
+Successful module setup and a full `dots theme refresh` on Windows rebuild
+the disposable index. Read-only queries, previews and `--commands-only`
+leave the index alone. Theme refresh also publishes and refreshes consumers,
+so use `Get-DotsTheme -Refresh` for a session-only reread.
+
 ## Native terminal schemes
 
 Theme generations render Windows Terminal and WezTerm schemes from the same semantic palette as the other applications. The Windows Terminal default template, `default/themed/windows-terminal.json.tpl`, maps the sixteen ANSI colors, foreground, background, cursor and selection colors.

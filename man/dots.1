@@ -2713,7 +2713,7 @@ Setting or full option; Tab lists full keys; .. then Tab browses branches
 .SS "dots debug"
 Inspect and diagnose Dots without automatic repairs
 .PP
-.B "dots debug check|startup|path|command|cache|test|record|alert|demo [OPTIONS]"
+.B "dots debug check|startup|path|command|cache|test|record|alert|demo|progress|spinner|progbar [OPTIONS]"
 .PP
 .nf
 dots debug startup \-\-shell zsh \-\-isolated
@@ -2741,6 +2741,18 @@ dots debug command \-\-all bat
 .PP
 .nf
 dots debug demo all \-\-static
+.fi
+.PP
+.nf
+dots debug progress
+.fi
+.PP
+.nf
+dots debug spinner
+.fi
+.PP
+.nf
+dots debug progbar nerd\-font
 .fi
 .SS "dots debug alert"
 Send a test Codex toast and configured Termux vibration
@@ -2886,6 +2898,68 @@ Maximum displayed rows (1–10000)
 .TP
 .B "Argument 1 (string)"
 Executable name to locate, or a literal PATH search in short mode
+.SS "dots debug progbar"
+Preview progress bar presets by number or name
+.PP
+.B "dots debug progbar [all|ID|NAME] [\-\-static] [\-\-duration SECONDS] [\-\-loop] [\-\-json]"
+.TP
+.B "\-\-static"
+Show partially filled bars without animation
+.TP
+.B "\-\-duration VALUE"
+Seconds per pass from 1 to 60 (default 4)
+.TP
+.B "\-\-loop"
+Repeat the preview until Ctrl\-C in a terminal
+.TP
+.B "\-\-json"
+Print preset numbers and names without animation
+.TP
+.B "Argument 1 (choice:all,0,1,2,default,nerd\-font,ascii)"
+Progress bar number or name (default all)
+.PP
+.nf
+dots debug progbar
+.fi
+.PP
+.nf
+dots debug progbar nerd\-font \-\-duration 6
+.fi
+.PP
+.nf
+dots debug progbar 1 \-\-static
+.fi
+.SS "dots debug progress"
+Preview every spinner and progress bar preset
+.PP
+.B "dots debug progress [all] [\-\-static] [\-\-duration SECONDS] [\-\-loop] [\-\-json]"
+.TP
+.B "\-\-static"
+Show frame sequences and partially filled bars without animation
+.TP
+.B "\-\-duration VALUE"
+Seconds per preset family from 1 to 60 (default 4)
+.TP
+.B "\-\-loop"
+Repeat both preset families until Ctrl\-C in a terminal
+.TP
+.B "\-\-json"
+Print both lists of preset numbers and names without animation
+.TP
+.B "Argument 1 (choice:all)"
+Preview all spinners followed by all progress bars (default)
+.PP
+.nf
+dots debug progress
+.fi
+.PP
+.nf
+dots debug progress all \-\-static
+.fi
+.PP
+.nf
+dots debug progress \-\-duration 6 \-\-loop
+.fi
 .SS "dots debug record"
 Inspect or configure opt\-in PATH recording
 .PP
@@ -2917,6 +2991,41 @@ Print native shell code to stop PATH recording
 .TP
 .B "\-\-shell bash,zsh,powershell"
 Native shell for generated code
+.SS "dots debug spinner"
+Preview spinner presets by number or name
+.PP
+.B "dots debug spinner [all|ID|NAME] [\-\-static] [\-\-duration SECONDS] [\-\-loop] [\-\-json]"
+.TP
+.B "\-\-static"
+Show the frame sequences without animation
+.TP
+.B "\-\-duration VALUE"
+Seconds per pass from 1 to 60 (default 4)
+.TP
+.B "\-\-loop"
+Repeat the preview until Ctrl\-C in a terminal
+.TP
+.B "\-\-json"
+Print preset numbers and names without animation
+.TP
+.B "Argument 1 (choice:all,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,ascii,braille,pulse,arrows,blocks,quadrants,box,triangles,square,circle,halves,braille\-ring,dots,stars,braille\-dot,waves,corners,arcs,diamonds,hourglass,nerd\-font,ellipsis,counting\-rods)"
+Spinner number or name (default all)
+.PP
+.nf
+dots debug spinner
+.fi
+.PP
+.nf
+dots debug spinner 20 \-\-loop
+.fi
+.PP
+.nf
+dots debug spinner ellipsis
+.fi
+.PP
+.nf
+dots debug spinner nerd\-font \-\-static
+.fi
 .SS "dots debug startup"
 Explain startup or explicitly run a native trace
 .PP
@@ -3209,6 +3318,9 @@ Set the mapping's category in the selected profile
 .TP
 .B "\-\-strategy link,directory\-link,copy"
 Source strategy; live copy is unsupported
+.TP
+.B "\-\-profile VALUE"
+Edit mappings for this profile or named override
 .TP
 .B "\-\-platform termux,linux,wsl,windows"
 Edit this platform's base profile (default: active profile)
@@ -8381,7 +8493,7 @@ export exact installed version pins
 .B "\-\-yes, \-y"
 approve removal, restore or file replacement
 .SS "dots profile"
-Inspect and validate active or available platform profiles
+Inspect platform profiles and manage named overrides
 .PP
 .B "dots profile [SUBCOMMAND] [OPTIONS]"
 .TP
@@ -8390,6 +8502,32 @@ Print structured profile information
 .TP
 .B "\-\-verbose, \-v"
 Show additional resolution evidence
+.SS "dots profile activate"
+Select named overrides for this checkout and platform
+.PP
+.B "dots profile activate [PLATFORM@NAME] [OPTIONS]"
+.TP
+.B "\-\-pick"
+Choose a profile interactively
+.TP
+.B "\-\-dry\-run"
+Preview changes without writing
+.TP
+.B "\-\-yes"
+Approve the explicit change without a prompt
+.TP
+.B "\-\-json"
+Print JSON with \-\-dry\-run or \-\-yes
+.TP
+.B "\-\-verbose, \-v"
+Show scope and activation details
+.TP
+.B "Argument 1 (profile\-local)"
+Named overrides such as windows@work
+.PP
+.nf
+dots profile activate windows@work \-\-dry\-run
+.fi
 .SS "dots profile check"
 Validate a profile and its dependencies
 .PP
@@ -8419,6 +8557,84 @@ Show additional resolution evidence
 .TP
 .B "Argument 1 (profile\-id)"
 Profile ID; defaults to the current profile
+.SS "dots profile create"
+Create named overrides for a platform profile
+.PP
+.B "dots profile create [PLATFORM@NAME] [OPTIONS]"
+.TP
+.B "\-\-pick"
+Choose a profile interactively
+.TP
+.B "\-\-description VALUE"
+Single\-line description, empty to clear
+.TP
+.B "\-\-dry\-run"
+Preview changes without writing
+.TP
+.B "\-\-yes"
+Approve the explicit change without a prompt
+.TP
+.B "\-\-json"
+Print JSON with \-\-dry\-run or \-\-yes
+.TP
+.B "\-\-verbose, \-v"
+Show scope and activation details
+.TP
+.B "Argument 1 (string)"
+Named overrides such as windows@work
+.PP
+.nf
+dots profile create windows@work \-\-dry\-run
+.fi
+.SS "dots profile deactivate"
+Return this checkout to the detected platform profile
+.PP
+.B "dots profile deactivate [OPTIONS]"
+.TP
+.B "\-\-dry\-run"
+Preview changes without writing
+.TP
+.B "\-\-yes"
+Approve the explicit change without a prompt
+.TP
+.B "\-\-json"
+Print JSON with \-\-dry\-run or \-\-yes
+.TP
+.B "\-\-verbose, \-v"
+Show scope and activation details
+.PP
+.nf
+dots profile deactivate \-\-dry\-run
+.fi
+.SS "dots profile edit"
+Edit a named profile description, settings or file mappings
+.PP
+.B "dots profile edit [PLATFORM@NAME] [OPTIONS]"
+.TP
+.B "\-\-pick"
+Choose a profile interactively
+.TP
+.B "\-\-description VALUE"
+Single\-line description, empty to clear
+.TP
+.B "\-\-dry\-run"
+Preview changes without writing
+.TP
+.B "\-\-yes"
+Approve the explicit change without a prompt
+.TP
+.B "\-\-json"
+Print JSON with \-\-dry\-run or \-\-yes
+.TP
+.B "\-\-verbose, \-v"
+Show scope and activation details
+.TP
+.B "Argument 1 (profile\-name)"
+Named overrides such as windows@work
+.PP
+.nf
+dots profile edit windows@work \-\-description \(dqWork\(dq \-\-dry\-run
+.fi
 .SS "dots profile env"
 Inspect profile environment declarations
 .PP
@@ -8512,6 +8728,30 @@ Show additional resolution evidence
 .TP
 .B "Argument 1 (profile\-id)"
 Profile ID; defaults to the current profile
+.SS "dots termux title"
+Preview or update the current Termux drawer title
+.PP
+.B "dots termux title [\-\-apply | \-\-text TEXT | \-\-clear] [\-\-json]"
+.TP
+.B "\-\-apply"
+Set the current tab to the computed title
+.TP
+.B "\-\-text VALUE"
+Temporarily set a literal title until the next context change
+.TP
+.B "\-\-clear"
+Temporarily clear the title while preserving the Android name
+.TP
+.B "\-\-json"
+Print a versioned result without terminal controls
+.PP
+.nf
+dots termux title
+.fi
+.PP
+.nf
+dots termux title \-\-text Build
+.fi
 .SS "dots theme"
 Inspect, select and manage themes and their collection
 .PP
@@ -9046,6 +9286,94 @@ Exact invoking tmux client for the popup
 .nf
 dots todo browse \-\-help
 .fi
+.SS "dots todo codex"
+Browse Codex threads, goals and plans
+.PP
+.B "dots todo codex [ID | \-\-thread THREAD] [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-thread VALUE"
+Exact Codex thread ID
+.TP
+.B "\-\-archived"
+Include archived threads
+.TP
+.B "\-\-query VALUE"
+Search the Codex browser
+.TP
+.B "\-\-objective VALUE"
+Set the Codex goal objective
+.TP
+.B "\-\-plan\-text VALUE"
+Save the supplied plan text
+.TP
+.B "\-\-revision VALUE"
+Select a saved plan revision
+.TP
+.B "\-\-promote VALUE"
+Promote a selected Codex item to a Todo goal
+.TP
+.B "\-\-open"
+Open the selected Codex thread
+.TP
+.B "\-\-save"
+Save without starting work
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo codex \-\-help
+.fi
+.SS "dots todo conflicts"
+Review or resolve synchronization conflicts
+.PP
+.B "dots todo conflicts [ID] [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-resolve todo,codex,merge"
+Choose the source for a conflict resolution
+.TP
+.B "\-\-field title,objective,status"
+Select the conflicting field
+.TP
+.B "\-\-value VALUE"
+Supply the merged field value
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo conflicts \-\-help
+.fi
 .SS "dots todo done"
 Complete a goal
 .PP
@@ -9130,6 +9458,38 @@ Goal UUID, prefix or alias
 .PP
 .nf
 dots todo edit \-\-help
+.fi
+.SS "dots todo link"
+Link a Todo goal to a Codex thread
+.PP
+.B "dots todo link ID \-\-thread THREAD [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-thread VALUE"
+Exact Codex thread ID
+.TP
+.B "\-\-replace"
+Replace an existing thread association
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo link \-\-help
 .fi
 .SS "dots todo list"
 Query and list goals
@@ -9277,6 +9637,32 @@ Icon mode
 .nf
 dots todo path \-\-help
 .fi
+.SS "dots todo pause"
+Pause the linked Codex goal
+.PP
+.B "dots todo pause ID [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo pause \-\-help
+.fi
 .SS "dots todo plan"
 Open the goal and its subtree in Codex Plan Mode
 .PP
@@ -9402,6 +9788,64 @@ Goal UUID, prefix or alias
 .nf
 dots todo restore \-\-help
 .fi
+.SS "dots todo run"
+Start or resume the linked Codex goal
+.PP
+.B "dots todo run ID [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-objective VALUE"
+Set the Codex goal objective
+.TP
+.B "\-\-save"
+Save without starting work
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo run \-\-help
+.fi
+.SS "dots todo service"
+Manage the Todo synchronization service
+.PP
+.B "dots todo service {enable, disable, start, stop, status, uninstall, foreground} [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (choice:enable,disable,start,stop,status,uninstall,foreground)"
+Service action
+.PP
+.nf
+dots todo service \-\-help
+.fi
 .SS "dots todo show"
 Show a goal and its subgoals
 .PP
@@ -9459,6 +9903,58 @@ Goal UUID, prefix or alias
 .PP
 .nf
 dots todo start \-\-help
+.fi
+.SS "dots todo sync"
+Reconcile Todo and Codex
+.PP
+.B "dots todo sync [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-history"
+Include historical Codex threads
+.TP
+.B "\-\-status"
+Show synchronization status without applying changes
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.PP
+.nf
+dots todo sync \-\-help
+.fi
+.SS "dots todo unlink"
+Detach the Codex thread without deleting it
+.PP
+.B "dots todo unlink ID [OPTIONS]"
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.TP
+.B "Argument 1 (todo\-id)"
+Goal UUID, prefix or alias
+.PP
+.nf
+dots todo unlink \-\-help
 .fi
 .SS "dots wiki"
 Browse the local Dots wiki
@@ -9584,7 +10080,7 @@ Heading text or #anchor within the page
 dots wiki show Neovim 'Inspect and set up safely'
 .fi
 .SS "dots wttr"
-Show weather, query fields or browse forecasts
+Show weather, browse forecasts or configure wttr
 .PP
 .B "dots wttr [LOCATION|COMMAND|STOCK_OPTIONS] [OPTIONS]"
 .TP
@@ -9634,7 +10130,8 @@ Read only; never spawn, locate, lock or write
 Allow marked weather up to max_stale age
 .TP
 .B "\-\-config, \-C VALUE"
-Use this TOML configuration file
+Use a TOML file, or open Config when first and followed by an action or
+nothing
 .TP
 .B "\-\-timeout, \-t VALUE"
 Total refresh deadline (1–60 seconds)
@@ -9674,7 +10171,8 @@ Temperature, wind and precipitation units
 Weather description language (default: en)
 .TP
 .B "\-\-config, \-C VALUE"
-Use this TOML configuration file
+Use a TOML file, or open Config when first and followed by an action or
+nothing
 .TP
 .B "\-\-timeout, \-t VALUE"
 Total refresh deadline (1–60 seconds)
@@ -9724,6 +10222,112 @@ Show usage without querying providers
 .TP
 .B "Argument 1 (choice:bash,zsh,fish,powershell)"
 Completion shell
+.SS "dots wttr config"
+Browse native weather settings
+.PP
+.B "dots wttr config [list|ls|get|set] [OPTIONS]"
+.TP
+.B "\-\-list"
+List native weather settings and values
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.PP
+.nf
+dots wttr \-\-config get unit_icon
+.fi
+.SS "dots wttr config get"
+Inspect a native weather setting
+.PP
+.B "dots wttr config get [KEY] [OPTIONS]"
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.TP
+.B "Argument 1 (config\-key)"
+Native weather setting, such as units or unit_icon
+.SS "dots wttr config list"
+List native weather settings and values
+.PP
+.B "dots wttr config list [OPTIONS]"
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.SS "dots wttr config ls"
+List native weather settings and values
+.PP
+.B "dots wttr config ls [OPTIONS]"
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.SS "dots wttr config set"
+Save a weather setting or open its editor
+.PP
+.B "dots wttr config set [KEY [VALUE]] [OPTIONS]"
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-json\-value"
+Parse the supplied value as JSON
+.TP
+.B "\-\-dry\-run"
+Preview the edit without saving
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.TP
+.B "Argument 1 (config\-key)"
+Native weather setting, such as units or unit_icon
+.TP
+.B "Argument 2 (config\-value)"
+New value, or omit to open the editor
+.PP
+.nf
+dots wttr config set unit_icon nerdfont
+.fi
 .SS "dots wttr get"
 Print one weather field
 .PP
@@ -9775,7 +10379,8 @@ Read only; never spawn, locate, lock or write
 Allow marked weather up to max_stale age
 .TP
 .B "\-\-config, \-C VALUE"
-Use this TOML configuration file
+Use a TOML file, or open Config when first and followed by an action or
+nothing
 .TP
 .B "\-\-timeout, \-t VALUE"
 Total refresh deadline (1–60 seconds)
@@ -9797,6 +10402,38 @@ Print version
 .TP
 .B "Argument 1 (choice:location,attribution,condition,code,icon,temperature,unit,feels_like,humidity,wind,wind_unit,wind_direction,precipitation,precipitation_unit,sunrise,sunset,daylight,age,stale,stale_marker,wind_icon,sunrise_icon,sunset_icon,humidity_icon,precip_icon,location_icon)"
 Weather field
+.SS "dots wttr set"
+Save a weather setting or open its editor
+.PP
+.B "dots wttr set [KEY [VALUE]] [OPTIONS]"
+.TP
+.B "\-\-json, \-j"
+Print structured weather configuration data
+.TP
+.B "\-\-json\-value"
+Parse the supplied value as JSON
+.TP
+.B "\-\-dry\-run"
+Preview the edit without saving
+.TP
+.B "\-\-color auto,always,never"
+Human and widget output colors
+.TP
+.B "\-\-icons auto,always,never"
+Weather icons (widget auto uses icons)
+.TP
+.B "\-\-help, \-h"
+Show usage without querying providers
+.TP
+.B "Argument 1 (config\-key)"
+Native weather setting, such as units or unit_icon
+.TP
+.B "Argument 2 (config\-value)"
+New value, or omit to open the editor
+.PP
+.nf
+dots wttr set unit_icon nerdfont
+.fi
 .SS "dots www"
 Open an HTTPS address, search Google or browse bookmarks
 .PP
@@ -9936,6 +10573,56 @@ dots www bookmarks edit Example \-\-url https://example.org \-\-icon '★'
 .nf
 dots www bookmarks edit Example \-\-icon=
 .fi
+.SS "dots zsh"
+Maintain Zsh history
+.PP
+.B "dots zsh history [COMMAND] [OPTIONS]"
+.PP
+.nf
+dots zsh history
+.fi
+.SS "dots zsh history"
+Preview Zsh history cleanup without showing commands
+.PP
+.B "dots zsh history [COMMAND] [OPTIONS]"
+.TP
+.B "\-\-json"
+Print redacted schema\-1 counts
+.TP
+.B "\-\-ignore\-trailing\-whitespace"
+Group single\-line commands differing only in trailing spaces or tabs
+.PP
+.nf
+dots zsh history clean
+.fi
+.SS "dots zsh history backups"
+List private Zsh history backups and interrupted transactions
+.PP
+.B "dots zsh history backups [OPTIONS]"
+.TP
+.B "\-\-json"
+Print schema\-1 transaction metadata
+.SS "dots zsh history clean"
+Review masked Zsh history entries before removing them
+.PP
+.B "dots zsh history clean [OPTIONS]"
+.TP
+.B "\-\-ignore\-trailing\-whitespace"
+Group single\-line commands differing only in trailing spaces or tabs
+.SS "dots zsh history recover"
+Roll back an interrupted Zsh history transaction
+.PP
+.B "dots zsh history recover ID"
+.TP
+.B "Argument 1 (string)"
+Full transaction ID from dots zsh history backups
+.SS "dots zsh history undo"
+Undo a Zsh history change, preserving verified later appends
+.PP
+.B "dots zsh history undo ID"
+.TP
+.B "Argument 1 (string)"
+Full transaction ID from dots zsh history backups
 .SS "dots commands"
 List or validate registered commands
 .PP

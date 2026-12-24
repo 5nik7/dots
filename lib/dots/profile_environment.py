@@ -24,7 +24,7 @@ RESERVED_MAPS = set(('dot shells zsh path status options commands functions alia
                      'psedition psdebugcontext psscriptroot pscommandpath myinvocation nestedpromptlevel '
                      'psboundparameters psstyle foreach switch stacktrace profile_map '
                      'parameters terminfo fpath cdpath manpath modules reswords signals history '
-                     'dotsgeneratedpaths dotsgeneratedmaps dotsenvironmentapplied dotsprofileconfigpath '
+                     'dotsthemes catppuccin dotsgeneratedpaths dotsgeneratedmaps dotsenvironmentapplied dotsprofileconfigpath '
                      'dotsprofilesettingorigins dotsprofilesettings dotsprofileshelldirs dots_colors dots_option_sources '
                      'dots_options dots_palette dots_roles esc rst black red green yellow blue magenta '
                      'cyan white bright_black bright_red bright_green bright_yellow bright_blue '
@@ -39,6 +39,8 @@ class Model:
     def __init__(self, root, selected=None, overrides=None):
         self.root = Path(root).resolve()
         selected = resolve(self.root) if selected is None else selected
+        from profile_overrides import structural
+        selected = structural(selected)
         overrides = overrides or {}
         rows = [definition(self.root, row['id'], overrides[row['id']]) if row['id'] in overrides else row
                 for row in available(self.root)]
@@ -85,11 +87,15 @@ class Model:
             if identity == 'termux': legacy.update(zsh=str(rootpath/'shells/zsh'),termux=str(rootpath/'termux'))
             else: legacy.update(files=str(rootpath/'config'),rainmeter=str(rootpath/'rainmeter'))
             self.map('droid' if identity == 'termux' else 'windot', legacy)
-        for row in rows:
-            for name in row.get('environment', {}):
-                if name in self.scalars or name.startswith(('PROFILE','DOTS')):
-                    raise ValueError('environment cannot define backend-owned name: '+name)
+        if selected.get('override'):
+            rows.append(overrides.get(selected['override'], selected['override_layer']))
+        for row in rows: self.validate_environment(row)
         self.inputs = list(dict.fromkeys(self.inputs))
+
+    def validate_environment(self, row):
+        for name in row.get('environment', {}):
+            if name in self.scalars or name.startswith(('PROFILE','DOTS')):
+                raise ValueError('environment cannot define backend-owned name: '+name)
 
     def scalar(self, name, value, owner):
         if name in RESERVED or name.startswith('DOTS_') or name in self.scalars: raise ValueError('profile variable collision: '+name)

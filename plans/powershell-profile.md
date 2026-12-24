@@ -1,5 +1,8 @@
 # Lean PowerShell profile repair
 
+See [PowerShell startup, palettes and named profiles](powershell-dots-profiles.md)
+for the subsequent startup measurements and console checks.
+
 ## Native completion and Vi cursor
 
 The Windows profile uses a single fzf picker on PowerShell 5.1 and 7. Use the active PSReadLine replacement span, keep the display separate from insertion, and offer options when a completed leaf accepts only flags. Shared route completion projects each immediate child once. Host providers load per program on first Tab. The existing optional loader supports eager registration.
