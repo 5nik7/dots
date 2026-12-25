@@ -103,6 +103,38 @@ Leaf uses the [pinned source and patch](leaf-build.md), owned cache storage and 
 
 An expected `.termux` directory symlink is resolved only when it matches the enabled effective catalog mapping. Child writes use the physical managed source with guards for the lexical link and catalog. Older lexical child receipts retain their original backup references when reconciled. Foreign, broken, changed and nested directory links remain protected. The earlier `symlinked parent requires manual review: .../.termux` error came from the general parent-link guard, which could not recognize this specific managed mapping.
 
+### Missing Anodize executable on Windows
+
+If Windows reports an error on a name such as `1-after.exe`, look for the
+destination name and transaction status in the setup error. The number
+identifies the operation in that transaction. A `rolled-back` status means
+the managed changes were reversed. Packages installed during preparation
+can remain. Check Windows Security → Virus & threat protection → Protection
+history for the reported paths and time. A missing file alone cannot tell
+you why it disappeared.
+
+Windows setup checks for a verified build record matching the current
+Anodize sources. If the executable is missing from that cache, a default
+install lists `dots:anodize:engine` as `skipped` and continues with the other
+components. An existing engine and its ownership record stay in place.
+An explicit component list, a saved list, a changed wizard selection or
+`-SaveChoices` that includes Anodize yields a conflict before preparation.
+The installer leaves the verification record and security settings alone.
+The normal first build with no prior record is unchanged.
+
+To continue, clear Anodize in the Components menu or preview the other
+Windows defaults from PowerShell. Review the listed backups and dependency
+preparation before applying.
+
+```powershell
+$components = 'core', 'files', 'themes', 'blastoff', 'pkgs'
+.\install.ps1 -Component $components -DryRun
+.\install.ps1 -Component $components
+```
+
+These commands do not save a new component list. For an unfinished
+transaction, follow [Restore and recovery](#restore-and-recovery) first.
+
 ## Declared ownership
 
 The existing [file catalog](files.md) is the installation inventory. Missing optional sources, missing resource files and unmapped targets are reported as skipped. No inference from `.gitignore` or arbitrary symlinks is used to choose installation targets. Catalog ownership conflicts, directory copy preferences and unsafe parent paths block installation. Reviewed foreign leaf destinations are backed up before replacement. An explicit `strategy: "copy"` installs a regular file through the same receipts and retained backups; there is no silent link fallback.

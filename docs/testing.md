@@ -971,6 +971,25 @@ Explicit executable paths are also supported. Missing required engines, compiler
 
 Changing HOME does not redirect Windows KnownFolders. The fixture therefore binds the launching process's `$PROFILE.CurrentUserAllHosts` and prepends the same binding to the **copied** discovery payload, using two owned paths beneath a Unicode redirected-Documents directory. Real child-engine enumeration, process invocation, version/JSON transport and deadlines remain intact. Every preview destination must be lexically and physically within the fixture before apply. This tests injected destination handling, not real KnownFolders discovery or personal profile startup. Only the existing exact native startup-cache allowance applies to preview purity; app reloads, packages, fonts, services and real desktop configuration stay outside this gate. Keep an outer owned Windows Job Object/process-tree backstop, sanitized tool discovery and serial builds; the fixture's per-wrapper timeout is 600 seconds. Native Termux-profile full installation and visible/live acceptance remain separate gates.
 
+For the Windows missing-build safeguard, use the targeted fixture below
+with each engine selected as above. Only the full build case requires Go.
+The targeted fixture creates a verification record for the copied sources,
+keeps compiler shims out of the child environment and uses inert bytes
+for the older installed executable. It covers both
+explicit refusal and implicit omission, unchanged repeat, uninstall and
+restoration of the original profiles.
+
+```powershell
+python -B tools/test_native_installation.py -v NativeInstallation.test_missing_verified_build_preserves_engine_and_installs_remaining_components
+```
+
+`tools/test_setup_stages.py` covers cache tampering, previously owned
+engines, payload disappearance after verification, rollback and preservation
+of the original staging error. `tools/test_setup_wizard.py` distinguishes
+saved components from defaults. `ThemeFiles.test_supplementary_finalized_journal`
+in `tools/test_theme_files.py` checks the metadata limit and rejects a journal
+one byte over it.
+
 Run `python3 -B tools/test_file_platform.py` (`python` on Windows) for native file
 durability before the lifecycle suites. It covers writable and read-only payloads,
 Unicode paths, flush-error propagation before replacement, permission-sensitive

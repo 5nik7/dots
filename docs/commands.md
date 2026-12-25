@@ -990,6 +990,12 @@ Configuration reads resolve recognized keys through their effective layers and r
 
 ### Selective checkout setup
 
+On Windows, setup reports a missing previously verified Anodize build in
+the plan. An implicit default can skip the component. Explicit and saved
+selections that require it block preparation. A blocked JSON install
+returns the plan with `status` set to `blocked` and exits nonzero.
+See [Windows setup recovery](installation.md#missing-anodize-executable-on-windows).
+
 `dots files install/uninstall` and `dots init --setup` share the terminal-default wizard. Repeated `--component` and `--resource` select components/catalog IDs; `--interactive`, `--non-interactive`, `--no-clear` and `--no-logo` control invocation. Install accepts `--with-dependencies` (the default), `--no-dependencies` (report only), `--offline`, `--save-choices`, `--fonts FILE` and repeated `--font-target`, alongside existing source/package options. See [installation](installation.md#component-selection-and-preferences) for exact defaults, native parameters, approval and output contracts. Configuration review: **add** `setup` controls with next-invocation activation; **update** WinGet manager choices. Menu review: **add** Files Install/Uninstall terminal actions without `--yes`; **update** native package capability checks. Owners are Files, Package and Fonts maintenance.
 
 ### Configuration key migration

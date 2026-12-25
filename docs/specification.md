@@ -703,7 +703,23 @@ Installer entries retain their first `before`/`backup`/`index` and current `afte
 
 A directory-link receipt can carry `mapped_children`. Each key is the filename of a direct child in the original directory backup. Its value is the original installation entry for a theme connector that setup created at an absent destination (`before` is null). The connector installed later at the physical checkout path retains its own receipt and baseline. See [restore and recovery](installation.md#restore-and-recovery).
 
-`setup` inherits through normal Config layers: booleans `logo`, `clear_screen`, `dependencies`; unique supported string-array `components`; qualified-ID array `resources` (empty means all applicable). Defaults select core/files/themes/anodize/blastoff/pkgs and no dependency installation. Saving is always an explicit per-run choice. These behavioral controls require no publication or app refresh.
+`setup` inherits through normal Config layers. It accepts the booleans `logo`,
+`clear_screen` and `dependencies`, a unique list of supported `components`
+and a list of qualified `resources` IDs (empty means all applicable).
+Defaults select core, files, themes, anodize, blastoff and pkgs, plus git-it
+on eligible POSIX installations. Dependency preparation is enabled by
+default and requires approval. Saving is always an explicit per-run choice.
+These behavioral controls require no publication or app refresh.
+
+The Anodize cache record at
+`state/dots/setup-builds/anodize/<source>/verified.json` has schema 1,
+`source` (input signature), `binary` (transaction digest) and `toolchain`
+(Go version text). If the matching Windows executable is missing, the
+implicit install plan omits `anodize` from `components` and `preparation`,
+and retains a `dots:anodize:engine` item with `status` set to `skipped`.
+An explicit or saved selection that includes the unavailable component
+reports `conflict` and blocks preparation. See the
+[Windows setup guide](installation.md#missing-anodize-executable-on-windows).
 
 ## Wiki topic and command documentation contracts
 

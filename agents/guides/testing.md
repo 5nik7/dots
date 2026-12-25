@@ -330,6 +330,11 @@ main checkout and synchronize shared plugin sources deliberately.
 
 ## Checkout setup
 
+When investigating a missing or quarantined Windows Anodize build, use
+the [targeted missing-build fixture](../../docs/testing.md#checkout-installation)
+and `tools/test_setup_stages.py` with inert payloads. The full default
+installation test builds an executable. Keep it separate from this check.
+
 For managed destination repair, run `python3 -B tools/test_files_repair.py` after the file-platform suite, then the affected picker, catalog, file-operation, mapping, installation and adapter suites. Keep ownership/supersession, absent replacement declarations, explicit old-link/occupied-object choices, queue cancellation and tool failure, drift after review, retained receipt baselines, partial results and no-write previews covered. Native PowerShell 5.1/7 acceptance is separate from portable controller fixtures.
 
 For root installer, installation receipt or native file-adapter changes, run `python3 -B tools/test_installation.py` and `python3 -B tools/test_installation_adapters.py` (`python` on Windows), plus the affected existing file/theme/shell suites. Never invoke installer apply against the working home as a test. Native Windows capability refusals and skipped PowerShell cases must be reported separately from successful native execution.

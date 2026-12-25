@@ -383,6 +383,15 @@ contracts remain unchanged. Native link-target comparisons normalize only
 recognized drive/UNC substitution prefixes from observed `readlink` text, never
 arbitrary requested device paths or historical digest values.
 
+When a Windows setup failure names a transaction executable, Dots matches
+the exact journaled `after` payload before reporting a destination name and
+rollback status. A staging error can suggest checking Protection History.
+It cannot establish a detection. Setup neither restores quarantined files
+nor changes security policy. A missing previously verified Windows Anodize
+build is [handled during selection](installation.md#missing-anodize-executable-on-windows)
+before acquiring prerequisites. The source-bound digest is checked again
+when planning publication, and normal transaction guards still apply.
+
 After a live operation creates suffixed executable payloads, retain the updated
 transaction reader until those operations have been undone or their recovery
 obligations are finished. Reverting source alone to an older reader would make

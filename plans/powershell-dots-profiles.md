@@ -48,31 +48,61 @@ Only the requested module links and disposable caches are in scope for live setu
 
 ## Windows setup follow-up
 
-**In progress.** Windows Defender removed a verified Anodize executable and its
-transaction copy during a later install. Check the failed journal against every
-original target. Keep the quarantined files unavailable. Distinguish a clean
-first build from a missing executable with an intact verification record for
-the selected sources. Skip that optional component in an implicit Windows
-plan, preserve its receipt entries, and refuse explicit requests before other
-preparation effects. Identify failed executable payloads by transaction and
-destination, with recovery status. Never retry a blocked executable.
+**Implemented.** Windows Defender quarantined a verified Anodize executable
+and its transaction copy during a later install. Setup distinguishes a first
+build from a missing executable with a matching verification record. The
+implicit Windows plan skips this optional component and keeps existing
+receipts. Explicit requests stop before preparation. Staging failures name
+the affected destination and report the transaction and rollback status.
+The [installation guide](../docs/installation.md#missing-anodize-executable-on-windows)
+covers recovery. No build runs during shell startup.
 
-No configuration integration change needed. The existing component selector,
-saved choices and shared human output controls cover this case. Keep the
-current setup menu, commands, completions and popup routes. The root adapters
-share the controller. Test missing payloads, receipt retention, dry-run purity,
-replanning and rollback with disposable data on Windows and POSIX. Use native
-Windows previews only on the affected host. Document the exception in the
-installation guide. The quick start and README navigation stay the same.
+- The failed transaction rolled back. All 19 target digests matched the
+  original values. After a separate preview and approval, the other five
+  components completed with dependency preparation and Atuin 18.29.0.
+  Checked all 18 resulting operations, four byte-identical retained backups,
+  three retired bootstrap files, both PowerShell profiles, Nushell and Xonsh.
+  After the inspection change updated the theme source fingerprint, a
+  theme-only refresh republished Mocha and its pointers. Final default
+  previews in all three engines found no pending changes. No security
+  settings changed and the quarantined engine was left unavailable.
+- All three Windows engines discovered Atuin and loaded Dots on demand
+  against the same published Mocha generation. The theme check passed for
+  44 artifacts. The separate consumer check found Television configured for
+  its default theme. Its new Dots connector was verified without changing
+  that preference. The theme inspector now allows the 4 MiB catalog limit
+  for journal metadata so a large font update can be inspected.
+- Windows Python 3.15 passed 108 cases with 20 platform or capability skips
+  across installation, adapters, platform primitives, setup dependencies,
+  selection, preparation and the ThemeFiles class. Each PowerShell engine
+  passed 15 cache, activation and prompt cases plus two native console checks
+  for Tab, Alt+F, vi cursors and prompt restoration. The Windows
+  wrapper cases used inert prior engine bytes and a missing build, covered
+  dry-run purity, refusal, unchanged repeat and restoration, and exercised
+  selective Bat and module setup. The clean build case was excluded to
+  avoid recreating the flagged executable. WSL Ubuntu Python 3.12 passed
+  25 cases with one Windows-only skip in isolated setup and journal fixtures.
+  Native Linux and Termux acceptance for the follow-up remains pending.
+- Five batches of 25 read-only checks of the missing Windows build marker
+  took a median 0.33 ms per call on the affected host. This measures only
+  the new guard after source identification. The shell startup path is
+  unchanged. Regenerated the local wiki after preview and confirmed no drift.
+- No configuration integration change needed. Existing component selection,
+  saved choices and shared human output controls cover the safeguard. Keep
+  the existing setup and theme menus, completions and popup routes because
+  no actions, flags or input choices changed. The Files and Theme owners
+  maintain these shared controllers for both shell adapters. No README
+  change needed because first commands and navigation are unchanged.
 
 ## Acceptance record
 
-- Full Windows previews through Desktop, Core and Preview reported the managed
+- During the initial module installation, full Windows previews through
+  Desktop, Core and Preview reported the managed
   Bat directory and both installed module links unchanged. Applied only
   `dots:powershell-module` through the installer after its two-target preview.
   Preserved the separate Documents checkout. Git retains the former submodule
-  objects at the recorded gitlink. No packages, registry settings, theme or
-  profile selection were changed on the host.
+  objects at the recorded gitlink. That first installation left packages,
+  registry settings, the theme and profile selection unchanged.
 - Reproduced access denial, read/write sharing failures and concurrent refresh
   in isolated roots. The original live failure was transient or already gone on
   inspection. The rebuilt cache passed its SHA-256 check. All three installed

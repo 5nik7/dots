@@ -33,6 +33,7 @@ class SetupStages(unittest.TestCase):
         installation.platform = 'windows'
         source = self.repo/'plugins/anodize/engine'
         source.mkdir(parents=True)
+        self.write('plugins/manifest.json', dict(schema=1,plugins={}))
         (source/'go.mod').write_text('module fixture\ngo 1.24.0\n')
         build = Build(installation)
         build.cache.mkdir(parents=True)

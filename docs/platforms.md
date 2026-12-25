@@ -237,6 +237,11 @@ Termux-owned discovery rules live in `profiles/termux`. See [Git](git.md),
 
 ## Anodize scope
 
+On native Windows, a matching verified build record with a missing cached
+executable triggers the [setup safeguard](installation.md#missing-anodize-executable-on-windows).
+POSIX setup keeps the existing build and reuse rules. No shell performs
+build checks when loading a profile.
+
 Anodize default branding uses exact UTF-8 LOGO1/LOGO2 on every platform, including pipes, disabled icons and dumb terminals; it is independent of graphics capability. Explicit Kitty/Chafa choices retain capability checks and fall back to the supplied text artwork. See the [authoritative logo contract](anodize.md#terminal-logo). Native Termux PTY/text/Chafa and shared native-controller fixtures do not establish Linux/WSL, native Kitty or Windows rendering acceptance.
 
 The pure Go Anodize library accepts bytes/data without platform paths. The CLI requires Python 3.11+ and a built engine, with Bash on POSIX hosts or native PowerShell on Windows. Publication uses shared file transactions and the platform theme adapters. Native Termux is verified; Linux/WSL integration and native Windows authoring are not newly verified. Wallpaper actions retain the existing fixed adapter support, including WSL refusal. No APK, Android language binding or TUI is shipped. See [Anodize](anodize.md).

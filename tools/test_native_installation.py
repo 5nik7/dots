@@ -32,9 +32,8 @@ class NativeInstallation(unittest.TestCase):
         self.assertTrue(all(self.engines), 'both native PowerShell engines are required')
         if preview := shutil.which('pwsh-preview'):
             self.engines.append(preview)
-        self.go = shutil.which('go')
         self.git = shutil.which('git')
-        self.assertTrue(self.go and self.git, 'preinstalled native Go and Git are required')
+        self.assertTrue(self.git, 'preinstalled native Git is required')
         self.tmp = tempfile.TemporaryDirectory(prefix='dots native full 雪 - ')
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name).resolve()
@@ -45,8 +44,10 @@ class NativeInstallation(unittest.TestCase):
         # Start with a bounded environment, never ambient Dots/app/startup inputs.
         self.env = {k: os.environ[k] for k in ('SystemRoot', 'WINDIR', 'COMSPEC',
                     'OS', 'PROCESSOR_ARCHITECTURE') if k in os.environ}
+        # Git is called by full path for the source copy. Enrolling an unrelated
+        # shim directory can also expose its python3 stub to the native CLI.
         self.env.update(PATH=os.pathsep.join(dict.fromkeys(str(Path(p).parent) for p in
-                        (sys.executable, self.go, self.git, *self.engines))),
+                        (sys.executable, *self.engines))),
             PATHEXT='.COM;.EXE;.BAT;.CMD', HOME=str(self.home), USERPROFILE=str(self.home),
             DOTS=str(self.repo), DOTS_COLOR='never', DOTS_ICONS='never', DOTS_PROGRESS='never',
             TERM='dumb', PYTHONDONTWRITEBYTECODE='1', PYTHONNOUSERSITE='1',
@@ -255,8 +256,6 @@ class NativeInstallation(unittest.TestCase):
 
     def test_missing_verified_build_preserves_engine_and_installs_remaining_components(self):
         # This branch must not need a compiler or recreate the missing executable.
-        self.env['PATH'] = os.pathsep.join(dict.fromkeys(str(Path(p).parent)
-            for p in (sys.executable, *self.engines)))
         self.assertIsNone(shutil.which('go', path=self.env['PATH']))
         fixture = """import json, sys
 from pathlib import Path
@@ -308,6 +307,9 @@ print(build.binary)
         self.assertEqual(existing.read_bytes(), b'previous inert fixture')
 
     def test_default_install_repeat_drift_and_restore(self):
+        go = shutil.which('go')
+        self.assertTrue(go, 'preinstalled native Go is required for the full build')
+        self.env['PATH'] += os.pathsep + os.pathsep.join(str(Path(p).parent) for p in (go, self.git))
         for engine in self.engines:
             result = self.invoke('Import-Module Microsoft.PowerShell.Management,Microsoft.PowerShell.Utility; '
                                  '$PSVersionTable.PSVersion.ToString()', engine, timeout=30)
