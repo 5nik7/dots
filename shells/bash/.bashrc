@@ -21,3 +21,4 @@ unset _dots_bash_rc _dots_bash_root
 _DOTS_STARTUP_MODE=full
 source "$DOTS/lib/dots/shell/startup.bash" || { unset _DOTS_STARTUP_MODE; return 1; }
 unset _DOTS_STARTUP_MODE
+export DISABLE_AUTOUPDATER=1
