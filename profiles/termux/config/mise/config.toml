@@ -3,3 +3,6 @@ experimental = true
 install_layout = "identity"
 [settings.self_update]
 auto = true
+
+[tools]
+pre-commit = "latest"
