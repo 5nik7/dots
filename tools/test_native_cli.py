@@ -697,7 +697,7 @@ class NativeCLI(unittest.TestCase):
             shutil.copytree(ROOT / ('themes/catppuccin-' + flavor), self.repo / ('themes/catppuccin-' + flavor))
         self.assertIn('candidate\tmocha\t', self.command('__complete','theme','catppuccin','--flavor','').stdout)
         self.assertIn('candidate\tred\t', self.command('__complete','theme','catppuccin','mocha','--color','').stdout)
-        self.assertIn('candidate\tansi-24bit\t', self.command('__complete','theme','color','red','').stdout)
+        self.assertIn('candidate\t24\t', self.command('__complete','theme','color','red','').stdout)
         native = json.loads(self.command('env', '--json').stdout)
         if shutil.which('bash') and os.name != 'nt':
             result = subprocess.run(['bash',str(self.repo / 'bin/dots-env'),'--json'],env=self.env,capture_output=True,text=True)

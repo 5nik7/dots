@@ -6,7 +6,8 @@ Use this guide for implementation changes to Dots Todo. For managing goal conten
 
 Read [Todo](../../docs/todo.md), [architecture](../../docs/architecture.md#todo-ownership) and the [focused plan](../../plans/todo.md). Trace only the relevant path:
 
-- `todo_core.py` owns scope, schema, aliases, hierarchy and guarded goal updates. Standalone Todo discovers project/global scope; `dots todo` pins Dots. Goal writes use the existing file transaction engine. Read [safety](../../docs/safety.md) before changing a mutation path.
+- `todo_labels.py` owns title generation and label syntax. `todo_core.py` owns scope, schema, label and alias reservations, reviewed assignment, hierarchy and guarded goal updates. Standalone Todo discovers project/global scope; `dots todo` pins Dots. Goal writes use the existing file transaction engine. Read [safety](../../docs/safety.md) before changing a mutation path.
+- Run `python3 -B tools/test_todo_label_generation.py` and `python3 -B tools/test_todo_labels.py` for selector and migration changes. Check stale reviews, undo and UUID exports. A running older worker must load schema 3 support before writing labeled goals. Keep service activation separate from source changes.
 - `todo_commands.py` owns parser/help/completion definitions; `generate_todo_commands.py` checks or regenerates static adapters. Follow the [command guide](commands.md) for route and metadata changes. Keep raw/JSON/path/completion output undecorated.
 - `todo_menu.py`, `todo_presentation.py` and `todo_input.py` own goal views and actions through shared presentation, selector and input adapters. `todo_layout.py` consumes numeric FZF geometry and match counts; its event path must not read goal storage or execute displayed text. Use [menu authoring](../../.codex/skills/dots-menu-authoring/SKILL.md) for changes to shared popup behavior.
 - `todo_index.py` and `todo_discovery.py` own private backend projections and filtered app-server events. `todo_sync.py` owns verified bindings, promotions, field recovery and explicit native goal control. `todo_sync_cli.py` and `todo_task_menu.py` share the commands and task browser.
@@ -22,6 +23,8 @@ Menu rows use stable goal identities and inert preview snapshots. Revalidate aft
 Plan Mode remains read-only. In execution mode, **Implement the plan** saves/reconciles linked goals through scoped CLI mutations, verifies parent UUIDs, and continues into the work without another save gate or interview. **Save these goals** saves only. Start the parent and each subgoal as work begins, append progress/verification, and complete verified children before parents. Retain recovery data and report external blockers honestly. Existing children and completed context must not be duplicated. Keep private links and history out of the portable document. Follow the [Codex handoff](../../.codex/skills/dots-todo-planning/SKILL.md#codex-handoff) for a paused save or authorized implementation. A checklist update, completed turn or ordinary Todo start cannot authorize native activation.
 
 ## Focused verification
+
+- For field and note input, run the [editor tests](../../docs/testing.md#todo-goals). Use a disposable editor and project or clean Neovim in an owned terminal. Keep literal and structured calls independent of interactive preferences.
 
 Follow [test isolation](testing.md). Choose the affected suites; run expensive Termux suites sequentially:
 

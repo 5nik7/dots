@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# dots:summary=Preview theme colors and file styles
-# dots:usage=[ID] [--native]
+# dots:summary=Inspect theme colors, styles or syntax
+# dots:usage=[ID] [--native|--styles|--syntax]
 # dots:argument=1|theme-id|Theme identifier
+# dots:option=--styles||flag|Show file types, MIME rules, extension rules and Git styles
+# dots:option=--syntax||flag|Show a syntax sample
 # dots:option=--native||flag|Show upstream palette colors
 DT_LIB=$(cd -- "${BASH_SOURCE[0]%/*}/../lib/dots/themes" && pwd) || exit
 set -- show "$@"

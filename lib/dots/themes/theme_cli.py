@@ -25,25 +25,29 @@ from progress import Progress, configure, permanent_output, sequence
 from command_names import allocate
 
 
-def preview(themes, identity, native=False):
-    palette = themes.load(identity)
-    if native:
-        # Native panel rendering is exposed by the existing presentation CLI.
-        result = subprocess.run([sys.executable, '-B', str(LIB / 'presentation.py'), '--theme', identity, '--native-table'],
-                                input=json.dumps(dict(title=palette['theme'] + ' — ' + palette['flavor'], colors=palette['palette'])).encode())
-        if result.returncode: raise ValueError('palette preview failed')
-    elif sys.stdout.isatty() or os.environ.get('FZF_PREVIEW_COLUMNS'):
-        from presentation import render_colors
-        render_colors(styles().resolve(palette, themes.directory(identity)), 'Configured sources', preview=True)
-    else:
+def preview(themes, identity, view='colors', *, redirected=False):
+    from palette_views import emit
+    palette = themes.load(identity, native_only=view == 'native')
+    if redirected and view == 'colors' and not (sys.stdout.isatty() or os.environ.get('FZF_PREVIEW_COLUMNS')
+            or os.environ.get('DOTS_MENU_CAPTURE') or os.environ.get('DOTS_COLOR') == 'always'
+            or os.environ.get('DOTS_ICONS') == 'always'):
         print(identity + ' (' + palette['mode'] + ')')
-        for key, value in sorted({**palette['colors'], 'mode': palette['mode']}.items()): print(key + '\t' + value)
+        for key, value in sorted({**palette['colors'], 'mode': palette['mode']}.items()):
+            print(key + '\t' + value)
+    else:
+        emit([(palette, themes.directory(identity))], view)
 
 
 def shell_init(palette, shell, generation=None):
     from file_platform import state_root
     import shlex
     active = str(state_root() / 'current/theme')
+    from color_formats import quote, shell_rows, fish_rows, check_name
+    colors = {**palette['palette'], **palette['colors']}
+    for name in colors:
+        check_name(name)
+    if len({key.casefold() for key in colors}) != len(colors):
+        raise ValueError('ambiguous PowerShell color names')
     if shell == 'powershell':
         lines = ["$env:DOTS_THEME_ID = '" + palette['id'] + "'", "$env:THEME = '" + active.replace("'", "''") + "'", "$env:DOTS_THEME_FAMILY = '" + palette['theme'] + "'", "$env:FLAVOR = '" + palette['flavor'] + "'"]
         directory = Themes().family_directory(palette)
@@ -60,30 +64,44 @@ def shell_init(palette, shell, generation=None):
             lines.append('$global:' + key + ' = @{')
             lines += ["  '" + k + "' = '" + v + "'" for k, v in data.items()]
             lines.append('}')
+        lines.append('$global:dots_colors = @{}')
+        lines.append("if (-not (Get-Variable dots_options -ErrorAction SilentlyContinue) -or $dots_options.DOTS_INIT_COLORS -ne '0') {")
         lines.append('$global:dots_colors = @{')
-        for name, value in palette['colors'].items():
+        for name, value in colors.items():
             lines.append("  '" + name + "' = @{")
             for format in FORMATS:
-                result = metric(name, value, format)
-                expression = "'" + result.replace("'", "''") + "'"
-                if result.startswith('\x1b'):
-                    expression = "([string][char]27 + '" + result[1:] + "')"
+                result = metric(value, format)
+                expression = quote(result, powershell=True)
                 lines.append("    '" + format + "' = " + expression)
             lines.append('  }')
-        lines.append('}')
+        lines.extend(['}', '}'])
         return '\n'.join(lines) + '\n'
     if shell == 'fish':
         value = active.replace('\\', '\\\\').replace("'", "\\'")
         lines = ['set -gx DOTS_THEME_ID ' + palette['id'], "set -gx THEME '" + value + "'", 'set -gx DOTS_THEME_FAMILY ' + palette['theme'], 'set -gx FLAVOR ' + palette['flavor']]
         for key, value in palette['palette'].items(): lines.append("set -g dots_color_" + key + " '" + value + "'")
         for key, value in palette['roles'].items(): lines.append("set -g dots_role_" + key + " '" + value + "'")
+        lines.extend(fish_rows(colors))
         return '\n'.join(lines) + '\n'
     if shell not in ('bash', 'zsh'): raise ValueError('unknown initialization shell')
     lines = ['export DOTS_THEME_ID=' + palette['id'], 'export THEME=' + shlex.quote(active), 'export DOTS_THEME_FAMILY=' + palette['theme'] + ' FLAVOR=' + palette['flavor']]
     for name, values in (('dots_palette', palette['palette']), ('dots_roles', palette['roles'])):
         lines.append('declare -gA ' + name + '=(' + ' '.join('[' + key + ']=' + shlex.quote(value) for key, value in values.items()) + ')')
-    for name, value in {**palette['palette'], **palette['roles']}.items():
-        lines.append('declare -gA ' + name + '=(' + ' '.join('[' + fmt + ']=' + shlex.quote(metric(name, value, fmt)) for fmt in FORMATS) + ')')
+    lines.extend((LIB / 'color-cleanup.sh').read_text().splitlines())
+    if palette['theme'] == 'catppuccin':
+        lines.append('declare -ga catppuccin_palette=(' + ' '.join(palette['palette']) + ')')
+        lines.append('declare -g catppuccin_flavor=' + palette['flavor'])
+        themes = Themes()
+        variants = themes.families().get('catppuccin', {})
+        for flavor in ('mocha', 'macchiato', 'frappe', 'latte'):
+            if flavor in variants:
+                native = themes.load(variants[flavor], native_only=True)['palette']
+                for name, value in native.items():
+                    lines.extend(shell_rows(flavor + '_' + name, value, shell))
+    lines.append('if [[ ${dots_options[DOTS_INIT_COLORS]:-1} == 1 ]]; then')
+    for name, value in colors.items():
+        lines.extend(shell_rows(name, value, shell))
+    lines.extend(['declare -ga _DOTS_THEME_COLOR_NAMES=(' + ' '.join(colors) + ')', 'fi'])
     return '\n'.join(lines) + '\n'
 
 
@@ -446,8 +464,10 @@ def backgrounds(themes, action, args, preflight=False, identity=None):
 
 def family(themes, name, args):
     families = themes.families()
+    powershell = os.name == 'nt' or bool(os.environ.get('DOTS_POWERSHELL'))
+    explicit = False
     if name not in families:
-        palette = themes.load(name); name, flavor = palette['theme'], palette['flavor']
+        palette = themes.load(name, native_only=True); name, flavor = palette['theme'], palette['flavor']
     else: flavor = None
     if not args or any(arg in ('help','-h','--help') for arg in args):
         from help_adapters import HelpView
@@ -457,17 +477,17 @@ def family(themes, name, args):
                 if mode == 'none': mode = 'never'
                 if mode not in ('always','never','auto'): raise ValueError('invalid decoration mode')
                 os.environ['DOTS_COLOR'] = mode
-        selected = themes.load(themes.pick(name, flavor))
+        selected = themes.load(themes.pick(name, flavor), native_only=True)
         ui = HelpView(prog='dots theme ' + name, commands=('show', 'set', 'init'), palette=selected)
         ui.heading('Theme palette: ' + name)
         ui.detail('Usage', 'dots theme ' + name + ' [FLAVOR] [show|set|init|COLOR [FORMAT]]')
         ui.detail('Flavors', list(families.get(name, {})), value_kind='argument')
         ui.detail('Formats', FORMATS, value_kind='argument')
-        ui.help_row('Options', '--flavor, --color NAME, --format, --raw, --array, --all, --completion',
+        ui.help_row('Options', '--flavor, --color NAME, --format, --raw (assignments), --array (JSON), --all, --native, --styles, --syntax, --completion',
                     kind='heading', value_kind='option')
         ui.detail('Activate', 'set [--dry-run] [--background] [--verbose]', value_kind='command')
         return
-    action, color, format, raw, array, all_flavors = 'show', None, 'hex', False, False, False
+    action, color, fmt, view, output, all_flavors = 'show', '', '', 'colors', '', False
     flags = []
     args = [part for arg in args for part in (arg.split('=', 1) if arg.startswith(('--flavor=', '--format=', '--completion=')) else [arg])]
     while args:
@@ -477,8 +497,12 @@ def family(themes, name, args):
             if key == 'color' and mode == 'none': mode = 'never'
             if mode not in ('always', 'never', 'auto'): raise ValueError('invalid decoration mode')
             os.environ['DOTS_' + key.upper()] = mode
-        elif token in ('-r','--raw'): raw = True
-        elif token in ('-a','--array'): raw = array = True
+        elif token in ('-r','--raw','-a','--array'):
+            if output: raise ValueError('choose one export mode')
+            output = 'raw' if token in ('-r','--raw') else 'array'
+        elif token in ('--native','--styles','--syntax'):
+            if view != 'colors': raise ValueError('choose one view')
+            view = token[2:]
         elif token == '--all': all_flavors = True
         elif token in ('--dry-run','--background','-v','--verbose'): flags.append(token)
         elif token == 'color': pass
@@ -488,40 +512,38 @@ def family(themes, name, args):
             print((LIB.parent / 'completion' / args[0]).read_text(), end=''); return
         elif token in ('-f','--flavor','-c','--color','-F','--format'):
             if not args:
-                values = families.get(name, {}) if token in ('-f','--flavor') else FORMATS if token in ('-F','--format') else themes.load(themes.pick(name, flavor))['palette']
+                if token in ('-c','--color'):
+                    if output: raise ValueError('choose one export mode')
+                    output = 'names'
+                    break
+                values = sorted(families.get(name, {})) if token in ('-f','--flavor') else FORMATS
                 print('\n'.join(values)); return
             value = args.pop(0)
+            if not value: raise ValueError('empty value for ' + token)
             if token in ('-f','--flavor'): flavor = value
-            elif token in ('-F','--format'): format = value
-            else: color = value
-        elif token == '-e': format = 'esc'
-        elif token in ('help','-h','--help'):
-            from help_presentation import colorize_help
-            print(colorize_help('Usage: dots theme ' + name + ' [FLAVOR] [show|set|init|COLOR [FORMAT]]',
-                                prog='dots theme ' + name, commands=('show','set','init'))); return
+            elif token in ('-F','--format'): fmt = value
+            else: color, explicit = value, True
         elif token in families.get(name, {}): flavor = token
-        elif token in FORMATS: format = token
-        elif token.startswith('-') or color: raise ValueError('invalid palette argument: ' + token)
-        else: color = token
-    identities = list(families[name].values()) if all_flavors else [themes.pick(name, flavor)]
+        elif token.startswith('-') or (color and fmt): raise ValueError('invalid palette argument: ' + token)
+        elif not color: color = token
+        else: fmt = token
+    if not all_flavors and not flavor and len(families[name]) > 1:
+        from palette_native import literal
+        for base in (themes.root, themes.user):
+            path = base / name / 'theme.toml'
+            if path.exists():
+                flavor = literal(path, 'metadata').get('default_flavor', flavor)
+        if not flavor: raise ValueError('choose a flavor for ' + name)
+    identities = [families[name][key] for key in sorted(families[name])] if all_flavors else [themes.pick(name, flavor)]
     if action != 'show':
-        if all_flavors or raw or color: raise ValueError('invalid activation/export options')
+        if all_flavors or output or color or fmt or view != 'colors': raise ValueError('invalid activation/export options')
         if action == 'set': main(['set', identities[0], *flags])
-        else: print(shell_init(themes.load(identities[0]), 'powershell' if os.name == 'nt' else 'bash'), end='')
+        else: print(shell_init(themes.load(identities[0]), 'powershell' if powershell else 'bash'), end='')
         return
     if flags: raise ValueError('operation flags require set')
-    for identity in identities:
-        palette = themes.load(identity)
-        if not color and not raw and format == 'hex': preview(themes, identity, native=True); continue
-        colors = {color: palette['palette'][color]} if color in palette['palette'] else palette['palette'] if color is None else None
-        if colors is None: raise ValueError('unknown palette color')
-        for key, value in colors.items():
-            result = metric(key, value, format)
-            if array and os.name == 'nt': print('$' + key + " = '" + result.replace("'", "''") + "'")
-            elif array:
-                import shlex
-                print(key + '=' + shlex.quote(result))
-            else: print(result if raw or color else key.ljust(20) + ' ' + result)
+    from palette_views import emit
+    emit([(themes.load(i, native_only=view == 'native'), themes.directory(i)) for i in identities],
+         view, fmt, color, output, all_flavors, powershell=powershell, explicit=explicit)
 
 
 def main(argv=None):
@@ -535,9 +557,11 @@ def main(argv=None):
     if action in ('set','refresh','switcher'):
         args = [a for a in args if a not in ('-v','--verbose')]
     if action in ('summary','show'):
-        native = '--native' in args; args = [a for a in args if a != '--native']
-        if len(args) > 1: raise ValueError('show accepts at most one theme ID')
-        preview(themes, args[0] if args else themes.current(), native or action == 'summary')
+        views = [a for a in args if a in ('--native', '--styles', '--syntax')]
+        args = [a for a in args if a not in views]
+        if len(args) > 1 or len(views) > 1: raise ValueError('choose at most one theme ID and one view')
+        preview(themes, args[0] if args else themes.current(), views[0][2:] if views else 'colors',
+                redirected=action == 'show')
     elif action == 'list':
         if not args: values = themes.ids()
         elif args == ['--families']: values = sorted(k for k,v in themes.families().items() if list(v) != ['default'])
@@ -556,13 +580,13 @@ def main(argv=None):
         parser = HelpArgumentParser()
         parser.add_argument('name'); parser.add_argument('format', nargs='?', default='hex', choices=FORMATS)
         parser.add_argument('--theme'); parser.add_argument('--native', action='store_true')
-        options = parser.parse_args(args); palette = themes.load(options.theme or themes.current())
+        options = parser.parse_args(args); palette = themes.load(options.theme or themes.current(), native_only=options.native)
         colors = palette['palette'] if options.native else {**palette['palette'], **palette['colors'], 'mode':palette['mode']}
         if options.name not in colors: raise ValueError('unknown color')
-        print(colors[options.name] if options.name == 'mode' else metric(options.name, colors[options.name], options.format))
+        print(colors[options.name] if options.name == 'mode' else metric(colors[options.name], options.format))
     elif action == 'init':
         from help_adapters import HelpArgumentParser
-        parser = HelpArgumentParser(); parser.add_argument('--shell', default='powershell' if os.name == 'nt' else 'zsh', choices=['powershell','bash','zsh','fish'])
+        parser = HelpArgumentParser(); parser.add_argument('--shell', default='powershell' if os.name == 'nt' or os.environ.get('DOTS_POWERSHELL') else 'zsh', choices=['powershell','bash','zsh','fish'])
         options = parser.parse_args(args); print(shell_init(themes.load(themes.current()), options.shell), end='')
     elif action in ('set','refresh'):
         from help_adapters import HelpArgumentParser
@@ -589,11 +613,16 @@ def main(argv=None):
         ids = themes.ids()
         while True:
             identity = ids[choose(themes, identities=ids)]
-            preview(themes, identity)
-            answer = Selector().pick('choose', 'Apply selected theme?', ['Cancel','Back','Apply'], 'Cancel')
-            if answer == 'Back': continue
-            if answer == 'Apply': publication(themes, identity, verbose=verbose)
-            break
+            view = 'colors'
+            while True:
+                preview(themes, identity, view)
+                answer = Selector().pick('choose', 'Theme action', ['Cancel','Back','Apply','Colors','Styles','Syntax'], 'Cancel')
+                if answer in ('Colors', 'Styles', 'Syntax'):
+                    view = answer.lower()
+                    continue
+                if answer == 'Apply': publication(themes, identity, verbose=verbose)
+                break
+            if answer != 'Back': break
     elif action == 'bg':
         if not args: raise ValueError('choose bg list|current|set|next|select|switcher')
         backgrounds(themes, args[0], args[1:])

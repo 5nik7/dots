@@ -237,6 +237,19 @@ class Reconciliation(Fixture):
         self.assertEqual(self.cycle(), 'suspended')
         self.assertFalse(self.server.writes)
 
+    def test_label_rename_is_local_and_survives_a_remote_title_edit(self):
+        self.mutate('edit', self.goal['id'], label='first-task')
+        self.assertEqual(self.cycle(), 'unchanged')
+        self.server.task['title'] = 'A different title'
+        self.cache()
+        self.assertEqual(self.cycle(), 'updated')
+        goal = Goals(self.selected).find('first-task')
+        self.assertEqual((goal['id'], goal['title'], goal['alias']),
+                         (self.goal['id'], 'A different title', 'first'))
+        self.assertEqual(self.link.read()['thread'], self.thread)
+        self.assertFalse(self.pair().get('conflicts'))
+        self.assertFalse(self.server.writes)
+
     def test_local_rename_remote_status_and_recovery(self):
         self.mutate('edit', self.goal['id'], title='Local café')
         before = self.current()
@@ -478,6 +491,7 @@ class Reconciliation(Fixture):
         self.index.steps(self.thread, 'turn', [a, b])
         result = sync.import_task(self.index, Goals(self.selected), task, step='2')
         saved = Goals(self.selected).find(result['goal'])
+        self.assertEqual(saved['label'], 'check')
         self.assertEqual((saved['parent'], saved['title'], saved['priority']),
                          (self.goal['id'], 'Check', self.goal['priority']))
         self.index.steps(self.thread, 'turn', [dict(b, status='completed'), a])
@@ -499,6 +513,7 @@ class Reconciliation(Fixture):
         result = sync.import_task(self.index, Goals(self.selected), other)
         imported = Goals(self.selected).find(result['goal'])
         self.assertEqual(imported['title'], other['title'])
+        self.assertEqual(imported['label'], 'ordinary-chat')
         self.assertFalse(imported['notes'])
         self.assertEqual(Link(self.selected, imported['id']).read()['thread'], other['id'])
         self.assertEqual(sync.import_task(self.index, Goals(self.selected), other)['status'], 'unchanged')

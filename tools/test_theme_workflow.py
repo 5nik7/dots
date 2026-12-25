@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import plistlib
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -558,8 +559,9 @@ printf '%s' "$GUM_CONFIRM_PROMPT_FOREGROUND"
 
     def test_presentation_and_raw_theme_queries(self):
         env = dict(self.env, DOTS_COLOR="always", DOTS_ICONS="never")
-        self.assertIn("theme set", self.dots("theme", env=env).stdout)
-        self.assertIn("theme bg next", self.dots("theme", "bg", env=env).stdout)
+        self.assertIn("Catppuccin Mocha", self.dots("theme", env=env).stdout)
+        background_help = self.dots("theme", "bg", env=env).stdout
+        self.assertIn("theme bg next", re.sub(r"\x1b\[[0-9;]*m", "", background_help))
         listing = self.dots("theme", "list", env=env).stdout
         self.assertIn("[+] current", listing)
         count = len(self.dots("theme", "list").stdout.splitlines())

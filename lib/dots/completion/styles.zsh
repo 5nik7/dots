@@ -167,6 +167,9 @@ _dots_completion_label() {
   # named "x -- y" must not be mistaken for a filename plus description.
   name=$label
   for word in "$word" "${(Q)word}"; do
+    # The entire Todo row identifies the goal, even if its title starts
+    # with the selector and contains the usual description delimiter.
+    [[ ${_dots_completion_todo:-0} != 1 ]] || break
     [[ -n $word && $label == "$word"* ]] || continue
     tail=${label#"$word"}
     if [[ $tail == [[:space:]]##--[[:space:]]* ]]; then
@@ -235,7 +238,7 @@ _dots_completion_ftb_complete() {
   fi
   _dots_completion_refresh
   local -A _dots_completion_groups _dots_completion_bookmark_icons _dots_completion_weather_icons
-  local _dots_completion_display=0 _dots_completion_owned=0 _dots_completion_weather=''
+  local _dots_completion_display=0 _dots_completion_owned=0 _dots_completion_weather='' _dots_completion_todo=0
   _dots_completion_original_complete "$@"
 }
 
@@ -313,6 +316,12 @@ _dots_completion_ftb_generate() {
 }
 
 _dots_completion_ftb_style() {
+  if [[ ${_dots_completion_todo:-0} == 1 && $1:$2 == -a:query-string ]]; then
+    # Selection is already prefix-filtered. Avoid preseeding a checkbox or
+    # shared title prefix that would silently hide other search results.
+    set -A "$3"
+    return 0
+  fi
   if [[ ${_dots_completion_weather:-} == (icons|night_icons|icon_colors|night_icon_colors) ]]; then
     [[ $1:$2:$3 != -m:single-group:header ]] || return 0
     if [[ $1:$2 == -a:query-string ]]; then
@@ -324,7 +333,7 @@ _dots_completion_ftb_style() {
   local result=$?
   if [[ ${_dots_completion_display:-0} == 1 && $1 == -a && $2 == fzf-flags ]]; then
     local -a flags=("${(@P)3}")
-    [[ ${_dots_completion_weather:-} != (icons|night_icons|icon_colors|night_icon_colors) ]] || flags+=(--no-multi)
+    [[ ${_dots_completion_todo:-0} != 1 && ${_dots_completion_weather:-} != (icons|night_icons|icon_colors|night_icon_colors) ]] || flags+=(--no-multi)
     if (( ${#_dots_completion_bookmark_icons} )); then
       flags+=('--delimiter=[\x00\x1f]' --with-nth=1,2,4 --nth=2)
     else

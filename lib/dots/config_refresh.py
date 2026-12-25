@@ -348,10 +348,19 @@ def invocation_visuals_only(before, after):
         cli = doc.get('apps', {}).get('cli', {})
         return dict(cli,
                     colors={k:v for k,v in cli.get('colors',{}).items()
-                            if not k.startswith(('progress.', 'help.', 'pkgs.'))},
-                    icons={k:v for k,v in cli.get('icons',{}).items() if not k.startswith(('progress.bar.', 'git.status.'))},
+                            if not k.startswith(('progress.', 'help.', 'pkgs.', 'theme.'))},
+                    icons={k:v for k,v in cli.get('icons',{}).items() if not k.startswith(('progress.bar.', 'git.status.')) and k != 'theme.swatch'},
+                    formatting={k:v for k,v in cli.get('formatting',{}).items() if k != 'theme'},
                     options={k:v for k,v in cli.get('options',{}).items() if k not in CLI_INVOCATION_OPTIONS})
     return affected(before, after) == ['cli'] and remaining(before) == remaining(after)
+
+
+def todo_activation(before, after):
+    def sync_settings(snapshot):
+        return snapshot['config'].get('apps', {}).get('todo', {}).get('sync')
+    if sync_settings(before) != sync_settings(after):
+        return 'next Todo invocation or sync cycle'
+    return 'next Todo invocation'
 
 
 def after_save(root, before):
@@ -408,7 +417,7 @@ def after_save(root, before):
             invocation = [dict(app=app, status='next invocation') for app in ('git','files','config')
                           if old_apps.get(app) != new_apps.get(app)]
             if old_apps.get('todo') != new_apps.get('todo'):
-                invocation.append(dict(app='todo', status='next Todo invocation or sync cycle'))
+                invocation.append(dict(app='todo', status=todo_activation(before, after)))
             def drawer_labels(doc):
                 return {key:value for key,value in doc.get('icons',{}).items() if key.startswith('apps.termux.title.')}
             if old_apps.get('termux') != new_apps.get('termux') or drawer_labels(before) != drawer_labels(after):
@@ -443,13 +452,16 @@ def preview_save(root, plan):
         before=snapshot(None,root,styles=style)
         after=snapshot(None,root,styles=style,controls=values)
         changes=affected(before,after)
+        if invocation_visuals_only(before, after):
+            return dict(schema=1,status='preview',consumers=changes,reason='Next invocation or popup, no theme publication or reload')
         if changes==['completion']:
             return dict(schema=1,status='preview',consumers=changes,reason='Next Zsh prompt and completion; no theme publication or reload')
         for app in ('git','files','config','todo'):
             if before['config'].get('apps',{}).get(app) != after['config'].get('apps',{}).get(app):
                 changes.append(app)
         if changes == ['todo']:
-            return dict(schema=1, status='preview', consumers=changes, reason='Next Todo invocation or sync cycle')
+            return dict(schema=1, status='preview', consumers=changes,
+                        reason=todo_activation(before, after).replace('next ', 'Next ', 1))
         old_bar = before['config'].get('apps', {}).get('yazi', {}).get('tab_bar')
         old_previewers = before['config'].get('apps', {}).get('fzf', {}).get('previewers')
         new_previewers = after['config'].get('apps', {}).get('fzf', {}).get('previewers')

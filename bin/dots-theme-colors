@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# dots:summary=Query, edit and export theme file and Git styles
-# dots:usage=[type|mime|extension|git|match|parse|export|set|reset] [ARGS]
-# dots:argument=1|choice:type,mime,extension,git,match,parse,export,set,reset|Color operation
+# dots:summary=List theme colors, preview syntax and manage file and Git styles
+# dots:usage=[styles|syntax|type|mime|extension|git|match|parse|export|set|reset] [ARGS]
+# dots:argument=1|choice:styles,syntax,type,mime,extension,git,match,parse,export,set,reset|Color operation
 # dots:argument=2|file-color-key|Style key or operation target
 # dots:argument=3|file-color-key|Style key
+# dots:option=--native||flag|List only the native palette
 # dots:option=--theme||theme-id|Inspect a theme or edit its overrides
 # dots:option=--configured||flag|Preview saved unpublished rules
 # dots:option=--json||flag|Structured data
@@ -30,4 +31,5 @@ DOTS=${DOTS:-$root}
 source "$root/lib/dots/shell/config.bash"
 _dots_config_load || exit
 export DOTS_COLOR=${DOTS_COLOR:-${dots_options[DOTS_COLOR]:-auto}}
+export DOTS_ICONS=${DOTS_ICONS:-${dots_options[DOTS_ICONS]:-auto}}
 exec python3 -B "$root/lib/dots/themes/file-colors.py" "$@"

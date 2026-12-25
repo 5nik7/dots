@@ -2,7 +2,7 @@
 # Works both as an autoloaded _dots function and when explicitly sourced.
 _dots() {
   local record kind value description display lead role glyph heading group
-  local -i width=0 i config_branch=0 glyph_choices=0 cursor=$CURRENT
+  local -i width=0 i config_branch=0 glyph_choices=0 todo_goals=0 cursor=$CURRENT
   local glyph_point glyph_value glyph_sgr
   local -a records candidates descriptions prefixes prefix_descriptions input_words candidate_types prefix_types typed
   if (( ${+functions[_dots_completion_role]} )); then
@@ -32,7 +32,8 @@ _dots() {
      (( ${input_words[(Ie)set]} && (${input_words[(Ie)config]} || ${input_words[(Ie)wttr]}) )); then
     glyph_choices=1
   fi
-  if [[ ${input_words[1]:t} == www || ${input_words[1]:t} == dots && ${input_words[(Ie)www]} -gt 0 ]]; then
+  if [[ ${input_words[1]:t} == (www|todo) || ${input_words[1]:t} == dots &&
+        ( ${input_words[(Ie)www]} -gt 0 || ${input_words[(Ie)todo]} -gt 0 ) ]]; then
     local icon_mode=${DOTS_ICONS:-${dots_options[DOTS_ICONS]:-auto}}
     local -i route=1
     if [[ ${input_words[1]:t} == dots ]]; then
@@ -46,7 +47,12 @@ _dots() {
         (( ++route ))
       done
     fi
-    if [[ ${input_words[route]:t} == www ]]; then
+    if [[ ${input_words[route]:t} == todo && route -lt CURRENT ]]; then
+      typed=(--display-types --todo-goals-plain)
+      if [[ $icon_mode == always || $icon_mode == auto && ${TERM:-dumb} != dumb && -o interactive ]]; then
+        typed[2]=--todo-goals
+      fi
+    elif [[ ${input_words[route]:t} == www ]]; then
       if [[ ${input_words[CURRENT-1]} == --icon || ${input_words[CURRENT]} == --icon=* ]]; then glyph_choices=1; fi
       if (( ${+_dots_completion_bookmark_icons} )) && [[ ${_DOTS_COMPLETION_ENABLED:-1} == 1 &&
             ( $icon_mode == always || $icon_mode == auto && ${TERM:-dumb} != dumb && -o interactive ) ]]; then
@@ -75,8 +81,12 @@ _dots() {
     value=${record%%$'\t'*}; description=${record#*$'\t'}
     role=candidate
     group=''
-    if [[ ${typed[2]:-} == --akg-groups && $description == *$'\t'*$'\t'* ]]; then
+    if [[ ${typed[2]:-} == (--akg-groups|--todo-goals|--todo-goals-plain) && $description == *$'\t'*$'\t'* ]]; then
       group=${description##*$'\t'}; description=${description%$'\t'*}
+      if [[ $group == (active|completed|removed) ]]; then
+        todo_goals=1
+        (( ! ${+_dots_completion_todo} )) || _dots_completion_todo=1
+      fi
     fi
     if [[ ${typed[2]:-} == --bookmark-icons && $description == *$'\t'*$'\t'* ]]; then
       glyph=${description##*$'\t'}; description=${description%$'\t'*}
@@ -93,14 +103,14 @@ _dots() {
     if [[ -n $typed && $description == *$'\t'* ]]; then
       role=${description##*$'\t'}; description=${description%$'\t'*}
       [[ $role == (command|option|value) ]] || role=candidate
-      [[ $group != (termux|akgur|installed|archive) ]] || role=$group-values
+      [[ $group != (termux|akgur|installed|archive|active|completed|removed) ]] || role=$group-values
     fi
     case $kind in
       candidate)
         if [[ ${input_words[cursor]} == *.. && ( $description == Branch ||
               ${_dots_completion_weather:-} == keys ) ]]; then config_branch=1; fi
         if [[ -n $description ]] && (( ${#value} > width )); then width=${#value}; fi
-        if [[ $value == (*=|*.|*\[) || $group == archive && $value == */ ]]; then
+        if [[ $value == *= || $todo_goals == 0 && $value == (*.|*\[) || $group == archive && $value == */ ]]; then
           prefixes+=("$value"); prefix_descriptions+=("$description")
           prefix_types+=("$role")
         else
@@ -115,7 +125,8 @@ _dots() {
   done
   # One display column across both ordinary matches and no-space prefixes.
   # compadd -d replaces the visible match; insertion still uses the raw arrays.
-  for (( i=1; i<=${#candidates}; i++ )); do
+  # A Todo row already contains the title and the exact selector separately.
+  for (( i=1; !todo_goals && i<=${#candidates}; i++ )); do
     display=${candidates[i]}
     glyph_value=${display#--icon=}
     if (( glyph_choices && ${#glyph_value} == 1 )); then
@@ -130,7 +141,7 @@ _dots() {
     [[ -z ${descriptions[i]} ]] || printf -v display '%-*s -- %s' "$width" "$display" "${descriptions[i]}"
     descriptions[i]=$display
   done
-  for (( i=1; i<=${#prefixes}; i++ )); do
+  for (( i=1; !todo_goals && i<=${#prefixes}; i++ )); do
     display=${prefixes[i]}
     [[ -z ${prefix_descriptions[i]} ]] || printf -v display '%-*s -- %s' "$width" "$display" "${prefix_descriptions[i]}"
     prefix_descriptions[i]=$display
@@ -138,17 +149,22 @@ _dots() {
   if [[ -n $wttr_map ]]; then
     _dots_wttr_map_matches
     return
-  elif [[ -n $typed && ${_DOTS_COMPLETION_ENABLED:-1} == 1 ]]; then
+  elif [[ $todo_goals == 1 || -n $typed && ${_DOTS_COMPLETION_ENABLED:-1} == 1 ]]; then
     local -a matches labels
     local _DOTS_COMPLETION_TYPE
     # Native group names and fzf-tab headings carry types without coloring the
     # provider protocol or inserting descriptions into the command line.
     local -a groups=(command option value candidate)
-    if [[ ${typed[2]:-} == --akg-groups ]]; then
+    if (( todo_goals )); then
+      groups=(active-values completed-values removed-values)
+    elif [[ ${typed[2]:-} == --akg-groups ]]; then
       groups=(command termux-values akgur-values installed-values archive-values value option)
     fi
     for _DOTS_COMPLETION_TYPE in "${groups[@]}"; do
       case $_DOTS_COMPLETION_TYPE in
+        active-values) heading='Active' ;;
+        completed-values) heading='Completed' ;;
+        removed-values) heading='Removed' ;;
         termux-values) heading='Termux packages' ;;
         akgur-values) heading='akgur packages' ;;
         installed-values) heading='Installed packages' ;;
@@ -174,6 +190,8 @@ _dots() {
   # Consuming .. can shorten the common prefix. Show the branch choices now,
   # instead of spending the first Tab merely replacing .. with that prefix.
   (( ! config_branch )) || compstate[list]=force
+  # Similar labels often start with a common project or topic name.
+  (( ! todo_goals || ${#candidates} + ${#prefixes} < 2 )) || compstate[list]=force
   return 0
 }
 if [[ $ZSH_EVAL_CONTEXT == *:file ]]; then

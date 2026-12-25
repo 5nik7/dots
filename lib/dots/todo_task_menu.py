@@ -10,13 +10,14 @@ from todo_commands import parser
 from todo_core import Goals
 from todo_index import opened
 from todo_menu import select
-from todo_sync_cli import catalog, details, conflicts, perform, render
+from todo_presentation import identity
+from todo_sync_cli import catalog, details, conflicts, perform, render, goal_labels
 from todo_worker import setting
 
 
-def show(result, context):
+def show(result, context, selected):
     stream = StringIO()
-    render(result, stream)
+    render(result, stream, selected=selected)
     page_text(stream.getvalue(), title='Todo · Codex', context=context)
 
 
@@ -28,13 +29,15 @@ def review_conflicts(selected, context):
     with opened() as index:
         items = conflicts(index, selected)
     if not items:
-        show(dict(action='conflicts', conflicts=[]), context)
+        show(dict(action='conflicts', conflicts=[]), context, selected)
         return
-    key = select('Conflicts', [(str(i), f"{r['goal'][:8]} · {r['field']}") for i, r in enumerate(items)], context)
+    labels = goal_labels(selected)
+    key = select('Conflicts', [(str(i), labels.get(r['goal'], r['goal'][:8]) + ' · ' + r['field'])
+                               for i, r in enumerate(items)], context)
     if key is None:
         return
     item = items[int(key)]
-    show(dict(action='conflicts', conflicts=[item]), context)
+    show(dict(action='conflicts', conflicts=[item]), context, selected)
     choices = [('cancel', 'Cancel'), ('todo', 'Keep Todo'), ('codex', 'Keep Codex')]
     if item['field'] != 'status':
         choices.append(('merge', 'Merge'))
@@ -53,7 +56,7 @@ def review_conflicts(selected, context):
 def invoke(selected, context, argv):
     args = parser().parse_args(argv)
     result = perform(selected, args, standalone=False)
-    show(dict(action=args.action, **result), context)
+    show(dict(action=args.action, **result), context, selected)
 
 
 def task_actions(selected, context, thread, target):
@@ -74,7 +77,7 @@ def task_actions(selected, context, thread, target):
             choices += [('import', 'Save as Todo'), ('link', 'Link to existing Todo')]
     choice = select('Codex task', choices, context)
     if choice == 'view':
-        show(dict(action='codex', **data), context)
+        show(dict(action='codex', **data), context, selected)
         return
     if choice == 'open':
         if context:
@@ -87,7 +90,7 @@ def task_actions(selected, context, thread, target):
     if choice == 'plans':
         plans = data['plans']
         if not plans:
-            show(dict(action='codex', **data), context)
+            show(dict(action='codex', **data), context, selected)
             return
         key = select('Plan revision', [(str(i), 'Plan ' + p['revision'] +
                       (' · selected' if data['selected_revision'] == p['revision'] else ''))
@@ -113,13 +116,13 @@ def task_actions(selected, context, thread, target):
     elif choice == 'link':
         goals = [g for g in store.goals if not g['removed']]
         if target:
-            identity = target['id']
+            goal_id = target['id']
         else:
-            identity = select('Link Todo', [(g['id'], clean(g['title']) + ' · ' + g['id'][:8])
-                                            for g in goals], context)
-        if not identity:
+            goal_id = select('Link Todo', [(g['id'], clean(g['title']) + ' · ' + identity(g))
+                                          for g in goals], context)
+        if not goal_id:
             return
-        argv = ['link', identity, '--thread', thread]
+        argv = ['link', goal_id, '--thread', thread]
     elif choice == 'import':
         argv.append('--save')
     elif choice == 'save':
@@ -130,7 +133,8 @@ def task_actions(selected, context, thread, target):
     if choice == 'run':
         label = 'Run now (consumes usage)'
     if choice == 'link':
-        label += ' · ' + clean(store.find(identity)['title'])
+        goal = store.find(goal_id)
+        label += ' · ' + identity(goal) + ' · ' + clean(goal['title'])
     if not confirm(label + ' · ' + clean(task['title'] or thread), context):
         return
     with opened() as index:
@@ -157,10 +161,12 @@ def browse_tasks(selected, context, target=None):
             ('archived', 'Hide archived' if archived else 'Include archived'),
             ('conflicts', 'Conflicts'), ('status', 'Sync status'), ('sync', 'Sync now'))]
         offset = len(entries)
+        labels = goal_labels(selected) if any(t['goal_id'] for t in rows) else {}
         for i, task in enumerate(rows):
             title = ('  ↳ ' if task['parent'] else '') + clean(task['title'] or task['id'])
             status = 'archived' if task['archived'] else task['goal_status'] or task['status']
-            entries.append(Entry('task-' + str(i), title + ' · ' + clean(status)))
+            label = labels.get(task['goal_id'])
+            entries.append(Entry('task-' + str(i), title + ' · ' + clean(status) + (' · ' + label if label else '')))
         try:
             choice = choose(Menu('todo:tasks', 'Codex · ' + view, tuple(entries)), mode='browse',
                             context=context, navigation=frame, compact=True, query=frame.get('query', ''),

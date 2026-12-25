@@ -4,13 +4,13 @@
 
 ```bash
 dots todo add "Improve shell startup" --priority high --tag performance
-todo add "Rework configuration" --alias config-rework
+todo add "Rework configuration" --label config-rework
 todo note config-rework "Keep machine-specific settings separate."
 todo add "Finish settings screen" --due 2026-11-15
 todo list --status open --tag ui
 todo --global add "Plan next month"
 todo --project "/path/with spaces" list
-todo brief GOAL_ID
+todo brief config-rework
 ```
 
 `--project` selects an existing directory explicitly, including a non-Git project. Project registrations use `dots/projects.json` under the native configuration root, with the existing `schema: 1`, `roots` and `projects` arrays. The `projects` entries define explicit project boundaries; `roots` remains a discovery setting for the session browser. Git worktrees and nested repositories have separate goal files. Scope overrides belong to standalone `todo`; `dots todo` always selects Dots.
@@ -19,53 +19,147 @@ The document and brief readers use the shared [CLI Markdown viewer](configuratio
 inside Dots' existing scrollable interfaces. This affects only display; copied and
 printed briefs, Markdown exports and Codex submissions keep their complete original text.
 
+## Choosing a label
+
+Create a goal with a title and use the suggested short name right away.
+
+```bash
+todo add "Fix tmux status bar"
+todo note tmux-status-bar "Check the narrow layout too."
+todo add "Add hierarchical Config browsing and shared value editors" --label config-editors
+todo edit config-editors --title "Improve shared editors"
+todo note config-editors "The label survives a title change."
+todo edit config-editors --label shared-editors
+```
+
+Todo saves each label with its goal. A title change in Todo or Codex leaves it alone.
+Automatic names use up to three meaningful words and 24 characters. Repeated names
+get a number such as `tmux-status-bar-2`. To choose your own, use `--label` on
+`add` or `edit`. Start with a lowercase ASCII letter and use up to 64 lowercase
+letters, digits, dots, underscores or hyphens. Avoid a trailing dot or a name
+made entirely of hexadecimal digits. Explicit collisions are refused. A goal
+reserves both its label and any alias in that scope, even after removal.
+
+Press Tab after `todo note ` to choose a goal. The styled Zsh fzf-tab picker
+lets you search by title and inserts only the selector. Active goals come first,
+then completed ones. An older goal without a label offers its alias or a unique
+UUID prefix. Type an alias or UUID prefix before Tab to complete one directly.
+Use `@dead` for a hexadecimal alias. Bare hexadecimal text always selects a UUID
+or unique UUID prefix. All goal operands accept labels, including `--parent`.
+Links, parent references, popup actions and agent instructions use full UUIDs.
+
+### Assign labels to existing goals
+
+Run `todo labels` for a read-only review of the entire selected scope, including
+completed and removed goals. Existing labels stay fixed. Compatible aliases are
+reused before generating names from titles. Pass one `--set FULL_UUID=LABEL` per
+correction. Repeat those options when saving.
+
+```bash
+todo labels --dry-run
+todo labels --set FULL_UUID=config-editors
+todo labels --set FULL_UUID=config-editors --yes --expect REVIEW_TOKEN
+```
+
+Replace the placeholders with the full UUID and the token from the **corrected**
+preview. `--expect` rejects changed input or a different mapping. Omit `--dry-run` when applying. Only `--yes`
+saves. The entire batch uses one retained transaction. For recovery, review
+`dots files undo TRANSACTION_ID --dry-run` before undoing it. Rerunning the
+assignment when all labels are saved makes no changes. `todo labels --json` is
+the label-to-UUID lookup for scripts. Existing goal JSON remains schema 2.
+
+Update other readers and restart any older Todo sync worker before the first
+schema 3 write, including creating a goal. An enabled worker can be refreshed
+with `todo service stop --yes` and `todo service start --yes` after checking
+`todo service status`. These actions are separate from label review.
+
 ## Commands and fields
 
 Bare invocation opens the popup when terminal streams are interactive and the terminal is usable; redirected output lists active goals. `browse` requests the popup explicitly, while `--print`, `--json` and `--markdown` bypass it. Help does not resolve a project or inspect goal data.
 
 | Command | Behavior |
 | --- | --- |
-| `add TITLE` | Create an open, normal-priority goal; omitted titles prompt interactively |
+| `labels [--set FULL_UUID=LABEL] [--expect TOKEN] [--yes]` | Review or save missing labels for this scope |
+| `add TITLE [--label LABEL]` | Create an open, normal-priority goal; omitted titles prompt interactively |
 | `list` | Query goals in the selected scope |
-| `show ID` | Show a goal and descendants, including removed records |
-| `edit ID` | Replace supplied fields, or choose a field interactively |
-| `note ID [TEXT]` | Append details to notes; omitted text opens multiline input interactively |
-| `start ID` | Set status to doing |
-| `done ID` | Complete the goal after all nonremoved descendants are complete |
-| `reopen ID` | Set status to open; reopen a completed parent before its children |
-| `remove ID` | Soft-remove a goal, retaining its fields and status |
-| `restore ID` | Restore a removed goal; restore its parent first |
+| `show LABEL` | Show a goal and descendants, including removed records |
+| `edit LABEL [--field FIELD] [--editor]` | Choose a field to edit, open one directly, or supply replacement values |
+| `note LABEL [TEXT]` | Append details to notes. Omit the text to use interactive input or `--editor` |
+| `start LABEL` | Set status to doing |
+| `done LABEL` | Complete the goal after all nonremoved descendants are complete |
+| `reopen LABEL` | Set status to open; reopen a completed parent before its children |
+| `remove LABEL` | Soft-remove a goal, retaining its fields and status |
+| `restore LABEL` | Restore a removed goal; restore its parent first |
 | `next` | Show the highest-ranked open/doing goal with no unfinished descendants |
-| `brief ID` | Print a read-only `/plan` interview brief for the complete subtree |
-| `plan ID` | Launch/resume the goal's named Codex thread in Plan Mode; `--new` starts a new association, `--dry-run` previews |
-| `codex [ID]` | [Browse private tasks](#codex-synchronization), objectives, plans and checklists |
-| `link ID --thread THREAD`, `unlink ID` | Associate or detach a conversation |
-| `run ID [--save]`, `pause ID` | Activate a persistent Codex goal, save it paused or pause it |
+| `brief LABEL` | Print a read-only `/plan` interview brief for the complete subtree |
+| `plan LABEL` | Launch/resume the goal's named Codex thread in Plan Mode; `--new` starts a new association, `--dry-run` previews |
+| `codex [LABEL]` | [Browse private tasks](#codex-synchronization), objectives, plans and checklists |
+| `link LABEL --thread THREAD`, `unlink LABEL` | Associate or detach a conversation |
+| `run LABEL [--save]`, `pause LABEL` | Activate a persistent Codex goal, save it paused or pause it |
 | `sync [--history]`, `sync --status` | Refresh and reconcile, or read the last snapshot |
-| `conflicts [ID]` | Inspect or resolve diverging edits |
+| `conflicts [LABEL]` | Inspect or resolve diverging edits |
 | `service ACTION` | Manage optional supervision and hooks |
 | `browse` | Open the goal popup |
 | `path` | Print the exact storage path |
 
-IDs are full UUID hex strings; unambiguous prefixes also work. Goals accept notes, priority (`high`, `normal`, `low`), repeatable tags, an optional ISO calendar due date and repeatable acceptance criteria. `add --parent ID` creates a subgoal; a completed parent must be reopened first. Acceptance criteria are statements to verify, not automatically evaluated checks.
+Goals accept notes, priority (`high`, `normal`, `low`), repeatable tags, an optional ISO calendar due date and repeatable acceptance criteria. `add --parent LABEL` creates a subgoal; a completed parent must be reopened first. Acceptance criteria are statements to verify, not automatically evaluated checks.
 
-Use `add --alias NAME` or `edit ID --alias NAME` to give a goal a memorable name, such as `config-rework`. Aliases begin with a lowercase letter and contain 1–64 lowercase letters, digits, dots, underscores or hyphens. Names are exact and case-sensitive, unique within the selected scope, and reserved even while a goal is removed. They do not change when titles change. `edit ID --clear alias` releases a name; restore a removed goal before changing its alias. Existing goals are not named automatically.
+Aliases remain optional additional names. Use `add --alias NAME` or `edit LABEL --alias NAME` to assign one and `edit LABEL --clear alias` to clear it. An alias has the same character and length rules as a label but allows hexadecimal names and a trailing dot. `@NAME` selects the alias explicitly. Clearing an alias leaves the saved label intact. Restore a removed goal before editing its names.
 
-Every ID operand, including `--parent`, accepts an alias. `@config-rework` explicitly selects an alias. Hexadecimal-only names require this prefix, for example `@dead`; bare hexadecimal text remains a UUID/prefix selector. Completion prefers a matching alias and retains UUID completion. Internal parent references, popup selection and agent brief update commands retain full UUIDs.
-
-`edit` supports `--title`, `--alias`, `--notes`, `--priority`, `--tag`, `--due`, `--accept`, and `--status open|doing|blocked|done`. Supplied notes, tags and acceptance criteria replace that field, with the required project tag retained. Repeat `--clear notes|due|tags|acceptance|alias` to clear fields; clearing project tags removes custom tags and leaves the project tag. Empty notes can also be supplied literally. There is no automatic reparenting or completion propagation.
+`edit` supports `--title`, `--label`, `--alias`, `--notes`, `--priority`, `--tag`, `--due`, `--accept`, and `--status open|doing|blocked|done`. Supplied notes, tags and acceptance criteria replace that field, with the required project tag retained. Repeat `--clear notes|due|tags|acceptance|alias` to clear fields; clearing project tags removes custom tags and leaves the project tag. Empty notes can also be supplied literally. There is no automatic reparenting or completion propagation.
 
 Project goals automatically keep the resolved project folder name as a tag: `dots` in this checkout, for example. Names preserve case, spaces and Unicode; a filesystem-root project uses its root anchor. The tag is appended after custom tags only when that exact value is absent. Global goals have no required tag. Folder renames require the new name while retaining previous tags as ordinary editable tags. Use `--tag=-name` for a tag beginning with a dash.
 
 Every successful goal-changing command fills missing project tags throughout that selected project's goal file, including subgoals, completed goals and removed records. The requested changes and backfill share one guarded transaction; previews/results include repaired records, and only changed records receive a new `updated` timestamp. A same-value edit can therefore repair older goals; repeating it after repair is a no-op. Reads never backfill, and other projects are not scanned. The project tag counts toward the 256-tag limit; affected goal IDs are reported and nothing is written if it will not fit. Custom tags are never silently discarded.
 
-`note ID TEXT` appends literal, possibly multiline text to the notes field, inserting a blank line when needed without changing existing text. It adds no timestamps or independent note records. Omit TEXT for interactive multiline input; noninteractive use and `--json`/`--dry-run` require explicit text. Blank additions, removed goals and appends exceeding the notes limit are refused. Use `--` before text beginning with a dash. Cancellation writes nothing. Repeating a note intentionally appends it again.
+`note LABEL TEXT` appends literal, possibly multiline text to the notes field, inserting a blank line when needed without changing existing text. It adds no timestamps or independent note records. Omit TEXT for interactive multiline input; noninteractive use and `--json`/`--dry-run` require explicit text. Blank additions, removed goals and appends exceeding the notes limit are refused. Use `--` before text beginning with a dash. Cancellation writes nothing. Repeating a note intentionally appends it again.
 
-List filters are `--query TEXT`, `--status`, `--priority`, repeatable `--tag`, `--overdue`, `--all`, and `--removed`. Query words match case-insensitively across aliases, titles, notes, tags and acceptance criteria. Filters combine; all requested tags must match. Active views exclude done and removed records. `--all` includes done but still excludes removed; `--removed` selects removed records. Overdue means unfinished and due before the local calendar date. Ordering is priority, due date (unset last), creation timestamp, then ID. `next` excludes blocked and removed goals and never changes status.
+List filters are `--query TEXT`, `--status`, `--priority`, repeatable `--tag`, `--overdue`, `--all`, and `--removed`. Query words match case-insensitively across labels, aliases, titles, notes, tags and acceptance criteria. Filters combine; all requested tags must match. Active views exclude done and removed records. `--all` includes done but still excludes removed; `--removed` selects removed records. Overdue means unfinished and due before the local calendar date. Ordering is priority, due date (unset last), creation timestamp, then ID. `next` excludes blocked and removed goals and never changes status.
 
-Use `--` before a title beginning with a dash. `list --markdown` and `show ID --markdown` export a readable document. `--json` produces the versioned contract described in [the specification](specification.md#todo-goal-documents). JSON, Markdown, completion, brief and path output bypass decoration. Ordinary human views share Dots semantic colors, icon controls and plain fallbacks.
+Use `--` before a title beginning with a dash. `list --markdown` and `show LABEL --markdown` export a readable document. `--json` produces the versioned contract described in [the specification](specification.md#todo-goal-documents). JSON, Markdown, completion, brief and path output bypass decoration. Ordinary human views share Dots semantic colors, icon controls and plain fallbacks.
 
-Todo human views use a two-space base indent with flush-left headings. Lists put the alias (or short UUID) on its own line above the title/status/priority summary, both at the same indent, with one blank line between goals. List Project/Goals fields use a single label/value gap; other detail views retain aligned values. This spacing also applies to implicit/`--print` lists and the missing-FZF fallback; wrapped lines within a goal stay together. `show` expands each goal into a prominent title, labeled fields, notes and acceptance blocks, and full UUID metadata. Titles are bold theme bright_magenta; aliases are bold theme accent, including Alias values and parent aliases; open is bold theme bright_green; high is bold theme warning, normal is regular orange, and low is bold muted. UUID identifiers retain their existing styling. Notes and acceptance text retain normal foreground. Popup rows and previews share these styles, while popup rows stay compact. At narrow widths UUID metadata moves below its label. Help uses plain command definitions with Dots-owned styling, including on Python 3.14.
+Todo human views use a two-space base indent with flush-left headings. Lists put the label (falling back to an alias or short UUID) on its own line above the title/status/priority summary, both at the same indent, with one blank line between goals. List Project/Goals fields use a single label/value gap; other detail views retain aligned values. This spacing also applies to implicit/`--print` lists and the missing-FZF fallback; wrapped lines within a goal stay together. `show` expands each goal into a prominent title, labeled fields, notes and acceptance blocks, and full UUID metadata. Titles are bold theme bright_magenta; labels and aliases use bold theme accent, including parent names; open is bold theme bright_green; high is bold theme warning, normal is regular orange, and low is bold muted. UUID identifiers retain their existing styling. Notes and acceptance text retain normal foreground. Popup rows and previews share these styles, while popup rows stay compact. At narrow widths UUID metadata moves below its label. Help uses plain command definitions with Dots-owned styling, including on Python 3.14.
+
+## Edit in your editor
+
+Use `--editor` to open a temporary file in the program named by your
+`EDITOR` environment variable. The examples use a goal labeled `config-editors`.
+
+```bash
+todo edit config-editors --editor
+todo edit config-editors --field notes --editor
+todo note config-editors --editor
+todo browse --editor
+```
+
+The first command opens the field picker. The second opens all existing notes
+for replacement. The third starts with an empty file and appends what you write
+after the existing notes. In the browser, choose **Edit** or **Add note**.
+The same options work with `dots todo` in the Dots checkout.
+
+Use `--field` to go straight to `title`, `label`, `alias`, `notes`, `status`,
+`priority`, `tags`, `due` or `acceptance`. Write one tag or acceptance criterion
+per line. Notes support multiple lines. Use one line for the other fields.
+The normal validation and completion rules still apply.
+
+Save and exit to apply your edit. Quitting without saving leaves the goal
+unchanged. A blank **Add note** buffer does nothing. Saving an empty **Edit →
+notes** buffer clears the existing notes. An editor failure or a concurrent
+goal-file change prevents the write. The temporary file is removed on exit.
+
+To make this the default for interactive edits and notes, run
+`dots config set todo.use_editor true`. Use `--no-editor` for a single built-in
+prompt or `dots config set todo.use_editor false` to restore built-in prompts.
+The preference applies on the next invocation. New-goal titles and filters keep
+their existing prompts.
+
+Set `EDITOR` to a command that waits for the file to close, such as `nvim`
+or `code --wait`. Quote paths with spaces inside the variable. In PowerShell
+set `$env:EDITOR` to a native executable and any required arguments. Todo passes
+the file as the last argument. Shell aliases, pipelines and substitutions are
+not evaluated. For scripts, supply literal values such as `--notes TEXT` or
+`note LABEL TEXT` without editor flags. JSON, dry runs and redirected edits
+never launch the editor.
 
 ## Storage and recovery
 
@@ -73,26 +167,26 @@ Project files live at `.dots/todo.json`; they are portable and may be committed 
 
 Only a successful mutation initializes storage. Listing, completion, help, briefs, previews and `--dry-run` do not create directories, locks or state. Updates use the existing guarded transaction engine, retain recovery copies and reject concurrent changes. Malformed documents, unsupported schemas, links, special files and unsafe parents are refused. Repeating an unchanged update writes nothing. Use the reported transaction with `dots files history`, `dots files recover`, and `dots files undo` under their existing drift rules; undo can restore an entire previous goal document, whereas `todo restore` changes only the selected removed goals.
 
-New and updated documents use schema 2. Schema-1 files remain readable and expose null aliases in schema-2 JSON output. Reading or an unchanged update never rewrites an old file. Its next effective mutation upgrades the document in the same guarded transaction, retaining the exact prior bytes for recovery/undo. Older Todo versions that only accept schema 1 cannot read an upgraded file.
+A goal creation, label edit or confirmed assignment writes schema 3. Schema 1 and 2 files remain readable. Adding a new goal leaves older goals without labels until review. Unrelated edits to older files use schema 2. Reads, dry runs and unchanged edits preserve the original file. Older clients that only support schemas 1 and 2 cannot open schema 3.
 
 Remove asks for confirmation in a terminal and requires `--yes` otherwise. JSON removal requires `--yes` or `--dry-run`. Removing a parent with live descendants requires `--recursive`; recursive restore restores all descendants. Removed records are retained without automatic pruning. All mutating routes accept `--dry-run`. Data output never prompts. Exit statuses are 0 for success (including empty/unchanged results), 1 for operation/storage errors, 2 for argument errors and 130 for cancellation.
 
 ## Popup and agent handoff
 
-The Dots launcher includes **todo**, opening the Dots project browser. FZF owns the popup in tmux; outside tmux and on native Windows it uses the terminal. Enter opens goal actions; Alt-N creates a goal, Alt-F changes filters, F1 shows keys, Escape returns, and Ctrl-C cancels. Preview controls are Alt-P and Alt-J/K. Empty searches retain New/Filters/Help/Back. Query and goal focus survive actions. Text entry and readers open only after the chooser closes. Optional Gum provides single/multiline input, with plain terminal input when unavailable. A failed running input is never retried through a different backend.
+The Dots launcher includes **todo**, opening the Dots project browser. FZF owns the popup in tmux; outside tmux and on native Windows it uses the terminal. Enter opens goal actions. Alt-N creates a goal, Alt-F changes filters, F1 shows keys, Escape returns, and Ctrl-C cancels. Preview controls are Alt-P and Alt-J/K. Empty searches retain New/Filters/Help/Back. Query and goal focus survive actions. Text entry and readers open only after the chooser closes. Optional Gum provides single/multiline input, with plain terminal input when unavailable. A failed running input is never retried through a different backend.
 
-Both the tree and regular FZF pickers in `todo` and `dots todo` put the first nine characters of the goal UUID at the end of the row.
+Both tree and regular FZF pickers in `todo` and `dots todo` put the label last. Older records fall back to their alias or the first nine characters of the UUID.
 
 ```text
-󰄱 Restore Codex… · doing · b6956df0e
-󰄵 Verify service · done · 6e95bd137
+󰄱 Restore Codex… · doing · restore-codex
+󰄵 Add hierarchical Config… · done · config-editors
 ```
 
-`󰄱` marks open, doing and blocked goals. `󰄵` marks done goals. Removed goals show `removed` and keep their underlying completion icon. Use Alt-F or `browse --all` to include completed work. Long titles shorten first. Search by alias even when the title is clipped. The preview shows the alias, priority, due date and full ID. Actions still use the full UUID. [Configure the checkboxes](configuration.md#todo-synchronization) independently of the tmux icon.
+`󰄱` marks open, doing and blocked goals. `󰄵` marks done goals. Removed goals show `removed` and keep their underlying completion icon. Use Alt-F or `browse --all` to include completed work. Long titles shorten first. Search by title, label, alias or UUID even if rows are clipped. The preview shows the full label, any distinct alias, priority, due date and full UUID. Actions still use the full UUID. [Configure the checkboxes](configuration.md#todo-synchronization) independently of the tmux icon.
 
 Previews are inert snapshots addressed by numeric tokens. Each write rereads the document and refuses stale selection. Removal offers Cancel first and identifies the affected subtree. Missing FZF or popup support lists goals with an explanation; no action is selected automatically. The tmux goal browser stays nearly full screen with a one-cell outer margin. Its bottom preview expands into all space left after the current search matches, headers and notices, recalculating while you type and when the selector resizes. Expansion keeps every matching goal visible. Crowded or zero-match results use the compact four-row preview, shrinking further on short terminals. For example, at 80×24 without a notice, one match gets 12 preview rows, five get eight, and nine or more retain four. Alt-J/K scrolls the full details. Alt-P keeps a hidden preview hidden during searches and restores its current adaptive size when shown. Outside tmux, the terminal browser uses the same adaptive policy; older FZF capabilities retain the static compact layout.
 
-Goal actions include **add note** for multiline appending. **Edit → alias** assigns or renames a goal; an empty alias clears it. Both inputs open after the chooser closes and retain UUID-based selection when returning to the browser.
+Goal actions include **add note** for multiline appending. **Edit → label** sets or renames the label. **Edit → alias** manages a separate alias. An empty alias clears it. Inputs open after the chooser closes and retain UUID-based selection when returning to the browser.
 
 When several clients share the invoking tmux session, use `todo browse --client CLIENT` (or the Dots launcher with its `--client` option). The popup targets only that client. Direct invocation refuses an ambiguous client; native Windows uses the terminal and does not support tmux client targeting.
 
@@ -120,11 +214,11 @@ Every printed, copied and Codex-submitted planning brief optionally references `
 
 ## Plan a goal in Codex
 
-Run `todo plan ID` (or `dots todo plan ID` for Dots) to open a planning conversation for the selected goal and all nonremoved descendants. Aliases work as usual. Direct invocation uses the current terminal. **Plan in Codex** in the popup closes the menu and opens a new tmux window on the invoking server/client; outside tmux it uses the current terminal. The new tmux window uses the configured `status.todo` icon (normally 󰄬), with `todo` as the short fallback for an empty icon. Window numbers, status markers and attention styling remain available; the full title stays inside Codex. The action requires a terminal and refuses removed goals. Opening a plan does not change goal status.
+Run `todo plan ID` (or `dots todo plan ID` for Dots) to open a planning conversation for the selected goal and all nonremoved descendants. Labels and aliases work as usual. Direct invocation uses the current terminal. **Plan in Codex** in the popup closes the menu and opens a new tmux window on the invoking server/client; outside tmux it uses the current terminal. The new tmux window uses the configured `status.todo` icon (normally 󰄬), with `todo` as the short fallback for an empty icon. Window numbers, status markers and attention styling remain available; the full title stays inside Codex. The action requires a terminal and refuses removed goals. Opening a plan does not change goal status.
 
 In tmux, starting or resuming through Todo lets the [status marker](tmux.md#attention-and-status) show a check while Codex is idle. A finished turn uses the green alert first. The check then takes the usual idle color until work resumes. Dots hides the automatic popup name beside the marker and preserves custom names. A matching window name or a manual Codex resume outside Todo does not enable this behavior.
 
-Thread names follow `[project] alias — goal title`, omitting absent aliases and using `global` for global goals. Every selected goal owns its own thread; selecting a child does not reuse its parent's association. Later launches resume that thread. Synchronized names follow the field review rules below. Idle threads receive refreshed goal context. Active turns and pending questions attach without another submission. `--new` records a new association and retains the old conversation. `--dry-run` prints a preview without contacting Codex or writing state.
+Thread names follow `[project] alias — goal title`, omitting absent aliases and using `global` for global goals. Labels never enter the thread name, objective or conflict comparison. Every selected goal owns its own thread; selecting a child does not reuse its parent's association. Later launches resume that thread. Synchronized names follow the field review rules below. Idle threads receive refreshed goal context. Active turns and pending questions attach without another submission. `--new` records a new association and retains the old conversation. `--dry-run` prints a preview without contacting Codex or writing state.
 
 Termux uses the existing `codex-termux` runit server and effective runit port; it does not start/restart the service or change personal settings. The optional Python WebSocket dependency is declared in [`tools/requirements-todo-codex.txt`](../tools/requirements-todo-codex.txt). Native Linux, WSL and Windows use their native Codex daemon/proxy; starting that local daemon is part of an explicit launch. Missing runtimes, dependencies, connections or Plan Mode capabilities report an error. Model, configured Plan reasoning effort, approval and sandbox settings are inherited. The launcher uses the app-server's explicit Plan Mode and verifies it before attaching the TUI. It does not install/update Codex or alter authentication, hook trust or configuration.
 
@@ -175,9 +269,9 @@ todo codex GOAL_ID --open
 
 `todo sync` refreshes the private index across projects and reconciles links in the selected scope. The first scan includes all available history by default. `--history` requests a fresh history scan including archived threads. Large scans continue across normal passes. `todo sync --status` reads the last snapshot offline. Inspect gaps, unavailable goals or incomplete plans before relying on old data. An app-server can omit old or ephemeral work. A transient checklist that no listener recorded cannot be recovered from a transcript. Archived and agent threads are context only.
 
-Standalone `todo codex --all-projects` searches across scopes. For changes, select the owning project or global scope. Register non-Git project directories in the workspace configuration so automatic discovery and explicit links agree. `dots todo` stays pinned to Dots. A link associates one full Todo UUID with one top-level thread on the same backend. Link creation records the current values on both sides. It preserves existing differences. Use `--replace` only to transfer that association after checking both threads. `todo unlink GOAL_ID --yes` detaches without deleting conversations or goals.
+Scoped task views show the linked label alongside the UUID when available. Standalone `todo codex --all-projects` searches across scopes and keeps the UUID to avoid confusing same-named goals in different projects. For changes, select the owning project or global scope. Register non-Git project directories in the workspace configuration so automatic discovery and explicit links agree. `dots todo` stays pinned to Dots. A link associates one full Todo UUID with one top-level thread on the same backend. Link creation records the current values on both sides. It preserves existing differences. Use `--replace` only to transfer that association after checking both threads. `todo unlink GOAL_ID --yes` detaches without deleting conversations or goals.
 
-To create a new portable goal from a task, use `todo codex --thread THREAD --save --yes`. It copies the title and links the task. Project goals can enter Git, so review the title first. Only agreed work packages belong in the goal tree. Use `todo codex GOAL_ID --promote 2 --yes` to save checklist step 2 as an open child. Repeating the same promotion in one turn reuses the saved child. A completed checklist step alone cannot complete a Todo.
+To create a new portable goal from a task, use `todo codex --thread THREAD --save --yes`. It copies the title, generates a label and links the task. Project goals can enter Git, so review the title first. Only agreed work packages belong in the goal tree. Use `todo codex GOAL_ID --promote 2 --yes` to save checklist step 2 as an open child. Repeating the same promotion in one turn reuses the saved child. A completed checklist step alone cannot complete a Todo.
 
 ### Plans, objectives and progress
 
@@ -226,7 +320,7 @@ mutations. Popup fuzzy search rebuilds the hierarchy from an inert private
 snapshot, without opening the store or running goal content. An independent New
 Goal action remains available. Existing guarded updates still reread the store.
 
-`colors.todo.field.FIELD.label` and `.value` style aliases, IDs, titles, notes,
+`colors.todo.field.FIELD.label` and `.value` style labels, aliases, IDs, titles, notes,
 tags, due/parent fields, subgoal identities/titles, counts, acceptance and dates.
 Status/priority have their existing semantic styles. Todo indentation, level
 indentation, spacing and alignment remain scoped to its human views. JSON,

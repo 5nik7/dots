@@ -11,7 +11,16 @@ def configure(ui):
     return ui
 
 
-def identity(goal):return alias_selector(goal['alias']) if goal.get('alias') else goal['id'][:8]
+def identity(goal, *, short=8):
+    return goal.get('label') or (alias_selector(goal['alias']) if goal.get('alias') else goal['id'][:short])
+
+
+def identity_style(goal, styles, child, fallback):
+    if goal.get('label') or goal.get('alias'):
+        return field('alias', fallback=styles['accent'])
+    return field('subgoal_id' if child else 'id', fallback=fallback)
+
+
 def state(goal):return 'removed' if goal['removed'] else goal['status']
 
 
@@ -45,7 +54,7 @@ def tail(goal,styles,due=True):
 
 def summary(ui,goal,styles=None,*,stacked=False,context=False,child=False):
     styles=styles or named_styles(ui);label=identity(goal)
-    label_code=field('alias' if goal.get('alias') else 'subgoal_id' if child else 'id',fallback=styles['accent'] if goal.get('alias') else '94')
+    label_code=identity_style(goal, styles, child, '94')
     spans=[(goal['title'],field('subgoal_title' if child else 'title',fallback=styles['emphasis'])),*tail(goal,styles)]
     if context:
         label_code=styles['muted'];spans=[(text,styles['muted']) for text,_ in spans]+[(' [context]',styles['muted'])]
@@ -61,14 +70,17 @@ def detail(ui,goal,*,goals=(),progress=None,styles=None):
         ui.detail_spans(label,[(str(value),field(name,fallback=fallback or styles['foreground']))],label_code=field(name,'label','94'))
     ui.heading_spans([(goal['title'],field('title',fallback=styles['emphasis']))])
     if progress is not None:row('subgoals','Subgoals',progress)
-    if goal.get('alias'):row('alias','Alias',identity(goal),styles['accent'])
+    if goal.get('label'):row('alias','Label',goal['label'],styles['accent'])
+    if goal.get('alias') and goal['alias'] != goal.get('label'):
+        row('alias','Alias',alias_selector(goal['alias']),styles['accent'])
     row('status','Status',state(goal),status_style(goal,styles))
     row('priority','Priority',goal['priority'],priority_style(goal,styles))
     if goal['due']:row('due','Due',goal['due'])
     if goal['tags']:row('tags','Tags',', '.join(goal['tags']))
     if goal['parent']:
         parent=next((g for g in goals if g['id']==goal['parent']),None)
-        row('parent','Parent',identity(parent) if parent else goal['parent'],styles['accent'] if parent and parent.get('alias') else None)
+        row('parent','Parent',identity(parent) if parent else goal['parent'],
+            styles['accent'] if parent and (parent.get('label') or parent.get('alias')) else None)
     if goal['notes']:
         ui.emit();ui.heading_spans([('Notes',field('notes','label','96'))])
         for line in goal['notes'].split('\n'):
@@ -85,41 +97,38 @@ def detail(ui,goal,*,goals=(),progress=None,styles=None):
         if goal.get(name):row(name,name.title(),goal[name])
 
 
-def popup_id(goal):
-    return goal['id'][:9]
-
-
 def compact(ui, goal, width, styles=None, *, context=False, child=False, indent=0):
-    """Reserve the status and short UUID before fitting the popup title."""
+    """Reserve the status and selector before fitting the popup title."""
     from style_config import current
     styles = styles or named_styles(ui)
 
     def paint(text, code):
         return ui.paint(text, styles['muted'] if context else code, icon_styles=False)
 
-    identity = popup_id(goal)
+    label = identity(goal, short=9)
     status = state(goal)
     separator = ' · '
-    suffix = paint(identity[:width], field('subgoal_id' if child else 'id', fallback=styles['blue']))
-    room = width - cells(identity) - cells(separator)
-    if room < cells(status):
-        return suffix
+    label_style = identity_style(goal, styles, child, styles['blue'])
+    room = width - cells(status) - 2 * cells(separator)
+    if room < 2:
+        return paint(fit(label, width).rstrip(), label_style)
     dot = paint(separator, styles['muted'])
-    suffix = paint(status, status_style(goal, styles)) + dot + suffix
-    room -= cells(status) + cells(separator)
-    if room < 1:
-        return suffix
 
     complete = goal['status'] == 'done'
     role = 'status.todo_complete' if complete else 'status.todo_incomplete'
     glyph = clean(ui.icon(role, '󰄵' if complete else '󰄱')) if ui.icons else ''
     icon = ''
-    if 0 < cells(glyph) < room - 1:
+    if 0 < cells(glyph) < room - 2:
         prefs = current()
         code = (prefs.sgr('icons.' + role, app='cli') if prefs and prefs.style('icons.' + role, app='cli')
                 else styles['emphasis'])
         icon = paint(glyph, code) + ' '
         room -= cells(glyph) + 1
+    # Prefer the full label. When it cannot fit, keep the title recognizable too.
+    if cells(label) > room - 2:
+        label = fit(label, max(1, room - 4)).rstrip()
+    suffix = paint(status, status_style(goal, styles)) + dot + paint(label, label_style)
+    room -= cells(label)
     # Deep trees may use the spare title space, keeping a visible title.
     indent = min(128, indent, max(0, room - 4))
     title = fit(clean(goal['title']), room - indent).rstrip()

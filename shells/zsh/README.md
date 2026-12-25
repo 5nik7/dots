@@ -144,7 +144,7 @@ This opt-in runner copies both into the public fixture, leaves the selector unse
 
 ## Shared theme selection
 
-The [theme engine](../../docs/themes.md#shell-and-neovim-behavior) supplies current-theme arrays such as `${blue[hex]}` and `${hint[esc]}`, preserving fixed Catppuccin flavor arrays for compatibility. `dots theme set ID` publishes a shared selection; the next
+The [theme engine](../../docs/themes.md#shell-and-neovim-behavior) supplies current-theme arrays such as `${blue[hex]}` and `${hint[fg]}`, preserving fixed Catppuccin flavor arrays for compatibility. `dots theme set ID` publishes a shared selection; the next
 prompt loads its initialization once. The unchanged prompt path uses builtins only
 and preserves command status. `set_theme ID` remains session-only; `change_theme ID`
 persists through the shared publisher.

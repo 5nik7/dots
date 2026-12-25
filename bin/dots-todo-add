@@ -7,13 +7,14 @@
 # dots:option=--project||directory|Use this project directory (standalone todo only)
 # dots:option=--color||choice:auto,always,never,none|Color mode
 # dots:option=--icons||choice:auto,always,never|Icon mode
-# dots:option=--alias||string|Explicit unique name for this goal
+# dots:option=--label||string|Set a unique label (defaults to a short name from the title on add)
+# dots:option=--alias||string|Explicit unique alias for this goal
 # dots:option=--notes||string|Goal notes
 # dots:option=--priority||choice:high,normal,low|Goal priority
 # dots:option=--tag||todo-tag|Goal tag; repeat to filter or set tags; project tag is retained
 # dots:option=--due||string|Due date in YYYY-MM-DD format
 # dots:option=--accept||string|Acceptance criterion; repeat for several
-# dots:option=--parent||todo-id|Parent goal ID for a new subgoal
+# dots:option=--parent||todo-id|Parent label, alias or UUID for a new subgoal
 # dots:option=--dry-run||flag|Preview without changing storage
 # dots:option=--json||flag|Print versioned JSON without interaction
 # dots:example=dots todo add "A new goal"

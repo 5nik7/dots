@@ -30,11 +30,70 @@ class TodoShells(MenuFixture):
         self.env['PATH'] = str(self.repo/'bin')+os.pathsep+self.env['PATH']
         os.environ['PATH'] = self.env['PATH']
         from todo_core import Goals, scope
-        self.goal = Goals(scope()).mutate('add',title='Completion café',alias='dots-goal',tags=['unique-tag'])['goals'][0]
+        self.goal = Goals(scope()).mutate('add',title='Completion café',alias='dots-goal',
+                                          label='coffee-run',tags=['unique-tag'])['goals'][0]
         # The standalone command runs outside Dots: explicitly register the owned home.
         config=self.home/'config/dots';config.mkdir(parents=True,exist_ok=True)
         (config/'projects.json').write_text(json.dumps(dict(schema=1,projects=[str(self.home)])))
-        self.other = Goals(scope(standalone=True,project=self.home)).mutate('add',title='Other project',alias='project-goal') ['goals'][0]
+        self.other = Goals(scope(standalone=True,project=self.home)).mutate('add',title='Other project',
+                                                                           alias='project-goal')['goals'][0]
+
+    def test_labels_prefixes_and_scoped_statuses(self):
+        from native_completion import complete as native, mark_editor_quoting
+        from todo_core import Goals, scope
+        store = Goals(scope())
+        done = store.mutate('add', title='Closed goal', label='closed', alias='dead')['goals'][0]
+        Goals(scope()).mutate('done', done['id'])
+        gone = Goals(scope()).mutate('add', title='Removed goal', label='deleted')['goals'][0]
+        Goals(scope()).mutate('remove', gone['id'])
+        before = store.path.read_bytes()
+        for shell in ('powershell', 'nu', 'xonsh'):
+            def values(*words):
+                return [r['value'] for r in native(self.repo, shell, list(words))]
+            with self.subTest(shell=shell):
+                self.assertEqual(values('todo', '--project', str(self.home), 'note', ''), ['other-project'])
+                self.assertEqual(values('dots', 'todo', 'note', ''), ['coffee-run', 'closed'])
+                self.assertEqual(values('dots', 'todo', 'show', ''), ['coffee-run', 'closed', 'deleted'])
+                self.assertEqual(values('dots', 'todo', 'restore', ''), ['deleted'])
+                self.assertEqual(values('dots', 'todo', 'add', '--parent='), ['--parent=coffee-run'])
+                self.assertEqual(values('dots', 'todo', 'add', '--parent', 'dots-'), ['dots-goal'])
+                self.assertEqual(values('dots', 'todo', 'show', '@de'), ['@dead'])
+                words = ['dots', 'todo', 'show', '@de']
+                matches = native(self.repo, shell, words)
+                mark_editor_quoting(words, matches)
+                self.assertTrue(matches[0]['quote'])
+                self.assertEqual(values('dots', 'todo', 'note', 'cof'), ['coffee-run'])
+                self.assertEqual(values('dots', 'todo', 'show', gone['id'][:8]), [gone['id']])
+                self.assertEqual(values('dots', 'todo', 'edit', 'coffee-run', '--lab'), ['--label'])
+                self.assertEqual(values('dots', 'todo', 'edit', 'coffee-run', '--edi'), ['--editor'])
+                self.assertEqual(values('todo', 'note', 'coffee-run', '--no-ed'), ['--no-editor'])
+                self.assertEqual(values('todo', 'edit', 'coffee-run', '--field', 'n'), ['notes'])
+                self.assertEqual(values('dots', 'todo', 'edit', 'coffee-run', '--field=ac'), ['--field=acceptance'])
+                self.assertNotIn('notes', values('todo', 'conflicts', 'coffee-run', '--field', ''))
+                self.assertEqual(values('dots', 'todo', 'labels', '--set', ''), [])
+        self.assertEqual(before, store.path.read_bytes())
+
+    def test_unlabeled_selectors_check_hidden_goals_without_writing(self):
+        from todo_completion import complete
+        from todo_core import Goals, scope
+        store = Goals(scope())
+        old = dict(self.goal, alias=None, id='123456789a' + '0' * 22)
+        old.pop('label')
+        hidden = dict(old, id='123456789b' + '0' * 22, removed=old['created'])
+        alias = dict(old, id='12345678aa' + '0' * 22, alias='dead')
+        store.path.write_text(json.dumps(dict(schema=2, goals=[old, hidden, alias])))
+        before = store.path.read_bytes()
+        def values(*words):
+            with redirect_stdout(io.StringIO()) as out:
+                complete(words)
+            return [row.split('\t')[1] for row in out.getvalue().splitlines()]
+        self.assertEqual(values('note', ''), ['123456789a', '@dead'])
+        self.assertEqual(values('restore', ''), ['123456789b'])
+        self.assertEqual(values('show', '123456789'), [old['id'], hidden['id']])
+        self.assertEqual(values('labels', '--set', ''), [g['id'] + '=' for g in (old, alias, hidden)])
+        self.assertEqual(values('labels', '--set=' + old['id']), ['--set=' + old['id'] + '='])
+        self.assertEqual(values('labels', '--set', old['id'] + '='), [])
+        self.assertEqual(before, store.path.read_bytes())
 
     def test_sync_routes_metadata_scope_and_lazy_dispatch(self):
         from command_metadata import read
@@ -122,6 +181,10 @@ class TodoShells(MenuFixture):
                     term.send(init+'source "$DOTS/lib/dots/completion/'+shell+'"; printf "INITIALIZED\\n"\r')
                     term.wait(b'INITIALIZED\r\n')
                     for prefix,goal in [('dots todo',self.goal),('todo',self.other)]:
+                        term.send(prefix+' show '+goal['label'][:3]+'\t')
+                        term.wait(goal['label'][3:].encode())
+                        term.send(' --json\r')
+                        term.wait(b'"goals":')
                         term.send(prefix+' show '+goal['id'][:7]+'\t')
                         term.wait(goal['id'][7:].encode())
                         term.send(' --json\r')
@@ -153,8 +216,6 @@ class TodoShells(MenuFixture):
         plugin=self.base/'fzf-tab'
         shutil.copytree(PLUGIN,plugin,ignore=shutil.ignore_patterns('.git'))
         from todo_core import Goals, scope
-        # A random UUID starting with "d" can make Zsh insert the common prefix on
-        # the first Tab instead of opening the selector with the two candidates.
         Goals(scope()).mutate('add', title='Second completion goal', alias='second-goal')
         term=Terminal(shutil.which('zsh'),self.env,self.home)
         try:
@@ -164,7 +225,7 @@ class TodoShells(MenuFixture):
             term.send('dots todo show \t')
             term.wait(b'Completion')
             term.send('Completion\r')
-            term.wait(self.goal['alias'].encode())
+            term.wait(self.goal['label'].encode())
             term.send(' --json\r')
             term.wait(b'"goals":')
         finally:term.close()
@@ -180,6 +241,9 @@ class TodoShells(MenuFixture):
 $line = 'todo show '
 $result = [System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null)
 $result.CompletionMatches | ForEach-Object { $_.CompletionText }
+# An unquoted leading @ requests variable completion before the command completer.
+$line = "todo show '@pro'"
+[System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null).CompletionMatches | ForEach-Object { $_.CompletionText }
 $line = 'dots todo conflicts --resolve mer'
 [System.Management.Automation.CommandCompletion]::CompleteInput($line, $line.Length, $null).CompletionMatches | ForEach-Object { $_.CompletionText }
 & (Join-Path $env:DOTS 'bin/todo.ps1') show $env:TODO_TEST_ID --json
@@ -188,7 +252,8 @@ $line = 'dots todo conflicts --resolve mer'
                      POWERSHELL_TELEMETRY_OPTOUT='1',POWERSHELL_UPDATECHECK='Off')
             result=subprocess.run([engine,'-NoLogo','-NoProfile','-File',str(script)],cwd=self.home,env=env,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
-            self.assertGreaterEqual(result.stdout.count(self.other['alias']),2,result.stdout)
+            self.assertIn(self.other['label'], result.stdout.splitlines())
+            self.assertIn("'@" + self.other['alias'] + "'", result.stdout.splitlines())
             self.assertIn(self.other['id'],result.stdout)
             self.assertIn('merge', result.stdout)
             self.assertNotIn(self.goal['id'],result.stdout)

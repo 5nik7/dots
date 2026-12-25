@@ -126,7 +126,9 @@ dots_value_candidates() {
         dt_current_id 2>/dev/null || return 0
         id=$REPLY
       fi
-      dt_find_theme "$id" 2>/dev/null && dt_load "$id" 2>/dev/null || return 0
+      dt_find_theme "$id" 2>/dev/null || return 0
+      if [[ ${DOTS_OPTION_VALUES[--native]:-} ]]; then dt_load_native "$id" 2>/dev/null || return 0
+      else dt_load "$id" 2>/dev/null || return 0; fi
       local -A names=()
       for name in "${DT_NAMES[@]}"; do names[$name]=1; done
       if [[ ! ${DOTS_OPTION_VALUES[--native]:-} ]]; then
@@ -193,7 +195,7 @@ dots_completion_children() {
 dots_complete() {
   local shell=${1:-} cursor=${2:-}
   local DOTS_DISPLAY_TYPES=0 DOTS_CANDIDATE_TYPE=option akg_output=records weather_icons=''
-  local -x _DOTS_FZF_BOOKMARK_ICONS=0
+  local -x _DOTS_FZF_BOOKMARK_ICONS=0 _DOTS_COMPLETION_TODO_ROWS=''
   # Private opt-in semantic metadata. Legacy invocations remain byte-identical.
   if [[ $shell == zsh && ${3:-} == --display-types ]]; then
     DOTS_DISPLAY_TYPES=1
@@ -203,6 +205,10 @@ dots_complete() {
       shift
     elif [[ ${1:-} == --akg-groups ]]; then
       akg_output=groups
+      shift
+    elif [[ ${1:-} == --todo-goals || ${1:-} == --todo-goals-plain ]]; then
+      _DOTS_COMPLETION_TODO_ROWS=plain
+      [[ $1 != --todo-goals ]] || _DOTS_COMPLETION_TODO_ROWS=icons
       shift
     elif [[ ${1:-} == --weather-icons || ${1:-} == --weather-icons-plain ]]; then
       weather_icons=$1

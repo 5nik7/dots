@@ -170,6 +170,15 @@ printf '%s\\n' "$value"
                 self.assertFalse(self.state.exists())
                 self.assertTrue(all(x.startswith(('filter ', 'choose ')) for x in self.calls.read_text().splitlines()))
 
+    def test_review_all_views_without_publish(self):
+        self.fixture_ui()
+        self.queue(actions=('Styles','Syntax','Colors','Cancel'))
+        out = self.terminal()
+        self.assertIn(b'File types', out)
+        self.assertIn(b'Syntax preview', out)
+        self.assertIn(b'Nord', out)
+        self.assertFalse(self.state.exists())
+
     def test_empty_catalog_and_bad_preview(self):
         self.fixture_ui(); self.queue(actions=('Apply',))
         out = self.terminal(self.script.replace('dt_command switcher', 'dt_theme_ids() { :; }; dt_command switcher'), code=1)
@@ -185,6 +194,7 @@ printf '%s\\n' "$value"
         out = self.terminal(steps=((b'Number [1]', b'3\r'),))
         self.assertIn(b'Cancelled', out)
         args = self.calls.read_text()
+        self.assertIn('alt-c:execute-silent', args)
         self.assertIn('--preview=', args)
         self.assertIn('--no-multi', args)
         self.assertIn('--no-height', args)
@@ -284,7 +294,7 @@ printf '%s\\n' "$value"
             with self.subTest(width=width):
                 out = self.terminal(steps=((b'Type to filter', b'nord\r'),
                                            (b'Theme action', b'jj\r')), width=width)
-                self.assertIn(b'nord (dark)', out)
+                self.assertIn(b'Nord', out)
                 self.assertIn(b'Cancelled', out)
                 # Cursor-control sequences are expected; color SGRs are not.
                 self.assertNotRegex(out, rb'\x1b\[[0-9;]*(?:3[0-9]|4[0-9]|9[0-7]|10[0-7])[;m]')
@@ -311,6 +321,18 @@ printf '%s\\n' "$value"
         self.assertFalse(self.state.exists())
 
     @unittest.skipUnless(NATIVE_FZF, 'native FZF unavailable')
+    def test_native_cycle_keeps_candidate(self):
+        (self.fake / 'fzf').symlink_to(NATIVE_FZF)
+        self.env['PICKER_TOOLS'] = 'fzf'
+        script = self.script.replace('dt_command switcher',
+                                     'dt_theme_ids() { printf "nord\\n"; }; dt_command switcher')
+        out = self.terminal(script, width=80, timeout=50, code=130,
+                            steps=((b'accent', b'\x1bc'), (b'File types', b'\x1bc'),
+                                   (b'Syntax preview', b'\x1bc'), (b'accent', b'\x03')))
+        self.assertIn(b'Nord', out)
+        self.assertFalse(self.state.exists())
+
+    @unittest.skipUnless(NATIVE_FZF, 'native FZF unavailable')
     def test_native_fzf_preview_and_cancel(self):
         (self.fake / 'fzf').symlink_to(NATIVE_FZF)
         self.env['PICKER_TOOLS'] = 'fzf'
@@ -319,12 +341,12 @@ printf '%s\\n' "$value"
         for width in (40, 80, 120):
             with self.subTest(width=width):
                 out = self.terminal(script, width=width,
-                                    steps=((b'Theme:', b'nord'), (b'nord (dark)', b'\x03')), code=130)
-                self.assertIn(b'foreground', out)
+                                    steps=((b'Theme:', b'nord'), (b'Nord', b'\x03')), code=130)
+                self.assertIn(b'accent', out)
                 self.assertNotRegex(out, rb'\x1b\[[0-9;]*(?:38|48);2;')
                 self.assertFalse(self.state.exists())
         out = self.terminal(script, env=dict(self.env, DOTS_COLOR='always', NO_COLOR='1'),
-                            steps=((b'Theme:', b'nord'), (b'nord (dark)', b'\r'), (b'Number [1]', b'3\r')))
+                            steps=((b'Theme:', b'nord'), (b'Nord', b'\r'), (b'Number [1]', b'3\r')))
         self.assertRegex(out, rb'\x1b\[[0-9;]*(?:38|48);2;')
         self.assertIn(b'Cancelled', out)
         self.assertFalse(self.state.exists())

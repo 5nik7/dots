@@ -48,7 +48,7 @@ class ThemeCommands(unittest.TestCase):
         self.assertFalse((self.registry()/'bin/fixturepalette').exists())
         self.assertIn('fixturepalette-theme\tfixturepalette\n', (self.registry()/'map.tsv').read_text())
         wrapper = self.registry()/'bin/fixturepalette-theme'
-        self.assertEqual(self.run_command([str(wrapper), 'blue', 'hex']).stdout, '#123456\n')
+        self.assertEqual(self.run_command([str(wrapper), '--native', 'blue', 'hex']).stdout, '#123456\n')
         self.assertEqual(self.run_command([str(external)]).stdout, 'external\n')
         self.env['PATH'] += os.pathsep + str(self.registry()/'bin')
         old = self.registry().readlink()
@@ -63,7 +63,7 @@ class ThemeCommands(unittest.TestCase):
         self.assertIn('Use: theme fixturepalette', result.stderr)
         self.assertFalse(wrapper.exists())
         self.assertNotIn('fixturepalette-theme-2', (self.registry()/'names').read_text())
-        self.assertEqual(self.dots('theme', 'fixturepalette', 'blue', 'hex').stdout, '#123456\n')
+        self.assertEqual(self.dots('theme', 'fixturepalette', '--native', 'blue', 'hex').stdout, '#123456\n')
         self.assertEqual(external.read_bytes(), original)
         external.unlink(); occupied.unlink()
         self.dots('theme', 'refresh', '--commands-only')
@@ -198,7 +198,7 @@ printf 'DONE\n'
             one=self.dots('theme',*args)
             two=self.run_command([BASH,str(self.repo/'bin/theme'),*args])
             self.assertEqual((one.stdout,one.stderr),(two.stdout,two.stderr))
-        self.assertEqual(self.dots('theme','catppuccin','mocha','blue','rgb').stdout,'137 180 250\n')
+        self.assertEqual(self.dots('theme','catppuccin','mocha','blue','rgb').stdout,'rgb(137, 180, 250)\n')
         self.dots('theme','refresh','--commands-only')
         self.assertFalse((self.state/'current').exists())
         names=(self.registry()/'names').read_text().split()
@@ -218,7 +218,8 @@ printf 'DONE\n'
     def test_palette_only_native_and_activation(self):
         p=self.palette()
         self.assertIn('sample',self.dots('theme','list').stdout)
-        self.assertEqual(self.dots('theme','sample','blue','hex').stdout,'#123456\n')
+        self.assertIn('--native', self.dots('theme','sample','show',code=1).stderr)
+        self.assertEqual(self.dots('theme','sample','--native','blue','hex').stdout,'#123456\n')
         self.dots('theme','sample','set',code=1)
         self.assertFalse((self.state/'current').exists())
         (p/'palette.toml').write_text('blue = "#123456"\nbg = "#101010"\nfg = "#eeeeee"\n')
@@ -300,6 +301,13 @@ printf 'DONE\n'
             for words in [('dots','theme','catppuccin','mocha','bl'),('theme','catppuccin','mocha','bl'),('catppuccin','mocha','bl')]:
                 data=self.dots('__complete',shell,str(len(words)-1),'--',*words).stdout
                 self.assertIn('candidate\tblue\t',data)
+            options=self.dots('__complete',shell,'2','--','catppuccin','mocha','--').stdout
+            for flag in ('--native','--styles','--syntax','--array','--raw'):
+                self.assertIn('candidate\t'+flag+'\t',options)
+            formats=self.dots('__complete',shell,'3','--','catppuccin','mocha','-F','').stdout
+            for fmt in ('fg','bg','24','8','lab','lch'):
+                self.assertIn('candidate\t'+fmt+'\t',formats)
+            self.assertNotIn('ansi-24bit',formats)
         self.assertIn('candidate\thex\t',self.dots('__complete','bash','3','--','catppuccin','mocha','blue','h').stdout)
         self.assertIn('catppuccin',self.shell('source "$DOTS/lib/dots/completion/bash"; complete -p catppuccin').stdout)
         if ZSH:
@@ -331,7 +339,7 @@ printf 'DONE\n'
             self.run_command(['git','-C',str(remote),*args])
         env={**self.env,'DOTS_TEST_LOCAL_GIT':'always'}
         self.dots('theme','install',str(remote),'--name','native-import',env=env)
-        self.assertEqual(self.dots('theme','native-import','blue').stdout,'#123456\n')
+        self.assertEqual(self.dots('theme','native-import','--native','blue').stdout,'#123456\n')
         self.assertIn('IMPORTED ART',self.dots('theme','native-import','--help').stdout)
         self.assertTrue((self.registry()/'bin/native-import').is_file())
         old=self.registry().readlink()
@@ -369,7 +377,7 @@ printf 'blue = "#123456"\n' > "$DOTS/themes/newpalette/palette.toml"
 command dots theme refresh --commands-only || exit 24
 _dots_theme_precmd
 [[ ${_comps[newpalette]} == _dots ]] || exit 25
-[[ $(newpalette blue hex) == '#123456' ]] || exit 26
+[[ $(newpalette --native blue hex) == '#123456' ]] || exit 26
 print -r -- STARTUP_OK
 '''
         result=zsh_fixture.run(env,code)

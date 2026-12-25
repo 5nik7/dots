@@ -16,12 +16,12 @@ from environment import settings
 from file_platform import config_root, state_root
 from transactions import parents_safe
 import bat_cache
-from pywal_scheme import cache_directory, read_scheme
+from pywal_scheme import cache_directory, read_scheme, scheme_colors
+from color_formats import FORMATS, channels, metric
 
 ID = re.compile(r'[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*\Z')
 KEY = re.compile(r'[a-zA-Z_][a-zA-Z0-9_]*\Z')
 HEX = re.compile(r'#[a-fA-F0-9]{6}\Z')
-FORMATS = 'name hex rgb r g b rgb-r rgb-g rgb-b luminance brightness cmyk ansi-8bit ansi-8bit-value ansi-8bit-escapecode ansi-24bit ansi-24bit-escapecode esc'.split()
 ROLES = 'background foreground muted accent selection error warning info hint'.split()
 ANSI = 'background red green yellow blue magenta cyan foreground muted bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan bright_foreground'.split()
 
@@ -82,21 +82,6 @@ def literal(path, kind):
         values[full] = value
     if not values: raise ValueError('empty theme data')
     return values
-
-
-def metric(name, color, format='hex'):
-    r, g, b = (int(color[i:i+2], 16) for i in (1, 3, 5))
-    ansi = (16 if r < 8 else 231 if r > 248 else 232 + (r - 8) * 24 // 247) if r == g == b else 16 + 36 * ((r*5+127)//255) + 6*((g*5+127)//255) + (b*5+127)//255
-    rgb = f'{r} {g} {b}'
-    value = dict(name=name, hex=color, rgb=rgb, r=str(r), g=str(g), b=str(b), **{'rgb-r':str(r), 'rgb-g':str(g), 'rgb-b':str(b), 'ansi-8bit':str(ansi), 'ansi-8bit-value':str(ansi), 'ansi-8bit-escapecode':f'\x1b[38;5;{ansi}m', 'ansi-24bit':f'38;2;{r};{g};{b}', 'ansi-24bit-escapecode':f'\x1b[38;2;{r};{g};{b}m', 'esc':f'\x1b[38;2;{r};{g};{b}m'})
-    lin = lambda c: c / 255 / 12.92 if c/255 <= .04045 else ((c/255+.055)/1.055)**2.4
-    value['luminance'] = f'{.2126*lin(r)+.7152*lin(g)+.0722*lin(b):.6f}'
-    value['brightness'] = str(int(.299*r+.587*g+.114*b+.5))
-    c, m, y = 1-r/255, 1-g/255, 1-b/255
-    k = min(c, m, y)
-    value['cmyk'] = '0 0 0 100' if k >= .999999 else ' '.join(str(int(v*100+.5)) for v in ((c-k)/(1-k), (m-k)/(1-k), (y-k)/(1-k), k))
-    if format not in value: raise ValueError('unsupported color format: ' + format)
-    return value[format]
 
 
 def styles():
@@ -169,7 +154,7 @@ class Themes:
                 return candidate
         return directory
 
-    def load(self, identity, *, observe=None):
+    def load(self, identity, *, observe=None, native_only=False):
         # The optional PowerShell index tracks negative lookups too. Observe
         # before reading so a concurrently changed source cannot look fresh.
         if observe:
@@ -201,19 +186,21 @@ class Themes:
             if observe:
                 observe(cache)
             doc = json.loads(regular(cache))
-            colors = {**doc['colors'], **doc['special']}
-            if not all(HEX.fullmatch(v) for v in colors.values()): raise ValueError('invalid pywal palette')
+            colors = scheme_colors(doc)
             palette = dict(colors)
         elif (directory / 'colors.toml').exists(): colors = literal(directory / 'colors.toml', 'colors')
         else:
             colors = dict(palette)
-            for role in ROLES:
-                name = meta.get('roles.' + role, role)
-                if name not in palette: raise ValueError('missing role color: ' + role)
-                colors[role] = palette[name]
+            if native_only:
+                return dict(schema=1, id=identity, adapter='generic', theme=family, flavor=flavor,
+                            mode='', palette=palette, roles={}, colors={})
+            for key, name in meta.items():
+                if key.startswith('roles.') and key.count('.') == 1:
+                    if name not in palette: raise ValueError('missing role color: ' + key[6:] + '. Inspect with --native')
+                    colors[key[6:]] = palette[name]
         for i, name in enumerate(ANSI):
             if name not in colors and 'color' + str(i) in colors: colors[name] = colors['color' + str(i)]
-        if not all(name in colors for name in ('background', 'foreground')): raise ValueError('missing background or foreground')
+        if not all(name in colors for name in ('background', 'foreground')): raise ValueError('missing background or foreground. Inspect with --native')
         colors.setdefault('accent', colors.get('blue', colors['foreground']))
         for name in ('red', 'green', 'yellow', 'blue', 'magenta', 'cyan'):
             colors.setdefault(name, colors['accent']); colors.setdefault('bright_' + name, colors[name])
@@ -223,7 +210,8 @@ class Themes:
         for name in ('bright_foreground', 'dark_foreground', 'light_foreground', 'cursor', 'selection_foreground'): colors.setdefault(name, colors['foreground'])
         for name, default in dict(selection_background='selection', orange='yellow', brown='muted', error='red', warning='yellow', info='blue', hint='cyan').items(): colors.setdefault(name, colors[default])
         for i, name in enumerate(ANSI): colors['color' + str(i)] = colors[name]
-        mode = colors.pop('mode', 'light' if int(metric('', colors['background'], 'brightness')) >= 128 else 'dark')
+        r, g, b = channels(colors['background'])
+        mode = colors.pop('mode', 'light' if r*299 + g*587 + b*114 >= 128000 else 'dark')
         if not palette: palette = dict(colors)
         return dict(schema=1, id=identity, adapter='native' if (self.root / family / 'flavors').is_dir() else 'generic',
                     mode=mode, theme=family, flavor=flavor, palette=palette,
@@ -276,7 +264,7 @@ class Themes:
                 bg = palette['colors']['background']
                 tokens[key + '_blend_' + str(percent)] = '#' + ''.join(f'{(int(value[i:i+2],16)*percent + int(bg[i:i+2],16)*(100-percent)+50)//100:02x}' for i in (1,3,5))
             tokens[key + '_strip'] = value.lstrip('#')
-            tokens[key + '_rgb'] = metric(key, value, 'rgb').replace(' ', ',')
+            tokens[key + '_rgb'] = ','.join(map(str, channels(value)))
         tokens.update(color.leaf_template_tokens(palette))
         tokens.update(color.tmtheme_template_tokens(doc))
         from theme_styles import tokens as preference_tokens
@@ -357,8 +345,9 @@ class Themes:
         rows.append(('@theme', 'directory', family_directory))
         for name, value in palette['palette'].items():
             rows.append(('@palette', name, value))
-        for name, value in palette['colors'].items():
-            for format in FORMATS: rows.append((name, format, metric(name, value, format)))
+        for name, value in {**palette['palette'], **palette['colors']}.items():
+            for fmt in FORMATS:
+                rows.append((name, fmt, metric(value, fmt)))
         rows += [('@role', name, value) for name, value in palette['roles'].items()]
         (out / 'shell.tsv').write_text(''.join('\t'.join(row) + '\n' for row in rows), encoding='utf-8')
         return palette

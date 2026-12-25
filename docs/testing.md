@@ -379,8 +379,8 @@ On native Windows, `python -B tools/test_native_cli.py NativeCLI.test_powershell
 
 The shared-theme suite also verifies current-theme Bash/Zsh color arrays against resolved colors, derived RGB/ANSI/metrics, native extras, generic and pywal palettes, fixed-flavor compatibility, stale-name cleanup and reserved-name publication refusal.
 
-Run `python3 -B tools/test_themes.py` for palette validation, all-flavor legacy
-initialization compatibility, cache invalidation, command/completion contracts,
+Run `python3 -B tools/test_themes.py` for palette validation, all-flavor
+initialization and key coverage, cache invalidation, command/completion contracts,
 publication idempotence, lock contention, injected durability failures, SIGKILL
 recovery, drift refusal, Zsh prompt refresh, and Neovim focus integration. All
 mutable roots and executed official commands are copied into disposable fixtures.
@@ -390,9 +390,12 @@ They never run live LazyVim startup or download dependencies. Coverage includes
 all 17 native variants, generic themes, raw compatibility helpers, light/dark,
 focus/manual reload, invalid-update retention and manual colorscheme gating.
 Native family plugins are not required by these editor fixtures.
-The committed legacy digest
-was captured from the previous script's ordered 4 × 26 × 15 initialization values;
-it detects numeric rounding and ANSI-byte changes as well as palette drift.
+Run `python3 -B tools/test_theme_color_views.py` for color-space reference
+vectors, ordered shared and native records, Bash and native CLI parity, shell
+assignment safety, malformed batches, Config inheritance and reset. The theme
+suite checks every fixed Catppuccin flavor against its source hex values and
+the 14-key format set. `tools/test_file_colors.py` covers the separate reports
+and terminal widths. `tools/test_theme_picker.py` covers review and cancellation.
 
 Run `python3 -B tools/bench_themes.py --samples 10` for isolated cold/warm
 initialization for Catppuccin/TokyoNight, unchanged Zsh prompt checks and minimal
@@ -1308,6 +1311,14 @@ Native rendering uses harmless processes named codex, synthetic titles/events, p
 
 ## Todo goals
 
+Run `python3 -B tools/test_todo_editor.py` for literal editor invocation,
+replacement and append, unchanged and unsafe buffers, concurrency and cleanup.
+On POSIX a real Neovim PTY case also exercises the installed PowerShell bridge
+when available. `python3 -B tools/test_todo_menu.py TodoPopup.test_editor_popup_belongs_to_the_invoking_client`
+checks both actions on private tmux clients at 40, 80 and 120 columns.
+`python3 -B tools/test_config_values.py Values.test_todo_use_editor_preference`
+checks the Config picker, precedence, reset, completion and activation.
+
 Run each of the following with `python3 -B` in sequence. The default sync tests use owned storage and synthetic servers or service managers.
 
 | Suite | Checks |
@@ -1324,6 +1335,8 @@ Run each of the following with `python3 -B` in sequence. The default sync tests 
 Run `python3 -B tools/test_tmux_agent_rows.py` and `python3 -B tools/test_tmux_agent_client.py` for title precedence, separate Todo and Steps counts, mirrored panes, Plan mode redraws and private clients at 40, 53, 80 and 120 columns. For the goal picker, add `python3 -B tools/test_todo_tree.py` and `python3 -B tools/test_config_values.py Values.test_todo_checkbox_discovery_and_inheritance`. Check both layouts for searchable aliases, checked and unchecked rows, Unicode clipping and trailing IDs at 40, 80 and 120 columns.
 
 Run `python3 -B tools/test_todo_plan.py -v` for subtree/brief bytes, explicit Plan Mode RPC, naming, resume/busy/uncertain delivery, local association locks and unsafe targets, scope/cwd, clipboard adapters and menu handoff. The Todo popup suite also covers list/brief export at 40/80/120 columns and private tmux windows at those widths with a fake authenticated Codex service, configured/literal Todo icons and unchanged Codex thread names. `DOTS_TEST_CODEX_NATIVE=1 python3 -B tools/test_todo_codex_native.py -v` opts into an installed native Codex app-server/TUI check using an owned home, a localhost model fixture and private PTY: it verifies naming, Plan Mode/restored reasoning and an early question that can be answered after attachment, followed by the TUI's normal implementation action and a confirmed transition to execution mode. This scripted model fixture proves transport/mode behavior, not autonomous model compliance with goal-writing instructions. It never connects to the user's server, account, hooks or conversations. This POSIX fixture requires an installed Codex runtime and the optional WebSocket dependency; it does not establish native Windows daemon/clipboard behavior or live-account delivery.
+
+Run `python3 -B tools/test_todo_label_generation.py` for title normalization, reserved names and suffixes. Run `python3 -B tools/test_todo_labels.py` for scope-wide assignment, collision refusal, partial upgrades, token drift, atomic recovery and unchanged UUID exports and sync comparisons. Use `tools/test_todo_tree.py` and `tools/test_todo_menu.py` to exercise label previews and edits.
 
 Run `python3 -B tools/test_todo.py -v` for isolated scope, Git worktree/configured project detection, lifecycle, hierarchy, filters, aliases/UUIDs, required project tags and tag editing, scoped legacy backfills, rename/limit/rollback/undo cases, schema-1 read/no-op/migration/undo, note append limits/cancellation, exact data, native literal bridge, completion, real Python 3.14 PTY help, exact semantic spans, safe editable text and transaction conflict/rollback cases. Run `python3 -B tools/test_todo_menu.py -v` for numeric layout/visibility and capability fallback contracts, real private tmux/FZF previews, live match-count resizing, rapid search changes, hidden-preview persistence, empty-search events, separate Gum creation/alias editing/multiline note input followed by completion, and exact-client selection at 40/80/120 columns and short heights. These suites own home/config/state/cache/project roots and never use live goals or sessions. `tools/test_installation.py InstallationTests.test_todo_command_and_skill_lifecycle` covers the standalone command and all three Todo skills, cross-profile registration, preview purity, backup/restoration of an existing skill, idempotence and preservation of project/global goal data during uninstall.
 

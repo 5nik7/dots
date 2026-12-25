@@ -158,7 +158,7 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         self.assertEqual(before['colors']['git']['repo_owned'], before['colors']['yellow'])
         self.assertTrue(before['styles']['git']['repo_owned']['bold'])
         self.assertEqual(len(before['styles']['git']), 18)
-        self.assertIn('Git styles (18)', self.dots('theme', 'colors').stdout)
+        self.assertIn('Git styles (18)', self.dots('theme', 'colors', 'styles').stdout)
         self.assertTrue((original / 'git-styles.tsv').read_text().startswith('dots-git-styles\t1\n'))
         self.dots('theme', 'colors', 'set', 'git', 'untracked', '--fg', '#123456', '--bold', 'true')
         self.assertEqual(self.generation(), original)
@@ -170,8 +170,8 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         self.assertEqual(before['ls_colors'], after['ls_colors'])
         for group in ('type', 'mime', 'extension'):
             self.assertEqual(before['styles'][group], after['styles'][group])
-        for fmt, expected in [('hex', '#abcdef\n'), ('rgb', '171 205 239\n'),
-                              ('ansi-24bit', '38;2;171;205;239\n'), ('esc', '\x1b[38;2;171;205;239m\n')]:
+        for fmt, expected in [('hex', '#abcdef\n'), ('rgb', 'rgb(171, 205, 239)\n'),
+                              ('24', '\\e[38;2;171;205;239m\n'), ('fg', '\x1b[38;2;171;205;239m\n')]:
             self.assertEqual(self.dots('theme', 'colors', 'git', 'untracked', fmt, '--color=always').stdout, expected)
         self.assertIn('git', self.dots('theme', 'colors', 'export', 'lua').stdout)
         for shell in ('bash', 'zsh', 'fish'):
@@ -188,7 +188,7 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         for field in ('styles', 'colors', 'rules', 'provenance'):
             old[field].pop('git')
         (self.generation() / 'colors.json').write_text(json.dumps(old))
-        self.assertIn('Git styles unavailable', self.dots('theme', 'colors').stdout)
+        self.assertIn('Git styles unavailable', self.dots('theme', 'colors', 'styles').stdout)
         self.assertIn('theme refresh', self.dots('theme', 'colors', 'git', 'repo', code=1).stderr)
         self.assertEqual(self.dots('theme', 'colors', 'type', 'dir').stdout.strip(), before['colors']['type']['dir'])
 
@@ -298,27 +298,27 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         shown = self.dots('theme','show','catppuccin-mocha',env=env).stdout
         plain = re.sub(r'\x1b\[[0-9;:]*m', '', shown)
         overview_plain = re.sub(r'\x1b\[[0-9;:]*m', '', overview)
-        self.assertIn('Syntax preview', plain)
-        self.assertNotIn('Syntax preview', overview_plain)
-        self.assertEqual(overview_plain[overview_plain.index('Named colors'):],
-                         plain[plain.index('Named colors'):])
-        for group in ('Named colors', 'Terminal colors', 'File types', 'MIME rules', 'Extension rules'):
-            self.assertIn(group, plain)
+        self.assertEqual(plain, overview_plain)
+        self.assertEqual(shown, self.dots('theme','catppuccin','mocha','show',env=env).stdout)
+        self.assertEqual(shown, self.dots('theme',env=env).stdout)
+        self.assertTrue(plain.startswith('Catppuccin Mocha'))
+        self.assertEqual(plain.count('#'), 74)
         for name, value in data.items():
-            if isinstance(value, str):
-                self.assertRegex(plain, r'(?m)^  ' + re.escape(name) + r'\s+' + re.escape(value))
-            else:
-                for key in value:
-                    self.assertIn(key, plain)
+            if isinstance(value, str) and value.startswith('#'):
+                self.assertRegex(plain, r'│ ' + re.escape(name) + r'\s+│ ' + re.escape(value))
         self.assertLess(plain.index('color2 '), plain.index('color10 '))
-        self.assertIn('Extension rules (0)', plain)
-        self.assertIn('No entries.', plain)
-        self.assertNotIn('{', plain)
-        native = self.dots('theme','catppuccin','mocha','show',env=env).stdout
-        self.assertIn('Native colors (26)', native)
+        self.assertLess(plain.index('color15 '), plain.index('rosewater '))
+        for view in ('styles','syntax'):
+            result = self.dots('theme','colors',view,*args,env=env).stdout
+            for part in (('File types','MIME rules','Extension rules (0)','Git styles') if view == 'styles' else ('Syntax preview',)):
+                self.assertNotIn(part, plain)
+                self.assertIn(part, result)
+                self.assertIn(part, self.dots('theme','show','catppuccin-mocha','--'+view,env=env).stdout)
+            self.assertNotIn('rosewater', result)
+        native = self.dots('theme','catppuccin','mocha','--native',env=env).stdout
+        self.assertEqual(native.count('#'), 26)
         self.assertIn('rosewater', native)
         self.assertNotIn('File types', native)
-        self.assertNotIn('Terminal colors', native)
         redirected = self.dots('theme','show','catppuccin-mocha').stdout
         self.assertIn('blue\t#89b4fa\n', redirected)
         self.assertNotIn('File types', redirected)
@@ -344,7 +344,7 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
             colored = self.dots('theme','colors',*action,*args,'--json',env=env).stdout
             self.assertEqual(uncolored, colored)
             json.loads(colored)
-        for fmt in ('hex','rgb','ansi-24bit','esc'):
+        for fmt in ('hex','rgb','24','fg'):
             self.assertEqual(self.dots('theme','colors','type','dir',fmt,*args).stdout,
                              self.dots('theme','colors','type','dir',fmt,*args,env=env).stdout)
         for fmt in ('lua','json','ls-colors'):
@@ -403,7 +403,10 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
                         if slave is not None: os.close(slave)
                     output = output.decode().replace('\r\n','\n')
                     self.assertIn('\x1b[48;2;', output)
-                    self.assertIn('File types', output)
+                    self.assertNotIn('File types', output)
+                    self.assertIn('󰝥', output)
+                    self.assertIn('selection_background', output)
+                    self.assertEqual(output.count('#'), 74)
                     for line in output.splitlines():
                         self.assertTrue(line.endswith('\x1b[0m'))
                         text = re.sub(r'\x1b\[[0-9;:]*m','',line)
@@ -412,7 +415,7 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
                          {'DOTS_COLOR':'auto','NO_COLOR':'1'}, {'DOTS_COLOR':'auto','TERM':'dumb'}):
             output = self.dots('theme','colors','--theme','catppuccin-mocha',env={**self.env,**controls}).stdout
             self.assertNotIn('\x1b', output)
-            self.assertIn('Named colors', output)
+            self.assertIn('Catppuccin Mocha', output)
         output = self.dots('theme','colors','--theme','catppuccin-latte','--color=none',env={**self.env,'DOTS_COLOR':'always'}).stdout
         self.assertNotIn('\x1b', output)
         forced = self.dots('theme','colors','--theme','catppuccin-latte',env={**self.env,'DOTS_COLOR':'always','NO_COLOR':'1'}).stdout

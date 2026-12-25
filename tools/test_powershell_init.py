@@ -52,7 +52,10 @@ class PowerShellFixture(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / 'profile.json').write_text(json.dumps(dict(
                 schema=1, id=platform, environment=dict(EDITOR='vi'))))
-        # Warm-start PATH deliberately contains no Python, Bash or other tools.
+        # Termux's pwsh launcher runs dotnet by name. Expose only its runtime,
+        # keeping Python, Bash and host tools off the warm-start PATH.
+        if PWSH and 'com.termux/' in PWSH and (dotnet := shutil.which('dotnet')):
+            (self.repo / 'bin/dotnet').symlink_to(dotnet)
         self.env = {'HOME': str(self.home), 'USERPROFILE': str(self.home),
                     'DOTS': str(self.repo), 'PATH': str(self.repo / 'bin'),
                     'PSModulePath': str(self.home / 'modules'),

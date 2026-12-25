@@ -20,19 +20,19 @@ label_gap = 3 # spaces after the aligned label column in human weather output (1
 unit = "F" # thresholds can use F or C, independent of display
 # First bound is inclusive; subsequent bounds begin the next warmer band.
 # N increasing thresholds need N+1 styles; [] with one style covers all temperatures.
-thresholds = [19, 33, 50, 75, 85, 95]
-# Names follow the current theme; literal overrides can be mixed, e.g. "#89b4fa", 33.
-# Add bold/b, italic/i, underline/u, dim/d, reverse: "underline bold bright red".
-# bright selects a standard color variant (bright blue = bright_blue), not bold.
+thresholds = [19, 24, 33, 50, 75, 85, 95]
 colors = [
+  "bold 39",
+  "bold 45",
   "bold 51",
-  "bold 87",
-  "bold 123",
+  "bold 50",
   "bold green",
   "bright bold yellow",
   "bold 216",
   "bright bold red",
-]
+] # Names follow the current theme; literal overrides can be mixed, e.g. "#89b4fa", 33.
+# Add bold/b, italic/i, underline/u, dim/d, reverse: "underline bold bright red".
+# bright selects a standard color variant (bright blue = bright_blue), not bold.
 
 # Nerd Fonts Weather glyphs. Keys are World Weather Online condition codes.
 # Customize any condition independently. Unknown codes use unknown.

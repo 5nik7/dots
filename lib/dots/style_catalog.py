@@ -13,6 +13,7 @@ TODO_FIELDS=('id','alias','title','notes','tags','status','priority','due','pare
 FONTS = ('heading','label','identity','version','source','face','glyph')
 HELP = ('executable','command','subcommand','option','argument','heading','description','punctuation','tagline')
 CLIPBOARD = ('heading','label','identity','text','source','timestamp','pinned','error')
+THEME = ('title','border','name','value','label')
 WIKI = ('heading','label','page','section','snippet','url')
 PKGS = ('heading','label','identity','manager','package','version','value','count','muted','skipped',
         'success','warning','error','progress','spinner','picker.description','preview.heading','preview.label',
@@ -30,7 +31,7 @@ def icon_roles():
     # unknown entries remain readable without becoming advertised controls.
     from preference_files import style_layers
     layers = style_layers(Path(__file__).resolve().parents[2]/'default', 'icons')
-    return {canonical(name) for _, values in layers for name in values if not name.startswith('apps.')}
+    return {'theme.swatch'} | {canonical(name) for _, values in layers for name in values if not name.startswith('apps.')}
 
 
 def split(name):
@@ -49,6 +50,8 @@ def fields(role, app):
     if app == 'cli':
         if role in ('progress.'+name for name in ('filled','empty','surround','percentage')): return ('fg','bg',*ATTRIBUTES)
         if role in ('help.'+name for name in HELP): return ('fg','bg',*ATTRIBUTES)
+        if role == 'icons.theme.swatch': return ()
+        if role in ('theme.'+name for name in THEME): return ('fg','bg',*ATTRIBUTES)
         if role in ('pkgs.'+name for name in PKGS): return ('fg','bg',*ATTRIBUTES)
         if role in ('clipboard.'+name for name in CLIPBOARD): return ('fg','bg',*ATTRIBUTES)
         if role in ('wiki.'+name for name in WIKI): return ('fg','bg',*ATTRIBUTES)
@@ -201,6 +204,7 @@ def known_keys(group, styles, *, app=None):
                {'help.'+name for name in HELP}|
                {'clipboard.'+name for name in CLIPBOARD}|
                {'wiki.'+name for name in WIKI}|
+               {'theme.'+name for name in THEME}|
                {'pkgs.'+name for name in PKGS}|
                {'menu.'+name for name in ('icon','label','description','shortcut','state')})
         declared = {key.rsplit('.',1)[0] for key in styles.values['colors'] if not key.startswith('apps.')}

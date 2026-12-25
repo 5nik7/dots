@@ -253,13 +253,103 @@ def render_preview(identity, colors, mode='', palette=True, logo=(), *, view=Non
     return view
 
 
+def wrap_cells(text, limit):
+    part, size = '', 0
+    for ch in text:
+        n = width(ch)
+        if size and size + n > limit:
+            yield part
+            part, size = '', 0
+        part += ch
+        size += n
+    yield part
+
+
+def render_report(palette, directory, title, action, group, fmt):
+    from color_formats import metric
+    from config_values import Controls
+    from style_config import Styles
+    if action == 'styles':
+        from palette_native import styles
+        return render_colors(styles().resolve(palette, directory), 'Configured sources', 'styles', preview=True)
+    view = ColorView(palette['colors'], preview=True)
+    # A sparse native palette can still show true swatches on terminal defaults.
+    if action == 'native' and color_enabled() and not view.base:
+        view.base, view.reset = '\x1b[49m', '\x1b[0m'
+    if action == 'syntax':
+        view.title(display(title))
+        syntax_sample(view, view.colors)
+        view.fill()
+        return
+
+    controls = Controls()
+    settings = controls.values['formatting']['apps']['theme']
+    prefs = Styles(selected=controls.selected, palette=palette)
+    codes = {key: '\x1b[' + prefs.sgr('theme.' + key, app='cli') + 'm'
+             for key in ('title', 'label', 'border', 'name', 'value')} if view.base else {}
+    def paint(role, text):
+        if not view.base:
+            return text
+        return (escape(role) if role.startswith('#') else codes[role]) + text + view.reset + view.base
+
+    def line(text):
+        pad = ' ' * (view.columns - width(text)) if view.base else ''
+        print(view.base + text + pad + view.reset)
+        view.lines += 1
+
+    icons = os.environ.get('DOTS_ICONS', 'auto')
+    glyph = ''
+    if icons == 'always' or (icons == 'auto' and sys.stdout.isatty() and os.environ.get('TERM','dumb') != 'dumb'):
+        glyph = display(prefs.icon('theme.swatch', app='cli') or '')
+    indent, padding = settings['indent'], settings['cell_padding']
+    gap = settings['swatch_gap'] if glyph else 0
+    cells = [(key, hexval, metric(hexval, fmt).replace('\x1b', r'\e')) for _, key, hexval in group]
+    label = 'Hex' if fmt == 'hex' else fmt.upper()
+    if view.columns < 12 + indent + 4 * padding + width(glyph) + gap:
+        indent = padding = gap = 0
+    if width(glyph) + gap > view.columns - 7:
+        glyph, gap = '', 0
+    offset = width(glyph) + gap
+    room = view.columns - 3 - indent - padding * 4
+    left = max([5] + [offset + width(key) for key, _, _ in cells])
+    right = max([width(label)] + [width(value) for _, _, value in cells])
+    if left + right > room:
+        right = min(right, max(room // 2, room - left))
+        left = room - right
+    if offset >= left:
+        glyph, offset = '', 0
+    space = ' ' * padding
+    edge = paint('border', '│')
+    def rule(chars):
+        a, b, c = chars
+        border = a + '─' * (left + 2 * padding) + b + '─' * (right + 2 * padding) + c
+        line(' ' * indent + paint('border', border))
+
+    def row(key, value, swatch=''):
+        from itertools import zip_longest
+        lead = offset if swatch else 0
+        for index, (name, val) in enumerate(zip_longest(wrap_cells(key, max(1, left-lead)),
+                                                       wrap_cells(value, right), fillvalue='')):
+            icon = paint(swatch, glyph) + ' ' * gap if lead and not index else ' ' * lead
+            a = icon + paint('name' if swatch else 'label', name) + ' ' * (left - lead - width(name))
+            b = paint('value' if swatch else 'label', val) + ' ' * (right - width(val))
+            line(' ' * indent + edge + space + a + space + edge + space + b + space + edge)
+
+    for part in wrap_cells(display(title), view.columns):
+        line(paint('title', part))
+    rule('┌┬┐')
+    row('Color', label)
+    rule('├┼┤')
+    for key, hexval, value in cells:
+        row(key, value, hexval)
+    rule('└┴┘')
+    view.fill()
+
+
 def render_colors(doc, source, action=None, result=None, context=None, preview=False):
     view = ColorView(doc['colors'], preview=preview)
     view.title(f"{doc['id']} ({doc['mode']})", source)
-    if preview:
-        syntax_sample(view, doc['colors'])
-    if action is None:
-        view.palette(doc['colors'])
+    if action == 'styles':
         for group, title in STYLE_TITLES.items():
             if group in doc['styles']:
                 view.styles(title, sorted(doc['styles'][group].items()))
@@ -296,7 +386,7 @@ def render_parsed(result, colors=None):
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--theme', required=True); p.add_argument('--logo'); p.add_argument('--palette', action='store_true'); p.add_argument('--native-table', action='store_true')
+    p = argparse.ArgumentParser(); p.add_argument('--theme', required=True); p.add_argument('--logo'); p.add_argument('--palette', action='store_true')
     p.add_argument('--help-prog')
     args = p.parse_args()
     colored = color_enabled()
@@ -319,14 +409,6 @@ def main():
                 palette = json.loads(result.stdout)['colors']
         except (ValueError,OSError,subprocess.TimeoutExpired) as e:
             print('dots theme: palette unavailable; showing plain output: ' + str(e), file=sys.stderr)
-    if args.native_table:
-        data = json.loads(text)
-        view = ColorView(palette, preview=True)
-        view.title(data['title'], 'Native palette')
-        syntax_sample(view, palette or {'foreground': '#ffffff'})
-        view.palette(data['colors'], native=True)
-        view.fill()
-        return
     if not palette:
         if logo:
             if colored and authored: print_authored_logo(logo)

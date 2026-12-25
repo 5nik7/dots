@@ -300,6 +300,40 @@ class Values(fixtures.ProfileConfig):
         self.assertEqual(self.run_config('get', key).stdout, '○\n')
         self.assertEqual(self.run_config('get', 'icons.status.todo_complete').stdout, '󰄵\n')
 
+    def test_todo_use_editor_preference(self):
+        from config_menu import Draft, Inventory
+        from config_completion import key_candidates, value_candidates
+        from config_transfer import portable
+        from todo_commands import parser
+        from todo_input import use_editor
+        key = 'todo.use_editor'
+        args = parser().parse_args(['note', 'example'])
+        self.assertEqual(direct_owner(key), 'apps.todo.use_editor')
+        self.assertFalse(portable(direct_owner(key)))
+        self.assertIn(key, dict(key_candidates(self.root, 'todo.use_')))
+        self.assertEqual([v for v, _ in value_candidates(self.root, key)], ['true', 'false'])
+        self.assertFalse(use_editor(args))
+        inventory = Inventory(self.root, self.platform)
+        row = inventory.find(key)
+        self.assertFalse(row.value)
+        draft = Draft(inventory, row).prepare('true')
+        self.assertIn('next invocation', draft.review())
+        self.assertFalse(use_editor(args))
+        with patch('config_refresh.refresh', side_effect=AssertionError('unexpected publication')):
+            self.assertEqual(draft.save()['refresh']['consumers'], [dict(app='todo', status='next Todo invocation')])
+        self.assertTrue(use_editor(args))
+        self.assertFalse(use_editor(parser().parse_args(['browse', '--no-editor'])))
+        self.assertEqual(self.run_config('get', key, native=True).stdout, 'true\n')
+        self.run_config('set', key, 'sometimes', '--dry-run', code=1)
+        self.run_config('unset', key)
+        self.assertEqual(self.run_config('get', key).stdout, 'false\n')
+        self.run_config('set', key, 'true', '--defaults', '--no-refresh')
+        self.run_config('set', key, 'false', '--no-refresh')
+        self.assertEqual(self.run_config('get', key).stdout, 'false\n')
+        self.run_config('unset', key)
+        self.assertEqual(self.run_config('get', key).stdout, 'true\n')
+        self.assertFalse((self.home/'state/dots/themes/generations').exists())
+
     def test_todo_sync_preferences_and_activation(self):
         from config_menu import Draft, Inventory
         from config_transfer import portable

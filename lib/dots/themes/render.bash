@@ -1,7 +1,7 @@
 # Omarchy-style palette resolution and literal template rendering.
 # Globals are shared with core.bash and state.bash.
 # shellcheck disable=SC2034
-declare -gA DT_META DT_VALUES DT_COLORS
+declare -gA DT_META DT_COLORS
 
 declare -gA DT_SEMANTIC=()
 DT_USER_THEMES=${XDG_CONFIG_HOME:-$HOME/.config}/dots/themes
@@ -58,7 +58,7 @@ dt_resolve_colors() {
     key=${names[n]}
     DT_SEMANTIC[$key]=${DT_SEMANTIC[$key]:-${DT_SEMANTIC[color$n]:-}}
   done
-  for key in background foreground; do [[ ${DT_SEMANTIC[$key]:-} ]] || { dt_error "missing $key"; return 1; }; done
+  for key in background foreground; do [[ ${DT_SEMANTIC[$key]:-} ]] || { dt_error "missing $key. Inspect with --native"; return 1; }; done
   DT_SEMANTIC[accent]=${DT_SEMANTIC[accent]:-${DT_SEMANTIC[blue]:-${DT_SEMANTIC[foreground]}}}
   for key in red green yellow blue magenta cyan; do
     DT_SEMANTIC[$key]=${DT_SEMANTIC[$key]:-${DT_SEMANTIC[accent]}}
@@ -85,7 +85,7 @@ dt_resolve_colors() {
 dt_load_native() { local DT_NATIVE_ONLY=1; dt_load "$@"; }
 dt_load() {
   local name=$1 flavor=${2:-} key family metadata_file role
-  DT_ID='' DT_THEME_DIR='' DT_SEMANTIC=() DT_COLORS=() DT_NAMES=() DT_META=() DT_VALUES=() DT_MODE=dark DT_ADAPTER=generic
+  DT_ID='' DT_THEME_DIR='' DT_SEMANTIC=() DT_COLORS=() DT_NAMES=() DT_META=() DT_MODE=dark DT_ADAPTER=generic
   if [[ -d $DT_ROOT/$name/flavors ]]; then
     dt_native_load "$name" "$flavor" || return
     DT_ID=$DT_THEME-$DT_FLAVOR
@@ -127,7 +127,7 @@ dt_load() {
     for key in "${!DT_META[@]}"; do
       [[ $key == roles.* && ${key#roles.} != *.* ]] || continue
       role=${DT_META[$key]}
-      [[ ${DT_COLORS[$role]+yes} ]] || { dt_error "role $key references missing color $role"; return 1; }
+      [[ ${DT_COLORS[$role]+yes} ]] || { dt_error "role $key references missing color $role. Inspect with --native"; return 1; }
       DT_SEMANTIC[${key#roles.}]=${DT_COLORS[$role]}
     done
     dt_resolve_colors || return

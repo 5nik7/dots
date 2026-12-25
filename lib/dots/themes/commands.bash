@@ -30,9 +30,7 @@ dt_command() {
     files) python3 -B "$DT_LIB/inspection.py" "$@" ;;
     summary)
       dt_current_id || return
-      dots::heading "Current theme: $REPLY"
-      dt_load_native "$REPLY" && dt_native_preview || return
-      printf '\nUse theme color NAME, theme set ID, or dots theme list.\n' ;;
+      dt_report colors hex '' '' 0 "$REPLY" ;;
     list)
       if (($# == 0)); then dt_list
       elif [[ $# == 1 && $1 == --families ]]; then dt_palette_list families
@@ -46,10 +44,11 @@ dt_command() {
       dt_find_theme "$id" || { dt_error 'theme not found'; return 1; }
       printf '%s\n' "$DT_THEME_DIR" ;;
     show)
+      local view=colors
       id=''
       while (($#)); do
         case $1 in
-          --native) native=1 ;;
+          --native|--styles|--syntax) [[ $view == colors ]] || return 2; view=${1#--} ;;
           -*) return 2 ;;
           *) [[ ! $id ]] || return 2; id=$1 ;;
         esac
@@ -57,11 +56,10 @@ dt_command() {
       done
       if [[ ! $id ]]; then dt_current_id || return; id=$REPLY; fi
       dt_find_theme "$id" || { dt_error 'unknown selectable theme ID'; return 1; }
-      if ((native)); then dt_load_native "$id" && dt_native_preview; return; fi
-      dt_load "$id" || return
-      if dots::human || [[ ${FZF_PREVIEW_COLUMNS:-} ]]; then
-        dt_json | DOTS_COLOR="${DOTS_COLOR:-${dots_options[DOTS_COLOR]:-auto}}" python3 -B "$DT_LIB/file-colors.py" _show "$DT_THEME_DIR"
+      if [[ $view != colors || ${FZF_PREVIEW_COLUMNS:-} || ${DOTS_MENU_CAPTURE:-} ]] || dots::human; then
+        dt_report "$view" '' '' '' 0 "$id"
       else
+        dt_load "$id" || return
         dots::heading "$DT_ID ($DT_MODE)"
         for key in "${!DT_SEMANTIC[@]}"; do printf '%s\t%s\n' "$key" "${DT_SEMANTIC[$key]}"; done | LC_ALL=C sort
       fi ;;
@@ -86,8 +84,10 @@ dt_command() {
       value=${DT_SEMANTIC[$key]:-${DT_COLORS[$key]:-}}
       (( ! native )) || value=${DT_COLORS[$key]:-}
       [[ $value ]] || { dt_error 'unknown color'; return 1; }
-      if [[ $key == mode ]]; then printf '%s\n' "$value"
-      else dt_value "$key" "${args[1]:-hex}" "$value" && printf '%s\n' "$REPLY"; fi ;;
+      if [[ $key == mode ]]; then
+        [[ ${#args[@]} == 1 || " ${DT_FORMATS[*]} " == *" ${args[1]} "* ]] || return 2
+        printf '%s\n' "$value"
+      else dt_value "$value" "${args[1]:-hex}" && printf '%s\n' "$REPLY"; fi ;;
     init) dt_init "$@" ;;
     set|refresh)
       local commands_only=0

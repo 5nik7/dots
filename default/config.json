@@ -288,6 +288,23 @@
     },
     "icon": "󰉋"
   },
+  "theme": {
+    "icons": {
+      "swatch": "󰝥"
+    },
+    "colors": {
+      "title": {"fg": "foreground", "bold": true},
+      "border": {"fg": "selection"},
+      "label": {"fg": "foreground", "dim": true},
+      "name": {"fg": "foreground", "bold": true},
+      "value": {"fg": "foreground"}
+    },
+    "formatting": {
+      "indent": 1,
+      "cell_padding": 1,
+      "swatch_gap": 1
+    }
+  },
   "wiki": {
     "settings": {
       "list_details": "summary",
@@ -1364,7 +1381,8 @@
       },
       "show_archived": false,
       "show_steps": true,
-      "show_agents": true
+      "show_agents": true,
+      "use_editor": false
     },
     "formatting": {
       "indent": 2,

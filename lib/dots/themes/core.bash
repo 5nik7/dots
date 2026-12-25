@@ -5,8 +5,8 @@ DT_ROOT=${DOTHEMES:-${THEMES:-${DT_LIB%/lib/dots/themes}/themes}}
 DT_STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dots/themes
 # Shared with the completion provider.
 # shellcheck disable=SC2034
-DT_FORMATS=(name hex rgb r g b rgb-r rgb-g rgb-b luminance brightness cmyk ansi-8bit ansi-8bit-value ansi-8bit-escapecode ansi-24bit ansi-24bit-escapecode esc)
-declare -A DT_DATA=() DT_COLORS=() DT_META=() DT_VALUES=() DT_LINES=() DT_META_LINES=()
+read -r -a DT_FORMATS < "$DT_LIB/formats.txt" || return
+declare -A DT_DATA=() DT_COLORS=() DT_META=() DT_LINES=() DT_META_LINES=()
 declare -a DT_KEYS=() DT_NAMES=()
 dt_error() { [[ -z ${DOTS_PROGRESS_FD:-} ]] || dots::progress_stop; printf 'dots theme: %s\n' "$*" >&2; return 1; }
 dt_id() { [[ $1 =~ ^[a-z][a-z0-9_]*$ ]]; }
@@ -81,7 +81,7 @@ dt_native_load() {
     role=roles.${key##*.}
     DT_META[$role]=${DT_META[$key]} DT_META_LINES[$role]=${DT_META_LINES[$key]}
   done
-  DT_THEME=$theme DT_FLAVOR=$flavor DT_NAMES=("${DT_KEYS[@]}") DT_COLORS=() DT_VALUES=()
+  DT_THEME=$theme DT_FLAVOR=$flavor DT_NAMES=("${DT_KEYS[@]}") DT_COLORS=()
   for key in "${DT_NAMES[@]}"; do DT_COLORS[$key]=${DT_DATA[$key]}; done
   for key in "${!DT_META[@]}"; do
     [[ $key == roles.* && ${key#roles.} != *.* ]] || continue
@@ -149,49 +149,26 @@ dt_selected() {
 dt_rgb() {
   local hex=${1#\#}
   DT_R=$((16#${hex:0:2})) DT_G=$((16#${hex:2:2})) DT_B=$((16#${hex:4:2}))
-  if (( DT_R == DT_G && DT_G == DT_B )); then
-    if (( DT_R < 8 )); then DT_A=16
-    elif (( DT_R > 248 )); then DT_A=231
-    else DT_A=$((232+(DT_R-8)*24/247)); fi
-  else DT_A=$((16+36*((DT_R*5+127)/255)+6*((DT_G*5+127)/255)+(DT_B*5+127)/255)); fi
 }
-dt_metrics() {
-  local name input='' lum brightness cmyk
-  for name in "${DT_NAMES[@]}"; do
-    dt_rgb "${DT_COLORS[$name]}"
-    input+="$name $DT_R $DT_G $DT_B"$'\n'
-  done
-  local output
-  output=$(LC_ALL=C awk '
-    function lin(c) {c/=255; return c<=0.04045 ? c/12.92 : ((c+0.055)/1.055)^2.4}
-    NF==4 {r=$2;g=$3;b=$4;
-      c=1-r/255; m=1-g/255; y=1-b/255; k=c<m?(c<y?c:y):(m<y?m:y);
-      if(k>=.999999) {c=0;m=0;y=0;k=1} else {c=(c-k)/(1-k);m=(m-k)/(1-k);y=(y-k)/(1-k)}
-      printf "%s|%.6f|%d|%d %d %d %d\n",$1,.2126*lin(r)+.7152*lin(g)+.0722*lin(b),int(.299*r+.587*g+.114*b+.5),int(c*100+.5),int(m*100+.5),int(y*100+.5),int(k*100+.5)
-    }' <<< "$input") || return
-  DT_VALUES=()
-  while IFS='|' read -r name lum brightness cmyk; do
-    DT_VALUES[$name.luminance]=$lum DT_VALUES[$name.brightness]=$brightness DT_VALUES[$name.cmyk]=$cmyk
-  done <<< "$output"
-}
+
 dt_value() {
-  local name=$1 format=$2 hex=$3
-  dt_rgb "$hex"
+  local hex=$1 format=$2
   case $format in
-    name) REPLY=$name ;; hex) REPLY=$hex ;;
-    rgb) REPLY="$DT_R $DT_G $DT_B" ;;
-    r|rgb-r) REPLY=$DT_R ;; g|rgb-g) REPLY=$DT_G ;; b|rgb-b) REPLY=$DT_B ;;
-    ansi-8bit|ansi-8bit-value) REPLY=$DT_A ;;
-    ansi-8bit-escapecode) printf -v REPLY '\e[38;5;%sm' "$DT_A" ;;
-    ansi-24bit) REPLY="38;2;$DT_R;$DT_G;$DT_B" ;;
-    ansi-24bit-escapecode|esc) printf -v REPLY '\e[38;2;%s;%s;%sm' "$DT_R" "$DT_G" "$DT_B" ;;
-    luminance|brightness|cmyk) [[ ${DT_VALUES[$name.$format]+yes} ]] || dt_metrics || return; REPLY=${DT_VALUES[$name.$format]} ;;
-    *) dt_error "unsupported format: $format"; return 1 ;;
+    hex) REPLY=$hex ;;
+    rgb|r|g|b)
+      dt_rgb "$hex"
+      case $format in
+        rgb) REPLY="rgb($DT_R, $DT_G, $DT_B)" ;;
+        r) REPLY=$DT_R ;; g) REPLY=$DT_G ;; b) REPLY=$DT_B ;;
+      esac ;;
+    *)
+      [[ " ${DT_FORMATS[*]} " == *" $format "* ]] || { dt_error "unsupported format: $format"; return 1; }
+      REPLY=$(python3 -BS "$DT_LIB/color_formats.py" "$hex" "$format") ;;
   esac
 }
 dt_fingerprint() {
   local sum input
-  local -a inputs=("$DT_LIB/"*.bash "$DT_LIB/"*.zsh "$DT_LIB/connectors.tsv" "$DT_LIB/../shell/palette.bash" "$DT_LIB/file-colors.py" "$DT_LIB/bat_cache.py" "$DT_LIB/pywal_scheme.py" "$DT_LIB/../resources.py" "$DT_LIB/../files/app_paths.py" "${DT_LIB%/lib/dots/themes}/default/file-colors.toml")
+  local -a inputs=("$DT_LIB/color-cleanup.sh" "$DT_LIB/reserved.txt" "$DT_LIB/formats.txt" "$DT_LIB/color_formats.py" "$DT_LIB/"*.bash "$DT_LIB/"*.zsh "$DT_LIB/connectors.tsv" "$DT_LIB/../shell/palette.bash" "$DT_LIB/file-colors.py" "$DT_LIB/bat_cache.py" "$DT_LIB/pywal_scheme.py" "$DT_LIB/../resources.py" "$DT_LIB/../files/app_paths.py" "${DT_LIB%/lib/dots/themes}/default/file-colors.toml")
   if [[ -f $DT_ROOT/$DT_THEME/theme.toml && -d $DT_ROOT/$DT_THEME/flavors ]]; then
     inputs+=("$DT_ROOT/$DT_THEME/theme.toml" "$DT_ROOT/$DT_THEME/flavors/"*.toml)
   fi
@@ -242,35 +219,19 @@ dt_publication_fingerprint() {
   sum=$(printf '%s\n%s\n' "$theme" "$DT_BAT_FINGERPRINT" | sha256sum) || return
   REPLY=${sum%% *}
 }
-dt_emit_array() {
-  local array=$1 name=$2 format
-  printf 'declare -gA %s=(\n' "$array"
-  for format in name hex rgb r g b luminance brightness cmyk ansi-8bit ansi-8bit-value ansi-8bit-escapecode ansi-24bit ansi-24bit-escapecode esc; do
-    dt_value "$name" "$format" "${DT_COLORS[$name]}" || return
-    printf ' [%q]=%q\n' "$format" "$REPLY"
-  done
-  printf ')\n'
-}
 # Direct color arrays share the shell namespace. Keep special parameters, adapter
 # locals and our compatibility/control names out of palette-controlled output.
 dt_shell_color_name() {
   [[ $1 =~ ^_?[a-z][a-zA-Z0-9_]*$ ]] || return 1
   case $1 in
-    _dots_*|dots_*|catppuccin_*|mocha_*|macchiato_*|frappe_*|latte_*|dot|shells|theme|themes|esc|rst|\
-    argv|argzero|status|pipestatus|path|fpath|cdpath|manpath|mailpath|module_path|\
-    commands|functions|dis_functions|builtins|dis_builtins|reswords|dis_reswords|\
-    aliases|dis_aliases|galiases|dis_galiases|saliases|dis_saliases|\
-    parameters|options|signals|nameddirs|userdirs|usergroups|dirstack|\
-    funcstack|functrace|funcsourcetrace|funcfiletrace|zsh_eval_context|\
-    zsh_scheduled_events|zsh_loaded_plugins|zsh_patchlevel|\
-    history|historywords|histchars|psvar|watch|reply|\
-    keymaps|widgets|modules|terminfo|termcap|fignore|prompt|patchars|dis_patchars|\
-    functions_source|dis_functions_source|jobdirs|jobtexts|jobstates|\
-    requested|generation|output|file|colors|vivid_theme|previous_status) return 1 ;;
+    _dots_*|dots_*|catppuccin_*|mocha_*|macchiato_*|frappe_*|latte_*) return 1 ;;
   esac
+  [[ ! ${reserved[$1]+yes} ]]
 }
 dt_shell_colors() {
   local name role
+  local -A reserved=()
+  while IFS= read -r name; do reserved[$name]=1; done < "$DT_LIB/reserved.txt" || return
   DT_SHELL_COLORS=()
   for name in "${DT_NAMES[@]}"; do DT_SHELL_COLORS[$name]=${DT_COLORS[$name]}; done
   for role in background foreground muted accent selection error warning info hint; do
@@ -283,21 +244,24 @@ dt_shell_colors() {
     dt_shell_color_name "$name" || { dt_error "reserved or unsafe shell color name: $name"; return 1; }
   done
 }
-dt_emit_current_arrays() {
-  # Dynamic locals isolate format metrics from native palette/legacy emission.
-  local -A DT_COLORS=() DT_VALUES=()
-  local -a DT_NAMES=("${!DT_SHELL_COLORS[@]}")
+# One process per batch, regardless of the number of colors and formats.
+dt_format_batch() {
   local name
-  for name in "${DT_NAMES[@]}"; do DT_COLORS[$name]=${DT_SHELL_COLORS[$name]}; done
-  dt_metrics || return
-  for name in "${DT_NAMES[@]}"; do dt_emit_array "$name" "$name" || return; done
+  for name in "${!DT_SHELL_COLORS[@]}"; do
+    printf '%s\t%s\n' "$name" "${DT_SHELL_COLORS[$name]}"
+  done | python3 -BS "$DT_LIB/color_formats.py" "$1"
+}
+dt_emit_current_arrays() {
+  dt_format_batch zsh || return
   printf 'declare -ga _DOTS_THEME_COLOR_NAMES=('
-  printf ' %q' "${DT_NAMES[@]}"
+  printf ' %q' "${!DT_SHELL_COLORS[@]}"
   printf ')\n'
 }
 dt_emit_init() {
   local shell=$1 theme=$DT_THEME selected=$DT_FLAVOR name file flavor role
   case $shell in bash|zsh|fish) ;; *) dt_error 'expected bash, zsh, or fish'; return 1 ;; esac
+  local -A DT_SHELL_COLORS=()
+  dt_shell_colors || return
   if [[ $shell == fish ]]; then
     printf 'set -gx DOTS_THEME_ID %s\n' "$DT_ID"
     printf '%s\n' 'if set -q XDG_STATE_HOME; and test -n "$XDG_STATE_HOME"' \
@@ -306,26 +270,13 @@ dt_emit_init() {
     printf 'set -gx DOTS_THEME_FAMILY %s\nset -gx FLAVOR %s\n' "$theme" "$selected"
     for name in "${DT_NAMES[@]}"; do printf "set -g dots_color_%s '%s'\n" "$name" "${DT_COLORS[$name]}"; done
     for role in background foreground muted accent selection error warning info hint; do printf "set -g dots_role_%s '%s'\n" "$role" "${DT_SEMANTIC[$role]:-${DT_COLORS[${DT_META[roles.$role]}]}}"; done
+    dt_format_batch fish
     return
   fi
   printf 'export DOTS_THEME_ID=%q\n' "$DT_ID"
-  local -A DT_SHELL_COLORS=()
-  dt_shell_colors || return
   # Older init files only tracked Catppuccin names. Migrate once; later reloads
   # clear exactly the unprefixed arrays emitted by this initializer.
-  cat <<'SHELL'
-if [[ ${_DOTS_THEME_COLOR_NAMES+x} ]]; then
-  for _DOTS_THEME_COLOR in "${_DOTS_THEME_COLOR_NAMES[@]-}"; do [[ -z $_DOTS_THEME_COLOR ]] || unset "$_DOTS_THEME_COLOR"; done
-else
-  for _DOTS_THEME_COLOR in "${catppuccin_palette[@]-}"; do [[ -z $_DOTS_THEME_COLOR ]] || unset "$_DOTS_THEME_COLOR"; done
-fi
-unset _DOTS_THEME_COLOR
-SHELL
-  # Keep already-correct readonly escape/reset values sourceable.
-  printf '[[ ${esc-} == %q ]] || declare -g esc=%q\n' $'\033' $'\033'
-  printf '[[ ${ESC-} == %q ]] || declare -g ESC=%q\n' $'\033' $'\033'
-  printf '[[ ${rst-} == %q ]] || declare -g rst=%q\n' $'\e[0m' $'\e[0m'
-  printf '[[ ${RST-} == %q ]] || declare -g RST=%q\n' $'\e[0m' $'\e[0m'
+  cat "$DT_LIB/color-cleanup.sh" || return
   printf '%s\n' 'export THEME="${XDG_STATE_HOME:-$HOME/.local/state}/dots/current/theme"'
   printf 'export DOTS_THEME_FAMILY=%q FLAVOR=%q\n' "$theme" "$selected"
   # App styling remains available when named shell color shortcuts are disabled.
@@ -350,16 +301,18 @@ SHELL
   printf 'export DOTS_THEME_LS_COLORS=%q\n' "$ls"
   if [[ $theme == catppuccin ]]; then
     printf 'declare -ga catppuccin_palette=('; printf ' %q' "${DT_NAMES[@]}"; printf ')\ndeclare -g catppuccin_flavor=%q\n' "$selected"
-    for flavor in mocha macchiato frappe latte; do
-      dt_load "$theme" "$flavor" && dt_metrics || return
-      for name in "${DT_NAMES[@]}"; do
-        dt_emit_array "${flavor}_$name" "$name" || return
-      done
-    done
-    dt_load "$theme" "$selected" || return
+    (
+      set -o pipefail
+      for flavor in mocha macchiato frappe latte; do
+        dt_load "$theme" "$flavor" || exit
+        for name in "${DT_NAMES[@]}"; do
+          printf '%s\t%s\n' "${flavor}_$name" "${DT_COLORS[$name]}"
+        done
+      done | python3 -BS "$DT_LIB/color_formats.py" zsh
+    ) || return
   fi
   printf 'if [[ ${dots_options[DOTS_INIT_COLORS]:-1} == 1 ]]; then\n'
-  dt_emit_current_arrays
+  dt_emit_current_arrays || return
   printf 'fi\n'
 }
 dt_cached_init() {
@@ -389,13 +342,14 @@ dt_json() {
   printf '},"roles":{'
   sep=''
   for name in background foreground muted accent selection error warning info hint; do
+    [[ ${DT_SEMANTIC[foreground]:-} ]] || break
     printf '%s"%s":"%s"' "$sep" "$name" "${DT_SEMANTIC[$name]:-${DT_COLORS[${DT_META[roles.$name]}]}}"; sep=,
   done
   printf '},"colors":{'
   sep=''
   # Additive normalized data for consumers that do not load native theme plugins.
   while IFS= read -r name; do
-    [[ $name != mode ]] || continue
+    [[ $name && $name != mode ]] || continue
     printf '%s"%s":"%s"' "$sep" "$name" "${DT_SEMANTIC[$name]}"; sep=,
   done < <(printf '%s\n' "${!DT_SEMANTIC[@]}" | LC_ALL=C sort)
   printf '}}\n'

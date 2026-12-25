@@ -291,6 +291,15 @@ Mark cases that do not apply with a reason. Existing [presentation tests](testin
 
 ## Theme-family panels
 
+The [theme table](themes.md#color-tables) sizes both columns by terminal cells
+and wraps long fields without dropping values. Use the displayed theme’s background,
+selection borders, bold foreground title and names, dim foreground labels and
+regular foreground values. Color the glyph with each row’s exact value.
+Honor icon and color policy independently. The [table controls](configuration.md#theme-color-tables)
+apply on the next invocation. Keep the syntax sample and file/Git rules in their
+own views. This applies to theme reports and switcher previews. Anodize keeps
+its authoring preview.
+
 Family help and native previews use the addressed palette, including explicit
 foreground and background. Preserve authored SGR colors and formatting for logo
 files containing ANSI foreground/background colors; apply the theme palette only
@@ -407,6 +416,8 @@ CLI/popup discovery, actual consumer checks and an explicit activation contract.
 Dots selector frames use [dedicated popup controls](profiles.md#dots-popup-appearance): centered placement, a rounded frame and a theme-accent border by default. Generic shell FZF border flags do not remove this frame. Popup colors override inherited picker colors only where configured; row-specific field styles remain intact. Terminal fallbacks retain the frame, plain mode stays readable, and native tmux hosts use the same applicable position/frame/colors without changing server defaults.
 
 ## Interactive shell completion
+
+For [Todo goal operands](todo.md#choosing-a-label), styled Zsh fzf-tab shows and searches the title, status and selector. Keep active, completed and removed groups distinct when available. Insert only the selector. Preserve the default search rules for unrelated providers.
 
 For [weather setting keys](wttr.md#shell-completion), the condition description joins the searchable text in fzf-tab. Show the configured glyph after the separator, reset its style, then leave two spaces before the description. Omit that gap when the glyph is absent. Keep the group heading out of the selectable rows and preserve the original setting key for insertion and preview.
 

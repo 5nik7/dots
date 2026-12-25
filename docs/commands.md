@@ -578,7 +578,7 @@ Descriptions are supplied where supported. Zsh menu labels show `value -- descri
 (including FZF-tab); accepting a match inserts only its value. Hidden routes are omitted from normal
 suggestions, but explicit use remains possible.
 With repository Zsh integration, Dots and its first-party standalone FZF-tab
-menus search candidate names only, keeping descriptions visible. Group headings
+menus normally search candidate names only, keeping descriptions visible. Todo goal selectors also search titles, and weather keys include their condition description. Group headings
 use type colors, with the group selected by `<`/`>` bold cyan by default. Git and
 unrelated completion providers retain their native display and search behavior.
 
@@ -596,7 +596,9 @@ versioned public API. Failed queries produce no candidates or diagnostics.
 The Zsh display adapter may opt into `__complete zsh INDEX --display-types --
 WORDS...`. Core and first-party delegated candidate rows then add a fourth
 literal type field (`command`, `option` or `value`), including Todo, Fonts, Bak,
-Clipboard, Cleanup, pkgs, Blastoff and Git submodule contexts. Unknown external
+Clipboard, Cleanup, pkgs, Blastoff and Git submodule contexts. The additional
+private `--todo-goals` or `--todo-goals-plain` opt-in supplies a searchable
+display row and a fifth group field for Todo goal operands. Unknown external
 three-field providers receive a neutral display style. Without this private opt-in the existing records are
 unchanged. No ANSI escapes are added to either form. Interactive Zsh styling is
 described under [completion appearance](shell-environment.md#completion-appearance).
@@ -646,9 +648,14 @@ Androidots provides `termux-wifi-status`, `termux-cell-status`, `termux-notifica
 On native Windows, `dots theme set ID --dry-run` and `dots theme refresh --dry-run` preview the target Windows accent and Explorer background. The existing [theme plugin commands](themes.md#windows-accent-and-file-explorer) manage selection for each one.
 
 `theme` is equivalent to `dots theme`. In addition to existing full-ID routes,
-`dots theme FAMILY [FLAVOR] [show | set | COLOR [FORMAT]]` is implemented. Generated
+`dots theme FAMILY [FLAVOR] [show | set | init | COLOR [FORMAT]]` is implemented. Generated
 `FAMILY` commands forward to this route; bare commands show usage and bare flavors
-preview native palettes. `set` is always explicit. `refresh --commands-only`
+list shared colors followed by the native palette. `--all` covers every flavor.
+`--native` limits colors to the upstream palette. `--styles` and `--syntax` select
+separate reports. `--raw` writes shell assignments and `--array` writes one JSON
+array of color records. Use `-F FORMAT` for a different value per row.
+See [formats and migration](themes.md#color-formats-and-exports).
+`set` is always explicit. `refresh --commands-only`
 rebuilds generated commands without activating a palette. Help and completion
 read the same theme metadata without executing generated wrappers. See
 [family shortcuts](themes.md#unified-commands-and-family-shortcuts) for compatibility
@@ -674,7 +681,7 @@ color initialization.
 
 ## File and Git color operations
 
-`dots theme colors` / `theme colors` exposes `type`, `mime`, `extension`, `git`, `match`,
+`dots theme colors` / `theme colors` exposes `styles`, `syntax`, `type`, `mime`, `extension`, `git`, `match`,
 `parse`, `export`, `set` and `reset`. Queries are read-only; edits save journaled
 shared or per-theme overrides, with optional `--apply` to refresh the current theme.
 See [file color syntax and data contracts](file-colors.md). Static metadata and
@@ -682,13 +689,12 @@ Bash/Zsh/Fish completion include operations, bundled/shared style keys, query
 formats and attribute flags. The `file-color-key` metadata provider reads those
 rule keys without executing a theme-family extension.
 
-Human `theme show ID` and `theme colors` use consistent, counted palette, file and Git
-style sections, with swatches and narrow-terminal layouts. Group listings,
-`--style`, `match` and `parse` use tables or labeled details instead of nested
-dictionary dumps. Native family previews keep their original palette scope.
-Configured/published sources are labeled. JSON/Lua exports add the Git namespace within schema 1. Scalar formats, existing file-style fields, LS_COLORS and
-unforced redirected `show` output remain unchanged; see
-[human color views](file-colors.md#human-color-views).
+`theme colors` and human `theme show ID` list the current source colors.
+`theme colors styles` and `theme show ID --styles` show file types, MIME,
+extension and Git rules. `theme colors syntax` and `theme show ID --syntax`
+show the sample. The Theme menu offers all three reports. Use Alt-C in the
+switcher to cycle through them. See [human color views](file-colors.md#human-color-views)
+for published query defaults, JSON and redirected TSV behavior.
 
 Presentation adds `--color=none` as an alias for `never`. The global flag still
 precedes Dots routes; family commands also accept it anywhere in their arguments.
@@ -898,6 +904,14 @@ Codex attention setup is an explicit repository maintenance helper, documented u
 
 ## Todo goals
 
+`todo edit LABEL --editor` opens the chosen field in `$EDITOR`.
+`--field FIELD` skips the chooser. For example, `todo edit LABEL --field notes --editor`
+replaces notes while `todo note LABEL --editor` opens an empty buffer to append.
+Both `todo` and `dots todo` accept `--editor` and `--no-editor` on the browser,
+`browse`, `edit` and `note` routes. They override [the saved preference](configuration.md#todo-editing)
+for interactive input. Use [literal updates](todo.md#edit-in-your-editor) without
+these flags in scripts.
+
 The [Codex synchronization workflow](todo.md#codex-synchronization) adds the following shared routes. The standalone form also accepts `--project PATH` or `--global`. New reports support `--json`. Reviews and confirmations use `--dry-run` and `--yes`. `sync` runs directly and can update linked work.
 
 | Route after `dots todo` | Effect |
@@ -910,15 +924,19 @@ The [Codex synchronization workflow](todo.md#codex-synchronization) adds the fol
 | `conflicts [ID]` | Read pending choices. To resolve one use an ID, `--field title\|objective\|status` and `--resolve todo\|codex\|merge`. Only merge accepts and requires `--value TEXT`. |
 | `service ACTION` | `enable`, `disable`, `start`, `stop`, `status`, `uninstall` or long-running `foreground`. Foreground requires non-JSON invocation. |
 
-Both [Todo goal pickers](todo.md#popup-and-agent-handoff) use completion checkboxes, a title, status and a trailing nine-character ID. Aliases stay searchable. The preview includes priority and due date. [Config](configuration.md#todo-synchronization) controls the two glyphs and their styles.
+Every Todo goal operand above and below accepts a [saved label](todo.md#choosing-a-label), exact alias, UUID or unique UUID prefix. `add TITLE [--label LABEL]` generates a name from the title by default. `edit LABEL --label NEW_LABEL` renames it. Type `todo note LABEL [TEXT]` or choose a goal with Tab. Styled Zsh fzf-tab searches titles and labels and inserts the selector alone.
+
+`labels [--set FULL_UUID=LABEL] [--expect TOKEN] [--dry-run | --yes] [--json]` reviews all missing labels, including removed goals, in the selected scope. Repeat `--set` for corrections. Save only with `--yes`. The optional token rejects a stale review. The separate JSON mapping preserves existing goal exports.
+
+Both [Todo goal pickers](todo.md#popup-and-agent-handoff) use completion checkboxes, a title, status and a trailing label. Older records use an alias or abbreviated ID. The preview includes the full UUID, priority and due date. Edit offers label changes. Bulk assignment stays in the CLI to require explicit scope-wide review. [Config](configuration.md#todo-synchronization) controls the two glyphs and their styles.
 
 **Alt-T** opens the task browser and review actions inside Todo. Bash, Zsh, Fish, PowerShell, Nushell and Xonsh share the added vocabulary and offline thread candidates. The [sync settings](configuration.md#todo-synchronization) control supervision and the human task views.
 
-`dots todo` always selects the active Dots checkout. Standalone `todo` automatically selects the nearest Git/configured project or global goals; only standalone invocation accepts scope overrides. The core goal routes are add/list/show/edit/note/start/done/reopen/remove/restore/next/brief/plan/browse/path. Bare terminal invocation browses, while redirected output lists active goals. The tmux goal browser keeps a one-cell outer margin and grows its bottom preview into the space left by current search matches. Crowded or empty results use the compact four-row preview, shrinking further on short terminals. Project mutations retain the project-name tag and backfill missing tags throughout only the selected project, including completed/removed records; reads never repair tags. Todo human views use a two-space base indent. Human lists put aliases (or short UUIDs) above titles, use compact Project/Goals fields and separate goals with a blank line. Titles, aliases and high priority use bold theme bright_magenta, accent and warning respectively; open status uses bold theme bright green throughout human views. See [todo](todo.md) for the authoritative workflow and options; static help/completion headers are generated from the shared todo command definitions.
+`dots todo` always selects the active Dots checkout. Standalone `todo` automatically selects the nearest Git/configured project or global goals; only standalone invocation accepts scope overrides. The core goal routes are add/labels/list/show/edit/note/start/done/reopen/remove/restore/next/brief/plan/browse/path. Bare terminal invocation browses, while redirected output lists active goals. The tmux goal browser keeps a one-cell outer margin and grows its bottom preview into the space left by current search matches. Crowded or empty results use the compact four-row preview, shrinking further on short terminals. Project mutations retain the project-name tag and backfill missing tags throughout only the selected project, including completed/removed records; reads never repair tags. Todo human views use a two-space base indent. Human lists put labels (or legacy aliases and short UUIDs) above titles, use compact Project/Goals fields and separate goals with a blank line. Titles, aliases and high priority use bold theme bright_magenta, accent and warning respectively; open status uses bold theme bright green throughout human views. See [todo](todo.md) for the authoritative workflow and options; static help/completion headers are generated from the shared todo command definitions.
 
 `plan ID [--new] [--dry-run]` opens/resumes a named Codex planning thread for the goal's complete subtree; the normal command launches, while `--dry-run` only previews. `brief ID` exports an undecorated `/plan` interview, save and implementation prompt with an optional `$dots-todo-planning` reference and complete fallback instructions. Neither generating a brief nor launching planning changes goal status. After leaving Plan Mode, **Implement the plan** saves/reconciles linked subgoals and implements the work with progress tracking; **Save these goals** saves only. Popup-launched tmux windows use the Todo icon while Codex retains the descriptive thread name; see [Codex planning](todo.md#plan-a-goal-in-codex).
 
-Menu review: **update** the cooperating Todo popup and its launcher handoff with Plan in Codex (Alt-C), Print brief (Alt-O), and Copy brief (Alt-Y), available on selected goals and in the brief reader. Print and launch close the containing menu; copy preserves browsing. Stable IDs, inert previews, explicit removal confirmation, query/focus restoration and exact-client handoff use the shared menu adapters. No new tmux binding is installed. Bash, Zsh/FZF-tab, Fish and native PowerShell complete commands, fields, tags, goal aliases and UUIDs in the invocation's scope; help and static completion perform no project discovery.
+Menu review: **update** the cooperating Todo popup and its launcher handoff with Plan in Codex (Alt-C), Print brief (Alt-O), and Copy brief (Alt-Y), available on selected goals and in the brief reader. Print and launch close the containing menu; copy preserves browsing. Stable IDs, inert previews, explicit removal confirmation, query/focus restoration and exact-client handoff use the shared menu adapters. No new tmux binding is installed. Bash, Zsh/FZF-tab, Fish and native PowerShell complete commands, fields, tags, goal labels, aliases and UUIDs in the invocation's scope; help and static completion perform no project discovery.
 
 ## Profile configuration commands
 

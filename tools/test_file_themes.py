@@ -309,8 +309,8 @@ source "$DOTS/lib/dots/themes/shell.bash"
             rules = dict(item.split('=', 1) for item in output.split(':') if '=' in item)
             for kind, role in [('di', 'blue'), ('ex', 'green'), ('ln', 'cyan'), ('or', 'error'),
                                ('*.zip', 'yellow'), ('*.jpg', 'magenta'), ('*.py', 'yellow')]:
-                color = self.dots('theme', 'color', role, 'rgb', '--theme', theme).stdout.strip()
-                self.assertIn('38;2;' + color.replace(' ', ';'), rules[kind])
+                color = self.dots('theme', 'color', role, 'hex', '--theme', theme).stdout.strip()
+                self.assertIn('38;2;' + ';'.join(map(str, bytes.fromhex(color[1:]))), rules[kind])
             for shell in filter(None, (old.BASH, old.ZSH)):
                 body = 'source "$DOTS/lib/dots/themes/shell.bash"\n'
                 if shell == old.ZSH:

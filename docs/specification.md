@@ -222,9 +222,29 @@ The sole dynamic `source = "pywal16"` imports validated colors.sh literals; it i
 not an arbitrary source callback. Schema-1 published JSON includes additive resolved
 hex `roles`; the Neovim reader still accepts earlier Catppuccin snapshots without it.
 
+### Theme color records
+
+The ordered list begins with `accent selection muted background dark_background
+darker_background lighter_background foreground dark_foreground light_foreground
+bright_foreground red yellow orange green cyan blue magenta brown bright_red
+bright_yellow bright_green bright_cyan bright_blue bright_magenta cursor
+selection_foreground selection_background error warning info hint` and
+`color0` through `color15` in numeric order. Append custom shared hex colors,
+then native colors, each in declaration order. Do not repeat a synthesized
+copy of a shared-only palette. Pywal uses the dynamic source adapter.
+
+Shortcut `--array` is a JSON list of records with string fields `theme` (full ID),
+`source` (`shared` or `native`), `name`, `format` and `value`. A key filter retains
+both sources. `--all` concatenates flavors in name order. Validate all requested
+rows before writing any output. Scalar shortcut queries and `--raw` prefer
+native values. The [format contract](themes.md#color-formats-and-exports)
+uses sRGB, D65 Lab/LCh, degrees and up to two decimal places without trailing
+zeros. Achromatic hue and signed zero normalize to zero. JSON encodes actual
+ESC as a control escape and preserves literal backslashes.
+
 ### Implemented shell color array projection
 
-Bash/Zsh initialization projects native palette colors plus resolved Dots template colors into named associative arrays. Resolved Dots values take precedence; mode metadata is excluded. Variable ownership, reserved names, supported fields and compatibility behavior are defined by the [shell color API](themes.md#shell-and-neovim-behavior). This does not change the native palette JSON or Fish scalar interfaces.
+Bash/Zsh initialization projects native palette colors plus resolved Dots template colors into named associative arrays. Resolved Dots values take precedence; mode metadata is excluded. Variable ownership, reserved names, supported fields and compatibility behavior are defined by the [shell color API](themes.md#shell-and-neovim-behavior). Fish adds a scalar per format. The native palette JSON and existing Fish hex variables remain available.
 
 Interactive shell initialization supplies `esc`/`ESC` as the single escape character (`0x1B`) alongside `rst`/`RST` as `ESC[0m`, independently of theme and named-color switches. Generated Bash/Zsh theme initialization supplies the same scalars and reserves `esc` against direct color-array collisions. Scope and native spellings follow the [shell environment contract](shell-environment.md#variables-and-diagnostics); these are runtime values, not configuration settings or `dots env` query fields.
 
@@ -561,21 +581,36 @@ The lower-row status helper emits both `:idle` and `:plan` for a window when all
 
 ## Todo goal documents
 
+The boolean [`todo.use_editor`](configuration.md#todo-editing) maps to
+`apps.todo.use_editor` in the resolved controls and `todo.settings.use_editor`
+in the grouped defaults. It defaults to false. Explicit `--editor` and
+`--no-editor` override profile, inherited and shared values. This preference
+is local to the interactive client and is excluded from portable appearance
+transfers. It adds no fields to goal documents or Codex links. The UTF-8
+editor buffer uses LF or CRLF. One final line terminator is removed on input.
+Additional blank lines in notes are retained.
+
 Codex views have their own schema-1 JSON envelopes with an action and route-specific data. `codex` returns `tasks` plus `all_projects` for a listing. A detail includes `task`, nullable `goal_id`, `planning`, `objective`, `steps`, `plans`, `selected_revision`, `pending` and per-field `conflicts`. An unavailable capability is distinct from a confirmed absent goal. `sync --status` reports counts, an enabled flag and the most recent worker snapshot. `conflicts` entries carry the goal UUID, thread, field, Todo and Codex values and reason. Goal exports stay at schema 2.
 
 The SQLite index at `<Dots state root>/todo/sync/events.sqlite3` uses schema version 1 and a rollback journal. Records are keyed by backend, kind and identity. A Codex home selects its last observed backend offline. Proposals are unique by backend/thread/turn/item, with a private revision ID. Checklist snapshots have a turn and ordered steps. A promoted step uses the thread, parent UUID, turn and exact unique step text for replay detection. Bindings keep separate local and remote baselines for title, objective and status, plus native creation time when available. Title comparison includes the local alias. Conflicting fields wait for review. The native status mapping and completion gate are defined in [Todo](todo.md#plans-objectives-and-progress).
 
 Private `progress` records in the same index use the backend and full Codex thread UUID. Each has an integer Unix timestamp `at`, a lifetime `ttl` in seconds (twice the polling interval plus five seconds) and integer pairs `[completed, total]` for `todo` and/or `steps`. Todo counts nonremoved descendants. Steps require the latest turn. With no such counts, `goal` can hold `[0, 1]` for active or `[1, 1]` for complete. Disconnected, expired, future-dated and invalid data contribute no count. The [footer](tmux.md#agent-rows) combines these values with title progress. The records are disposable and introduce no portable fields.
 
-The current storage document is exactly `{"schema": 2, "goals": [...]}`. Each goal contains `id` (32 lowercase UUID hex characters), nullable `alias`, nonblank `title`, `notes`, `status` (`open`, `doing`, `blocked`, `done`), `priority` (`high`, `normal`, `low`), unique string arrays `tags` and `acceptance`, nullable `due` (`YYYY-MM-DD`) and `parent` (full ID), and timezone-aware ISO timestamps `created`, `updated`, nullable `completed`, and nullable `removed`. Completed status and timestamp agree; parent references exist and form an acyclic forest. Removal preserves the other fields apart from required project-tag repair and update timestamps. Unknown schema/record fields are refused rather than discarded.
+The labeled storage document is exactly `{"schema": 3, "goals": [...]}`. Each goal contains `id` (32 lowercase UUID hex characters), nullable `label`, nullable `alias`, nonblank `title`, `notes`, `status` (`open`, `doing`, `blocked`, `done`), `priority` (`high`, `normal`, `low`), unique string arrays `tags` and `acceptance`, nullable `due` (`YYYY-MM-DD`) and `parent` (full ID), and timezone-aware ISO timestamps `created`, `updated`, nullable `completed`, and nullable `removed`. Completed status and timestamp agree; parent references exist and form an acyclic forest. Removal preserves the other fields apart from required project-tag repair and update timestamps. Unknown schema/record fields are refused rather than discarded.
 
-Aliases match `[a-z][a-z0-9._-]{0,63}`, are case-sensitive and unique across all records in a scope, including removed records. UUIDs remain canonical. `@NAME` resolves an exact alias; bare hexadecimal text is a UUID/prefix selector, while other valid names resolve exact aliases. UUID-prefix ambiguity is checked before removal-state filtering. Schema 1 has the same fields except `alias`: it is validated and normalized in memory with null aliases. Only an effective mutation writes schema 2; reads, dry runs and unchanged operations preserve the stored bytes. The existing transaction retains the prior document for exact recovery/undo.
+Labels and aliases match `[a-z][a-z0-9._-]{0,63}` and share one case-sensitive namespace across every record in the scope, including removed goals. Both may match on the same goal. Labels additionally forbid all-hexadecimal names and a trailing dot. UUIDs remain canonical. `@NAME` resolves only an exact alias. Bare hexadecimal text selects a UUID or unique prefix before removal-state filtering. Other valid names select an exact label or alias.
+
+New goals receive a label from the title unless supplied explicitly. Normalize with NFKD and case folding, remove combining marks, take ASCII letter/digit runs and drop filler words and a common leading action word when possible. Keep up to three words joined by hyphens within 24 characters. Use `goal` if no words remain or prefix `goal-` for a numeric start or all-hexadecimal name. Trim to fit the first free suffix starting at `-2` on collision. The saved value is independent of later title, alias and Codex edits.
+
+Schema 2 omits `label`. Schema 1 also omits `alias`, normalized in memory to null. Effective unrelated writes to old documents use schema 2. Creation, explicit labeling or a confirmed batch uses schema 3. Existing unassigned goals have a null label until assigned. Reads, dry runs and unchanged operations preserve stored bytes. Assigning all missing labels reserves existing names and explicit corrections first, reuses compatible aliases, then generates the remaining names in document order. Bulk assignment preserves timestamps except for required tag repairs.
+
+`labels --json` uses schema 1 with `scope`, `action` (`labels`), `status`, `transaction`, `pending` (assignment count), `tag_repairs` (UUIDs), `review` (opaque token) and `labels` in document order. Each row contains `id`, `title`, `status`, boolean `removed`, `alias`, `label` and `source` (`saved`, `alias`, `title` or `override`). The review token covers the scope, storage digest and mapping. See [label assignment](todo.md#assign-labels-to-existing-goals).
 
 Titles allow 256 characters, notes 32,768, tags/criteria 1,024 per item and 256 items per collection, and documents at most 10,000 goals and 4 MiB. Text excludes NUL; human displays escape control characters. JSON retains literal data through JSON escaping. Project documents contain no machine-specific scope paths.
 
 Project mutations require a tag equal to the resolved root's basename (or anchor for a filesystem root), preserving its exact spelling. Append it when absent without changing custom tag order; replacement/clearing retains the required tag. Global tags are unrestricted by this rule. Every successful project mutation backfills all records, including completed and removed goals, in the same transaction. Schema/field shape is unchanged and reads expose stored tags without repair. Renaming a project adds the new name on its next mutation without deleting the old tag. Limits include the required tag; overflow reports the affected goal IDs and refuses the whole update. Mutation results include their normal target records, followed by any other repaired records once in document order. Only effective record changes update timestamps; missing-tag repair is an effective mutation, including for schema-1 storage, while repeat repairs are no-ops.
 
-List/show/next JSON is `{"schema": 2, "scope": {"kind": "project|global", "root": "absolute project path or null", "path": "absolute storage path"}, "goals": [...]}`. Mutation JSON adds `action`, `status` (`complete`, `planned`, `unchanged`) and `transaction` (ID or null). `note` appends to the existing notes string, inserting enough LF characters for a blank line between nonempty values while preserving both texts. It has no separate note IDs or timestamp fields. `--dry-run` returns proposed records without writing; an unchanged operation has no transaction. Goal ordering, filters, scope rules and lifecycle semantics are defined in [todo](todo.md). `path` emits the full storage path plus newline; Markdown and brief outputs are undecorated text.
+List/show/next JSON is `{"schema": 2, "scope": {"kind": "project|global", "root": "absolute project path or null", "path": "absolute storage path"}, "goals": [...]}`. These records keep the schema-2 fields and omit `label` regardless of storage version. Ordinary goal mutation JSON adds `action`, `status` (`complete`, `planned`, `unchanged`) and `transaction` (ID or null). `note` appends to the existing notes string, inserting enough LF characters for a blank line between nonempty values while preserving both texts. It has no separate note IDs or timestamp fields. `--dry-run` returns proposed records without writing; an unchanged operation has no transaction. Goal ordering, filters, scope rules and lifecycle semantics are defined in [todo](todo.md). `path` emits the full storage path plus newline; Markdown and brief outputs are undecorated text.
 
 Brief exports begin with `/plan ` followed by an optional `$dots-todo-planning` reference, complete trusted interview/save/implementation instructions, exact scope, scoped command examples and the selected nonremoved subtree (including full notes, criteria and completed context). Missing skill availability does not remove the self-contained workflow. In execution mode, an explicit implementation request saves/reconciles the agreed tree and continues through the work with Todo status/note updates; a save-only request stops after saving. Interview-only mode instructions do not restart planning after approval. CLI print and popup print/copy use the same bytes; Codex's app-server receives the body in explicit Plan Mode. A selected private revision is appended only to that submission as reference data. The export is intentionally a Codex planning prompt; ordinary Markdown/JSON export contracts are unchanged.
 

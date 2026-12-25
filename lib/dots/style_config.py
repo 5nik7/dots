@@ -183,7 +183,7 @@ class Styles:
                 candidates.extend(style_names(group, prefix+key))
         # Preserve the final same-layer override for canonical feature fields.
         candidates = sorted(dict.fromkeys(candidates), key=lambda k: k.startswith(
-            ('apps.todo.', 'apps.fonts.', 'apps.wiki.', 'apps.menu.', 'apps.pkgs.')))
+            ('apps.todo.', 'apps.fonts.', 'apps.wiki.', 'apps.menu.', 'apps.pkgs.', 'apps.theme.')))
         declarations = []
         for path, values in self.layers[group]:
             for key in candidates:

@@ -796,6 +796,41 @@ fi
         self.assertEqual(catalog.read_bytes(), before)
 
     @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
+    def test_todo_title_search_inserts_only_the_label(self):
+        from todo_core import Goals, scope
+        with patch.dict(os.environ, self.env, clear=True):
+            selected = scope()
+            first = Goals(selected).mutate('add', title='Café beans', label='plan-a', alias='legacy')['goals'][0]
+            Goals(selected).mutate('done', first['id'])
+            Goals(selected).mutate('add', title='Kitchen', label='plan-b')
+            Goals(selected).mutate('add', title='plan-c -- Station $(touch unsafe)', label='plan-c')
+        before = Path(selected['path']).read_bytes()
+        for width, prefix, query, expected in (
+                (40, 'dots todo note ', 'Kitchen', 'plan-b'),
+                (80, 'todo --project ' + shlex.quote(str(self.root)) + ' show ', 'beans', 'plan-a'),
+                (120, 'dots --icons=never todo add --parent=', 'Station', 'plan-c')):
+            with self.subTest(width=width):
+                terminal = self.terminal(width, DOTS_ICONS='always')
+                try:
+                    terminal.send(prefix + '\t')
+                    terminal.wait(b'\x1b[?1000h')
+                    data = SGR.sub(b'', (self.home/'menu-data').read_bytes()).decode()
+                    self.assertIn('Kitchen · open · plan-b', data)
+                    self.assertEqual('󰄱 Kitchen' in data, width != 120)
+                    self.assertEqual('󰄵 Café beans · done · plan-a' in data, width != 120)
+                    if width != 120:
+                        self.assertLess(data.index('Kitchen'), data.index('Café'))
+                    self.assertNotIn(first['id'], data)
+                    self.assertIn(b'--query=\0', (self.home/'menu-args').read_bytes())
+                    self.assertEqual(self.filtered_menu('plan-c').returncode, 0)
+                    self.assertEqual(self.filtered_menu('Station').returncode, 0)
+                    self.finish(terminal, query, prefix + expected + ' ')
+                finally:
+                    terminal.close()
+        self.assertEqual(before, Path(selected['path']).read_bytes())
+        self.assertFalse((self.home/'unsafe').exists())
+
+    @unittest.skipUnless(shutil.which('zsh') and shutil.which('fzf') and (FZF_TAB/'fzf-tab.plugin.zsh').exists(), 'Zsh/fzf-tab unavailable')
     def test_name_only_search_retains_descriptions_and_plain_mode_insertion(self):
         terminal=self.terminal()
         try:

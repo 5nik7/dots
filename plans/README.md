@@ -70,6 +70,7 @@ Everyday maintenance and focused feature work are tracked below. A proposed next
 | [Missing-source check](files-check.md) | Interactive catalog-only cleanup with journaled undo. |
 | [Managed file repair](files-repair.md) | Automatic link repair, interactive issue resolution and journaled recovery. |
 | [Stash and edit mappings](files-mappings.md) | Disabled resources, mapping edits and the bounded Git XDG migration. |
+| [Theme color tables](theme-color-views.md) | Ordered colors, separate views, exports and shell formats. |
 | [Unified theme CLI](theme-cli.md) | Consolidation on `dots theme` with native palette queries. |
 | [Theme shortcuts](theme-command-unification.md) | Generated family commands, collision suffixes and shared completion mappings. |
 | [Generated theme files](theme-files.md) | Active-generation inspection, connection checks and read-only browsing. |

@@ -271,6 +271,10 @@ appearance; no PowerShell wrapper or link-to-copy fallback is added. See
 
 The library-owned Dots environment has Bash, Zsh, Fish, Nushell, Xonsh and native PowerShell adapters. Native PowerShell initialization uses no Bash; Python prepares its profile environment on a cold load and the native adapter handles warm loads. Theme publication uses the shared native controller. Windows defaults use APPDATA for settings and LOCALAPPDATA for state. No WSL path translation is introduced. See [shell environment](shell-environment.md) for native variable forms and validation limits.
 
+The Bash and native PowerShell frontends share [theme report and export contracts](themes.md#color-formats-and-exports).
+PowerShell uses prefixed raw variables. These display changes leave Windows
+application destinations and separate WSL state intact.
+
 Theme file-style publication and `theme colors` require Python 3.11+ (`tomllib`);
 Vivid is optional. Published JSON/Lua/LS_COLORS data remain platform-neutral. Native
 Termux Bash/Zsh/Fish/Nushell and Yazi checks cover this change; PowerShell and

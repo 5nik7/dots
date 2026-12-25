@@ -8,7 +8,7 @@ import re
 from functools import lru_cache
 from keys.model import APPS as KEY_APPS
 
-FEATURES = ('todo', 'fonts', 'wiki', 'menu', 'pkgs', 'clipboard')
+FEATURES = ('theme', 'todo', 'fonts', 'wiki', 'menu', 'pkgs', 'clipboard')
 MOVES = (
     ('apps.menu.popup.colors.preview-border', 'colors.apps.menu.popup.preview.border.fg'),
     ('apps.menu.popup.colors.preview-label', 'colors.apps.menu.popup.preview.label.fg'),
@@ -156,6 +156,8 @@ def canonical(key):
         for old, new in MOVES:
             if under(key, old):
                 return new + key[len(old):]
+    if key in ('icons.theme.swatch', 'icons.apps.cli.theme.swatch'):
+        return 'icons.apps.theme.swatch'
     if key.startswith('colors.'):
         role = key.removeprefix('colors.apps.cli.') if key.startswith('colors.apps.cli.') else key[7:]
         if role.split('.', 1)[0].split('[', 1)[0] in FEATURES:
@@ -177,6 +179,8 @@ def internal(key):
         for old, new in MOVES:
             if under(key, new):
                 return old + key[len(new):]
+    if key == 'icons.apps.theme.swatch':
+        return 'icons.theme.swatch'
     if key.startswith('colors.apps.'):
         role = key[12:]
         if role.split('.', 1)[0].split('[', 1)[0] in FEATURES:
@@ -266,6 +270,7 @@ def description(key):
             'show_archived': 'Include archived threads in the Codex browser by default',
             'show_steps': 'Show Codex plan steps in Todo',
             'show_agents': 'Show Codex subagents in Todo',
+            'use_editor': 'Open interactive Todo field edits and new notes in $EDITOR',
         }.get(key.removeprefix('apps.todo.'), 'Todo and Codex synchronization')
     if key.startswith('icons.apps.termux.title.'):
         return 'Termux drawer label for ' + key.split('.')[-1] + ' (Android system font)'

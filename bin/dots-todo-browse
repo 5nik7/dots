@@ -14,6 +14,8 @@
 # dots:option=--all||flag|Include completed goals
 # dots:option=--removed||flag|Select removed goals
 # dots:option=--list-type||choice:tree,regular|Human list layout; tree includes read-only ancestors
+# dots:option=--editor||flag|Use $EDITOR for interactive field edits and new notes
+# dots:option=--no-editor||flag|Use built-in prompts even when todo.use_editor is enabled
 # dots:option=--print||flag|Print goals without browsing
 # dots:option=--json||flag|Print versioned JSON without interaction
 # dots:option=--markdown||flag|Export readable Markdown

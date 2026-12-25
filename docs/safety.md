@@ -726,6 +726,15 @@ Fixed argv and option termination keep message text out of shell evaluation. Dev
 
 ## Todo goals
 
+Interactive [editor input](todo.md#edit-in-your-editor) passes a private,
+short-lived file containing just the chosen value or a blank note to the
+user's `EDITOR` command as a literal path. Only use a trusted editor. Its
+plugins, backups and history are controlled by the editor. Todo removes its
+temporary directory after return, cancellation or failure. It checks the saved
+file type, size, encoding and field constraints before the ordinary guarded
+goal write. A failed editor, unchanged buffer or stale selection cannot
+overwrite a goal. Tmux handoff targets the verified invoking client.
+
 [Codex synchronization](todo.md#codex-synchronization) is opt-in. Discovery uses the configured app-server. It does not edit Codex databases, read rollout files, submit turns or decide approvals. Task names, directories, objectives, plan text, observed checklists, review values and delivery receipts can be sensitive. They stay in private user state. Ordinary chat messages, tool output and authentication headers are excluded. Credential-pattern screening is limited. Review names and promoted steps before saving to a project, since a linked title can subsequently change from either side. Task content grants no authority to execute it.
 
 The [tmux footer](tmux.md#agent-rows) reads private counts by verified thread UUID with a read-only connection and no lock wait. It skips missing, unsafe or busy data. Progress records carry counts and timing only. The footer cannot launch Codex, read project goal documents, promote a checklist step or mark work complete.
@@ -736,7 +745,11 @@ Service setup preflights the registration and merges owned groups in `CODEX_HOME
 
 Goal documents are updated through the shared file transaction store with complete guarded preparation and retained recovery copies. Reads, help, completion, briefs and dry runs create no storage, locks or journals. Unsafe targets, malformed/unsupported data and concurrent changes are refused. A stale popup selection must be reread and reviewed; it cannot silently overwrite a newer document. Unchanged updates are no-ops.
 
-Schema-1 goal documents normalize in memory and upgrade to schema 2 only alongside an effective mutation. The UTF-8 text transaction operation retains the exact prior bytes, including old-schema documents, for guarded undo. Aliases remain reserved by removed goals; no automatic naming or renaming occurs. Appending a note preserves existing text and uses the same size limits and concurrency guards as other updates. Repeating an append is an intentional new addition, not an idempotent replacement.
+An effective edit to an older goal document writes schema 2, or schema 3 when adding goals or assigning labels. Update readers and any running worker before writing schema 3. The UTF-8 text transaction retains the exact prior bytes for guarded undo. Removed goals reserve their labels and aliases. Automatic naming applies on creation. A title change leaves the label intact.
+
+`todo labels` previews all goals in the selected scope. Only `--yes` applies assignments, and `--expect TOKEN` binds approval to reviewed input and assignments. Correct proposals by exact UUID. Saved labels need an explicit edit to rename. Preflight all names, tags and size limits before the single guarded write. The operation neither activates Codex nor restarts services.
+
+Appending a note preserves existing text and uses the same size limits and concurrency guards as other updates. Repeating an append is an intentional new addition, not an idempotent replacement.
 
 Project mutations retain the project-name tag and backfill missing tags throughout only that selected goal file, including completed/removed records. Requested changes and repairs share one preflight, guarded write and retained transaction; dry-run/results include repaired records. Only effectively changed records receive new update timestamps. Read-only commands never repair tags. Tag/document limits refuse the complete operation before any write, naming goals whose tag lists are full; custom tags are not discarded. A project rename preserves prior tags while requiring the new name. Global goal tags remain user-controlled.
 

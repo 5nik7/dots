@@ -27,18 +27,23 @@ dt_init() {
   else dt_cached_init "$shell"; fi
 }
 
-# Shared native palette preview for current and explicit theme queries.
-dt_native_preview() {
-  local name sep=''
+# Feed the shared renderer validated source data. A missing record fails the
+# entire batch, so a broken flavor never leaves a partial JSON export.
+dt_report() {
+  local view=$1 format=$2 color=$3 output=$4 all=$5 id
+  shift 5
   dots::settings || return
   {
-    # Identifiers and hex values have already passed the palette reader's validation.
-    printf '{"title":"%s — %s","colors":{' "$DT_THEME" "$DT_FLAVOR"
-    for name in "${DT_NAMES[@]}"; do
-      printf '%s"%s":"%s"' "$sep" "$name" "${DT_COLORS[$name]}"; sep=,
+    for id in "$@"; do
+      if [[ $view == native ]]; then dt_load_native "$id" || exit 1
+      else dt_load "$id" || exit 1; fi
+      printf '%s\0' "$DT_THEME_DIR"
+      dt_json || exit 1
+      printf '\0'
     done
-    printf '}}\n'
-  } | DOTS_COLOR="${DOTS_COLOR:-${dots_options[DOTS_COLOR]:-auto}}" python3 -B "$DT_LIB/presentation.py" --theme "${DT_ID:-$DT_THEME-$DT_FLAVOR}" --native-table
+  } | DOTS_COLOR="${DOTS_COLOR:-${dots_options[DOTS_COLOR]:-auto}}" \
+      DOTS_ICONS="${DOTS_ICONS:-${dots_options[DOTS_ICONS]:-auto}}" \
+      python3 -B "$DT_LIB/palette_views.py" "$view" "$format" "$color" "$output" "$all" "$#" "${explicit:-0}"
 }
 
 dt_palette_list() {

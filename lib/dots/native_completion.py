@@ -187,7 +187,7 @@ def mark_editor_quoting(words, rows):
             else:
                 break
         command = words[index] if index < len(words) - 1 else ''
-    if command in ('akg', 'www', 'wttr') or (command == 'wiki' and words[index+1:index+2] == ['show']):
+    if command in ('akg', 'todo', 'www', 'wttr') or (command == 'wiki' and words[index+1:index+2] == ['show']):
         bare_word = r'[A-Za-z0-9_./:%=+-]+'
     elif command in ('whch', 'dots-debug-command') or (command == 'debug' and words[index+1:index+2] == ['command']):
         bare_word = r'[A-Za-z0-9_./-]+'

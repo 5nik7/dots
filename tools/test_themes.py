@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Theme integration tests: all mutable roots and executed commands are test owned."""
-import hashlib
+import tomllib
 import json
 import os
 from pathlib import Path
@@ -118,7 +118,7 @@ class Themes(unittest.TestCase):
         self.assertEqual(set(self.dots('theme', 'list', '--flavors', 'catppuccin').stdout.split()),
                          {'mocha', 'frappe', 'latte', 'macchiato'})
         self.assertEqual(self.dots('theme', 'color', 'blue', 'rgb', '--theme', 'catppuccin-mocha', '--native').stdout,
-                         '137 180 250\n')
+                         'rgb(137, 180, 250)\n')
         self.assertNotIn('\x1b', self.dots('theme', 'show', 'catppuccin-mocha', '--native').stdout)
         self.assertIn('Switch application themes', self.dots('help', 'theme', 'set').stdout)
         self.dots('commands', '--check')
@@ -247,7 +247,7 @@ class Themes(unittest.TestCase):
         self.assertEqual(raw, '#89b4fa\n')
         self.assertIn('#89b4fa', self.dots('theme', 'show', '--native', 'catppuccin-mocha').stdout)
         self.dots('theme', 'color', 'mode', '--native', '--theme', 'catppuccin-mocha', code=1)
-        for fmt in ('hex', 'rgb', 'ansi-8bit-value', 'esc'):
+        for fmt in ('hex', 'rgb', '8', 'fg'):
             args = ('theme', 'color', 'blue', fmt, '--theme=catppuccin-mocha', '--native')
             plain = self.dots(*args).stdout
             forced = self.dots(*args, env={**self.env, 'DOTS_COLOR': 'always', 'DOTS_ICONS': 'always'}).stdout
@@ -268,7 +268,7 @@ class Themes(unittest.TestCase):
             self.assertEqual(self.dots('theme', 'color', key).stdout,
                              self.dots('theme', 'color', key, '--native').stdout)
         self.assertIn('background', self.dots('theme', 'show', 'nord', '--native').stdout)
-        self.assertIn('nord', self.run_command([BASH, str(self.repo / 'bin/theme')]).stdout)
+        self.assertIn('Nord', self.run_command([BASH, str(self.repo / 'bin/theme')]).stdout)
         for shell in ('bash', 'zsh', 'fish'):
             result = self.dots('__complete', shell, '3', '--', 'dots', 'theme', 'color', 'back')
             self.assertIn('candidate\tbackground\t', result.stdout)
@@ -325,7 +325,7 @@ class Themes(unittest.TestCase):
         self.assertEqual(result.stdout, '#1e66f5\n')
         self.assertEqual((self.home / '.theme').read_text(), 'catppuccin-macchiato\n')
 
-    def test_family_init_compatibility_digest_and_three_shell_syntax(self):
+    def test_family_init_formats_and_three_shell_syntax(self):
         result = self.run_command([BASH, str(self.repo / 'bin/theme'), 'catppuccin', 'init'])
         init = self.root / 'init.sh'
         init.write_text(result.stdout)
@@ -333,15 +333,20 @@ class Themes(unittest.TestCase):
 for flavor in mocha macchiato frappe latte; do
  for color in "${catppuccin_palette[@]}"; do
   declare -n entry="${flavor}_${color}"
-  for format in name hex rgb r g b luminance brightness cmyk ansi-8bit ansi-8bit-value ansi-8bit-escapecode ansi-24bit ansi-24bit-escapecode esc; do
+  [[ ${#entry[@]} == 14 ]] || exit 10
+  for format in hex fg bg 24 8 rgb r g b hsl hsv cmyk lch lab; do
    printf '%s\\0' "$flavor" "$color" "$format" "${entry[$format]}"
   done
  done
 done
 '''
-        actual = self.shell(script).stdout.encode()
-        expected = (REPO / 'tools/fixtures/theme-legacy.sha256').read_text().strip()
-        self.assertEqual(hashlib.sha256(actual).hexdigest(), expected)
+        records = self.shell(script).stdout.split('\0')
+        self.assertEqual(len(records), 4*26*14*4+1)
+        for flavor, name, key, value in zip(*(iter(records),)*4):
+            self.assertTrue(value, (flavor, name, key))
+            if key == 'hex':
+                source = self.repo / 'themes' / ('catppuccin-' + flavor) / 'palette.toml'
+                self.assertEqual(value, tomllib.loads(source.read_text())[name])
         self.shell('source "$HOME/../init.sh"; [[ ${blue[hex]} == "#89b4fa" && ${latte_blue[hex]} == "#1e66f5" ]]')
         if ZSH:
             self.shell('source "$HOME/../init.sh"; [[ ${blue[hex]} == "#89b4fa" ]]', ZSH)
@@ -525,15 +530,15 @@ dt_set catppuccin latte''', code=137)
                     body = 'source "$HOME/../arrays.sh" || exit\n'
                     body += 'printf "%s\\n" ' + ' '.join(
                         '"${' + color + '[' + field + ']}"' for field in
-                        ('hex', 'rgb', 'r', 'g', 'b', 'ansi-24bit', 'esc', 'brightness', 'luminance', 'cmyk'))
+                        ('hex', 'rgb', 'r', 'g', 'b', '24', 'fg', 'bg', '8', 'hsl', 'hsv', 'cmyk', 'lab', 'lch'))
                     values = self.shell(body, executable).stdout.splitlines()
                     r, g, b = (int(expected[i:i+2], 16) for i in (1, 3, 5))
-                    self.assertEqual(values[:7], [expected, f'{r} {g} {b}', str(r), str(g), str(b),
-                                                 f'38;2;{r};{g};{b}', f'\x1b[38;2;{r};{g};{b}m'])
-                    self.assertEqual(int(values[7]), int(.299*r + .587*g + .114*b + .5))
-                    linear = lambda v: v/255/12.92 if v/255 <= .04045 else ((v/255+.055)/1.055)**2.4
-                    self.assertAlmostEqual(float(values[8]), .2126*linear(r)+.7152*linear(g)+.0722*linear(b), places=6)
-                    self.assertEqual(len(values[9].split()), 4)
+                    self.assertEqual(values[:8], [expected, f'rgb({r}, {g}, {b})', str(r), str(g), str(b),
+                                                 fr'\e[38;2;{r};{g};{b}m', f'\x1b[38;2;{r};{g};{b}m',
+                                                 f'\x1b[48;2;{r};{g};{b}m'])
+                    self.assertRegex(values[8], r'^\\e\[38;5;\d+m$')
+                    for field, value in zip(('hsl', 'hsv', 'cmyk', 'lab', 'lch'), values[9:]):
+                        self.assertTrue(value.startswith(field+'('), value)
                     self.shell('''source "$HOME/../arrays.sh"
 [[ ${hint[hex]} == "${dots_roles[hint]}" && ${info[hex]} == "${dots_roles[info]}" ]] || exit 1
 [[ ${error[hex]} == "${dots_roles[error]}" && ${background[hex]} == "${dots_roles[background]}" ]] || exit 2

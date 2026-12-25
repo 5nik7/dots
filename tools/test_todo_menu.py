@@ -64,10 +64,10 @@ class TodoPopup(NativeMenuFixture):
         return Goals(scope()).mutate('add', title='Phone layouts ü', alias='phone-layouts', priority='high', notes='Preview evidence',
                                      acceptance=['Readable narrow popup'])['goals'][0]
 
-    def test_compact_checkbox_and_id_stay_visible_in_both_views(self):
+    def test_compact_checkbox_and_label_stay_visible_in_both_views(self):
         from todo_core import Goals, scope
         goal = self.prepare()
-        Goals(scope()).mutate('edit', goal['id'], title='Restore Codex 界 ' * 10, status='doing')
+        Goals(scope()).mutate('edit', goal['id'], title='Restore Codex 界 ' * 10, label='config-editors', status='doing')
         code = """import os
 from todo_core import Goals, scope
 from todo_menu import pick
@@ -85,14 +85,15 @@ print(g['id'])
                     time.sleep(.2)
                     self.drain(self.first[1]); self.drain(self.second[1])
                     worker = self.worker(code, MODE=mode, DOTS_ICONS='always', DOTS_COLOR='never')
-                    capture = self.receive(self.first[1], status.encode())
+                    suffix = ('… · ' + status + ' · config-editors').encode()
+                    capture = self.receive(self.first[1], suffix)
                     os.write(self.first[1], b'\r')
                     out, err = worker.communicate(timeout=15)
                     self.assertEqual(worker.returncode, 0, err)
                     self.assertEqual(out.strip(), goal['id'])
                     self.assertIn(icon.encode(), capture)
-                    self.assertIn(('… · ' + status + ' · ' + goal['id'][:9]).encode(), capture)
-                    self.assertNotIn(goal['id'][:9].encode(), self.drain(self.second[1]))
+                    self.assertIn(suffix, capture)
+                    self.assertNotIn(b'config-editors', self.drain(self.second[1]))
 
     def test_tree_ancestors_counts_and_context_selection(self):
         from todo_core import Goals,scope
@@ -489,7 +490,55 @@ assert main(['--browse','--client',os.environ['CLIENT']])==0
         self.assertEqual(worker.returncode, 0, err)
         self.assertEqual(out, brief(Goals(scope()), goal))
 
-    def test_new_alias_note_and_complete_use_separate_input_popup(self):
+    def test_editor_popup_belongs_to_the_invoking_client(self):
+        import shlex
+        from todo_core import Goals, scope
+        goal = self.prepare()
+        script = self.base / 'fixture editor.py'
+        script.write_text(r'''import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+assert sys.stdin.isatty() and sys.stdout.isatty()
+assert p.read_text() == ('Preview evidence\n' if p.name == 'notes.md' else '')
+print('editing ' + p.name, flush=True)
+p.write_text(input() + '\n')
+''')
+        code = """import os,sys
+from todo_cli import main
+sys.exit(main(['browse','--editor','--client',os.environ['CLIENT']]))
+"""
+        for width, height in ((40, 14), (80, 24), (120, 30)):
+            with self.subTest(width=width):
+                self.fcntl.ioctl(self.first[1], self.termios.TIOCSWINSZ,
+                                 self.struct.pack('HHHH', height, width, 0, 0))
+                time.sleep(.2)
+                self.drain(self.first[1]); self.drain(self.second[1])
+                worker = self.worker(code, EDITOR=shlex.join([sys.executable, '-B', str(script)]))
+                self.receive(self.first[1], b'Alt-N')
+                for action, filename, text in ((b'edit', b'notes.md', b'Replaced'), (b'add note', b'new-note.md', b'Appended')):
+                    os.write(self.first[1], b'\r')
+                    self.receive(self.first[1], b'actions')
+                    os.write(self.first[1], action)
+                    time.sleep(.2)
+                    os.write(self.first[1], b'\r')
+                    if action == b'edit':
+                        self.receive(self.first[1], 'todo·edit'.encode())
+                        os.write(self.first[1], b'notes')
+                        time.sleep(.2)
+                        os.write(self.first[1], b'\r')
+                    self.receive(self.first[1], b'editing ' + filename)
+                    self.assertNotIn(b'editing ', self.drain(self.second[1]))
+                    os.write(self.first[1], text + b'\r')
+                    self.receive(self.first[1], b'Alt-N')
+                os.write(self.first[1], b'\x03')
+                _, err = worker.communicate(timeout=15)
+                self.assertEqual(worker.returncode, 130, err)
+                store = Goals(scope())
+                self.assertEqual(store.find(goal['id'])['notes'], 'Replaced\n\nAppended')
+                self.assertFalse(list(self.base.glob('dots-todo-*')))
+                store.mutate('edit', goal['id'], notes='Preview evidence')
+
+    def test_new_label_alias_note_and_complete_use_separate_input_popup(self):
         if not shutil.which('gum'): self.skipTest('native Gum input unavailable')
         Path(self.env['DOTS']).mkdir()
         code = '''import os,sys
@@ -524,6 +573,16 @@ except SelectionEnded as error: sys.exit(error.status)
             self.fail('popup did not save '+field+': '+repr(json.loads(path.read_text())['goals'][0].get(field))+
                       ' screen='+repr(self.drain(self.first[1])[-2000:]))
 
+        wait_record('label','created-popup')
+        os.write(self.first[1],b'\r')
+        self.receive(self.first[1],b'actions')
+        os.write(self.first[1],b'edit');time.sleep(.2);os.write(self.first[1],b'\r')
+        self.receive(self.first[1],b'todo\xc2\xb7edit')
+        os.write(self.first[1],b'label');time.sleep(.2);os.write(self.first[1],b'\r')
+        self.receive(self.first[1],b'Edit label')
+        os.write(self.first[1],b'\x01\x0bpopup-label\r')
+        wait_record('label','popup-label')
+        self.receive(self.first[1],b'Alt-N')
         os.write(self.first[1],b'\r')
         self.receive(self.first[1],b'actions')
         os.write(self.first[1],b'edit');time.sleep(.2);os.write(self.first[1],b'\r')

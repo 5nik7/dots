@@ -85,13 +85,26 @@ def conflicts(index, selected, goal_id=None):
     return result
 
 
-def render(result, stream=None):
+def goal_labels(selected):
+    """Resolve exact links in one explicit scope, leaving stale links readable."""
+    from todo_presentation import identity
+    if selected is None:
+        return {}
+    try:
+        return {g['id']: identity(g) for g in Goals(selected).goals if g.get('label') or g.get('alias')}
+    except (OSError, ValueError):
+        # The private index is still useful when the project is offline.
+        return {}
+
+
+def render(result, stream=None, *, selected=None):
     from files.catalog import Presentation
     from todo_presentation import configure, field
     from picker_style import named_styles
     ui = configure(Presentation(stream, detail_indent=2))
     styles = named_styles(ui)
     ui.heading('Todo · ' + result['action'].replace('-', ' ').title())
+    labels = None
 
     def detail(label, value):
         if value is not None:
@@ -99,6 +112,24 @@ def render(result, stream=None):
                 value = json.dumps(value, ensure_ascii=False)
             for i, line in enumerate(str(value).splitlines()):
                 ui.detail(label if i == 0 else '', clean(line))
+
+    def linked_goal(key, goal_id):
+        nonlocal labels
+        if not goal_id:
+            return
+        if labels is None:
+            labels = goal_labels(selected) if not result.get('all_projects') else {}
+        if goal_id in labels:
+            ui.detail_spans(key, [(labels[goal_id], field('alias', fallback=styles['accent']))])
+            key += ' UUID'
+        detail(key, goal_id)
+
+    def fields(item):
+        for key, value in item.items():
+            if key == 'goal':
+                linked_goal('Goal', value)
+            elif key not in ('schema', 'action'):
+                detail(key.replace('_', ' ').title(), value)
 
     def row(task):
         name = task['title'] or '(untitled)'
@@ -109,8 +140,7 @@ def render(result, stream=None):
         ui.detail_spans('', [(prefix + clean(name), field('title', fallback=styles['emphasis'])),
                              (' · ' + clean(status), styles['muted'])], label_width=0, label_gap=0)
         detail('Thread', task['id'])
-        if task.get('goal_id'):
-            detail('Todo', task['goal_id'])
+        linked_goal('Todo', task.get('goal_id'))
 
     if 'tasks' in result and isinstance(result['tasks'], list):
         if not result['tasks']:
@@ -145,19 +175,16 @@ def render(result, stream=None):
         if not task['plans_available']:
             detail('History', 'Plan history incomplete')
         for plan in result['plans']:
-            selected = ' (selected)' if result.get('selected_revision') == plan['revision'] else ''
-            ui.heading('Plan ' + plan['revision'] + selected)
+            marker = ' (selected)' if result.get('selected_revision') == plan['revision'] else ''
+            ui.heading('Plan ' + plan['revision'] + marker)
             detail('', plan['text'])
     elif 'conflicts' in result and isinstance(result['conflicts'], list):
         if not result['conflicts']:
             detail('Conflicts', 'None')
         for item in result['conflicts']:
-            for key, value in item.items():
-                detail(key.title(), value)
+            fields(item)
     else:
-        for key, value in result.items():
-            if key not in ('schema', 'action'):
-                detail(key.replace('_', ' ').title(), value)
+        fields(result)
 
 
 @contextmanager
@@ -366,5 +393,5 @@ def execute(selected, args, *, standalone):
     if args.json:
         print(json.dumps(result, ensure_ascii=True))
     else:
-        render(result)
+        render(result, selected=None if getattr(args, 'all_projects', False) else selected)
     return int(bool(result.get('links', {}).get('failed') or result.get('links', {}).get('ambiguous')))

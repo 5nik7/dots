@@ -312,7 +312,7 @@ def complete(root, directories, words, *, display_types=False):
                 flavor = option_values.get('--flavor') or (positionals[1] if len(positionals) > 1 else None)
                 for value in themes.load(themes.pick(family, flavor))['palette']: add(value)
             elif kind == 'theme-color':
-                palette = themes.load(option_values.get('--theme') or themes.current())
+                palette = themes.load(option_values.get('--theme') or themes.current(), native_only='--native' in option_values)
                 for value in palette['palette']: add(value)
                 if '--native' not in option_values:
                     for value in (*palette['colors'], 'mode'): add(value)
@@ -350,30 +350,65 @@ def complete(root, directories, words, *, display_types=False):
             for name in families: add(name, 'Theme palette')
         elif previous[1] in families or previous[1] in themes.ids():
             name = previous[1]
-            palette = themes.load(themes.pick(name))
+            if len(previous) == 2 and current and name in families and any(
+                    f.startswith(current) for f in families[name]):
+                for value in families[name]: add(value)
+                emit()
+                return 0
+            palette = themes.load(themes.pick(name), native_only=True)
             family_name, flavor = palette['theme'], palette['flavor']
-            prior, color, action = '', None, None
+            if name in families: flavor = None
+            prior, color, action, fmt = '', None, None, None
+            output = any(flag in previous for flag in ('--array','-a','--raw','-r'))
             for token in previous[2:]:
                 if prior in ('--flavor', '-f'): flavor, prior = token, ''; continue
                 if prior in ('--color', '-c'): color, prior = token, ''; continue
+                if prior in ('--format','-F'): fmt, prior = token, ''; continue
                 if prior: prior = ''; continue
+                if token.startswith('--flavor='): flavor = token.partition('=')[2]; continue
+                if token.startswith('--format='): fmt = token.partition('=')[2]; continue
                 if token in ('--flavor','-f','--color','-c','--format','-F','--completion','completion'): prior = token
                 elif token in ('set','init','--init'): action = token
                 elif token in families.get(family_name, {}): flavor = token
-                elif token not in ('show','color','--raw','-r','--array','-a','--all') and not token.startswith('-'): color = token
+                elif token not in ('show','color','--raw','-r','--array','-a','--all') and not token.startswith('-'):
+                    if color: fmt = token
+                    else: color = token
             if prior in ('--completion', 'completion'):
                 for value in ('bash','zsh','fish','powershell'): add(value)
-            elif prior in ('--format','-F') or color:
+            elif '--syntax' in previous or '--styles' in previous:
+                for value in families.get(family_name, {}): add(value)
+                if not prior: add('--all')
+            elif prior in ('--format','-F'):
                 for value in FORMATS: add(value)
+            elif color:
+                if not fmt:
+                    for value in (*FORMATS, '--format','-F'): add(value)
+                if not output:
+                    for value in ('--raw','--array','-a','-r'): add(value)
             elif action == 'set':
                 for value in ('--dry-run','--background','--verbose','-v','--help'): add(value)
             elif not action:
-                if prior not in ('--color', '-c'):
+                if prior in ('--flavor','-f') or (not prior and not flavor):
                     for value in families.get(family_name, {}): add(value)
                 if not prior:
-                    for value in ('show','set','color','init','--color=auto','--color=always','--color=never','--raw','--array','--all','--flavor','--color','--format','--completion'): add(value)
+                    for value in ('show','color','--color=auto','--color=always','--color=never','--color=none','--all','--flavor','--color','--completion','-f','-c'): add(value)
+                    if not output:
+                        for value in ('--raw','--array','-r','-a'): add(value)
+                    if not fmt:
+                        for value in ('--format','-F'): add(value)
+                    if '--native' not in previous:
+                        add('--native')
+                        if not output and not fmt:
+                            for value in ('--styles','--syntax'): add(value)
+                            if '--all' not in previous:
+                                for value in ('set','init'): add(value)
                 if prior not in ('--flavor', '-f'):
-                    for value in themes.load(themes.pick(family_name, flavor))['palette']: add(value)
+                    identity = themes.pick(family_name, flavor)
+                    try: palette = themes.load(identity, native_only='--native' in previous)
+                    except ValueError: palette = themes.load(identity, native_only=True)
+                    for value in palette['palette']: add(value)
+                    if '--native' not in previous:
+                        for value in palette['colors']: add(value)
             emit()
             return 0
     if metadata and not help_context:

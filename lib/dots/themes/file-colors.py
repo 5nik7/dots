@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'lib/dots'))
 sys.path.insert(0, str(ROOT / 'lib/dots/files'))
 from terminal_style import ATTRS, parse_sgr
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from color_formats import FORMATS, metric
 
 LIMIT = 2 * 1024 * 1024
 CORE = dict(file='fi', dir='di', symlink='ln', broken_symlink='or', missing='mi',
@@ -77,6 +79,7 @@ def query(*args):
         themes = Themes()
         if args[0] == 'current': return themes.current() + '\n'
         if args[0] == 'dir': return str(themes.directory(args[1])) + '\n'
+        if args[0] == '--native': return json.dumps(themes.load(args[1], native_only=True))
         return json.dumps(themes.load(args[0])) + '\n'
     p = subprocess.run(['bash', str(ROOT / 'lib/dots/themes/colors-query.bash'), *args],
                        capture_output=True, text=True, timeout=30)
@@ -500,8 +503,11 @@ def parser():
     from help_adapters import HelpArgumentParser
     p = HelpArgumentParser(description='Query, customize and export Dots palette, file and Git styles.')
     sub = p.add_subparsers(dest='action')
+    p.add_argument('--native', action='store_true')
+    sub.add_parser('styles')
+    sub.add_parser('syntax')
     for group in GROUPS:
-        q = sub.add_parser(group); q.add_argument('key', nargs='?'); q.add_argument('format', nargs='?', choices=['hex','rgb','ansi-24bit','esc'], default='hex')
+        q = sub.add_parser(group); q.add_argument('key', nargs='?'); q.add_argument('format', nargs='?', choices=FORMATS, default='hex')
         q.add_argument('--style', action='store_true')
     for action in ('set', 'reset'):
         q = sub.add_parser(action); q.add_argument('group', choices=GROUPS); q.add_argument('key')
@@ -518,16 +524,12 @@ def parser():
 
 
 def main(argv):
-    if argv and argv[0] == '_show':
-        from presentation import render_colors
-        render_colors(resolve(json.load(sys.stdin), argv[1]), 'Configured sources', preview=True)
-        return
     if argv and argv[0] == '_complete':
         words = argv[1:]
         action = words[0] if words else ''
         group = words[1] if len(words)>1 and action in ('set','reset') else action
         if action in ('set','reset') and len(words)==1: values = GROUPS
-        elif action in GROUPS and len(words)>1: values = ('hex','rgb','ansi-24bit','esc')
+        elif action in GROUPS and len(words)>1: values = FORMATS
         elif action == 'export': values = ('json','lua','ls-colors')
         elif group in GROUPS:
             values = list(read_rules(ROOT / 'default/file-colors.toml').get(group, {}))
@@ -590,7 +592,7 @@ def main(argv):
     i = 0
     while i < len(argv):
         arg = argv[i]; i += 1
-        if arg in ('--json', '--configured'): shared.append(arg)
+        if arg in ('--json', '--configured', '--native'): shared.append(arg)
         elif arg == '--theme':
             if i == len(argv): raise ValueError('--theme requires an ID')
             shared += [arg, argv[i]]; i += 1
@@ -601,6 +603,15 @@ def main(argv):
             os.environ['DOTS_COLOR'] = 'never' if mode == 'none' else mode
         else: rest.append(arg)
     args = parser().parse_args(shared + rest)
+    if args.native and (args.action or args.json) or args.json and args.action in ('styles', 'syntax'):
+        raise ValueError('choose one view or JSON export')
+    if not args.json and args.action in (None, 'syntax'):
+        from palette_views import emit
+        identity = args.theme or query('current').strip()
+        data = query('--native', identity) if args.native else query(identity)
+        emit([(json.loads(data), Path(query('dir', identity).rstrip('\n')))],
+             'native' if args.native else args.action or 'colors')
+        return
     if args.action in ('set','reset'): edit(args); return
     if args.action == 'parse':
         raw = sys.stdin.read(LIMIT + 1) if args.stdin else os.environ.get('LS_COLORS', '')
@@ -625,9 +636,7 @@ def main(argv):
                     value = style.get('fg', 'reset')
                     if args.format != 'hex':
                         if not isinstance(value, str) or not HEX.fullmatch(value): raise ValueError('color has no RGB value')
-                        rgb = [int(value[i:i+2],16) for i in (1,3,5)]
-                        value = ' '.join(map(str,rgb)) if args.format == 'rgb' else '38;2;' + ';'.join(map(str,rgb))
-                        if args.format == 'esc': value = '\x1b[' + value + 'm'
+                        value = metric(value, args.format)
                     print(value); return
             else: result = entries
         elif args.action == 'match': result = match(doc, args.path, args.mime)

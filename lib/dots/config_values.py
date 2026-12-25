@@ -289,6 +289,9 @@ def validate_value(defaults,path,value):
         allowed = ('summary','full') if path[-1]=='list_details' else ('auto','plain')
         if not isinstance(value,str) or value not in allowed:raise ValueError('invalid wiki '+path[-1]+'; allowed: '+', '.join(allowed))
         return
+    if len(path) == 4 and path[:3] == ('formatting','apps','theme'):
+        if type(value) is not int or not 0 <= value <= 4: raise ValueError('theme spacing requires an integer 0..4')
+        return
     if path == ('formatting','apps','wiki','row_gap'):
         if type(value) is not int or not 0<=value<=4:raise ValueError('wiki row_gap requires an integer 0..4')
         return
@@ -465,6 +468,8 @@ def constraints(defaults, key):
     default = lookup(defaults, path)
     if path in (('apps','wiki','list_details'), ('apps','wiki','reader')):
         return dict(type='string',choices=['summary','full'] if path[-1]=='list_details' else ['auto','plain'])
+    if len(path) == 4 and path[:3] == ('formatting','apps','theme'):
+        return dict(type='integer',examples=[0,1,2],syntax='Integer 0..4 terminal cells')
     if path == ('formatting','apps','wiki','row_gap'):
         return dict(type='integer',examples=[0,1,2],syntax='Integer 0..4 blank lines between Wiki records')
     if path[:2]==('apps','clipboard'):

@@ -165,6 +165,25 @@ dots config unset cli.tagline
 
 These examples use shared defaults; add `--profile ID` for a profile override. Help-only saves activate on the next invocation without theme publication or application reload. Config previews/explanations show the same missing-accent fallback as help. Basic Bash and PowerShell help remain usable with built-in defaults when Python is absent.
 
+## Theme color tables
+
+`dots config browse --query theme.` includes appearance settings for the
+[theme color table](themes.md#color-tables). The table reads the effective
+profile, its parents and shared defaults on each invocation. Saving these
+display options needs no theme publication or application reload.
+
+| Key | Effect |
+| --- | --- |
+| `theme.icons.swatch` | Glyph for each row, default `󰝥`. The row’s color determines its hue. |
+| `theme.colors.title`, `theme.colors.name` | Bold foreground by default |
+| `theme.colors.border` | Selection color for box edges and dividers |
+| `theme.colors.label`, `theme.colors.value` | Dim foreground for labels, regular foreground for values |
+| `theme.formatting.indent`, `theme.formatting.cell_padding`, `theme.formatting.swatch_gap` | Outer indentation, inner padding and space after the glyph. Each accepts 0 to 4 cells and defaults to 1. |
+
+Color roles take the usual `fg`, `bg` and style fields. Both `theme.colors.name.bold`
+and `colors.theme.name.bold` address the same field. Use `config unset` to return
+to the inherited value.
+
 ## Web bookmark icons
 
 Use `dots config browse --query icons.www` to change the globe (`icons.www.bookmark`) or a site glyph such as `icons.www.github`. A bookmark's own `--icon` overrides these defaults. Run `www bookmarks edit TARGET --icon=` to restore automatic selection for that entry. [Bookmark icon rules and defaults](shell-utils.md#web-links-and-bookmarks)
@@ -619,6 +638,16 @@ worker polling remain independent; an already started sequence can finish after
 the event is acknowledged. Count and reset handling need an updated worker.
 
 [`dots debug alert`](debug.md#test-codex-alerts) sends a real test toast and vibration on Termux. It defaults to regular settings. Select `--type finished` or `--type plan-ready` to test the corresponding completion settings. It waits for the API requests and reports their results without creating a Codex event or restarting the worker.
+
+## Todo editing
+
+Set `todo.use_editor` to `true` to open interactive field edits and new notes in
+the command named by `EDITOR`. The default is `false`. Choose it in
+`dots config browse --query todo.use_editor` or run
+`dots config set todo.use_editor true`. Profile settings take precedence over
+parent and shared defaults. The next invocation picks up the setting without
+a theme refresh or service restart. The [Todo editor options](todo.md#edit-in-your-editor)
+override it for one invocation. The command itself stays in the environment.
 
 ## Todo synchronization
 

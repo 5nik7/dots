@@ -16,10 +16,15 @@ OPTIONS = {
     'all': ('flag', 'Include completed goals'),
     'removed': ('flag', 'Select removed goals'),
     'title': ('string', 'Replacement goal title'),
-    'alias': ('string', 'Explicit unique name for this goal'),
+    'alias': ('string', 'Explicit unique alias for this goal'),
+    'label': ('string', 'Set a unique label (defaults to a short name from the title on add)'),
+    'set': ('string', 'Correct a proposed label with FULL_UUID=LABEL, repeatable'),
+    'expect': ('string', 'Require the exact review token from a previous labels preview'),
     'notes': ('string', 'Goal notes'),
+    'editor': ('flag', 'Use $EDITOR for interactive field edits and new notes'),
+    'no-editor': ('flag', 'Use built-in prompts even when todo.use_editor is enabled'),
     'accept': ('string', 'Acceptance criterion; repeat for several'),
-    'parent': ('todo-id', 'Parent goal ID for a new subgoal'),
+    'parent': ('todo-id', 'Parent label, alias or UUID for a new subgoal'),
     'clear': ('choice:notes,due,tags,acceptance,alias', 'Clear a field; repeat for several; clearing tags retains the project tag'),
     'dry-run': ('flag', 'Preview without changing storage'),
     'yes': ('flag', 'Confirm removal without prompting'),
@@ -45,7 +50,10 @@ OPTIONS = {
 SCOPE = ('global', 'project', 'color', 'icons')
 OUTPUT = ('json',)
 FILTERS = ('query', 'status', 'priority', 'tag', 'overdue', 'all', 'removed')
-EDIT = ('alias', 'notes', 'priority', 'tag', 'due', 'accept')
+EDIT = ('label', 'alias', 'notes', 'priority', 'tag', 'due', 'accept')
+EDIT_FIELDS = ('title', 'label', 'alias', 'notes', 'status', 'priority', 'tags', 'due', 'acceptance')
+INPUT = ('editor', 'no-editor')
+BROWSE = (*FILTERS, 'list-type', *INPUT, 'print', 'json', 'markdown', 'client')
 MUTATE = ('dry-run', 'json')
 CONFIRM = (*MUTATE, 'yes')
 SERVICE_ACTIONS = ('enable', 'disable', 'start', 'stop', 'status', 'uninstall', 'foreground')
@@ -65,12 +73,13 @@ SYNC_COMMANDS = {
 }
 # summary, positional name/type (optional), option names
 COMMANDS = {
-    '': ('Browse goals for the Dots project', None, (*FILTERS, 'list-type', 'print', 'json', 'markdown', 'client')),
+    '': ('Browse goals for the Dots project', None, BROWSE),
     'add': ('Create a goal or subgoal', ('title', 'string'), (*EDIT, 'parent', *MUTATE)),
+    'labels': ('Review or save missing labels for all goals in this scope', None, ('set', 'expect', *CONFIRM)),
     'list': ('Query and list goals', None, (*FILTERS, 'list-type', 'json', 'markdown')),
     'show': ('Show a goal and its subgoals', ('id', 'todo-id'), ('json', 'markdown')),
-    'edit': ('Edit goal fields', ('id', 'todo-id'), ('title', *EDIT, 'status', 'clear', *MUTATE)),
-    'note': ('Append details to goal notes', ('id', 'todo-id'), MUTATE),
+    'edit': ('Edit goal fields', ('id', 'todo-id'), ('field', *INPUT, 'title', *EDIT, 'status', 'clear', *MUTATE)),
+    'note': ('Append details to goal notes', ('id', 'todo-id'), (*INPUT, *MUTATE)),
     'start': ('Mark a goal in progress', ('id', 'todo-id'), MUTATE),
     'done': ('Complete a goal', ('id', 'todo-id'), MUTATE),
     'reopen': ('Reopen a completed or blocked goal', ('id', 'todo-id'), MUTATE),
@@ -80,16 +89,18 @@ COMMANDS = {
     'brief': ('Print a read-only /plan brief for the goal and its subtree', ('id', 'todo-id'), ()),
     'plan': ('Open the goal and its subtree in Codex Plan Mode', ('id', 'todo-id'), ('new', 'dry-run')),
     **SYNC_COMMANDS,
-    'browse': ('Browse goals in the shared popup', None, (*FILTERS, 'list-type', 'print', 'json', 'markdown', 'client')),
+    'browse': ('Browse goals in the shared popup', None, BROWSE),
     'path': ('Print the selected goal storage path', None, ()),
 }
-REPEAT = ('tag', 'accept', 'clear')
+REPEAT = ('tag', 'accept', 'clear', 'set')
 
 
 def option(action, name):
+    if action == 'edit' and name == 'field':
+        return 'choice:' + ','.join(EDIT_FIELDS), 'Open one field directly, for example --field notes --editor'
     if action == 'sync' and name == 'status':
         return 'flag', 'Show synchronization status without applying changes'
-    if action in SYNC_COMMANDS and name == 'yes':
+    if (action in SYNC_COMMANDS or action == 'labels') and name == 'yes':
         return 'flag', 'Confirm the requested change without prompting'
     if action == 'codex' and name == 'query':
         return 'string', 'Search the Codex browser'
@@ -104,13 +115,13 @@ def option_names(action, standalone):
 
 
 def usage(action):
-    if action == 'note': return 'ID [TEXT] [OPTIONS]'
-    if action == 'codex': return '[ID | --thread THREAD] [OPTIONS]'
-    if action == 'conflicts': return '[ID] [OPTIONS]'
-    if action == 'link': return 'ID --thread THREAD [OPTIONS]'
+    if action == 'note': return 'LABEL [TEXT] [OPTIONS]'
+    if action == 'codex': return '[LABEL | --thread THREAD] [OPTIONS]'
+    if action == 'conflicts': return '[LABEL] [OPTIONS]'
+    if action == 'link': return 'LABEL --thread THREAD [OPTIONS]'
     if action == 'service': return '{' + ', '.join(SERVICE_ACTIONS) + '} [OPTIONS]'
     positional = COMMANDS[action][1]
-    return (('[TITLE]' if action == 'add' else 'ID') + ' ' if positional else '[COMMAND] ' if not action else '') + '[OPTIONS]'
+    return (('[TITLE]' if action == 'add' else 'LABEL') + ' ' if positional else '[COMMAND] ' if not action else '') + '[OPTIONS]'
 
 
 def parser(standalone=False):
@@ -142,6 +153,8 @@ def parser(standalone=False):
             ui.heading(self.prog)
             ui.text(self.description, indent=2)
             ui.detail('Usage', self.usage % {'prog': self.prog})
+            if 'LABEL' in self.usage or '[COMMAND]' in self.usage:
+                ui.detail('Selector', 'Use a saved label, alias, UUID or unique UUID prefix.')
             for item in self._actions:
                 if isinstance(item, argparse._SubParsersAction):
                     ui.heading('Commands')
@@ -150,7 +163,7 @@ def parser(standalone=False):
                 elif item.option_strings:
                     label = ', '.join(item.option_strings)
                     if item.nargs != 0:
-                        label += ' VALUE'
+                        label += {'label': ' LABEL', 'set': ' FULL_UUID=LABEL', 'expect': ' TOKEN', 'field': ' FIELD'}.get(item.dest, ' VALUE')
                     ui.detail(label, item.help)
 
     root = HelpParser(prog='todo' if standalone else 'dots todo',
@@ -196,7 +209,7 @@ def header(action):
     lines = ['#!/usr/bin/env bash', '# Generated by tools/generate_todo_commands.py.',
              '# dots:summary=' + summary, '# dots:usage=' + usage(action)]
     if positional:
-        label = {'title': 'Goal title', 'service_action': 'Service action'}.get(positional[0], 'Goal UUID, prefix or alias')
+        label = {'title': 'Goal title', 'service_action': 'Service action'}.get(positional[0], 'Goal label, alias, UUID or unique prefix')
         lines.append('# dots:argument=1|' + positional[1] + '|' + label)
     if action == 'note':
         lines.append('# dots:argument=2|string|Text to append')

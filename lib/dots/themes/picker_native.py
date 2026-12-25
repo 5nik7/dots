@@ -18,7 +18,7 @@ def choose(themes, identities=None, files=None):
     ui = Presentation()
     rows = []
     for identity in identities or []:
-        try: rows.append(dict(id=identity, palette=themes.load(identity)))
+        try: rows.append(dict(id=identity, directory=str(themes.directory(identity)), palette=themes.load(identity)))
         except (ValueError, OSError) as error: rows.append(dict(id=identity, error=str(error)))
     if files is not None: rows = [dict(path=str(p), name=p.name) for p in files]
     labels = [ui.paint(r['id'], '94') if 'id' in r else ui.resource(r['path']) for r in rows]
@@ -46,7 +46,7 @@ def main(args):
     mode_path = path.with_suffix('.mode')
     mode = int(regular(mode_path)) if mode_path.exists() else 0
     if action == 'cycle':
-        mode_path.write_text(str((mode + 1) % 2)); return
+        mode_path.write_text(str((mode + 1) % (3 if doc["rows"] and "id" in doc["rows"][0] else 2))); return
     if action != 'preview' or len(tokens) != 1 or not tokens[0].isdecimal(): raise ValueError('invalid preview token')
     row = doc['rows'][int(tokens[0])]
     os.environ['DOTS_COLOR'] = 'always' if doc['color'] else 'never'
@@ -55,9 +55,8 @@ def main(args):
     if 'error' in row:
         ui.detail('Unavailable', row['error'])
     elif 'palette' in row:
-        palette = row['palette']
-        from presentation import render_preview
-        render_preview(row['id'], palette['colors'], palette['mode'], palette=mode == 0)
+        from palette_views import emit
+        emit([(row['palette'], Path(row['directory']))], ('colors', 'styles', 'syntax')[mode])
     else:
         image = Path(row['path'])
         ui.resource_detail('Background', image)

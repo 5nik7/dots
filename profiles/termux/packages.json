@@ -493,7 +493,7 @@
         },
         {
           "name": "exiftool",
-          "observed_version": "13.70",
+          "observed_version": "13.71",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -745,7 +745,7 @@
         },
         {
           "name": "gopass",
-          "observed_version": "1.18.2",
+          "observed_version": "1.18.3",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1102,7 +1102,7 @@
         },
         {
           "name": "liblz4",
-          "observed_version": "1.11.1",
+          "observed_version": "1.12.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1424,7 +1424,7 @@
         },
         {
           "name": "mise",
-          "observed_version": "2026.12.15",
+          "observed_version": "2026.12.17",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1522,7 +1522,7 @@
         },
         {
           "name": "nethack",
-          "observed_version": "5.0.0",
+          "observed_version": "5.0.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1578,7 +1578,7 @@
         },
         {
           "name": "ollama",
-          "observed_version": "0.40.25",
+          "observed_version": "0.40.26",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1984,7 +1984,7 @@
         },
         {
           "name": "rumdl",
-          "observed_version": "0.4.3",
+          "observed_version": "0.4.4",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3971,7 +3971,7 @@
         },
         {
           "name": "chardet",
-          "observed_version": "7.7.0",
+          "observed_version": "7.8.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -4028,7 +4028,7 @@
         },
         {
           "name": "github.com/Gelio/go-global-update",
-          "observed_version": "v0.3.0",
+          "observed_version": "v0.4.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true

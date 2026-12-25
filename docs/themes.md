@@ -218,7 +218,7 @@ routes. Generated family and standalone commands use that same Dots handler:
 ```sh
 theme list
 catppuccin                         # Usage, logo and flavors
-catppuccin mocha                   # Native palette preview
+catppuccin mocha                   # Shared and native color table
 catppuccin mocha blue hex          # Native scalar query
 catppuccin mocha set               # Journaled activation
 rose-pine dawn set --dry-run
@@ -249,10 +249,10 @@ colors and formatting; only logos without embedded colors use the addressed
 palette. Plain output strips styling. Other terminal control sequences are not accepted as
 artwork. Scalar queries, previews, initialization and completion never include logos.
 
-`palette.toml` alone is enough for discovery, previews and native queries. Its
+`palette.toml` alone is enough for discovery and `--native` inspection. Its
 supported syntax is flat named `#RRGGBB` assignments with quoted strings and
 comments; duplicate keys, unsupported TOML and invalid colors fail validation.
-For activation, recognized semantic names and `[roles]` mappings in metadata
+For the complete table and activation, recognized semantic names and `[roles]` mappings in metadata
 must resolve background and foreground; existing Dots defaults fill other roles.
 If `colors.toml` exists it remains authoritative for application colors. Both
 bundled and installed palettes use these rules. Pywal retains its explicit export
@@ -425,8 +425,10 @@ prints sourceable initialization. Theme IDs complete from local data on Tab.
 
 `dots theme switcher` requires terminal input and output. It prefers fullscreen
 FZF with the prompt/list at the top and a visible live palette preview below,
-occupying 70% of the height. Hovering shows the theme's semantic colors and hex
-values via `theme show`, with a syntax sample and exact theme foreground/background when terminal color policy allows them. FZF preview rows fill the pane width and unused height; terminal-global colors are unchanged.
+occupying 70% of the height. Press **Alt-C** to cycle from Colors through
+Styles and Syntax without moving the selection. Scroll the preview to inspect
+the entire table. Each preview uses the candidate’s current sources and fills
+unused space with its background when color is enabled.
 Browsing never applies a theme. Without FZF it uses `gum filter`, or a numbered
 menu when neither tool is available or `TERM=dumb`; these fallbacks show the palette
 after selection. Backends are chosen once per invocation; selector failures never
@@ -435,12 +437,11 @@ launch another backend. FZF ignores inherited
 single-selection interface or Dots presentation controls. It reads the published
 `$XDG_STATE_HOME/dots/current/theme/fzf.sh` (default
 `~/.local/state/dots/current/theme/fzf.sh`) through the shared literal color parser,
-not by sourcing shell code, and supplies its colors explicitly to FZF. Unpublished
-theme edits and stale shell color variables do not affect the picker. Missing
+not by sourcing shell code, and supplies its colors explicitly to FZF. The picker frame retains published colors while the preview follows source edits. Missing
 published colors leave FZF defaults; malformed color data refuses selection.
 `NO_COLOR` and Dots color controls still apply, including explicit `always` precedence.
 
-After selection, Dots shows the palette and offers **Back**, **Apply** and **Cancel**,
+After selection, review **Colors**, **Styles** or **Syntax** and choose **Back**, **Apply** or **Cancel**,
 using Gum when available (even after FZF browsing), otherwise a numbered menu.
 Back is the default. Only Apply invokes the existing `set ID` publisher and app
 reloads; no wallpaper change is requested. Back returns to the catalog, and Cancel
@@ -457,7 +458,7 @@ colors and Dots color/icon controls; the switcher does not source `gum_env.sh`.
 
 ## Presentation
 
-`dots theme` and `dots theme bg` show colored help with subcommand descriptions,
+`dots theme --help` and `dots theme bg` show colored help with subcommand descriptions,
 derived from the same static metadata as completion. In terminals, `list` marks the
 current theme and shows a count, `show` displays true-color swatches beside hex
 values, `set --dry-run` formats the planned paths, and background listings show
@@ -769,11 +770,80 @@ and upstream license text beside its metadata. Pywal16 has no fixed palette: see
 
 `lib/dots/themes/discovery.bash` is the data-only reader shared by listing, the switcher, current-ID queries, native palette views and completion. Loading it performs no scans or command dispatch; discovery happens only when requested. Flat listing validates and deduplicates IDs, while completion retains its existing literal filename hints, including duplicates and invalid names. These hints do not authorize selection: the loader still rejects invalid IDs and duplicate bundled/user themes. Native flavor views retain metadata validation. No discovery cache or shell-startup scan is added.
 
+## Color tables
+
+`theme`, `theme colors`, a terminal `theme show ID` and a shortcut with a flavor
+or `show` display the selected source files. The table starts with the 48 resolved
+shared colors, then any extra shared hex entries in declaration order. All native
+colors follow in their original order, including repeated names. Catppuccin
+Mocha has 74 rows. A theme with only shared colors gets one set of rows.
+When a palette lacks enough information to resolve background and foreground,
+use `theme show ID --native`, `theme colors --native --theme ID` or the shortcut’s
+`--native` option to inspect its upstream colors.
+
+`catppuccin --all` shows a table for each flavor. Use `--styles` or `--syntax`
+on a shortcut to switch views. Choose one view at a time. Style and syntax
+views do not support color filters or exports. The table’s glyph, spacing and
+text styles are [Config preferences](configuration.md#theme-color-tables).
+Swatches always use the actual hex value when decoration is enabled.
+
+## Color formats and exports
+
+`theme color NAME [FORMAT]` prefers shared values. A shortcut such as
+`tokyonight night cyan` prefers native colors and also accepts shared-only names.
+For Night, the two queries return `#449dab` and `#7dcfff` respectively.
+`tokyonight night bg` queries the native background. Use `tokyonight night blue bg`
+for a blue background escape or `tokyonight night --format bg` for a table.
+Use `--color NAME` to require a name and `--format` alone to list formats.
+
+| Format | Result for Mocha blue |
+| --- | --- |
+| `hex` (default) | `#89b4fa` |
+| `fg`, `bg` | Actual ESC followed by `[38;2;137;180;250m` or `[48;2;137;180;250m` |
+| `24`, `8` | Printable `\e[38;2;137;180;250m` or `\e[38;5;153m` |
+| `rgb` | `rgb(137, 180, 250)` |
+| `r`, `g`, `b` | `137`, `180`, `250` individually |
+| `hsl` | `hsl(217.17, 91.87%, 75.88%)` |
+| `hsv` | `hsv(217.17, 45.2%, 98.04%)` |
+| `cmyk` | `cmyk(45.2%, 28%, 0%, 1.96%)` |
+| `lch` | `lch(72.8, 39.36, 275.4)` |
+| `lab` | `lab(72.8, 3.7, -39.19)` |
+
+All formats derive from the selected hex value. Human tables spell out escape
+sequences so the values remain visible. Scalar `fg` and `bg` emit the real escape
+even in a pipe. File and Git foreground queries accept the same formats when
+the resolved foreground is a color.
+
+```sh
+catppuccin mocha blue --array -F rgb
+catppuccin --all --array
+catppuccin --all blue --raw
+tokyonight night --native --array
+```
+
+`--array` (`-a`) writes one JSON array. Each row records the theme ID, source,
+name, format and string value. Filtering on `blue` keeps both rows.
+
+```json
+[
+  {"theme":"catppuccin-mocha","source":"shared","name":"blue","format":"rgb","value":"rgb(137, 180, 250)"},
+  {"theme":"catppuccin-mocha","source":"native","name":"blue","format":"rgb","value":"rgb(137, 180, 250)"}
+]
+```
+
+`--raw` (`-r`) writes one quoted shell assignment per name, with native values
+winning collisions. `--all` prefixes each name with the flavor, for example
+`mocha_blue`. PowerShell uses `$dots_color_blue` or `$dots_color_mocha_blue` to
+avoid automatic variables such as `$Error`. Use a clean subshell to load trusted
+assignments if the current shell already has arrays with those names. Choose
+either `--array` or `--raw`. For the single value formerly printed by `--raw`,
+omit both switches.
+
 ## Native palette queries
 
 `dots theme list --families` lists native family names. `dots theme list --flavors FAMILY` lists that family's flavor names; these two filters are mutually exclusive. Plain redirected output is one identifier per line. Human views use the shared theme presentation. Pywal16 flavor discovery does not require generated input. Unknown families fail with a diagnostic.
 
-`dots theme show ID --native` previews upstream palette names and values. `dots theme color COLOR [FORMAT] [--theme ID] --native` queries that map exclusively. Without `--native`, color queries prefer application semantic colors, falling back to native names. This distinction matters when the same name has different upstream and application values. Generic themes use their existing engine palette representation. Formats and scalar bytes remain unchanged, including explicitly requested ANSI formats.
+`dots theme show ID --native` previews upstream palette names and values. `dots theme color COLOR [FORMAT] [--theme ID] --native` queries that map exclusively. Without `--native`, color queries prefer application semantic colors, falling back to native names. This distinction matters when the same name has different upstream and application values. Generic themes use their existing engine palette representation. See [color formats and exports](#color-formats-and-exports) for the supported values.
 
 ## Migration from plural commands
 
@@ -785,12 +855,11 @@ current-theme summary; `dots theme --help` shows the unified command family.
 Use `theme` for a current-theme summary, `theme current` for the plain full ID,
 and `theme color`, `show`, `set`, `refresh`, or `bg` for current-theme operations.
 `theme show` defaults to the selected theme; an explicit ID previews another.
-Its human view shows all resolved named and terminal colors, file types, MIME
-rules and configured extension rules using the shared `theme colors` tables.
-The source is labeled because `show` reads configured sources while `colors`
-defaults to the published snapshot. Native previews retain their native-only
-scope. See [human color views](file-colors.md#human-color-views) for details and
-redirected-output compatibility.
+Its human view and `theme colors` show the same live color table. Use
+`theme show ID --styles` or `theme colors styles --theme ID` for file and Git rules,
+and `--syntax` or `theme colors syntax --theme ID` for the inert syntax sample.
+The launcher offers the three reports under Theme. See
+[human color views](file-colors.md#human-color-views) for snapshot and redirect behavior.
 `theme list` and `dots theme list` list the same selectable IDs; `--families`
 and `--flavors FAMILY` provide the corresponding filters. Full IDs remain the
 selection interface. Family commands retain native flavor queries and explicit
@@ -932,18 +1001,34 @@ file utilities. Dependencies are required only on the paths using them.
 
 ## Shell and Neovim behavior
 
-Generated family commands retain the positional/flag query interface, formats,
-raw/array output and completion generators for Bash, Zsh and Fish. Current-theme
-queries use `theme color`; the bare command previews the selected palette. `--all` queries every flavor;
-`init` emits the selected palette's initialization. Catppuccin's fixed
-flavor-prefixed arrays remain available. Generic initialization exposes
-`dots_palette` and `dots_roles` associative arrays in Bash/Zsh; Fish receives
-`dots_color_NAME` and `dots_role_NAME` variables plus `THEME` and `FLAVOR`.
-Bash/Zsh initialization also exposes a global associative array for every current-theme color: `${blue[hex]}`, `${hint[esc]}`, `${background[rgb]}`, and so on. It combines native palette names with the resolved Dots template colors and roles; resolved values win on overlap. This includes terminal aliases (`color0` through `color15`) and native extras such as `rosewater` or `blue1`, but excludes `mode`. Thus `${cyan[hex]}` can differ from `${dots_palette[cyan]}`: the former follows the template palette, while the latter retains the native palette API.
+`theme init` generates shell data. Family `init` uses the chosen flavor.
+Bash and Zsh expose `dots_palette` for native values and `dots_roles` for roles.
+The named color arrays combine native extras with resolved shared values,
+which win collisions. In TokyoNight Night, `${cyan[hex]}` and
+`${dots_palette[cyan]}` therefore differ. Each array has exactly the
+[14 format keys](#color-formats-and-exports). Fish uses `dots_color_NAME_FORMAT`
+alongside the native `dots_color_NAME` and `dots_role_NAME` variables.
 
-Each color array contains `name`, `hex`, `rgb`, `r`, `g`, `b`, `luminance`, `brightness`, `cmyk`, `ansi-8bit`, `ansi-8bit-value`, `ansi-8bit-escapecode`, `ansi-24bit`, `ansi-24bit-escapecode`, and `esc`. Escape fields contain actual terminal foreground sequences. Global Bash/Zsh scalars `$esc` and `$ESC` each contain the single escape character, equivalent to `$'\033'`; `$rst` and `$RST` both contain the SGR reset sequence `ESC[0m`, restoring terminal colors and text attributes. For example: `printf '%sHello%s\n' "${blue[esc]}" "$rst"`, or `printf '%s[31mHello%s\n' "$esc" "$rst"`. Initialization can be sourced repeatedly when these scalars are already readonly with the correct values. The values are calculated during initialization generation and cached, not recalculated on each prompt. Bash requires `${blue[hex]}`; Zsh also accepts `$blue[hex]`.
+```sh
+printf '%s\n' "${blue[rgb]}"
+printf '%sBlue text%s\n' "${blue[fg]}" "$rst"
+printf '%sBlue background%s\n' "${blue[bg]}" "$rst"
+printf '%s\n' "${blue[24]}"
+```
 
-Switching removes obsolete unprefixed arrays owned by Dots. The first reload from the older Catppuccin initializer uses its palette-name list to remove stale colors. Catppuccin initialization still supplies fixed-flavor arrays such as `${mocha_blue[hex]}` and `${latte_blue[hex]}` with their original values; switching away does not remove them. Fish retains its scalar initialization interface.
+Zsh also accepts `$blue[bg]` directly. The independent `$esc` and `$ESC` scalars
+hold a single escape character. `$rst` and `$RST` hold the SGR reset. They remain
+usable when named color shortcuts are disabled.
+
+**Migration.** Replace old `[esc]` uses with `[fg]` and use `[24]` or `[8]` for
+printable escapes. The former `name`, `esc`, `ansi-*`, `rgb-*`, `brightness` and
+`luminance` CLI formats and array keys have been removed. `rgb` now returns a
+labeled function string. Template RGB triples remain comma-separated.
+Existing published generations keep their original keys until the next
+`theme refresh` or theme selection. Refresh publishes application settings too.
+Use it when ready to upgrade, then allow the shell to load the new generation.
+
+Switching removes obsolete unprefixed arrays owned by Dots. The first reload from the older Catppuccin initializer uses its palette-name list to remove stale colors. Catppuccin initialization still supplies fixed-flavor arrays such as `${mocha_blue[hex]}` and `${latte_blue[hex]}` with their original values; switching away does not remove them. Fish clears obsolete formatted variables when it reloads.
 
 Direct array names must start with a lowercase ASCII letter (optionally preceded by one underscore) and contain only ASCII letters, digits, or underscores. Shell special parameters, Dots control names, adapter locals, `esc`, `rst`, and the `_dots_`, `dots_`, `catppuccin_`, `mocha_`, `macchiato_`, `frappe_`, and `latte_` prefixes are reserved. A conflicting color name fails Bash/Zsh initialization and publication before replacing the active generation; rename that palette key. Existing shared color names intentionally occupy global shell variables.
 

@@ -101,7 +101,7 @@ dt_state_preflight() {
     [[ $status == prepared ]] || { dt_error 'unknown active staging journal'; return 1; }
   fi
   dt_apps_plan || return
-  for part in flock sync sha256sum mktemp awk cat mkdir mv rm cp ln readlink cmp stat rmdir; do command -v "$part" >/dev/null || { dt_error "theme switching requires $part"; return 1; }; done
+  for part in flock sync sha256sum mktemp cat mkdir mv rm cp ln readlink cmp stat rmdir; do command -v "$part" >/dev/null || { dt_error "theme switching requires $part"; return 1; }; done
 }
 # Prepare immutable theme/command payloads without publishing any pointer.
 # Caller holds both publication locks. Setup publishes through the file Store.

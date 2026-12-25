@@ -167,6 +167,7 @@ class Inventory(GuardedInventory):
                                  'Git terminal/popup view; explicit flags override; next invocation' if key=='apps.git.view' else
                                  'Popup appearance; reopen the popup to apply' if key.startswith('apps.menu.popup.') else
                                  'Fonts display; next invocation or reopened popup, no font activation' if key.startswith('apps.fonts.') else
+                                 'Theme table spacing on next invocation' if key.startswith('formatting.apps.theme.') else
                                  'Wiki display; next invocation or reopened popup, no theme refresh' if key.startswith(('apps.wiki.','formatting.apps.wiki.')) else
                                  ' · '.join(activation(key)),local,'json',
                                  constraints=constraints(self.controls.defaults,key), inherited_from=inherited_from))
@@ -389,7 +390,7 @@ class Draft:
               '; '+activation(key)[1] if key.startswith('apps.todo.') else
               '; next dots files list invocation' if key == 'apps.files' or key.startswith('apps.files.') else
               '; next dots config list invocation' if key == 'apps.config.list_view' else
-              '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.cli.spinner','apps.cli.progress_bar','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.')) else
+              '; next invocation; no theme refresh' if key in ('apps.cli.tagline','apps.cli.progress','apps.cli.spinner','apps.cli.progress_bar','apps.git.view') or key.startswith(('colors.apps.cli.help.','colors.apps.cli.progress.','icons.progress.bar.','icons.apps.cli.progress.bar.','icons.git.status.','icons.apps.cli.git.status.','colors.apps.pkgs.','colors.theme.','icons.theme.','formatting.apps.theme.')) else
               '; next popup' if key.startswith('apps.menu.popup.') else '; refresh: '+(', '.join(effect['consumers']) or 'no active change') if effect else '')),
             ('Recovery', 'Retained transaction; undo command shown after saving')], ui=ui)
 
@@ -793,7 +794,7 @@ def actions(inventory, row, context):
                 items.insert(0, ('edit','Edit value'))
             if row.local and (not inventory.defaults or row.key.startswith('apps.nvim.color_groups.')):
                 items.insert(1, ('reset','Reset override'))
-            if row.owner_group in ('icons','colors') and not row.key.startswith(('colors.apps.todo.','colors.apps.fonts.','colors.apps.wiki.','colors.apps.menu.')):
+            if row.owner_group in ('icons','colors') and not row.key.startswith(('colors.apps.theme.','icons.apps.theme.','colors.apps.todo.','colors.apps.fonts.','colors.apps.wiki.','colors.apps.menu.')):
                 items.append(('app','Application override'))
         action = select(public_key(row.key), items, context)
         if action is None: return ''

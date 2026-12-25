@@ -41,8 +41,8 @@ class ShellEnvironment(unittest.TestCase):
         if not exe:
             self.skipTest(f'{shell} unavailable')
         flags = {'bash': ['--noprofile', '--norc'], 'zsh': ['-df'],
-                 'fish': ['--no-config'], 'nu': ['-n']}[shell]
-        if interactive:
+                 'fish': ['--no-config'], 'nu': ['-n'], 'xonsh': ['--no-rc']}[shell]
+        if interactive and shell != 'xonsh':
             flags += ['-i']
         return subprocess.run([exe, *flags, '-c', script], cwd=self.home, env=self.env,
                               text=True, capture_output=True, timeout=15)
@@ -326,7 +326,7 @@ source "$DOTS/lib/dots/shell/init.bash" && exit 4
         generation = state / 'generations/g.fixture'
         generation.mkdir(parents=True)
         (state / 'current').write_text('g.fixture\n')
-        (generation / 'shell.tsv').write_text('@theme\tid\tnord\n@theme\tfamily\tnord\n@theme\tflavor\t\n@palette\tblue\t#123456\n@role\thint\t#123456\nblue\thex\t#123456\n')
+        (generation / 'shell.tsv').write_text('@theme\tid\tnord\n@theme\tfamily\tnord\n@theme\tflavor\t\n@palette\tblue\t#123456\n@role\thint\t#123456\nblue\thex\t#123456\nblue\tbg\t\x1b[48;2;18;52;86m\nblue\t24\t\\e[38;2;18;52;86m\n')
         (generation / 'ls_colors').write_text('di=38;2;1;2;3\n')
         second = state / 'generations/g.second'
         second.mkdir()
@@ -335,6 +335,8 @@ source "$DOTS/lib/dots/shell/init.bash" && exit 4
         for shell, script in {
             'fish': '''source "$DOTS/lib/dots/shell/init.fish"
 test "$THEME" = "$_DOTS_STATE/current/theme"; and test "$DOTS_THEME_FAMILY" = nord; or exit 8
+test "$dots_color_blue_bg" = (printf '\\033[48;2;18;52;86m'); or exit 9
+test "$dots_color_blue_24" = '\\e[38;2;18;52;86m'; or exit 10
 printf "%s|%s" "$DOTS_THEME_ID" "$dots_color_blue_hex"
 printf 'g.second\n' > "$_DOTS_STATE/themes/current"
 false
@@ -347,7 +349,20 @@ printf 'g.invalid\n' > "$_DOTS_STATE/themes/current"
 _dots_fish_theme; and exit 6
 test "$DOTS_THEME_ID" = white
 ''',
+            'xonsh': f'''$XONSH_INTERACTIVE = True
+source @({str(REPO/'lib/dots/shell/init.xsh')!r})
+assert blue['24'] == r'\\e[38;2;18;52;86m'
+assert blue['bg'] == '\\x1b[48;2;18;52;86m'
+print($DOTS_THEME_ID+'|'+blue['hex'], end='')
+from pathlib import Path
+_ = Path({str(state/'current')!r}).write_text('g.second\\n')
+_dots_refresh_theme()
+assert 'blue' not in __xonsh__.ctx
+assert red['hex'] == '#abcdef'
+''',
             'nu': f'''source "{REPO}/lib/dots/shell/init.nu"
+if $env.dots_colors.blue.bg != "\\u{{1b}}[48;2;18;52;86m" {{ error make {{msg: 'wrong escape'}} }}
+if ($env.dots_colors.blue | get '24') != '\\e[38;2;18;52;86m' {{ error make {{msg: 'wrong 24'}} }}
 print -n $"($env.DOTS_THEME_ID)|($env.dots_colors.blue.hex)"
 "g.second\n" | save --force ($env.dot.state | path join 'themes/current')
 do --env ($env.config.hooks.pre_prompt | last)

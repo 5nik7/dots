@@ -14,6 +14,8 @@ The file-style controller resolves its shared modules from its own checkout befo
 
 ```sh
 theme colors
+theme colors styles
+theme colors syntax
 theme colors type
 theme colors type dir hex
 theme colors type dir --json
@@ -27,8 +29,9 @@ theme colors export json
 theme colors export ls-colors
 ```
 
-Scalar queries return the foreground, defaulting to hex. `rgb`, `ansi-24bit` and
-`esc` are also supported. `--style` shows the complete style; `--json` includes
+Scalar queries return the foreground, defaulting to hex. A concrete color
+supports all [theme formats](themes.md#color-formats-and-exports).
+`--style` shows the complete style; `--json` includes
 its source. Extension queries list explicit rules; use `match` or `parse` for
 Vivid database suffixes. Missing keys fail instead of inventing a value. MIME queries accept
 an exact type or match its wildcard group. `parse` reads data and reports invalid
@@ -40,21 +43,19 @@ Before the first publication, queries resolve the configured default.
 
 ## Human color views
 
-`theme colors` shows named colors, terminal colors (`color0` through `color15`),
-file types, MIME rules, configured extension rules and Git styles in separate counted sections.
-Palette rows include exact swatches and hex values. Style tables show foreground,
-background and attributes; `unset` means no field is specified, while `reset`
-explicitly requests the terminal default. Explicit false attributes remain visible.
-Empty groups are labeled. Narrow terminals stack fields and wrap long names.
+`theme colors`, bare `theme` and human `theme show ID` read current theme files.
+They show a [shared and native color table](themes.md#color-tables).
+`theme colors --native` limits the table to native values. Unforced redirected
+`theme show ID` retains its heading and semantic TSV rows. `theme colors --json`
+continues to read the published snapshot by default.
 
-`dots theme show ID` shows a syntax sample followed by the same complete overview
-in a terminal or with forced human presentation. Its preview uses the exact theme
-foreground/background; the colors-only overview keeps its existing layout. It reads configured sources; `theme colors` retains its
-published-snapshot default. Both views label their source. For a configured overview
-when redirecting output, use `theme colors --theme ID` or `theme colors --configured`.
-Redirected, unforced `show` retains its existing heading and
-semantic-color TSV rows. Family previews and `show --native` share the table
-layout and syntax sample but list only native palette values.
+`theme colors styles` lists file types, MIME rules, configured extension rules
+and Git styles. With no explicit theme it uses the published rules when
+available. Choose `--configured` for edits awaiting publication, or
+`theme show ID --styles` for configured rules of a specific theme.
+The tables show foreground, background and attributes. `unset` means no field
+was specified and `reset` requests the terminal default. Empty groups are labeled.
+For the syntax sample alone, use `theme colors syntax` or `theme show ID --syntax`.
 
 `type`, `mime` and `extension` list full styles as tables. `--style` and `match`
 show labeled details and available rule sources. `parse` lists filesystem and
@@ -182,6 +183,6 @@ dots theme colors reset git untracked
 dots theme refresh
 ```
 
-Git role names use lowercase letters, digits and underscores, starting with a letter. Custom keys are supported for querying/export; the Dots Git renderer uses the roles above. Scalar formats, `--json`, `--theme`, `--configured`, `--dry-run` and `--apply` work as for file styles. Complete human overviews include a counted Git section; native palette previews retain their original scope. JSON/Lua exports add `colors.git`, `styles.git`, `rules.git` and `provenance.git` within schema 1. Git rules never affect file matching, Vivid or LS_COLORS.
+Git role names use lowercase letters, digits and underscores, starting with a letter. Custom keys are supported for querying/export; the Dots Git renderer uses the roles above. Scalar formats, `--json`, `--theme`, `--configured`, `--dry-run` and `--apply` work as for file styles. `theme colors styles` includes a counted Git section. JSON/Lua exports add `colors.git`, `styles.git`, `rules.git` and `provenance.git` within schema 1. Git rules never affect file matching, Vivid or LS_COLORS.
 
-Older snapshots without Git data remain readable. Their overview explains that Git styles need a refresh; explicit Git queries fail with `theme refresh` / `--configured` guidance instead of mixing configured data into a published snapshot. Ordinary Git views use terminal-color defaults until refreshed. See [Git output](git.md#theme-colors) for role application.
+Older snapshots without Git data remain readable. Their Styles view explains that Git styles need a refresh; explicit Git queries fail with `theme refresh` / `--configured` guidance instead of mixing configured data into a published snapshot. Ordinary Git views use terminal-color defaults until refreshed. See [Git output](git.md#theme-colors) for role application.

@@ -160,6 +160,10 @@ condition names, so `sunny` finds `icons["113"]`. The configured glyph and its
 color appear alongside the condition. Only the key is inserted. Search works
 the same with coloring or icons disabled.
 
+For [Todo goal selectors](todo.md#choosing-a-label), search the title or
+label in the Tab picker. The grouped rows show the goal status. Choosing one
+inserts only the selector, including after `--parent=`.
+
 Initially, group headings use their group's semantic style. `<` and `>` switch
 groups: the selected group's heading becomes bold cyan, and other headings keep
 their type colors. Moving between rows does not change the active group heading.
@@ -246,6 +250,14 @@ shells, themes, config and state; its theme entry follows the selected theme.
 | Nushell | `$env.dot.root` | `$env.dots_colors.blue.hex` |
 | Xonsh | `dot['root']` | `blue['hex']` |
 | PowerShell | `$dot.root` | `$dots_colors.blue.hex` |
+
+All six adapters consume the [theme format keys](themes.md#color-formats-and-exports).
+For example, a blue background is `${blue[bg]}` in Bash, `$blue[bg]` in Zsh,
+`$dots_color_blue_bg` in Fish, `$env.dots_colors.blue.bg` in Nushell,
+`blue['bg']` in Xonsh and `$dots_colors.blue.bg` in PowerShell. Generated data
+stores the actual ESC byte in `fg` and `bg` and printable backslashes in `24`
+and `8`. Existing published data keeps its keys until the next authorized
+theme refresh or selection.
 
 Native palette and semantic-role maps remain available. Named color shortcuts
 are optional; stale Dots-owned colors are removed when a new palette loads.

@@ -225,6 +225,17 @@ let child = (_dots-python $env.TEST_CHILD)
         mapping.write_text('palette\tcatppuccin\nmalicious$(touch nope)\tcatppuccin\n')
         self.assertEqual(completion.theme_aliases(state_root()), {'palette':'catppuccin'})
         self.assertEqual(self.query('palette', '--h'), self.query('dots', 'theme', 'catppuccin', '--h'))
+        for shell in ('powershell','nu','xonsh'):
+            def values(*words):
+                return {r['value'] for r in self.query(*words, shell=shell)}
+            self.assertTrue({'--styles','--syntax','--native','--array','--raw'} <= values('palette','mocha','--'))
+            self.assertFalse({'--styles','--raw','set'} & values('palette','mocha','--array',''))
+            self.assertTrue({'styles','syntax'} <= values('theme','colors',''))
+            self.assertEqual(values('theme','rose-pine','da'), {'dawn'})
+            self.assertIn('dark_background', values('theme','rose-pine','--color','da'))
+            self.assertIn('selection', values('palette','mocha','--color','sel'))
+            self.assertEqual(values('palette','mocha','-F',''),
+                             set('hex fg bg 24 8 rgb r g b hsl hsv cmyk lch lab'.split()))
         mapping.write_text('')
         self.assertIsNone(self.query('palette', ''))
 

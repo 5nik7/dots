@@ -230,7 +230,7 @@ class Todo(unittest.TestCase):
         self.assertEqual(len(goal['tags']),256)
         path=Path(scope()['path']);doc=json.loads(path.read_text())
         doc['goals'][0]['tags']=['tag-'+str(i) for i in range(256)]
-        other=dict(deepcopy(doc['goals'][0]),id='1'*32)
+        other=dict(deepcopy(doc['goals'][0]),id='1'*32,label='other')
         doc['goals'].append(other);path.write_text(json.dumps(doc));before=self.snapshot()
         failed=self.cli('edit',goal['id'],'--notes','Cannot save',code=1)
         self.assertIn('256 tags',failed.stderr)
@@ -242,7 +242,7 @@ class Todo(unittest.TestCase):
         import transactions
         goal=self.add();path=Path(scope()['path']);doc=json.loads(path.read_text())
         doc['goals'][0]['tags']=[]
-        doc['goals'].append(dict(deepcopy(doc['goals'][0]),id='1'*32))
+        doc['goals'].append(dict(deepcopy(doc['goals'][0]),id='1'*32,label='other'))
         path.write_text(json.dumps(doc));before=path.read_bytes()
         real_save=transactions.Store.save
         def fail(store,doc):
@@ -355,7 +355,7 @@ class Todo(unittest.TestCase):
 
     def test_ambiguity_and_cycles(self):
         goal=self.add();store=self.store()
-        second=deepcopy(goal);second['id']=goal['id'][:8]+'f'*24
+        second=dict(goal,label='second');second['id']=goal['id'][:8]+'f'*24
         store.goals.append(second)
         with self.assertRaisesRegex(ValueError,'ambiguous'):store.find(goal['id'][:8])
         goal=store.goals[0];goal['parent']=second['id'];second['parent']=goal['id']
@@ -367,16 +367,16 @@ class Todo(unittest.TestCase):
         before=self.snapshot()
         output=io.StringIO()
         with patch('sys.stdout',output):complete(['show',''])
-        self.assertIn(goal['id'],output.getvalue())
+        self.assertIn('candidate\tdots-goal\t',output.getvalue())
         output=io.StringIO()
         with patch('sys.stdout',output):complete(['--project',str(self.project),'show',''],standalone=True)
-        self.assertNotIn(goal['id'],output.getvalue())
+        self.assertNotIn('dots-goal',output.getvalue())
         self.assertEqual(before,self.snapshot())
         self.cli('remove',goal['id'],'--yes')
         for action,expected in [('restore',True),('done',False)]:
             output=io.StringIO()
             with patch('sys.stdout',output):complete([action,''])
-            self.assertEqual(goal['id'] in output.getvalue(),expected)
+            self.assertEqual('dots-goal' in output.getvalue(),expected)
 
     def test_bash_dispatch_and_completion(self):
         # Only copy owned first-party adapters, never run host extensions.
@@ -389,7 +389,7 @@ class Todo(unittest.TestCase):
         result=subprocess.run([str(self.dots/'bin/dots'),'todo','show',goal['id'],'--json'],env=self.env,cwd=self.project,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr);self.assertIn(goal['id'],result.stdout)
         result=subprocess.run([str(self.dots/'bin/dots'),'__complete','bash','3','--','dots','todo','show',''],env=self.env,capture_output=True,text=True)
-        self.assertIn(goal['id'],result.stdout)
+        self.assertIn('literal-never-run',result.stdout)
         result=subprocess.run([str(self.dots/'bin/dots'),'todo','note',goal['id'],'Literal ü\n$(never-run)','--json'],env=self.env,capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(json.loads(result.stdout)['goals'][0]['notes'],'Literal ü\n$(never-run)')
@@ -477,7 +477,7 @@ class Todo(unittest.TestCase):
         self.cli('show', 'a'*64, code=1)
         before = self.snapshot()
         for words, expected in [(['show', 'conf'], 'config-rework'), (['show', '@conf'], '@config-rework'),
-                                (['note', ''], 'config-rework'), (['note', '@d'], '@dead'),
+                                (['note', ''], 'named'), (['note', '@d'], '@dead'),
                                 (['show', goal['id'][:7]], goal['id']), (['add', '--parent', 'conf'], 'config-rework')]:
             output = io.StringIO()
             with patch('sys.stdout', output): complete(words)
@@ -495,7 +495,9 @@ class Todo(unittest.TestCase):
         goal = self.add('Legacy', notes='Keep exact notes\n')
         path = Path(scope()['path'])
         doc = json.loads(path.read_text()); doc['schema'] = 1
-        for item in doc['goals']: item.pop('alias')
+        for item in doc['goals']:
+            item.pop('alias')
+            item.pop('label')
         original = json.dumps(doc, ensure_ascii=False).encode() + b'\n'
         path.write_bytes(original)
         before = self.snapshot()
@@ -591,7 +593,7 @@ class Todo(unittest.TestCase):
             shutil.copy2(ROOT/'bin'/name,self.dots/'bin'/name)
         for count in range(4):
             if count:
-                self.add(('Goal 界 '+str(count)+' ')*12, alias='goal-'+str(count))
+                self.add(('Goal 界 '+str(count)+' ')*12, label='goal-'+str(count))
             for width in (40,80,120):
                 for mode in ('never','always'):
                     env=dict(self.env,COLUMNS=str(width),DOTS_COLOR=mode,TERM='xterm-256color')
@@ -625,6 +627,9 @@ class Todo(unittest.TestCase):
         alias='long-'+'g'*59
         named=self.add('Named title 界 '*8,alias=alias)
         unnamed=self.add('Unnamed title 界 '*8)
+        # Older files still use their alias or abbreviated ID until reviewed.
+        path = Path(scope()['path'])
+        path.write_text(json.dumps(dict(schema=2, goals=[named, unnamed])))
         before=self.snapshot()
         for width in (40,80,120):
             output=self.cli('list',env=dict(self.env,COLUMNS=str(width))).stdout
@@ -688,8 +693,15 @@ class Todo(unittest.TestCase):
                     parts=re.findall(r'\x1b\['+re.escape(code)+r'm([^\x1b]*)\x1b\[0m',stream.getvalue())
                     self.assertEqual(''.join(part.strip() for part in parts),label)
                     row=compact(ui,goal,width)
-                    self.assertTrue(row.endswith('\x1b[38;2;35;69;103m'+goal['id'][:9]+'\x1b[0m'))
-                    self.assertTrue(re.sub(r'\x1b\[[0-9;]*m','',row).startswith('Child goal · open · '))
+                    visible=re.sub(r'\x1b\[[0-9;]*m','',row)
+                    self.assertTrue(visible.startswith('Ch'),visible)
+                    self.assertIn(' · open · ',visible)
+                    if alias:
+                        displayed=visible.split(' · ')[-1]
+                        self.assertTrue(displayed==label or displayed.endswith('…') and label.startswith(displayed[:-1]))
+                        self.assertIn('\x1b['+accent+'m',row)
+                    else:
+                        self.assertTrue(row.endswith('\x1b[38;2;35;69;103m'+goal['id'][:9]+'\x1b[0m'))
                     stream.seek(0);stream.truncate()
                     detail(ui,goal,goals=[parent,goal])
                     text=stream.getvalue()
@@ -718,13 +730,13 @@ class Todo(unittest.TestCase):
             self.assertEqual('\x1b[1;33mhigh\x1b[0m' in stream.getvalue(),expected)
             self.assertEqual('\x1b[1;35m' in stream.getvalue(),expected)
             self.assertNotIn('high',row)
-            self.assertNotIn('work',row)
+            self.assertIn('work',row)
 
     def test_checkbox_rows_status_id_and_title_fit(self):
         from files.catalog import Presentation
         from todo_presentation import compact
         from resources import cells
-        goal = self.add('Restore Codex', alias='hidden', priority='high', due='2027-01-01')
+        goal = self.add('Restore Codex', priority='high', due='2027-01-01')
         goal['id'] = 'b6956df0e' + '0' * 23
         ui = Presentation(io.StringIO(), terminal=True)
         ui.icons = True
@@ -802,7 +814,7 @@ class Todo(unittest.TestCase):
             plain=re.sub(r'\x1b\[[0-9;]*m','',decoded)
             self.assertNotIn('usage:',plain)
             self.assertTrue(all(cells(line)<=width for line in plain.splitlines()))
-            self.assertIn('todo note ID [TEXT]',plain) if action else self.assertIn('todo [COMMAND]',plain)
+            self.assertIn('todo note LABEL [TEXT]',plain) if action else self.assertIn('todo [COMMAND]',plain)
         captured=self.cli('--help',standalone=True).stdout
         self.assertNotIn('\x1b',captured);self.assertNotIn('\\x1b',captured)
         self.assertEqual(before,self.snapshot())

@@ -22,7 +22,7 @@ if [[ -e $DT_COMMANDS/current || -L $DT_COMMANDS/current ]]; then
     dt_error 'generated commands changed'; exit 1
   fi
 fi
-for tool in flock sync sha256sum mktemp awk cat mkdir mv rm cp ln readlink cmp find sort tee chmod wc; do
+for tool in flock sync sha256sum mktemp cat mkdir mv rm cp ln readlink cmp find sort tee chmod wc; do
   command -v "$tool" >/dev/null || { dt_error "theme setup requires $tool"; exit 1; }
 done
 case ${1:-} in

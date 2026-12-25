@@ -15,11 +15,14 @@ from menus import Entry, Menu, choose, show_message
 from picker_style import picker_colors, named_styles
 from resources import clean
 from todo_core import Goals, STATUSES, PRIORITIES
+from todo_presentation import identity
 
 HELP = ('Enter: goal actions\nAlt-N: new goal\nAlt-F: filters\nF1: this help\n'
         'Alt-C: Plan in Codex\nAlt-T: Codex tasks and sync\nAlt-O: print brief and close\nAlt-Y: copy brief\n'
         'Esc: back / close\nCtrl-C: cancel\nAlt-P: preview\nAlt-J/K: scroll preview\n\n'
         'Goal changes are journaled. Remove preserves goal contents; Restore recovers them.\n'
+        'A new goal gets a label from its title. Use Edit → label to rename it.\n'
+        'Edit and Add note use $EDITOR with --editor or todo.use_editor enabled.\n'
         'Project tags are required; tag edits keep them and goal changes backfill older goals.\n'
         'Brief includes /plan and the complete subtree. Plan in Codex launches or resumes its thread.\n'
         'Planning is read-only; leave Plan Mode and request Save these goals to save the agreed tree.')
@@ -62,18 +65,27 @@ def select(title, items, context=None):
         return None
 
 
-def edit_fields(goal, context):
-    from todo_input import prompt
-    field = select('Edit', [(key, key) for key in ('title', 'alias', 'notes', 'status', 'priority', 'tags', 'due', 'acceptance')], context)
+def edit_fields(goal, context, *, field=None, editor=False):
+    from todo_commands import EDIT_FIELDS
+    from todo_input import edit_buffer, prompt
+    if field is None:
+        field = select('Edit', [(key, key) for key in EDIT_FIELDS], context)
     if field is None: return None
-    if field in ('status', 'priority'):
+    if not editor and field in ('status', 'priority'):
         values = STATUSES if field == 'status' else PRIORITIES
         value = select(field.title(), [(item, item) for item in values], context)
         return {field: value} if value else None
-    initial = goal[field]
+    initial = goal.get(field)
     if isinstance(initial, list): initial = '\n'.join(initial)
-    value = prompt(initial or '', 'Edit ' + field + (' (one per line)' if field in ('tags', 'acceptance') else ''),
-                   context, multiline=field in ('notes', 'tags', 'acceptance'))
+    if editor:
+        value = edit_buffer(field, initial or '', context)
+        if value is None:
+            return {}
+        if field not in ('notes', 'tags', 'acceptance') and ('\n' in value or '\r' in value):
+            raise ValueError('Use a single line for ' + field)
+    else:
+        value = prompt(initial or '', 'Edit ' + field + (' (one per line)' if field in ('tags', 'acceptance') else ''),
+                       context, multiline=field in ('notes', 'tags', 'acceptance'))
     if field in ('tags', 'acceptance'):
         value = list(dict.fromkeys(line.strip() for line in value.splitlines() if line.strip()))
     if field in ('due', 'alias') and not value:
@@ -113,7 +125,7 @@ def pick(store, goals, frame, context):
     from config_values import value
     from todo_tree import tree, selection, match_indices
     from todo_core import alias_selector
-    from todo_presentation import popup_id, state
+    from todo_presentation import state
     import menu_popup
     tree_mode=frame.get('list_type',value('formatting.apps.todo.list_type','tree'))=='tree'
     eligible={g['id'] for g in goals}
@@ -139,12 +151,12 @@ def pick(store, goals, frame, context):
     # Allow four border/padding cells, two for the pointer and one scrollbar.
     row_width = max(1, popup_width - 7)
     labels, previews = rows(store, goals, ui, row_width)
-    # Keep aliases searchable even though the visible suffix is always a UUID.
+    # Search unabridged selectors independently of the visible row width.
     search = []
     for g in goals:
         fields = g['tags'] if tree_mode else (state(g), g['priority'], g.get('due') or '')
         alias = alias_selector(g['alias']) if g.get('alias') else ''
-        search.append(clean(' '.join((alias, g['title'], *fields, popup_id(g)))))
+        search.append(clean(' '.join((g.get('label') or '', alias, g['title'], *fields, g['id']))))
     snapshot = dict(schema=1, previews=previews, labels=labels, search=search,
                     eligible=[i for i, g in enumerate(goals) if g['id'] in eligible])
     if tree_mode:
@@ -205,7 +217,7 @@ def apply(store, action, identity=None, **changes):
 def browse(selected, args, *, context=None):
     from menu_pager import page_text
     from todo_cli import brief, markdown
-    from todo_input import prompt
+    from todo_input import new_note, prompt, use_editor
     client = args.client
     if client and (os.name == 'nt' or not os.environ.get('TMUX')):
         raise ValueError('--client requires an originating tmux pane')
@@ -288,16 +300,16 @@ def browse(selected, args, *, context=None):
             elif action == 'show':
                 content = markdown(selected, [goal, *store.descendants(goal['id'])])
                 from markdown_viewer import page
-                page(content, title='Goal ' + goal['id'][:8], context=context)
+                page(content, title='Goal ' + identity(goal), context=context)
             elif action == 'edit':
-                changes = edit_fields(goal, context)
-                if changes is not None: apply(store, 'edit', goal['id'], **changes)
+                changes = edit_fields(goal, context, editor=use_editor(args))
+                if changes: apply(store, 'edit', goal['id'], **changes)
             elif action == 'note':
-                note = prompt('', 'Add note', context, multiline=True)
-                apply(store, 'note', goal['id'], note=note)
+                note = new_note(args, context)
+                if note is not None: apply(store, 'note', goal['id'], note=note)
             elif action == 'remove':
                 children = [g for g in store.descendants(goal['id']) if not g['removed']]
-                if select('Remove ' + goal['id'][:8], [('cancel', 'Cancel'),
+                if select('Remove ' + identity(goal), [('cancel', 'Cancel'),
                     ('remove', 'Remove ' + clean(goal['title']) + (f' and {len(children)} subgoals' if children else ''))], context) == 'remove':
                     apply(store, 'remove', goal['id'], recursive=bool(children))
             elif action in ('start', 'done', 'reopen', 'restore', 'restore-tree'):

@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "goals": [
     {
       "id": "765a9e892a1547cd994aad89c7132f87",
@@ -22,7 +22,8 @@
       "updated": "2026-10-30T03:27:38.063650+00:00",
       "completed": "2026-10-29T22:47:21.665409+00:00",
       "removed": null,
-      "alias": "profile-configs"
+      "alias": "profile-configs",
+      "label": "profile-configs"
     },
     {
       "id": "3ccf699e4d10499498d7198afbd1665f",
@@ -41,7 +42,8 @@
       "updated": "2026-10-29T04:42:10.882331+00:00",
       "completed": null,
       "removed": "2026-10-29T00:30:43.815007+00:00",
-      "alias": null
+      "alias": null,
+      "label": "dots-config-system"
     },
     {
       "id": "1420613a8fb94c28a526104af9eba164",
@@ -63,7 +65,8 @@
       "updated": "2026-10-30T10:01:44.315789+00:00",
       "completed": "2026-10-30T10:01:44.315789+00:00",
       "removed": null,
-      "alias": "dots-fonts"
+      "alias": "dots-fonts",
+      "label": "dots-fonts"
     },
     {
       "id": "3b0fe81b73a641ddbce5f8cd96068860",
@@ -84,7 +87,8 @@
       "created": "2026-10-29T19:22:35.469882+00:00",
       "updated": "2026-11-11T17:31:39.874743+00:00",
       "completed": "2026-10-31T07:21:13.867150+00:00",
-      "removed": null
+      "removed": null,
+      "label": "pkgs-update"
     },
     {
       "id": "e77312ba967e418b933de84d32d6abd4",
@@ -105,7 +109,8 @@
       "created": "2026-10-29T19:27:36.265173+00:00",
       "updated": "2026-10-29T20:07:14.738877+00:00",
       "completed": "2026-10-29T20:02:54.070772+00:00",
-      "removed": null
+      "removed": null,
+      "label": "tmux-codex"
     },
     {
       "id": "39ae3f6c99d54b50bd774c8a20a064a0",
@@ -123,7 +128,8 @@
       "created": "2026-10-29T19:36:38.230122+00:00",
       "updated": "2026-10-29T20:02:52.058256+00:00",
       "completed": "2026-10-29T20:02:52.058256+00:00",
-      "removed": null
+      "removed": null,
+      "label": "codex-ask-fix"
     },
     {
       "id": "ac210c3301a8493fb6679bdd620958a4",
@@ -141,7 +147,8 @@
       "created": "2026-10-29T23:11:24.788248+00:00",
       "updated": "2026-10-29T23:17:56.858136+00:00",
       "completed": null,
-      "removed": "2026-10-29T23:17:56.858136+00:00"
+      "removed": "2026-10-29T23:17:56.858136+00:00",
+      "label": "popup-nerdfonts-icon"
     },
     {
       "id": "4b1c5e43302e4c808e5b21f997429556",
@@ -159,7 +166,8 @@
       "created": "2026-10-29T23:13:28.774501+00:00",
       "updated": "2026-10-30T07:38:11.971033+00:00",
       "completed": "2026-10-30T07:38:11.971033+00:00",
-      "removed": null
+      "removed": null,
+      "label": "fonts-dots-fonts"
     },
     {
       "id": "6354e475e65c423dac97ada4eab5bc8b",
@@ -177,7 +185,8 @@
       "created": "2026-10-29T23:20:00.156186+00:00",
       "updated": "2026-10-30T07:38:14.354428+00:00",
       "completed": "2026-10-30T07:38:14.354428+00:00",
-      "removed": null
+      "removed": null,
+      "label": "poopup-fonts-dots"
     },
     {
       "id": "12f70c56e0004280a1cf0cab259ede8a",
@@ -195,7 +204,8 @@
       "created": "2026-10-29T23:23:04.414042+00:00",
       "updated": "2026-10-30T07:38:17.427683+00:00",
       "completed": "2026-10-30T07:38:17.427683+00:00",
-      "removed": null
+      "removed": null,
+      "label": "popup-nersfonts-icon"
     },
     {
       "id": "b0a96f80edbf40f7b6953e68c033d412",
@@ -215,7 +225,8 @@
       "created": "2026-10-30T04:50:53.378727+00:00",
       "updated": "2026-10-31T07:52:54.921240+00:00",
       "completed": "2026-10-31T07:21:03.256999+00:00",
-      "removed": null
+      "removed": null,
+      "label": "pkgs-output"
     },
     {
       "id": "b26eda2e69e64981910161dbe5ca971a",
@@ -233,7 +244,8 @@
       "created": "2026-10-30T05:48:41.810071+00:00",
       "updated": "2026-10-30T07:16:29.517843+00:00",
       "completed": "2026-10-30T07:16:29.517843+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dots-wttr"
     },
     {
       "id": "2ad86387e0e74b998275dd3803aea3f4",
@@ -260,7 +272,8 @@
       "created": "2026-10-30T07:39:31.069099+00:00",
       "updated": "2026-10-30T08:38:50.541539+00:00",
       "completed": "2026-10-30T08:38:50.541539+00:00",
-      "removed": null
+      "removed": null,
+      "label": "manage-specific-font"
     },
     {
       "id": "022292f71f29492c8d9e1a3ddad7f556",
@@ -284,7 +297,8 @@
       "created": "2026-10-30T09:11:40.887425+00:00",
       "updated": "2026-11-01T08:08:45.776446+00:00",
       "completed": "2026-11-01T08:08:45.776446+00:00",
-      "removed": null
+      "removed": null,
+      "label": "installer-update"
     },
     {
       "id": "843b750136864c10a973e119aa4f4b9b",
@@ -306,7 +320,8 @@
       "created": "2026-10-30T09:27:35.730372+00:00",
       "updated": "2026-10-30T10:01:36.744835+00:00",
       "completed": "2026-10-30T10:01:36.744835+00:00",
-      "removed": null
+      "removed": null,
+      "label": "installed-font-inventory"
     },
     {
       "id": "66ce98cf1b284eae86600b89a8a945f2",
@@ -329,7 +344,8 @@
       "created": "2026-10-30T09:27:37.808294+00:00",
       "updated": "2026-10-30T10:01:39.063376+00:00",
       "completed": "2026-10-30T10:01:39.063376+00:00",
-      "removed": null
+      "removed": null,
+      "label": "fonts-action-menu"
     },
     {
       "id": "db437e53aa064cc3b585103cd8701bae",
@@ -353,7 +369,8 @@
       "created": "2026-10-30T09:27:39.845275+00:00",
       "updated": "2026-10-30T10:01:41.916147+00:00",
       "completed": "2026-10-30T10:01:41.916147+00:00",
-      "removed": null
+      "removed": null,
+      "label": "automatic-app-font"
     },
     {
       "id": "fb116bd3fcc448f6a2a39211f9fe875b",
@@ -374,7 +391,8 @@
       "created": "2026-10-30T18:41:53.556231+00:00",
       "updated": "2026-10-30T20:17:38.225265+00:00",
       "completed": "2026-10-30T20:17:38.225265+00:00",
-      "removed": null
+      "removed": null,
+      "label": "core-update"
     },
     {
       "id": "a7e1de658df6477092650d93acad5a5b",
@@ -394,7 +412,8 @@
       "created": "2026-10-30T18:47:04.706587+00:00",
       "updated": "2026-10-30T19:46:47.775520+00:00",
       "completed": "2026-10-30T19:46:47.775520+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-commands-add"
     },
     {
       "id": "64911e2c1e064af1b0de46b427d2ddf6",
@@ -414,7 +433,8 @@
       "created": "2026-10-30T18:56:09.348866+00:00",
       "updated": "2026-10-30T20:17:31.827717+00:00",
       "completed": "2026-10-30T20:17:31.827717+00:00",
-      "removed": null
+      "removed": null,
+      "label": "combine-theme-themes"
     },
     {
       "id": "7ddc1895c7ad48989b6591e9edd043fd",
@@ -437,7 +457,8 @@
       "created": "2026-10-30T19:00:32.966222+00:00",
       "updated": "2026-10-31T13:42:42.911342+00:00",
       "completed": "2026-10-31T13:42:42.911342+00:00",
-      "removed": null
+      "removed": null,
+      "label": "docs-update"
     },
     {
       "id": "ea66808389ff4d5bbf391cd6433d3e14",
@@ -458,7 +479,8 @@
       "created": "2026-10-30T19:02:19.974445+00:00",
       "updated": "2026-10-31T13:30:44.929786+00:00",
       "completed": "2026-10-31T13:30:44.929786+00:00",
-      "removed": null
+      "removed": null,
+      "label": "readme-update"
     },
     {
       "id": "ad85c3e827cd493c9277e59b236590c3",
@@ -479,7 +501,8 @@
       "created": "2026-10-30T19:09:43.188287+00:00",
       "updated": "2026-10-30T19:46:36.209849+00:00",
       "completed": "2026-10-30T19:46:36.209849+00:00",
-      "removed": null
+      "removed": null,
+      "label": "support-recoverable-file"
     },
     {
       "id": "2ce7ff1502594c7bb30b972260ae481e",
@@ -500,7 +523,8 @@
       "created": "2026-10-30T19:10:17.706638+00:00",
       "updated": "2026-10-30T19:46:42.326865+00:00",
       "completed": "2026-10-30T19:46:42.326865+00:00",
-      "removed": null
+      "removed": null,
+      "label": "restructure-config"
     },
     {
       "id": "7536709cabd740deb56d4f20ba216b1a",
@@ -521,7 +545,8 @@
       "created": "2026-10-30T19:10:18.893439+00:00",
       "updated": "2026-10-30T20:17:28.113650+00:00",
       "completed": "2026-10-30T20:17:28.113650+00:00",
-      "removed": null
+      "removed": null,
+      "label": "consolidate-theme"
     },
     {
       "id": "a7add87406da4bf9b2f47ae636145429",
@@ -542,7 +567,8 @@
       "created": "2026-10-30T19:10:19.953301+00:00",
       "updated": "2026-10-30T19:49:13.709619+00:00",
       "completed": "2026-10-30T19:49:13.709619+00:00",
-      "removed": null
+      "removed": null,
+      "label": "consolidate-profile"
     },
     {
       "id": "91beaf2f2f8445cdb187081aa4ec2097",
@@ -563,7 +589,8 @@
       "created": "2026-10-30T19:10:21.170473+00:00",
       "updated": "2026-10-30T20:17:35.097878+00:00",
       "completed": "2026-10-30T20:17:35.097878+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-integrated"
     },
     {
       "id": "08a1bdbbf62c4d929a4b9065d73554e8",
@@ -583,7 +610,8 @@
       "created": "2026-10-30T19:18:40.945315+00:00",
       "updated": "2026-10-31T08:33:59.948428+00:00",
       "completed": "2026-10-31T07:21:06.623518+00:00",
-      "removed": null
+      "removed": null,
+      "label": "export-installed-packages"
     },
     {
       "id": "b13637492e3e47ec89fb050c9961c071",
@@ -606,7 +634,8 @@
       "created": "2026-10-30T20:04:10.205615+00:00",
       "updated": "2026-10-31T13:42:33.504181+00:00",
       "completed": "2026-10-31T13:42:33.504181+00:00",
-      "removed": null
+      "removed": null,
+      "label": "human-wiki"
     },
     {
       "id": "2acf2a75677e47dfa286c06e4f499edc",
@@ -629,7 +658,8 @@
       "created": "2026-10-30T20:26:50.045996+00:00",
       "updated": "2026-10-30T20:56:28.559121+00:00",
       "completed": "2026-10-30T20:56:28.559121+00:00",
-      "removed": null
+      "removed": null,
+      "label": "usage"
     },
     {
       "id": "cec72169a0bd46108bd119e05d232bc8",
@@ -656,7 +686,8 @@
       "created": "2026-10-30T20:44:27.012770+00:00",
       "updated": "2026-10-30T20:57:00.691100+00:00",
       "completed": "2026-10-30T20:57:00.691100+00:00",
-      "removed": null
+      "removed": null,
+      "label": "menu"
     },
     {
       "id": "52a77005a6de4c2d83283bd6b76107e9",
@@ -677,7 +708,8 @@
       "created": "2026-10-30T20:45:30.809231+00:00",
       "updated": "2026-10-30T20:56:22.132539+00:00",
       "completed": "2026-10-30T20:56:22.132539+00:00",
-      "removed": null
+      "removed": null,
+      "label": "compact-root-help"
     },
     {
       "id": "4ab948cfe97349c39797a8f7874def2c",
@@ -699,7 +731,8 @@
       "created": "2026-10-30T20:45:35.175215+00:00",
       "updated": "2026-10-30T20:56:25.546637+00:00",
       "completed": "2026-10-30T20:56:25.546637+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-presentation"
     },
     {
       "id": "ad4dd159482a4810a29d808ac20dbafb",
@@ -722,7 +755,8 @@
       "created": "2026-10-30T21:01:04.992607+00:00",
       "updated": "2026-10-30T22:04:33.911949+00:00",
       "completed": "2026-10-30T22:04:33.911949+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-cmd-update"
     },
     {
       "id": "1391c9df2ed94e70b00008288edc22a0",
@@ -743,7 +777,8 @@
       "created": "2026-10-30T21:08:00.725539+00:00",
       "updated": "2026-10-30T22:03:20.022355+00:00",
       "completed": "2026-10-30T22:03:20.022355+00:00",
-      "removed": null
+      "removed": null,
+      "label": "find-more-possible"
     },
     {
       "id": "9aca9f8d54fe4e5080d87379f9d1e0cc",
@@ -764,7 +799,8 @@
       "created": "2026-10-30T21:23:11.124181+00:00",
       "updated": "2026-10-30T22:03:15.585088+00:00",
       "completed": "2026-10-30T22:03:15.585088+00:00",
-      "removed": null
+      "removed": null,
+      "label": "correct-visual"
     },
     {
       "id": "06abe6a1b6284cea98fd611e1d618713",
@@ -785,7 +821,8 @@
       "created": "2026-10-30T21:23:15.758589+00:00",
       "updated": "2026-10-30T22:03:24.863148+00:00",
       "completed": "2026-10-30T22:03:24.863148+00:00",
-      "removed": null
+      "removed": null,
+      "label": "refresh-affected-managed"
     },
     {
       "id": "4517623e659845fe8b4317d70c013f02",
@@ -807,7 +844,8 @@
       "created": "2026-10-30T21:23:17.650530+00:00",
       "updated": "2026-10-30T22:04:29.343269+00:00",
       "completed": "2026-10-30T22:04:29.343269+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-document-activate"
     },
     {
       "id": "1b5eb9b806a843b0b992d92c889d29c3",
@@ -829,7 +867,8 @@
       "created": "2026-10-30T22:28:47.405363+00:00",
       "updated": "2026-10-30T22:42:01.847320+00:00",
       "completed": "2026-10-30T22:42:01.847320+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dots-skills"
     },
     {
       "id": "d80ff6f5bd7e4a8f9f46f670da9dbb1d",
@@ -851,7 +890,8 @@
       "created": "2026-10-30T22:28:50.290276+00:00",
       "updated": "2026-10-30T22:41:51.072325+00:00",
       "completed": "2026-10-30T22:41:51.072325+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dots-config"
     },
     {
       "id": "deb574032fb140b4a7497c58f0c32c0f",
@@ -873,7 +913,8 @@
       "created": "2026-10-30T22:28:52.886616+00:00",
       "updated": "2026-10-30T22:41:55.126028+00:00",
       "completed": "2026-10-30T22:41:55.126028+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dedicated-skills"
     },
     {
       "id": "37536ef5e7c149d2a4cdcee28c4f651e",
@@ -896,7 +937,8 @@
       "created": "2026-10-30T22:28:55.473369+00:00",
       "updated": "2026-10-30T22:41:57.998852+00:00",
       "completed": "2026-10-30T22:41:57.998852+00:00",
-      "removed": null
+      "removed": null,
+      "label": "require-configuration"
     },
     {
       "id": "343d5be6948e4ee19e18783e5a909b23",
@@ -919,7 +961,8 @@
       "created": "2026-10-30T23:28:34.598677+00:00",
       "updated": "2026-10-30T23:33:28.714458+00:00",
       "completed": "2026-10-30T23:33:28.714458+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dots-command-authoring"
     },
     {
       "id": "ee7a14f733f04acfa276d1e0c66e5819",
@@ -942,7 +985,8 @@
       "created": "2026-10-31T00:45:07.287823+00:00",
       "updated": "2026-10-31T01:49:33.990258+00:00",
       "completed": "2026-10-31T01:49:33.990258+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-coverage"
     },
     {
       "id": "bb69019f6ef24f718aeec5250338b6ad",
@@ -963,7 +1007,8 @@
       "created": "2026-10-31T00:45:09.012412+00:00",
       "updated": "2026-10-31T01:39:08.504820+00:00",
       "completed": "2026-10-31T00:50:19.454338+00:00",
-      "removed": null
+      "removed": null,
+      "label": "run-dots-config"
     },
     {
       "id": "3a98ab24a66148819ce30d01b406ef07",
@@ -984,7 +1029,8 @@
       "created": "2026-10-31T00:45:10.590838+00:00",
       "updated": "2026-10-31T01:39:13.703704+00:00",
       "completed": "2026-10-31T01:39:13.703704+00:00",
-      "removed": null
+      "removed": null,
+      "label": "extend-config-resolution"
     },
     {
       "id": "b88f517f0a5244b88b5e898ec6e0fb64",
@@ -1005,7 +1051,8 @@
       "created": "2026-10-31T00:45:12.108085+00:00",
       "updated": "2026-10-31T01:42:07.057594+00:00",
       "completed": "2026-10-31T01:42:07.057594+00:00",
-      "removed": null
+      "removed": null,
+      "label": "complete-shared-icon"
     },
     {
       "id": "0ed2253515b24ec7be58fe567fc29ae4",
@@ -1026,7 +1073,8 @@
       "created": "2026-10-31T00:45:13.735358+00:00",
       "updated": "2026-10-31T01:44:12.481095+00:00",
       "completed": "2026-10-31T01:44:12.481095+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-wttr-native"
     },
     {
       "id": "d466ba632d3d4f72807d0a7a22594ab4",
@@ -1047,7 +1095,8 @@
       "created": "2026-10-31T00:45:15.331623+00:00",
       "updated": "2026-10-31T01:39:18.343869+00:00",
       "completed": "2026-10-31T01:39:18.343869+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-fzf-colors"
     },
     {
       "id": "c0f0e37da9ef48d18d4b5cce9e6bb2b1",
@@ -1068,7 +1117,8 @@
       "created": "2026-10-31T00:45:16.707882+00:00",
       "updated": "2026-10-31T01:42:09.722194+00:00",
       "completed": "2026-10-31T01:42:09.722194+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-neovim"
     },
     {
       "id": "f42889c557b54b14977ba6ba2a4b6314",
@@ -1089,7 +1139,8 @@
       "created": "2026-10-31T00:45:18.108340+00:00",
       "updated": "2026-10-31T01:42:13.161009+00:00",
       "completed": "2026-10-31T01:42:13.161009+00:00",
-      "removed": null
+      "removed": null,
+      "label": "configure-tmux-neovim"
     },
     {
       "id": "7ec0508dec4046379229cea946b7d48e",
@@ -1111,7 +1162,8 @@
       "created": "2026-10-31T00:45:19.586120+00:00",
       "updated": "2026-10-31T01:46:24.380134+00:00",
       "completed": "2026-10-31T01:46:24.380134+00:00",
-      "removed": null
+      "removed": null,
+      "label": "complete-todo-styling"
     },
     {
       "id": "22b251b8907445bab7707bfba9acc20c",
@@ -1133,7 +1185,8 @@
       "created": "2026-10-31T00:45:21.178450+00:00",
       "updated": "2026-10-31T01:49:30.561341+00:00",
       "completed": "2026-10-31T01:49:30.561341+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-document-activa-2"
     },
     {
       "id": "887b2a48bac6435d8f7842d433f54ce9",
@@ -1154,7 +1207,8 @@
       "created": "2026-10-31T05:00:29.645712+00:00",
       "updated": "2026-10-31T05:43:51.308538+00:00",
       "completed": "2026-10-31T05:43:51.308538+00:00",
-      "removed": null
+      "removed": null,
+      "label": "add-files"
     },
     {
       "id": "47ef06369a53475ca3c1c541dd4cc8ac",
@@ -1174,7 +1228,8 @@
       "created": "2026-10-31T05:16:13.669211+00:00",
       "updated": "2026-10-31T05:36:44.532731+00:00",
       "completed": "2026-10-31T05:36:44.532731+00:00",
-      "removed": null
+      "removed": null,
+      "label": "discover-existing-links"
     },
     {
       "id": "88ea4cfc342a47a0936848e7ec41ae73",
@@ -1194,7 +1249,8 @@
       "created": "2026-10-31T05:16:16.695852+00:00",
       "updated": "2026-10-31T05:36:47.948169+00:00",
       "completed": "2026-10-31T05:36:47.948169+00:00",
-      "removed": null
+      "removed": null,
+      "label": "register-link-through"
     },
     {
       "id": "b32a2f6460c840b6bf9771b49a3c3e52",
@@ -1214,7 +1270,8 @@
       "created": "2026-10-31T05:16:19.382584+00:00",
       "updated": "2026-10-31T05:36:50.837698+00:00",
       "completed": "2026-10-31T05:36:50.837698+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-add-picker"
     },
     {
       "id": "2205438c8f5340778da8eeb6e8dd0381",
@@ -1234,7 +1291,8 @@
       "created": "2026-10-31T05:16:21.995663+00:00",
       "updated": "2026-10-31T05:42:09.265591+00:00",
       "completed": "2026-10-31T05:42:09.265591+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-behavior"
     },
     {
       "id": "f29a638945044d0ab376132d6d199432",
@@ -1254,7 +1312,8 @@
       "created": "2026-10-31T05:16:24.958364+00:00",
       "updated": "2026-10-31T05:43:47.277835+00:00",
       "completed": "2026-10-31T05:43:47.277835+00:00",
-      "removed": null
+      "removed": null,
+      "label": "register-existing-termux"
     },
     {
       "id": "fd66b768350144999ab78a5e50318dba",
@@ -1274,7 +1333,8 @@
       "created": "2026-10-31T06:24:37.121464+00:00",
       "updated": "2026-10-31T07:20:44.896726+00:00",
       "completed": "2026-10-31T07:20:44.896726+00:00",
-      "removed": null
+      "removed": null,
+      "label": "package-rules-recipes"
     },
     {
       "id": "cd3f9659935444df82d1a94d6ed2391d",
@@ -1294,7 +1354,8 @@
       "created": "2026-10-31T06:24:39.110835+00:00",
       "updated": "2026-10-31T07:20:48.046071+00:00",
       "completed": "2026-10-31T07:20:48.046071+00:00",
-      "removed": null
+      "removed": null,
+      "label": "go-tool-inventory"
     },
     {
       "id": "95ae5e784c1a4cf6a13fb0802cec19a2",
@@ -1314,7 +1375,8 @@
       "created": "2026-10-31T06:24:40.384791+00:00",
       "updated": "2026-10-31T07:20:50.878407+00:00",
       "completed": "2026-10-31T07:20:50.878407+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unattended-upgrades"
     },
     {
       "id": "4e29d23c30f148daad0f0a72e1b2032a",
@@ -1334,7 +1396,8 @@
       "created": "2026-10-31T06:24:41.837184+00:00",
       "updated": "2026-10-31T07:20:54.025297+00:00",
       "completed": "2026-10-31T07:20:54.025297+00:00",
-      "removed": null
+      "removed": null,
+      "label": "styled-manager-streams"
     },
     {
       "id": "5585bc2094cf425e9088f34df1e9cc18",
@@ -1354,7 +1417,8 @@
       "created": "2026-10-31T06:24:43.495996+00:00",
       "updated": "2026-10-31T07:20:57.338721+00:00",
       "completed": "2026-10-31T07:20:57.338721+00:00",
-      "removed": null
+      "removed": null,
+      "label": "editable-manifest-export"
     },
     {
       "id": "f4c2343f419743bda02810c5e92712f0",
@@ -1374,7 +1438,8 @@
       "created": "2026-10-31T06:24:44.950770+00:00",
       "updated": "2026-10-31T07:21:00.538211+00:00",
       "completed": "2026-10-31T07:21:00.538211+00:00",
-      "removed": null
+      "removed": null,
+      "label": "optional-package"
     },
     {
       "id": "30c32df65a2742f7add5182070136c35",
@@ -1394,7 +1459,8 @@
       "created": "2026-10-31T06:24:46.544541+00:00",
       "updated": "2026-10-31T07:21:09.535166+00:00",
       "completed": "2026-10-31T07:21:09.535166+00:00",
-      "removed": null
+      "removed": null,
+      "label": "menu-integration-parity"
     },
     {
       "id": "b1e312730e5d4981b903a384ba6ee6d7",
@@ -1415,7 +1481,8 @@
       "created": "2026-10-31T07:16:45.093071+00:00",
       "updated": "2026-10-31T13:42:40.071617+00:00",
       "completed": "2026-10-31T13:42:40.071617+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dots-man-page"
     },
     {
       "id": "6113f2bd98d1481e80223382f3fb911a",
@@ -1437,7 +1504,8 @@
       "created": "2026-10-31T10:58:24.274667+00:00",
       "updated": "2026-10-31T12:15:51.127334+00:00",
       "completed": "2026-10-31T12:15:51.127334+00:00",
-      "removed": null
+      "removed": null,
+      "label": "selective-lifecycle-safe"
     },
     {
       "id": "f425a79c3a804ae098a86949220da979",
@@ -1459,7 +1527,8 @@
       "created": "2026-10-31T10:58:31.753931+00:00",
       "updated": "2026-10-31T12:18:07.928580+00:00",
       "completed": "2026-10-31T12:18:07.928580+00:00",
-      "removed": null
+      "removed": null,
+      "label": "interactive-wizard"
     },
     {
       "id": "2f9fedc99c7c4f0282d1edb31ae8db71",
@@ -1481,7 +1550,8 @@
       "created": "2026-10-31T10:58:35.868703+00:00",
       "updated": "2026-10-31T12:15:58.821594+00:00",
       "completed": "2026-10-31T12:15:58.821594+00:00",
-      "removed": null
+      "removed": null,
+      "label": "native-winget-package"
     },
     {
       "id": "e3ebfd22ce7d4020a5ed713ab3d2c94e",
@@ -1503,7 +1573,8 @@
       "created": "2026-10-31T10:58:40.882703+00:00",
       "updated": "2026-10-31T12:16:04.678979+00:00",
       "completed": "2026-10-31T12:16:04.678979+00:00",
-      "removed": null
+      "removed": null,
+      "label": "dependency-package"
     },
     {
       "id": "82c7cde3a20840de8457470aaa74c760",
@@ -1525,7 +1596,8 @@
       "created": "2026-10-31T10:58:46.273731+00:00",
       "updated": "2026-11-01T08:08:33.442971+00:00",
       "completed": "2026-11-01T07:46:51.727180+00:00",
-      "removed": null
+      "removed": null,
+      "label": "reproducible-patched"
     },
     {
       "id": "5134f1c395cd45ba836613e7346756c2",
@@ -1547,7 +1619,8 @@
       "created": "2026-10-31T10:58:52.730870+00:00",
       "updated": "2026-10-31T12:16:10.761330+00:00",
       "completed": "2026-10-31T12:16:10.761330+00:00",
-      "removed": null
+      "removed": null,
+      "label": "profile-font-restoration"
     },
     {
       "id": "aa24de9d866c479e8e97b70d253eb917",
@@ -1569,7 +1642,8 @@
       "created": "2026-10-31T10:58:58.115365+00:00",
       "updated": "2026-11-01T08:08:40.105154+00:00",
       "completed": "2026-11-01T08:08:40.105154+00:00",
-      "removed": null
+      "removed": null,
+      "label": "installation-audit"
     },
     {
       "id": "97e67751d209481abc187be513a215d8",
@@ -1590,7 +1664,8 @@
       "created": "2026-10-31T13:13:48.765277+00:00",
       "updated": "2026-10-31T13:30:41.647227+00:00",
       "completed": "2026-10-31T13:30:41.647227+00:00",
-      "removed": null
+      "removed": null,
+      "label": "organize-practical"
     },
     {
       "id": "84569030b35940d6b81fea170d98964d",
@@ -1612,7 +1687,8 @@
       "created": "2026-10-31T13:13:50.479653+00:00",
       "updated": "2026-10-31T13:42:31.342066+00:00",
       "completed": "2026-10-31T13:42:31.342066+00:00",
-      "removed": null
+      "removed": null,
+      "label": "offline-topic-search"
     },
     {
       "id": "2b9bca6b7d934a91aad73ea786644fc8",
@@ -1633,7 +1709,8 @@
       "created": "2026-10-31T13:13:52.178053+00:00",
       "updated": "2026-10-31T13:42:37.832160+00:00",
       "completed": "2026-10-31T13:33:08.753259+00:00",
-      "removed": null
+      "removed": null,
+      "label": "generate-complete-manual"
     },
     {
       "id": "cb95a46c304945f5887de8bc064ed93f",
@@ -1654,7 +1731,8 @@
       "created": "2026-10-31T13:13:53.995459+00:00",
       "updated": "2026-10-31T13:42:36.221761+00:00",
       "completed": "2026-10-31T13:42:36.221761+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-manual-managed"
     },
     {
       "id": "dd17e58688484be68bfda66e9c53403e",
@@ -1677,7 +1755,8 @@
       "created": "2026-10-31T21:45:45.088865+00:00",
       "updated": "2026-11-01T04:38:32.808078+00:00",
       "completed": "2026-11-01T04:38:32.808078+00:00",
-      "removed": null
+      "removed": null,
+      "label": "colorize-dots-popup"
     },
     {
       "id": "525f71ab35194ed6ab6034db071d0007",
@@ -1701,7 +1780,8 @@
       "created": "2026-10-31T21:48:12.334440+00:00",
       "updated": "2026-11-11T17:54:43.658121+00:00",
       "completed": "2026-11-01T01:25:27.679205+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-command"
     },
     {
       "id": "88f9acf391e84dfe952dfe06eacad3b7",
@@ -1722,7 +1802,8 @@
       "created": "2026-11-01T00:00:48.748671+00:00",
       "updated": "2026-11-01T01:24:59.084419+00:00",
       "completed": "2026-11-01T01:24:59.084419+00:00",
-      "removed": null
+      "removed": null,
+      "label": "normalize-configuration"
     },
     {
       "id": "a1a399169c964892a68c27809be21968",
@@ -1743,7 +1824,8 @@
       "created": "2026-11-01T00:00:51.888506+00:00",
       "updated": "2026-11-01T01:25:03.714993+00:00",
       "completed": "2026-11-01T01:25:03.714993+00:00",
-      "removed": null
+      "removed": null,
+      "label": "reusable-color"
     },
     {
       "id": "f37edb7daf7c4f81895c1a8adba75b87",
@@ -1764,7 +1846,8 @@
       "created": "2026-11-01T00:00:54.876847+00:00",
       "updated": "2026-11-01T01:25:07.283551+00:00",
       "completed": "2026-11-01T01:25:07.283551+00:00",
-      "removed": null
+      "removed": null,
+      "label": "configure-tmux-clock"
     },
     {
       "id": "feffae343f4540c796fdda3b4f27bfbc",
@@ -1785,7 +1868,8 @@
       "created": "2026-11-01T00:00:57.412576+00:00",
       "updated": "2026-11-01T01:25:11.240514+00:00",
       "completed": "2026-11-01T01:25:11.240514+00:00",
-      "removed": null
+      "removed": null,
+      "label": "configure-tmux-sessions"
     },
     {
       "id": "01226ec1427743e680f32ed5e2b88be3",
@@ -1806,7 +1890,8 @@
       "created": "2026-11-01T00:00:59.852106+00:00",
       "updated": "2026-11-01T05:42:10.727699+00:00",
       "completed": "2026-11-01T01:25:15.231490+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-editors"
     },
     {
       "id": "2c41e7bde36c4d6d86f372d35e41a703",
@@ -1827,7 +1912,8 @@
       "created": "2026-11-01T00:01:02.176806+00:00",
       "updated": "2026-11-01T05:11:20.221966+00:00",
       "completed": "2026-11-01T01:25:19.383732+00:00",
-      "removed": null
+      "removed": null,
+      "label": "hierarchical-completion"
     },
     {
       "id": "e221281754394d079998ab873f95c913",
@@ -1848,7 +1934,8 @@
       "created": "2026-11-01T00:01:04.391170+00:00",
       "updated": "2026-11-01T05:11:23.260399+00:00",
       "completed": "2026-11-01T01:25:23.510475+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-integration"
     },
     {
       "id": "1828311ab8004fe5bad34144d6283636",
@@ -1869,7 +1956,8 @@
       "created": "2026-11-01T03:58:25.758997+00:00",
       "updated": "2026-11-01T04:37:12.659909+00:00",
       "completed": "2026-11-01T04:37:12.659909+00:00",
-      "removed": null
+      "removed": null,
+      "label": "connect-shared-menu"
     },
     {
       "id": "da421968ca5e47da815d0ee653568037",
@@ -1890,7 +1978,8 @@
       "created": "2026-11-01T03:58:47.152672+00:00",
       "updated": "2026-11-01T04:37:17.558414+00:00",
       "completed": "2026-11-01T04:37:17.558414+00:00",
-      "removed": null
+      "removed": null,
+      "label": "style-keys-category"
     },
     {
       "id": "d4b353dad1f34d3f894d5cb7d5aa63c3",
@@ -1911,7 +2000,8 @@
       "created": "2026-11-01T03:58:49.426071+00:00",
       "updated": "2026-11-01T04:37:21.921488+00:00",
       "completed": "2026-11-01T04:37:21.921488+00:00",
-      "removed": null
+      "removed": null,
+      "label": "style-weather-actions"
     },
     {
       "id": "adb7ad36d8984e05b225b3eb363c1b2a",
@@ -1932,7 +2022,8 @@
       "created": "2026-11-01T03:58:51.677521+00:00",
       "updated": "2026-11-01T04:38:29.201284+00:00",
       "completed": "2026-11-01T04:38:29.201284+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-presentation-2"
     },
     {
       "id": "2aa8ff8e6974413482e72c076c1e2459",
@@ -1954,7 +2045,8 @@
       "created": "2026-11-01T07:45:25.961833+00:00",
       "updated": "2026-11-25T20:46:41.052490+00:00",
       "completed": "2026-11-25T20:46:41.052490+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-real-termux"
     },
     {
       "id": "aec3df20995c40fbb7e5ccee0f1b6e9a",
@@ -1976,7 +2068,8 @@
       "created": "2026-11-11T17:49:40.742449+00:00",
       "updated": "2026-11-11T19:59:24.810955+00:00",
       "completed": "2026-11-11T19:26:11.229396+00:00",
-      "removed": null
+      "removed": null,
+      "label": "fresh-machine-bootstrap"
     },
     {
       "id": "819667f2a00f4cbc981d3040cdaeb3b3",
@@ -1997,7 +2090,8 @@
       "created": "2026-11-11T17:50:17.787590+00:00",
       "updated": "2026-11-11T19:25:00.700960+00:00",
       "completed": "2026-11-11T19:25:00.700960+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shared-backup-catalog"
     },
     {
       "id": "af406d4f97ee41478aec6e3512c745e7",
@@ -2018,7 +2112,8 @@
       "created": "2026-11-11T17:50:20.042259+00:00",
       "updated": "2026-11-11T19:25:04.796920+00:00",
       "completed": "2026-11-11T19:25:04.796920+00:00",
-      "removed": null
+      "removed": null,
+      "label": "safe-link-command"
     },
     {
       "id": "c57a88506fa741b49643fa6cd7abc19d",
@@ -2039,7 +2134,8 @@
       "created": "2026-11-11T17:50:22.203977+00:00",
       "updated": "2026-11-11T19:25:10.158708+00:00",
       "completed": "2026-11-11T19:25:10.158708+00:00",
-      "removed": null
+      "removed": null,
+      "label": "fresh-machine"
     },
     {
       "id": "8374f9f98160430b97ff912dbc01972c",
@@ -2060,7 +2156,8 @@
       "created": "2026-11-11T17:50:25.270341+00:00",
       "updated": "2026-11-11T19:25:14.889601+00:00",
       "completed": "2026-11-11T19:25:14.889601+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shell-precedence"
     },
     {
       "id": "64cda7ce8ae94f0e9671f0eca1e6b909",
@@ -2081,7 +2178,8 @@
       "created": "2026-11-11T17:50:28.773234+00:00",
       "updated": "2026-11-11T19:25:19.245843+00:00",
       "completed": "2026-11-11T19:25:19.245843+00:00",
-      "removed": null
+      "removed": null,
+      "label": "linked-blastoff-themes"
     },
     {
       "id": "b7c1d3140aeb434e96f407d56fe3a0d1",
@@ -2102,7 +2200,8 @@
       "created": "2026-11-11T17:50:32.635036+00:00",
       "updated": "2026-11-11T19:25:24.180132+00:00",
       "completed": "2026-11-11T19:25:24.180132+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrated-installer"
     },
     {
       "id": "c8a92c0709ee4deb9a7bb71009d4fcb7",
@@ -2123,7 +2222,8 @@
       "created": "2026-11-11T17:50:36.001740+00:00",
       "updated": "2026-11-11T19:25:27.992142+00:00",
       "completed": "2026-11-11T19:25:27.992142+00:00",
-      "removed": null
+      "removed": null,
+      "label": "acceptance-documentation"
     },
     {
       "id": "1cc487d1b2ad4a92b5bf02c32e798f7c",
@@ -2148,7 +2248,8 @@
       "created": "2026-11-11T20:23:52.252401+00:00",
       "updated": "2026-11-11T20:56:36.622504+00:00",
       "completed": "2026-11-11T20:56:36.622504+00:00",
-      "removed": null
+      "removed": null,
+      "label": "clipboard-history"
     },
     {
       "id": "6327b1e6c1f44135a312aef14a3987cb",
@@ -2170,7 +2271,8 @@
       "created": "2026-11-11T20:26:04.106863+00:00",
       "updated": "2026-11-11T21:27:49.973837+00:00",
       "completed": "2026-11-11T21:27:49.973837+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shared-preferences"
     },
     {
       "id": "3d564a6f6ff149bd964522a915e10af2",
@@ -2190,7 +2292,8 @@
       "created": "2026-11-11T20:26:21.470371+00:00",
       "updated": "2026-11-11T20:57:24.215872+00:00",
       "completed": "2026-11-11T20:57:24.215872+00:00",
-      "removed": null
+      "removed": null,
+      "label": "bak-completion-across"
     },
     {
       "id": "2437c4f5220045ebbf933a972435c737",
@@ -2210,7 +2313,8 @@
       "created": "2026-11-11T20:26:24.050547+00:00",
       "updated": "2026-11-11T21:16:16.574477+00:00",
       "completed": "2026-11-11T21:16:16.574477+00:00",
-      "removed": null
+      "removed": null,
+      "label": "separate-preference"
     },
     {
       "id": "0bd3ae7fd7de4d20a3ed5bb1a28ad10f",
@@ -2230,7 +2334,8 @@
       "created": "2026-11-11T20:26:26.583932+00:00",
       "updated": "2026-11-11T21:16:26.050269+00:00",
       "completed": "2026-11-11T21:16:26.050269+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shared-default-saves"
     },
     {
       "id": "13da988d253149c0b8a43fa12d64138b",
@@ -2250,7 +2355,8 @@
       "created": "2026-11-11T20:26:28.859688+00:00",
       "updated": "2026-11-11T21:27:44.540349+00:00",
       "completed": "2026-11-11T21:27:44.540349+00:00",
-      "removed": null
+      "removed": null,
+      "label": "command-delivery"
     },
     {
       "id": "6e3fcbc7f08140a39f4306010b4706a5",
@@ -2272,7 +2378,8 @@
       "created": "2026-11-12T21:01:54.174774+00:00",
       "updated": "2026-11-12T22:14:45.430275+00:00",
       "completed": "2026-11-12T22:14:45.430275+00:00",
-      "removed": null
+      "removed": null,
+      "label": "usage-output-update"
     },
     {
       "id": "03ed8c6c6a2b4199bdae3e2bdc42ab28",
@@ -2293,7 +2400,8 @@
       "created": "2026-11-12T21:22:28.866047+00:00",
       "updated": "2026-11-12T22:14:35.995401+00:00",
       "completed": "2026-11-12T22:14:35.995401+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shared-help-styles"
     },
     {
       "id": "15a3616d45424474b9747c56e72167a2",
@@ -2314,7 +2422,8 @@
       "created": "2026-11-12T21:22:31.634078+00:00",
       "updated": "2026-11-12T22:14:38.216915+00:00",
       "completed": "2026-11-12T22:14:38.216915+00:00",
-      "removed": null
+      "removed": null,
+      "label": "core-help-across"
     },
     {
       "id": "764284d0a4924c33b0d9daa0f44ba555",
@@ -2335,7 +2444,8 @@
       "created": "2026-11-12T21:22:33.629000+00:00",
       "updated": "2026-11-12T22:14:40.830576+00:00",
       "completed": "2026-11-12T22:14:40.830576+00:00",
-      "removed": null
+      "removed": null,
+      "label": "bundled-apps-standalone"
     },
     {
       "id": "bd4b1a3697d1402eb9b4dd5efa13002d",
@@ -2357,7 +2467,8 @@
       "created": "2026-11-12T21:22:35.384750+00:00",
       "updated": "2026-11-12T22:14:43.086571+00:00",
       "completed": "2026-11-12T22:14:43.086571+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verification"
     },
     {
       "id": "17884af1fdce49cea103b7546b5d64f8",
@@ -2385,7 +2496,8 @@
       "created": "2026-11-13T20:32:15.979534+00:00",
       "updated": "2026-11-14T00:52:39.002210+00:00",
       "completed": "2026-11-13T21:40:20.148577+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shell-completion-colors"
     },
     {
       "id": "bfc4a098880e4fe8903095a81376b9a7",
@@ -2406,7 +2518,8 @@
       "created": "2026-11-13T20:49:22.340807+00:00",
       "updated": "2026-11-13T21:37:41.097816+00:00",
       "completed": "2026-11-13T21:37:41.097816+00:00",
-      "removed": null
+      "removed": null,
+      "label": "completion-appearance"
     },
     {
       "id": "7eace0850d454a14bae5cacda8e5e0f3",
@@ -2427,7 +2540,8 @@
       "created": "2026-11-13T20:49:25.847609+00:00",
       "updated": "2026-11-13T21:37:44.174089+00:00",
       "completed": "2026-11-13T21:37:44.174089+00:00",
-      "removed": null
+      "removed": null,
+      "label": "semantic-zsh-completion"
     },
     {
       "id": "cb80fdc47c2f4af78726636fc97e2762",
@@ -2448,7 +2562,8 @@
       "created": "2026-11-13T20:49:28.480970+00:00",
       "updated": "2026-11-13T21:40:15.310474+00:00",
       "completed": "2026-11-13T21:40:15.310474+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-rendering"
     },
     {
       "id": "b9396276de8e4984a227068842d5368d",
@@ -2469,7 +2584,8 @@
       "created": "2026-11-13T20:49:31.426734+00:00",
       "updated": "2026-11-13T21:40:17.525754+00:00",
       "completed": "2026-11-13T21:40:17.525754+00:00",
-      "removed": null
+      "removed": null,
+      "label": "document-deliver"
     },
     {
       "id": "0f3fffa3266f423e9ab74844c53d85db",
@@ -2490,7 +2606,8 @@
       "created": "2026-11-24T21:43:32.118538+00:00",
       "updated": "2026-11-24T22:54:18.796610+00:00",
       "completed": "2026-11-24T22:54:18.796610+00:00",
-      "removed": null
+      "removed": null,
+      "label": "optimize-dots-init"
     },
     {
       "id": "0a5f0e26ecb94d1ca50f5e15e7509838",
@@ -2510,7 +2627,8 @@
       "created": "2026-11-24T21:43:49.592100+00:00",
       "updated": "2026-11-24T22:30:47.814195+00:00",
       "completed": "2026-11-24T22:30:47.814195+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unify-dots-config"
     },
     {
       "id": "9ce892179f434ffc84ba904c742c2870",
@@ -2530,7 +2648,8 @@
       "created": "2026-11-24T21:43:50.831140+00:00",
       "updated": "2026-11-24T22:47:58.102457+00:00",
       "completed": "2026-11-24T22:47:58.102457+00:00",
-      "removed": null
+      "removed": null,
+      "label": "baseline-startup"
     },
     {
       "id": "57961b96cd8c48f4b81f5c0bf7153fca",
@@ -2550,7 +2669,8 @@
       "created": "2026-11-24T21:43:52.065817+00:00",
       "updated": "2026-11-24T22:22:14.121836+00:00",
       "completed": "2026-11-24T22:22:14.121836+00:00",
-      "removed": null
+      "removed": null,
+      "label": "simplify-shell-entry"
     },
     {
       "id": "f5b567b2c80d439eb6477008e958903d",
@@ -2570,7 +2690,8 @@
       "created": "2026-11-24T21:43:53.285972+00:00",
       "updated": "2026-11-24T22:48:04.930318+00:00",
       "completed": "2026-11-24T22:48:04.930318+00:00",
-      "removed": null
+      "removed": null,
+      "label": "move-shared-shell"
     },
     {
       "id": "2f392f7f001f4acf810e42597718081f",
@@ -2590,7 +2711,8 @@
       "created": "2026-11-24T21:43:54.473298+00:00",
       "updated": "2026-11-24T22:48:10.175556+00:00",
       "completed": "2026-11-24T22:48:10.175556+00:00",
-      "removed": null
+      "removed": null,
+      "label": "load-integrations-first"
     },
     {
       "id": "9c662a68572a445aaa867a06640b387c",
@@ -2610,7 +2732,8 @@
       "created": "2026-11-24T21:43:55.513962+00:00",
       "updated": "2026-11-24T22:22:35.871553+00:00",
       "completed": "2026-11-24T22:22:35.871553+00:00",
-      "removed": null
+      "removed": null,
+      "label": "resolve-app-first"
     },
     {
       "id": "f2af7022a0734f49a97debb3e62db522",
@@ -2630,7 +2753,8 @@
       "created": "2026-11-24T21:43:56.594034+00:00",
       "updated": "2026-11-24T22:30:42.687999+00:00",
       "completed": "2026-11-24T22:30:42.687999+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unify-config-cli"
     },
     {
       "id": "032804e4b2a14ba19425a91314543979",
@@ -2650,7 +2774,8 @@
       "created": "2026-11-24T21:43:57.710316+00:00",
       "updated": "2026-11-24T22:22:53.746931+00:00",
       "completed": "2026-11-24T22:22:53.746931+00:00",
-      "removed": null
+      "removed": null,
+      "label": "share-demand-preview"
     },
     {
       "id": "d69e6f1bd34245c2a86cae117f346a87",
@@ -2670,7 +2795,8 @@
       "created": "2026-11-24T21:43:58.893508+00:00",
       "updated": "2026-11-24T22:23:09.689334+00:00",
       "completed": "2026-11-24T22:23:09.689334+00:00",
-      "removed": null
+      "removed": null,
+      "label": "preserve-completion"
     },
     {
       "id": "61b26c0888e546959e504467ae108ebe",
@@ -2691,7 +2817,8 @@
       "created": "2026-11-25T02:49:17.113069+00:00",
       "updated": "2026-11-25T03:08:35.137286+00:00",
       "completed": "2026-11-25T03:08:35.137286+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-zsh-audit"
     },
     {
       "id": "3f056440be5f4b4892008a00bfefe34a",
@@ -2712,7 +2839,8 @@
       "created": "2026-11-25T02:49:19.869044+00:00",
       "updated": "2026-11-25T03:05:11.405903+00:00",
       "completed": "2026-11-25T03:05:11.405903+00:00",
-      "removed": null
+      "removed": null,
+      "label": "capture-config-zsh"
     },
     {
       "id": "9625839d8fa545eeb701b36d6301798f",
@@ -2733,7 +2861,8 @@
       "created": "2026-11-25T02:49:21.594822+00:00",
       "updated": "2026-11-25T02:59:28.321689+00:00",
       "completed": "2026-11-25T02:59:28.321689+00:00",
-      "removed": null
+      "removed": null,
+      "label": "correct-clipboard"
     },
     {
       "id": "a595e50332bb442c8f7b63069b8f0a1e",
@@ -2754,7 +2883,8 @@
       "created": "2026-11-25T02:49:23.241485+00:00",
       "updated": "2026-11-25T03:08:28.291055+00:00",
       "completed": "2026-11-25T03:08:28.291055+00:00",
-      "removed": null
+      "removed": null,
+      "label": "repair-zsh-profile"
     },
     {
       "id": "beaf6d2a29dd443bbd93df613ad84b95",
@@ -2775,7 +2905,8 @@
       "created": "2026-11-25T02:49:24.772823+00:00",
       "updated": "2026-11-25T03:03:39.952494+00:00",
       "completed": "2026-11-25T03:03:39.952494+00:00",
-      "removed": null
+      "removed": null,
+      "label": "correct-wsl-mapping"
     },
     {
       "id": "fe0349ab8b4a44088cd837618d5f0b37",
@@ -2796,7 +2927,8 @@
       "created": "2026-11-25T02:49:26.466891+00:00",
       "updated": "2026-11-25T03:41:52.459157+00:00",
       "completed": "2026-11-25T03:41:52.459157+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unify-dots-preference"
     },
     {
       "id": "61315b87dda94a86a8dcf71cad805d08",
@@ -2817,7 +2949,8 @@
       "created": "2026-11-25T02:49:27.665066+00:00",
       "updated": "2026-11-25T03:38:26.271833+00:00",
       "completed": "2026-11-25T03:38:26.271833+00:00",
-      "removed": null
+      "removed": null,
+      "label": "consolidate-shipped"
     },
     {
       "id": "32de04c88f0f4d228baf5f4c2bce1024",
@@ -2838,7 +2971,8 @@
       "created": "2026-11-25T02:49:28.897428+00:00",
       "updated": "2026-11-25T03:41:37.831292+00:00",
       "completed": "2026-11-25T03:41:37.831292+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unify-config-key"
     },
     {
       "id": "39e0cbf7da8248fd9f0144cb9f81bcdd",
@@ -2859,7 +2993,8 @@
       "created": "2026-11-25T02:49:30.598666+00:00",
       "updated": "2026-11-25T03:25:13.049054+00:00",
       "completed": "2026-11-25T03:25:13.049054+00:00",
-      "removed": null
+      "removed": null,
+      "label": "reversible-unified"
     },
     {
       "id": "728bf8d1343040d18e5c0e7657b4b916",
@@ -2880,7 +3015,8 @@
       "created": "2026-11-25T02:49:32.010612+00:00",
       "updated": "2026-11-25T03:25:19.188890+00:00",
       "completed": "2026-11-25T03:25:19.188890+00:00",
-      "removed": null
+      "removed": null,
+      "label": "finish-configurable-fzf"
     },
     {
       "id": "ce11f4a707bd43a6ba2a0cbac74422fe",
@@ -2901,7 +3037,8 @@
       "created": "2026-11-25T02:49:33.445126+00:00",
       "updated": "2026-11-25T03:58:47.534719+00:00",
       "completed": "2026-11-25T03:58:47.534719+00:00",
-      "removed": null
+      "removed": null,
+      "label": "optimize-shell-bootstrap"
     },
     {
       "id": "4fbce9adb8104d48abbef604fb50c7da",
@@ -2922,7 +3059,8 @@
       "created": "2026-11-25T02:49:35.097573+00:00",
       "updated": "2026-11-25T03:58:14.264806+00:00",
       "completed": "2026-11-25T03:58:14.264806+00:00",
-      "removed": null
+      "removed": null,
+      "label": "simplify-six-shell"
     },
     {
       "id": "0e21dcc6e19445f48209193a329231c0",
@@ -2943,7 +3081,8 @@
       "created": "2026-11-25T02:49:36.567781+00:00",
       "updated": "2026-11-25T03:49:53.195074+00:00",
       "completed": "2026-11-25T03:49:53.195074+00:00",
-      "removed": null
+      "removed": null,
+      "label": "load-optional-features"
     },
     {
       "id": "5319a28b6c224ec6bd1c50c5fac9e7d6",
@@ -2964,7 +3103,8 @@
       "created": "2026-11-25T02:49:38.736670+00:00",
       "updated": "2026-11-25T03:58:30.045825+00:00",
       "completed": "2026-11-25T03:58:30.045825+00:00",
-      "removed": null
+      "removed": null,
+      "label": "eliminate-repeated"
     },
     {
       "id": "49a26866bd294f9daf2a02d29ad6218b",
@@ -2985,7 +3125,8 @@
       "created": "2026-11-25T02:49:40.849053+00:00",
       "updated": "2026-11-25T03:25:25.132989+00:00",
       "completed": "2026-11-25T03:25:25.132989+00:00",
-      "removed": null
+      "removed": null,
+      "label": "bound-startup-cache"
     },
     {
       "id": "77ed91b248a24cd6b6cad21d97b857b4",
@@ -3006,7 +3147,8 @@
       "created": "2026-11-25T02:49:42.895199+00:00",
       "updated": "2026-11-25T04:16:35.462143+00:00",
       "completed": "2026-11-25T04:16:35.462143+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-shell-parity"
     },
     {
       "id": "43b4f66c7f4446e8a8096742a8749461",
@@ -3027,7 +3169,8 @@
       "created": "2026-11-25T02:49:44.904258+00:00",
       "updated": "2026-11-25T04:08:45.101257+00:00",
       "completed": "2026-11-25T04:08:45.101257+00:00",
-      "removed": null
+      "removed": null,
+      "label": "benchmark-shell"
     },
     {
       "id": "7b352b19dde74244a66508e1afbcbf25",
@@ -3048,7 +3191,8 @@
       "created": "2026-11-25T02:49:47.175378+00:00",
       "updated": "2026-11-25T04:02:50.667594+00:00",
       "completed": "2026-11-25T04:02:50.667594+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-six-shell"
     },
     {
       "id": "2c43106cfe5147ec95d12aa603f473e0",
@@ -3069,7 +3213,8 @@
       "created": "2026-11-25T02:49:49.723972+00:00",
       "updated": "2026-11-25T04:15:16.483186+00:00",
       "completed": "2026-11-25T04:15:16.483186+00:00",
-      "removed": null
+      "removed": null,
+      "label": "close-audit-synchronize"
     },
     {
       "id": "28a9bf3b4d5d494a9bc6d710b8c461e4",
@@ -3092,7 +3237,8 @@
       "created": "2026-12-23T03:23:29.743988+00:00",
       "updated": "2026-12-23T04:01:41.173072+00:00",
       "completed": "2026-12-23T04:01:41.173072+00:00",
-      "removed": null
+      "removed": null,
+      "label": "resolve-tmux-indicator"
     },
     {
       "id": "9428fb866cbb4e60af3bed1c1a787939",
@@ -3115,7 +3261,8 @@
       "created": "2026-12-23T03:23:38.019627+00:00",
       "updated": "2026-12-23T03:27:57.900208+00:00",
       "completed": "2026-12-23T03:27:57.900208+00:00",
-      "removed": null
+      "removed": null,
+      "label": "codex-harness-idle"
     },
     {
       "id": "df48eb4799a2428e92acac236d749eb3",
@@ -3137,7 +3284,8 @@
       "created": "2026-12-23T03:23:40.035369+00:00",
       "updated": "2026-12-23T03:23:52.948065+00:00",
       "completed": "2026-12-23T03:23:52.948065+00:00",
-      "removed": null
+      "removed": null,
+      "label": "set-codex-defaults"
     },
     {
       "id": "0634df00e6924f3bafc4f833c0e2034d",
@@ -3159,7 +3307,8 @@
       "created": "2026-12-23T03:23:41.947263+00:00",
       "updated": "2026-12-23T03:27:49.035046+00:00",
       "completed": "2026-12-23T03:27:49.035046+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-protected-glyph"
     },
     {
       "id": "ecfdf88441d44e74a47590d9eb26dde6",
@@ -3183,7 +3332,8 @@
       "created": "2026-12-23T03:23:55.341032+00:00",
       "updated": "2026-12-23T03:29:43.054238+00:00",
       "completed": "2026-12-23T03:29:43.054238+00:00",
-      "removed": null
+      "removed": null,
+      "label": "session-window"
     },
     {
       "id": "3e954a4d1dd8483bb0dccc6b5b164263",
@@ -3205,7 +3355,8 @@
       "created": "2026-12-23T03:23:56.933812+00:00",
       "updated": "2026-12-23T03:29:28.666658+00:00",
       "completed": "2026-12-23T03:29:28.666658+00:00",
-      "removed": null
+      "removed": null,
+      "label": "evaluate-multiple"
     },
     {
       "id": "3b739db3d0944ccdaab459436bc73e32",
@@ -3227,7 +3378,8 @@
       "created": "2026-12-23T03:23:58.622067+00:00",
       "updated": "2026-12-23T03:29:33.659348+00:00",
       "completed": "2026-12-23T03:29:33.659348+00:00",
-      "removed": null
+      "removed": null,
+      "label": "keep-singleton-markers"
     },
     {
       "id": "10d5869e22df43df961a551e193a2cae",
@@ -3249,7 +3401,8 @@
       "created": "2026-12-23T03:24:02.319168+00:00",
       "updated": "2026-12-23T03:29:38.513551+00:00",
       "completed": "2026-12-23T03:29:38.513551+00:00",
-      "removed": null
+      "removed": null,
+      "label": "suppress-empty-session"
     },
     {
       "id": "a8f64007351b4b28be5dc341c3a97b80",
@@ -3272,7 +3425,8 @@
       "created": "2026-12-23T03:24:22.442635+00:00",
       "updated": "2026-12-23T03:29:56.012208+00:00",
       "completed": "2026-12-23T03:29:56.012208+00:00",
-      "removed": null
+      "removed": null,
+      "label": "independent-indicator"
     },
     {
       "id": "84762be8005e4b488f7d8a8b5eea572e",
@@ -3294,7 +3448,8 @@
       "created": "2026-12-23T03:24:27.877674+00:00",
       "updated": "2026-12-23T03:29:47.022998+00:00",
       "completed": "2026-12-23T03:29:47.022998+00:00",
-      "removed": null
+      "removed": null,
+      "label": "decouple-todo-idle"
     },
     {
       "id": "bb5fb4471fdb47c39a6bc1638702b0b6",
@@ -3316,7 +3471,8 @@
       "created": "2026-12-23T03:24:35.171814+00:00",
       "updated": "2026-12-23T03:29:51.637055+00:00",
       "completed": "2026-12-23T03:29:51.637055+00:00",
-      "removed": null
+      "removed": null,
+      "label": "check-transitions"
     },
     {
       "id": "f3bb014def6f482b97a2a07f51234d5a",
@@ -3339,7 +3495,8 @@
       "created": "2026-12-23T03:24:54.572238+00:00",
       "updated": "2026-12-23T03:28:18.121760+00:00",
       "completed": "2026-12-23T03:28:18.121760+00:00",
-      "removed": null
+      "removed": null,
+      "label": "quota-agent-footer"
     },
     {
       "id": "7c45109c3fb84b7eb83595880fc7c4aa",
@@ -3361,7 +3518,8 @@
       "created": "2026-12-23T03:24:59.443758+00:00",
       "updated": "2026-12-23T03:28:06.761857+00:00",
       "completed": "2026-12-23T03:28:06.761857+00:00",
-      "removed": null
+      "removed": null,
+      "label": "honor-weekly-usage"
     },
     {
       "id": "39e0fb3c85614a299e8b325d8780bd54",
@@ -3383,7 +3541,8 @@
       "created": "2026-12-23T03:25:11.372022+00:00",
       "updated": "2026-12-23T03:28:14.387502+00:00",
       "completed": "2026-12-23T03:28:14.387502+00:00",
-      "removed": null
+      "removed": null,
+      "label": "check-client-isolation"
     },
     {
       "id": "6b834171cf7b4706942d51d994aff080",
@@ -3406,7 +3565,8 @@
       "created": "2026-12-23T03:25:39.557927+00:00",
       "updated": "2026-12-23T03:35:53.857398+00:00",
       "completed": "2026-12-23T03:35:53.857398+00:00",
-      "removed": null
+      "removed": null,
+      "label": "native-mode-indicators"
     },
     {
       "id": "5dfb4ec8ac4c4eef9e76075b1805b18b",
@@ -3428,7 +3588,8 @@
       "created": "2026-12-23T03:25:42.339906+00:00",
       "updated": "2026-12-23T03:35:46.440093+00:00",
       "completed": "2026-12-23T03:35:46.440093+00:00",
-      "removed": null
+      "removed": null,
+      "label": "copy-prefix-zoom"
     },
     {
       "id": "9abd845a25474b13804791afa2eb34de",
@@ -3450,7 +3611,8 @@
       "created": "2026-12-23T03:25:45.911244+00:00",
       "updated": "2026-12-23T03:35:50.591068+00:00",
       "completed": "2026-12-23T03:35:50.591068+00:00",
-      "removed": null
+      "removed": null,
+      "label": "empty-mode-frames"
     },
     {
       "id": "2f7e7ee428ae4f02bcea5ce35e1f2cdc",
@@ -3474,7 +3636,8 @@
       "created": "2026-12-23T03:25:48.667060+00:00",
       "updated": "2026-12-23T03:36:12.967424+00:00",
       "completed": "2026-12-23T03:36:12.967424+00:00",
-      "removed": null
+      "removed": null,
+      "label": "activity-waiting"
     },
     {
       "id": "44ec6f680f0a46a6a0884b8d1b3da5ca",
@@ -3496,7 +3659,8 @@
       "created": "2026-12-23T03:25:51.501288+00:00",
       "updated": "2026-12-23T03:35:58.593238+00:00",
       "completed": "2026-12-23T03:35:58.593238+00:00",
-      "removed": null
+      "removed": null,
+      "label": "prioritize-custom"
     },
     {
       "id": "2190b330e5bc430cae7f6ca72c2d09a5",
@@ -3518,7 +3682,8 @@
       "created": "2026-12-23T03:25:57.187074+00:00",
       "updated": "2026-12-23T03:36:03.575177+00:00",
       "completed": "2026-12-23T03:36:03.575177+00:00",
-      "removed": null
+      "removed": null,
+      "label": "use-waiting-styles"
     },
     {
       "id": "1d9fc444428a4b81a06809f02d22c7ee",
@@ -3540,7 +3705,8 @@
       "created": "2026-12-23T03:26:04.701422+00:00",
       "updated": "2026-12-23T03:36:07.787428+00:00",
       "completed": "2026-12-23T03:36:07.787428+00:00",
-      "removed": null
+      "removed": null,
+      "label": "check-consistent-styles"
     },
     {
       "id": "02747f2842bd447892b4218ff4d18d56",
@@ -3563,7 +3729,8 @@
       "created": "2026-12-23T03:26:08.001398+00:00",
       "updated": "2026-12-23T03:36:27.760788+00:00",
       "completed": "2026-12-23T03:36:27.760788+00:00",
-      "removed": null
+      "removed": null,
+      "label": "attention-completion"
     },
     {
       "id": "3fd17903b2084e99a605c0044d1fa583",
@@ -3585,7 +3752,8 @@
       "created": "2026-12-23T03:26:11.231733+00:00",
       "updated": "2026-12-23T03:36:18.555767+00:00",
       "completed": "2026-12-23T03:36:18.555767+00:00",
-      "removed": null
+      "removed": null,
+      "label": "separate-completion-text"
     },
     {
       "id": "ed035c38c69442cdb0b04d27172da90b",
@@ -3607,7 +3775,8 @@
       "created": "2026-12-23T03:26:17.923140+00:00",
       "updated": "2026-12-23T03:36:23.768446+00:00",
       "completed": "2026-12-23T03:36:23.768446+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-typed-alerts"
     },
     {
       "id": "017dcd0c54c743baa90acf6e4d27e8bf",
@@ -3632,7 +3801,8 @@
       "created": "2026-12-23T03:26:23.381788+00:00",
       "updated": "2026-12-23T03:46:10.311676+00:00",
       "completed": "2026-12-23T03:46:10.311676+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unused-unreachable"
     },
     {
       "id": "c0be799a75004bdcbce41a4459d79ba7",
@@ -3654,7 +3824,8 @@
       "created": "2026-12-23T03:26:33.972467+00:00",
       "updated": "2026-12-23T03:43:44.701678+00:00",
       "completed": "2026-12-23T03:43:44.701678+00:00",
-      "removed": null
+      "removed": null,
+      "label": "retire-unreachable"
     },
     {
       "id": "de100b3ced0a43469b0eec81886695d1",
@@ -3676,7 +3847,8 @@
       "created": "2026-12-23T03:26:38.700740+00:00",
       "updated": "2026-12-23T03:45:57.942203+00:00",
       "completed": "2026-12-23T03:45:57.942203+00:00",
-      "removed": null
+      "removed": null,
+      "label": "wire-clock-git"
     },
     {
       "id": "0662139cbd0741a6932fb2889a501f1f",
@@ -3698,7 +3870,8 @@
       "created": "2026-12-23T03:26:42.412603+00:00",
       "updated": "2026-12-23T03:43:50.760555+00:00",
       "completed": "2026-12-23T03:43:50.760555+00:00",
-      "removed": null
+      "removed": null,
+      "label": "honor-explicit-numeric"
     },
     {
       "id": "5974e205f7464576aad9e67d1b78313c",
@@ -3720,7 +3893,8 @@
       "created": "2026-12-23T03:26:47.321857+00:00",
       "updated": "2026-12-23T03:43:55.062273+00:00",
       "completed": "2026-12-23T03:43:55.062273+00:00",
-      "removed": null
+      "removed": null,
+      "label": "skip-disabled-git"
     },
     {
       "id": "790f5b7e0d0340dba4ae9772a9f1cbb4",
@@ -3743,7 +3917,8 @@
       "created": "2026-12-23T03:26:52.279301+00:00",
       "updated": "2026-12-23T04:01:36.656004+00:00",
       "completed": "2026-12-23T04:01:36.656004+00:00",
-      "removed": null
+      "removed": null,
+      "label": "config-browser-accuracy"
     },
     {
       "id": "b65ce2e2e83b4a129dd252e653e88e97",
@@ -3765,7 +3940,8 @@
       "created": "2026-12-23T03:26:57.064540+00:00",
       "updated": "2026-12-23T03:57:24.106986+00:00",
       "completed": "2026-12-23T03:57:24.106986+00:00",
-      "removed": null
+      "removed": null,
+      "label": "show-effective-marker"
     },
     {
       "id": "4c1a9784506c47548a98b8880f2b4f3b",
@@ -3787,7 +3963,8 @@
       "created": "2026-12-23T03:27:00.956376+00:00",
       "updated": "2026-12-23T04:01:31.913397+00:00",
       "completed": "2026-12-23T04:01:31.913397+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-controls-resets"
     },
     {
       "id": "a7251e54f6734e5a8ac43f5994ab4a2e",
@@ -3811,7 +3988,8 @@
       "created": "2026-12-23T03:27:05.130074+00:00",
       "updated": "2026-12-23T03:59:13.158819+00:00",
       "completed": "2026-12-23T03:59:13.158819+00:00",
-      "removed": null
+      "removed": null,
+      "label": "documentation-regression"
     },
     {
       "id": "1ba7564363e74970bbda3dd3b3f21dba",
@@ -3833,7 +4011,8 @@
       "created": "2026-12-23T03:27:09.441431+00:00",
       "updated": "2026-12-23T03:44:00.570115+00:00",
       "completed": "2026-12-23T03:44:00.570115+00:00",
-      "removed": null
+      "removed": null,
+      "label": "stabilize-daylight-tests"
     },
     {
       "id": "c58c97af72624c08865eb7cf50c18a68",
@@ -3855,7 +4034,8 @@
       "created": "2026-12-23T03:27:14.344986+00:00",
       "updated": "2026-12-23T03:53:19.498430+00:00",
       "completed": "2026-12-23T03:53:19.498430+00:00",
-      "removed": null
+      "removed": null,
+      "label": "synchronize"
     },
     {
       "id": "7dab4a143c4542f5b8b27d446a51f402",
@@ -3877,7 +4057,8 @@
       "created": "2026-12-23T03:27:18.465074+00:00",
       "updated": "2026-12-23T03:59:09.416999+00:00",
       "completed": "2026-12-23T03:59:09.416999+00:00",
-      "removed": null
+      "removed": null,
+      "label": "run-regression"
     },
     {
       "id": "7188299b5e1342ac8ae14cc7b7823769",
@@ -3897,7 +4078,8 @@
       "created": "2026-12-23T05:30:55.120511+00:00",
       "updated": "2026-12-23T06:01:18.493249+00:00",
       "completed": "2026-12-23T06:01:18.493249+00:00",
-      "removed": null
+      "removed": null,
+      "label": "refresh-codex-footer"
     },
     {
       "id": "71a7eb90d40a45b086ce3a3343b6bf4c",
@@ -3917,7 +4099,8 @@
       "created": "2026-12-23T05:30:58.566434+00:00",
       "updated": "2026-12-23T05:35:17.160223+00:00",
       "completed": "2026-12-23T05:35:17.160223+00:00",
-      "removed": null
+      "removed": null,
+      "label": "move-title-spinner"
     },
     {
       "id": "70ed19b8233549cdb550d4f34049faf7",
@@ -3937,7 +4120,8 @@
       "created": "2026-12-23T05:30:59.913688+00:00",
       "updated": "2026-12-23T05:43:22.664226+00:00",
       "completed": "2026-12-23T05:43:22.664226+00:00",
-      "removed": null
+      "removed": null,
+      "label": "show-verified-running"
     },
     {
       "id": "04611e30a91a4b2db0d2acb626ff76f2",
@@ -3957,7 +4141,8 @@
       "created": "2026-12-23T05:31:01.028494+00:00",
       "updated": "2026-12-23T05:53:52.283858+00:00",
       "completed": "2026-12-23T05:53:52.283858+00:00",
-      "removed": null
+      "removed": null,
+      "label": "repaint-plan-mode"
     },
     {
       "id": "cd9c911fe10642b280b648ae1bb25d66",
@@ -3977,7 +4162,8 @@
       "created": "2026-12-23T05:31:02.237495+00:00",
       "updated": "2026-12-23T05:35:22.639933+00:00",
       "completed": "2026-12-23T05:35:22.639933+00:00",
-      "removed": null
+      "removed": null,
+      "label": "five-level-counting"
     },
     {
       "id": "9e1ba7d3197f4642925e8f386db675c5",
@@ -3997,7 +4183,8 @@
       "created": "2026-12-23T05:31:03.574300+00:00",
       "updated": "2026-12-23T05:35:25.182887+00:00",
       "completed": "2026-12-23T05:35:25.182887+00:00",
-      "removed": null
+      "removed": null,
+      "label": "separate-compaction"
     },
     {
       "id": "b70a69c2cae84490863f01cd1f6c8f11",
@@ -4017,7 +4204,8 @@
       "created": "2026-12-23T05:31:04.795037+00:00",
       "updated": "2026-12-23T05:53:58.158074+00:00",
       "completed": "2026-12-23T05:53:58.158074+00:00",
-      "removed": null
+      "removed": null,
+      "label": "counting-rods-as"
     },
     {
       "id": "ba8430c582ce406790a6222409f05fd1",
@@ -4037,7 +4225,8 @@
       "created": "2026-12-23T05:31:06.023350+00:00",
       "updated": "2026-12-23T05:54:02.324174+00:00",
       "completed": "2026-12-23T05:54:02.324174+00:00",
-      "removed": null
+      "removed": null,
+      "label": "reconcile-config"
     },
     {
       "id": "9937f53541834e418cf0e2ade5919d75",
@@ -4057,7 +4246,8 @@
       "created": "2026-12-23T05:31:07.282910+00:00",
       "updated": "2026-12-23T06:01:14.320808+00:00",
       "completed": "2026-12-23T06:01:14.320808+00:00",
-      "removed": null
+      "removed": null,
+      "label": "document-validate"
     },
     {
       "id": "955fc3556bfc4aaeb01b2fbbbb9f20a1",
@@ -4077,7 +4267,8 @@
       "created": "2026-12-23T07:12:55.712760+00:00",
       "updated": "2026-12-23T07:48:28.535636+00:00",
       "completed": "2026-12-23T07:48:28.535636+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integrate-termux-drawer"
     },
     {
       "id": "68dc3ab394464437a78526ef0f203763",
@@ -4097,7 +4288,8 @@
       "created": "2026-12-23T07:13:08.428452+00:00",
       "updated": "2026-12-23T07:28:26.180819+00:00",
       "completed": "2026-12-23T07:28:26.180819+00:00",
-      "removed": null
+      "removed": null,
+      "label": "document-termux-five"
     },
     {
       "id": "5df651e4e75f498f96a93bb404e6345d",
@@ -4117,7 +4309,8 @@
       "created": "2026-12-23T07:13:17.029403+00:00",
       "updated": "2026-12-23T07:47:15.909670+00:00",
       "completed": "2026-12-23T07:47:15.909670+00:00",
-      "removed": null
+      "removed": null,
+      "label": "deliver-title-commands"
     },
     {
       "id": "6c51cb93c26548a9bc88b7742166a629",
@@ -4137,7 +4330,8 @@
       "created": "2026-12-23T07:13:28.032178+00:00",
       "updated": "2026-12-23T07:44:27.315761+00:00",
       "completed": "2026-12-23T07:44:27.315761+00:00",
-      "removed": null
+      "removed": null,
+      "label": "drive-adaptive-activity"
     },
     {
       "id": "284646e5c0e645fc94af7390659336ab",
@@ -4157,7 +4351,8 @@
       "created": "2026-12-23T07:13:36.823466+00:00",
       "updated": "2026-12-23T07:35:40.124306+00:00",
       "completed": "2026-12-23T07:35:40.124306+00:00",
-      "removed": null
+      "removed": null,
+      "label": "plain-termux-bash"
     },
     {
       "id": "66ee82486c9045bc9fffd22ea4f32229",
@@ -4177,7 +4372,8 @@
       "created": "2026-12-23T07:13:42.908777+00:00",
       "updated": "2026-12-23T07:28:32.137312+00:00",
       "completed": "2026-12-23T07:28:32.137312+00:00",
-      "removed": null
+      "removed": null,
+      "label": "compact-four-codex"
     },
     {
       "id": "0da2e639a77b4e0abdb229d040a0f03f",
@@ -4197,7 +4393,8 @@
       "created": "2026-12-23T07:13:51.903886+00:00",
       "updated": "2026-12-23T07:48:24.861674+00:00",
       "completed": "2026-12-23T07:48:24.861674+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-termux-delivery"
     },
     {
       "id": "c81812cf64094d30b6c5f53dfc5861cb",
@@ -4217,7 +4414,8 @@
       "created": "2026-12-23T08:50:36.586528+00:00",
       "updated": "2026-12-23T09:30:07.387156+00:00",
       "completed": "2026-12-23T09:30:07.387156+00:00",
-      "removed": null
+      "removed": null,
+      "label": "unify-dots-todo"
     },
     {
       "id": "1f242c6ea4fb4387abb38ddbd1cc4994",
@@ -4237,7 +4435,8 @@
       "created": "2026-12-23T08:50:46.078887+00:00",
       "updated": "2026-12-23T09:29:32.895664+00:00",
       "completed": "2026-12-23T09:29:32.895664+00:00",
-      "removed": null
+      "removed": null,
+      "label": "index-codex-tasks"
     },
     {
       "id": "06360692652e479a9801919fc8a265ba",
@@ -4257,7 +4456,8 @@
       "created": "2026-12-23T08:50:53.779564+00:00",
       "updated": "2026-12-23T09:29:39.701044+00:00",
       "completed": "2026-12-23T09:29:39.701044+00:00",
-      "removed": null
+      "removed": null,
+      "label": "discover-codex-threads"
     },
     {
       "id": "a033a50c32614a28a4a9f2351a5e03d8",
@@ -4277,7 +4477,8 @@
       "created": "2026-12-23T08:50:59.863477+00:00",
       "updated": "2026-12-23T09:29:45.131713+00:00",
       "completed": "2026-12-23T09:29:45.131713+00:00",
-      "removed": null
+      "removed": null,
+      "label": "reconcile-todo-edits"
     },
     {
       "id": "a6bfe7d548fc4b68b99188c5d7b11c80",
@@ -4297,7 +4498,8 @@
       "created": "2026-12-23T08:51:03.303594+00:00",
       "updated": "2026-12-23T09:29:51.145082+00:00",
       "completed": "2026-12-23T09:29:51.145082+00:00",
-      "removed": null
+      "removed": null,
+      "label": "connect-planning"
     },
     {
       "id": "499cd30fbbb5422984feef45cee515e2",
@@ -4317,7 +4519,8 @@
       "created": "2026-12-23T08:51:07.529063+00:00",
       "updated": "2026-12-23T09:29:57.329439+00:00",
       "completed": "2026-12-23T09:29:57.329439+00:00",
-      "removed": null
+      "removed": null,
+      "label": "provide-supervised-todo"
     },
     {
       "id": "25fe0aa5ef6044a99a8454e2a2c24929",
@@ -4337,7 +4540,8 @@
       "created": "2026-12-23T08:51:12.960416+00:00",
       "updated": "2026-12-23T09:30:02.138131+00:00",
       "completed": "2026-12-23T09:30:02.138131+00:00",
-      "removed": null
+      "removed": null,
+      "label": "deliver-todo-cli"
     },
     {
       "id": "db28ca8385ec402292ee3dbe8f511c40",
@@ -4357,7 +4561,8 @@
       "created": "2026-12-23T11:30:39.318921+00:00",
       "updated": "2026-12-23T11:53:57.663196+00:00",
       "completed": "2026-12-23T11:53:57.663196+00:00",
-      "removed": null
+      "removed": null,
+      "label": "refine-tmux-indicators"
     },
     {
       "id": "222034435cbe44dcac4f67272a2d3f0d",
@@ -4377,7 +4582,8 @@
       "created": "2026-12-23T11:30:44.789994+00:00",
       "updated": "2026-12-23T11:43:39.903970+00:00",
       "completed": "2026-12-23T11:43:39.903970+00:00",
-      "removed": null
+      "removed": null,
+      "label": "subagent-styling-glyph"
     },
     {
       "id": "9c0de7b504834fa39fd3d85d792c5ea0",
@@ -4397,7 +4603,8 @@
       "created": "2026-12-23T11:30:47.016248+00:00",
       "updated": "2026-12-23T11:41:15.664543+00:00",
       "completed": "2026-12-23T11:41:15.664543+00:00",
-      "removed": null
+      "removed": null,
+      "label": "context-compaction"
     },
     {
       "id": "f9993807f91c4b148844abe5f548b041",
@@ -4417,7 +4624,8 @@
       "created": "2026-12-23T11:30:49.015997+00:00",
       "updated": "2026-12-23T11:48:42.290862+00:00",
       "completed": "2026-12-23T11:48:42.290862+00:00",
-      "removed": null
+      "removed": null,
+      "label": "codex-drawer-titles"
     },
     {
       "id": "5d34be494e174791b6f0659317960c49",
@@ -4437,7 +4645,8 @@
       "created": "2026-12-23T11:30:51.864685+00:00",
       "updated": "2026-12-23T11:48:52.117416+00:00",
       "completed": "2026-12-23T11:48:52.117416+00:00",
-      "removed": null
+      "removed": null,
+      "label": "neovim-drawer"
     },
     {
       "id": "68fd44c887d34e55b7cb066e7badab54",
@@ -4457,7 +4666,8 @@
       "created": "2026-12-23T11:30:54.143486+00:00",
       "updated": "2026-12-23T11:53:40.881481+00:00",
       "completed": "2026-12-23T11:53:40.881481+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verification-2"
     },
     {
       "id": "c24a7717144649f99440845888ec61e8",
@@ -4477,7 +4687,8 @@
       "created": "2026-12-23T13:43:22.235605+00:00",
       "updated": "2026-12-23T14:08:15.661834+00:00",
       "completed": "2026-12-23T14:08:15.661834+00:00",
-      "removed": null
+      "removed": null,
+      "label": "tmux-goal-progress"
     },
     {
       "id": "b6d2451925fc44ac91cc84288c276d43",
@@ -4497,7 +4708,8 @@
       "created": "2026-12-23T13:43:26.488812+00:00",
       "updated": "2026-12-23T14:05:45.173201+00:00",
       "completed": "2026-12-23T14:05:45.173201+00:00",
-      "removed": null
+      "removed": null,
+      "label": "publish-reliable-per"
     },
     {
       "id": "c68b8bf380fd43259aa06606eb958a2b",
@@ -4517,7 +4729,8 @@
       "created": "2026-12-23T13:43:33.574738+00:00",
       "updated": "2026-12-23T14:00:42.700496+00:00",
       "completed": "2026-12-23T14:00:42.700496+00:00",
-      "removed": null
+      "removed": null,
+      "label": "render-distinct-todo"
     },
     {
       "id": "2c18e9cc8e5c4f50828c846a863f3072",
@@ -4537,7 +4750,8 @@
       "created": "2026-12-23T13:43:40.473649+00:00",
       "updated": "2026-12-23T14:04:39.612509+00:00",
       "completed": "2026-12-23T14:04:39.612509+00:00",
-      "removed": null
+      "removed": null,
+      "label": "put-completion-icons"
     },
     {
       "id": "088fb0b3000b4312800cb6a0dedb38cd",
@@ -4557,7 +4771,8 @@
       "created": "2026-12-23T13:43:49.343084+00:00",
       "updated": "2026-12-23T14:07:56.250179+00:00",
       "completed": "2026-12-23T14:07:56.250179+00:00",
-      "removed": null
+      "removed": null,
+      "label": "verify-footer-popup"
     },
     {
       "id": "72efe6f460d147139a050761c558988b",
@@ -4577,7 +4792,8 @@
       "created": "2026-12-23T14:20:48.399040+00:00",
       "updated": "2026-12-23T14:53:48.913145+00:00",
       "completed": "2026-12-23T14:53:48.913145+00:00",
-      "removed": null
+      "removed": null,
+      "label": "wttr-unit-presets"
     },
     {
       "id": "bddaa3c1285e4136a9bc1c9422f4503e",
@@ -4597,7 +4813,8 @@
       "created": "2026-12-23T14:21:09.268012+00:00",
       "updated": "2026-12-23T14:34:58.336846+00:00",
       "completed": "2026-12-23T14:34:58.336846+00:00",
-      "removed": null
+      "removed": null,
+      "label": "native-unit-icon"
     },
     {
       "id": "22a476035af14a7dbdd8c184c87bfd40",
@@ -4617,7 +4834,8 @@
       "created": "2026-12-23T14:21:13.034556+00:00",
       "updated": "2026-12-23T14:35:48.005151+00:00",
       "completed": "2026-12-23T14:35:48.005151+00:00",
-      "removed": null
+      "removed": null,
+      "label": "weather-configuration"
     },
     {
       "id": "cba0015271f9473299324da10009f574",
@@ -4637,7 +4855,8 @@
       "created": "2026-12-23T14:21:15.192963+00:00",
       "updated": "2026-12-23T14:36:45.839681+00:00",
       "completed": "2026-12-23T14:36:45.839681+00:00",
-      "removed": null
+      "removed": null,
+      "label": "contextual-shell"
     },
     {
       "id": "551487ec37b949a8803fb8598d059694",
@@ -4657,7 +4876,8 @@
       "created": "2026-12-23T14:21:17.447527+00:00",
       "updated": "2026-12-23T14:53:27.563226+00:00",
       "completed": "2026-12-23T14:53:27.563226+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integration"
     },
     {
       "id": "547b9814e27842329e8aecd78bee55fa",
@@ -4677,7 +4897,8 @@
       "created": "2026-12-23T21:50:28.796267+00:00",
       "updated": "2026-12-23T22:13:27.081053+00:00",
       "completed": "2026-12-23T22:13:27.081053+00:00",
-      "removed": null
+      "removed": null,
+      "label": "responsive-wttr-icon"
     },
     {
       "id": "9031fee09844443d941e3406af9af448",
@@ -4697,7 +4918,8 @@
       "created": "2026-12-23T21:50:46.666720+00:00",
       "updated": "2026-12-23T21:58:27.526062+00:00",
       "completed": "2026-12-23T21:58:27.526062+00:00",
-      "removed": null
+      "removed": null,
+      "label": "shared-condition"
     },
     {
       "id": "9f9131bf0cdd40b5a118fec8743af511",
@@ -4717,7 +4939,8 @@
       "created": "2026-12-23T21:51:02.084466+00:00",
       "updated": "2026-12-23T22:02:22.325983+00:00",
       "completed": "2026-12-23T22:02:22.325983+00:00",
-      "removed": null
+      "removed": null,
+      "label": "responsive-configuration"
     },
     {
       "id": "d8111afaf4df42a9bc81d190b2aaa84b",
@@ -4737,7 +4960,8 @@
       "created": "2026-12-23T21:51:11.857881+00:00",
       "updated": "2026-12-23T22:10:46.944876+00:00",
       "completed": "2026-12-23T22:10:46.944876+00:00",
-      "removed": null
+      "removed": null,
+      "label": "searchable-fzf-tab"
     },
     {
       "id": "a7e437aa0cb840b4acd5a95231ea7b84",
@@ -4757,7 +4981,8 @@
       "created": "2026-12-23T21:51:21.899018+00:00",
       "updated": "2026-12-23T22:13:18.953477+00:00",
       "completed": "2026-12-23T22:13:18.953477+00:00",
-      "removed": null
+      "removed": null,
+      "label": "integration-verification"
     },
     {
       "id": "5a6de8bccbc349069f8e14fe2f47d41f",
@@ -4781,7 +5006,8 @@
       "created": "2026-12-23T23:20:28.226945+00:00",
       "updated": "2026-12-24T08:27:28.204508+00:00",
       "completed": null,
-      "removed": null
+      "removed": null,
+      "label": "new-git-it"
     },
     {
       "id": "08ebfb995b2d48f08bb00dab28d8b47a",
@@ -4804,7 +5030,8 @@
       "created": "2026-12-23T23:36:26.975575+00:00",
       "updated": "2026-12-24T00:12:13.022936+00:00",
       "completed": "2026-12-24T00:12:13.022936+00:00",
-      "removed": null
+      "removed": null,
+      "label": "tmux-prefix-keys"
     },
     {
       "id": "111704c42c3c45e2956491b80fbfa324",
@@ -4828,7 +5055,8 @@
       "created": "2026-12-23T23:52:26.957807+00:00",
       "updated": "2026-12-24T00:11:40.050905+00:00",
       "completed": "2026-12-24T00:11:40.050905+00:00",
-      "removed": null
+      "removed": null,
+      "label": "keys-binding-popup"
     },
     {
       "id": "1ae225d1e1504f2eacff9df7d2a02a47",
@@ -4853,7 +5081,8 @@
       "created": "2026-12-23T23:52:33.439881+00:00",
       "updated": "2026-12-24T00:11:46.254511+00:00",
       "completed": "2026-12-24T00:11:46.254511+00:00",
-      "removed": null
+      "removed": null,
+      "label": "keep-all-keys"
     },
     {
       "id": "bc406505af88421192615c6f23bc8fd3",
@@ -4875,7 +5104,8 @@
       "created": "2026-12-24T00:48:21.092881+00:00",
       "updated": "2026-12-24T01:09:13.594514+00:00",
       "completed": "2026-12-24T01:09:13.594514+00:00",
-      "removed": null
+      "removed": null,
+      "label": "yank-y-tmux"
     },
     {
       "id": "3d7c27f786bb4fc9b430d4b555597fd7",
@@ -4898,7 +5128,8 @@
       "created": "2026-12-24T01:01:59.929942+00:00",
       "updated": "2026-12-24T01:06:37.785972+00:00",
       "completed": "2026-12-24T01:06:37.785972+00:00",
-      "removed": null
+      "removed": null,
+      "label": "restore-clipboard"
     },
     {
       "id": "7b54d65dd10543908fb397735a70e486",
@@ -4921,6 +5152,287 @@
       "created": "2026-12-24T01:02:03.926281+00:00",
       "updated": "2026-12-24T01:09:06.811932+00:00",
       "completed": "2026-12-24T01:09:06.811932+00:00",
+      "removed": null,
+      "label": "verify-yank-behavior"
+    },
+    {
+      "id": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "alias": null,
+      "title": "update (dots) themes.",
+      "notes": "when listing theme(s) colors(theme, theme colors, theme show _, themenamecmds(/data/data/com.termux/files/home/.local/state/dots/themes/commands/current/bin/_) show/flavor/--all) sho7ld list the colors from the colors.toml(first, shared theme type) and palette.toml(all the themes colors). the extras like 'File types' and 'Git styles' should be seperate list type. dont show the syntax preview either with the lesy, should be seperate.\n\nthemecmd(s)='$THEMESBIN/*'\n'themecmd --raw' should output like 'themecmd --array' and update array to actually output likw an array.\n\nthe theme color formats and arrays(theme init) need reworked. the formats should be: hex(default, all other formats are calculated from the hex vslue), fg(ansi escape for fgcolor), bg(ansi escape for bgcolor), '24' and '8'(24 and 8 bit ansi escape codes), rgb(r,g,and b independent also), hsl, hsv, cmyk, lch, and lab. the theme init arrays use are the formats, example: $blue[bg] would set the text background to blue.\n\ndefault list preset table\n\n```\nCatppuccin Mocha\n ┌──────────────────────┬─────────┐\n │ Color                │ Hex     │\n ├──────────────────────┼─────────│\n │ 󰝥 accent             │ #cba6f7 │\n │ 󰝥 selection          │ #45475a │\n │ 󰝥 muted              │ #585b70 │\n │ 󰝥 background         │ #1e1e2e │\n │ 󰝥 dark_background    │ #161622 │\n │ 󰝥 darker_background  │ #101019 │\n │ 󰝥 lighter_background │ #313244 │\n │ 󰝥 foreground         │ #cdd6f4 │\n │ 󰝥 dark_foreground    │ #6c7086 │\n │ 󰝥 light_foreground   │ #bac2de │\n │ 󰝥 bright_foreground  │ #cdd6f4 │\n │ 󰝥 red                │ #f38ba8 │\n │ 󰝥 yellow             │ #f9e2af │\n │ 󰝥 orange             │ #f6b6ab │\n │ 󰝥 green              │ #a6e3a1 │\n │ 󰝥 cyan               │ #94e2d5 │\n │ 󰝥 blue               │ #89b4fa │\n │ 󰝥 magenta            │ #f5c2e7 │\n │ 󰝥 brown              │ #7b5b55 │\n │ 󰝥 bright_red         │ #f38ba8 │\n │ 󰝥 bright_yellow      │ #f9e2af │\n │ 󰝥 bright_green       │ #a6e3a1 │\n │ 󰝥 bright_cyan        │ #94e2d5 │\n │ 󰝥 bright_blue        │ #89b4fa │\n │ 󰝥 bright_magenta     │ #f5c2e7 │\n │ 󰝥 rosewater          │ #f5e0dc │\n │ 󰝥 flamingo           │ #f2cdcd │\n │ 󰝥 pink               │ #f5c2e7 │\n │ 󰝥 mauve              │ #cba6f7 │\n │ 󰝥 red                │ #f38ba8 │\n │ 󰝥 maroon             │ #eba0ac │\n │ 󰝥 peach              │ #fab387 │\n │ 󰝥 yellow             │ #f9e2af │\n │ 󰝥 green              │ #a6e3a1 │\n │ 󰝥 teal               │ #94e2d5 │\n │ 󰝥 sky                │ #89dceb │\n │ 󰝥 sapphire           │ #74c7ec │\n │ 󰝥 blue               │ #89b4fa │\n │ 󰝥 lavender           │ #b4befe │\n │ 󰝥 text               │ #cdd6f4 │\n │ 󰝥 subtext1           │ #bac2de │\n │ 󰝥 subtext0           │ #a6adc8 │\n │ 󰝥 overlay2           │ #9399b2 │\n │ 󰝥 overlay1           │ #7f849c │\n │ 󰝥 overlay0           │ #6c7086 │\n │ 󰝥 surface2           │ #585b70 │\n │ 󰝥 surface1           │ #45475a │\n │ 󰝥 surface0           │ #313244 │\n │ 󰝥 base               │ #1e1e2e │\n │ 󰝥 mantle             │ #181825 │\n │ 󰝥 crust              │ #11111b │\n └──────────────────────┴─────────┘\n```\n\n󰝥 = colorized to that rows Color, the border/box = selection, color name = foreground bold, hex value = foreground not bold, the tsble labels = dimmed foreground\n\nApproved theme listing and shell format plan. Use 48 resolved shared keys, custom shared colors and ordered native colors. Keep shortcut scalar native precedence, raw shell assignments and ordered JSON records. Separate colors, styles and syntax. Remove old format names and use function strings. Existing published data and live activation boundaries remain in force.\n\nImplemented the agreed color tables, Styles and Syntax views, 14 formats, exports, generated arrays, Config preferences and launcher/switcher/completion integration. All six direct children verified. See plans/theme-color-views.md for measurements and remaining host checks. No live refresh, selection, app reload, commit or push. Existing published arrays retain their keys until an ordinary authorized refresh.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "All six approved work packages meet their criteria and every nonremoved descendant is complete.",
+        "The agreed color listings, exports, shell arrays, Config controls, menu and completion behavior work end to end with documented verification."
+      ],
+      "created": "2026-12-25T06:10:23.482973+00:00",
+      "updated": "2026-12-25T13:24:06.368599+00:00",
+      "completed": "2026-12-25T13:24:06.368599+00:00",
+      "removed": null,
+      "label": "dots-themes"
+    },
+    {
+      "id": "ac367f35b98845028f849e80b568cf0e",
+      "alias": null,
+      "title": "Introduce persistent human-readable Todo labels",
+      "notes": "Implemented persistent Todo labels, preserving UUIDs and aliases. The full Dots mapping was previewed for separate review. The existing Codex thread remains linked to an earlier completed goal. No worker restart, live schema migration, installation or publication is part of this implementation record.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": null,
+      "acceptance": [
+        "Keep UUIDs and existing aliases, use saved title-derived labels in commands and views, preview reversible migration and check sync compatibility."
+      ],
+      "created": "2026-12-25T07:23:23.467927+00:00",
+      "updated": "2026-12-25T07:42:24.611954+00:00",
+      "completed": "2026-12-25T07:42:24.611954+00:00",
+      "removed": null,
+      "label": "todo-labels"
+    },
+    {
+      "id": "269d401eb1994a95bd26a7312c27dcbf",
+      "alias": null,
+      "title": "Generate and resolve stable Todo labels",
+      "notes": "Title-derived labels and --label overrides are available on creation and edit. Six generation tests, seven label lifecycle and migration tests, and 43 core Todo tests passed in isolated fixtures. Scope-wide reservations include removed goals, aliases and UUID-safe names.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "ac367f35b98845028f849e80b568cf0e",
+      "acceptance": [
+        "Generate concise names, allow --label on creation and edit, and reject collisions across the whole scope."
+      ],
+      "created": "2026-12-25T07:23:36.283277+00:00",
+      "updated": "2026-12-25T07:41:28.789533+00:00",
+      "completed": "2026-12-25T07:41:28.789533+00:00",
+      "removed": null,
+      "label": "label-generation"
+    },
+    {
+      "id": "4b3e5aee1fb74f4a9f6c82d40b03e0a1",
+      "alias": null,
+      "title": "Review and migrate stored Todo labels",
+      "notes": "Previewed 239 proposed labels including two removed goals. Reused 21 aliases and supplied explicit names for config-editors and this tracking tree. Guarded assignment, changed review refusal, idempotence, interruption rollback and exact undo passed in isolated stores. Live assignment and refreshing the old worker remain separate operational decisions.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "ac367f35b98845028f849e80b568cf0e",
+      "acceptance": [
+        "Preview every project mapping with corrections, fresh guards and repeatable one-transaction recovery. Preserve project data and require separate review for live migration."
+      ],
+      "created": "2026-12-25T07:23:44.571674+00:00",
+      "updated": "2026-12-25T07:41:40.873912+00:00",
+      "completed": "2026-12-25T07:41:40.873912+00:00",
+      "removed": null,
+      "label": "label-migration"
+    },
+    {
+      "id": "a8fdfde2719249168cd247e6900c4132",
+      "alias": null,
+      "title": "Complete Todo labels and search titles in the shell",
+      "notes": "Verified literal selectors and legacy prefixes with Bash, Zsh, Fish, PowerShell, Nushell and Xonsh on Termux. All seven shell tests and 117 focused completion contexts passed. Styled Zsh fzf-tab title search and insertion passed at 40, 80 and 120 columns.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "ac367f35b98845028f849e80b568cf0e",
+      "acceptance": [
+        "Support readable selectors for all goal operands, searchable Zsh FZF-tab and six completion providers."
+      ],
+      "created": "2026-12-25T07:23:53.539459+00:00",
+      "updated": "2026-12-25T07:41:53.767054+00:00",
+      "completed": "2026-12-25T07:41:53.767054+00:00",
+      "removed": null,
+      "label": "label-completion"
+    },
+    {
+      "id": "329c8c0eb3914e9b80f749301404b452",
+      "alias": null,
+      "title": "Show and edit labels in Todo and FZF",
+      "notes": "Updated tree and regular Todo pickers, Edit, list and detail views and scoped Codex links. Reused existing Config styles and icons. Twelve private tmux/FZF/Gum cases and six tree tests passed, including full UUID previews at 40, 80 and 120 columns.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "ac367f35b98845028f849e80b568cf0e",
+      "acceptance": [
+        "Update existing menu and human views with readable labels, full UUID previews and narrow layout support. Reuse Config styles."
+      ],
+      "created": "2026-12-25T07:24:00.442667+00:00",
+      "updated": "2026-12-25T07:42:02.869501+00:00",
+      "completed": "2026-12-25T07:42:02.869501+00:00",
+      "removed": null,
+      "label": "label-picker"
+    },
+    {
+      "id": "b3ea9986cc2c4d02a60a64484a6dc8a3",
+      "alias": null,
+      "title": "Verify label synchronization and document the workflow",
+      "notes": "Verified local-only label edits, remote title changes, imported chats, checklist promotion, UUID exports and guarded recovery. Reconciliation, sync, planning, discovery, progress, service, generated metadata and isolated skill installation checks passed. Updated the canonical docs and rebuilt and checked the local Wiki. Existing adapters cover installation and bootstrap. The introductory README needs no change. Native Windows 5.1/7, Linux and WSL acceptance remains separate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "ac367f35b98845028f849e80b568cf0e",
+      "acceptance": [
+        "Verify isolated lifecycle, sync, legacy data, command metadata, Bash and PowerShell paths, canonical docs and Wiki. Existing entry points require no installer or root README change."
+      ],
+      "created": "2026-12-25T07:24:07.745203+00:00",
+      "updated": "2026-12-25T07:42:10.806048+00:00",
+      "completed": "2026-12-25T07:42:10.806048+00:00",
+      "removed": null,
+      "label": "label-sync-docs"
+    },
+    {
+      "id": "58a33481206542b3ba938d4830062c1e",
+      "alias": null,
+      "label": "resolve-ordered-shared",
+      "title": "Resolve ordered shared and native theme colors",
+      "notes": "No prerequisite child. Preserve separate shared and native color identities.\n\nChecked all 33 static themes with the native reader. Mocha has 74 rows, Nord 48 and Lumon 50. TokyoNight preserves both cyan values. CLI and sparse-source regression tests follow.\n\nVerified all bundled static sources and custom key order in test_theme_color_views. Mocha has 48 shared and 26 native rows, Nord 48 and Lumon 50. Sparse native-only refusal and both Pywal cache adapters passed. TokyoNight Night cyan keeps #449dab shared and #7dcfff native.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "All 48 standard shared keys resolve where supported, followed by custom shared colors and the ordered native palette.",
+        "Mocha has 74 rows with duplicates intact. Sparse palettes require --native when roles cannot resolve. Standalone themes and Pywal use the correct source."
+      ],
+      "created": "2026-12-25T11:58:14.623348+00:00",
+      "updated": "2026-12-25T13:19:19.476061+00:00",
+      "completed": "2026-12-25T13:19:19.476061+00:00",
+      "removed": null
+    },
+    {
+      "id": "9ba42398c80046b68942e081c0c0ab59",
+      "alias": null,
+      "label": "replace-theme-color",
+      "title": "Replace theme color formats and conversions",
+      "notes": "Depends on 58a33481206542b3ba938d4830062c1e.\n\nMocha blue produces the agreed RGB, HSL, HSV, real background and printable 8-bit (153) examples. Separating template channels from CLI formatting.\n\nVerified 14 keys on both command paths and fixed Catppuccin arrays. Reference vectors for blue, red, black, white and gray, ANSI bytes and escaped text, retired-key failures and application RGB template tests passed. All 36 tests in test_themes passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "All 14 agreed formats use the selected hex on both CLI paths, including numeric function strings, actual fg/bg and printable 24/8.",
+        "Reject retired CLI formats and preserve internal brightness, template triples and application data."
+      ],
+      "created": "2026-12-25T11:58:21.713605+00:00",
+      "updated": "2026-12-25T13:19:25.096047+00:00",
+      "completed": "2026-12-25T13:19:25.096047+00:00",
+      "removed": null
+    },
+    {
+      "id": "c6c347d8a1ff4d08a452215af1029223",
+      "alias": null,
+      "label": "configurable-theme",
+      "title": "Build configurable theme tables and separate views",
+      "notes": "Depends on 58a33481206542b3ba938d4830062c1e, 9ba42398c80046b68942e081c0c0ab59.\n\nShared renderer connects current source data to both CLIs. Isolated Mocha and Latte PTYs passed at 40/80/120 columns. Verified profile updates for glyph, name foreground and indentation report next invocation.\n\nPassed profile inheritance, reset, browser inventory, completion, bounds and next-invocation rendering checks. Mocha and Latte PTYs at 40/80/120 columns, plain fallback, separate Styles and Syntax, raw queries, published JSON and updated source tables verified without live publication.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "All requested lists render the agreed table, with styles and syntax accessible separately.",
+        "Profile-aware Config glyph, span and spacing controls work on next invocation, including inheritance and reset without publication."
+      ],
+      "created": "2026-12-25T11:58:25.837583+00:00",
+      "updated": "2026-12-25T13:19:31.933239+00:00",
+      "completed": "2026-12-25T13:19:31.933239+00:00",
+      "removed": null
+    },
+    {
+      "id": "e71551c102f24e48ba784b23e1cc2da2",
+      "alias": null,
+      "label": "shortcut-exports-shell",
+      "title": "Rework shortcut exports and shell initialization",
+      "notes": "Depends on 58a33481206542b3ba938d4830062c1e, 9ba42398c80046b68942e081c0c0ab59.\n\nBash/Zsh and Fish initialization, fixed Catppuccin arrays, selected values, reserved-name refusal, reload cleanup, cache invalidation, idempotence and rollback passed in isolated generations. PowerShell raw variables use dots_color_ to protect the automatic Error collection.\n\nAll six color-view tests passed. JSON exports preserve 296 records for the four Catppuccin flavors, both cyan values and escaped bytes. Bash, Zsh and PowerShell assignments round-trip. Fish, Nushell and Xonsh reload checks passed. PowerShell on Termux retained the previous good snapshot on invalid input. No live shell was reloaded.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "Raw assignments round-trip safely. JSON array records preserve theme, source, name, format and value across flavors.",
+        "Six shell consumers expose agreed values. Publication, old snapshots, reload, cleanup and cache behavior pass isolated checks."
+      ],
+      "created": "2026-12-25T11:58:30.192860+00:00",
+      "updated": "2026-12-25T13:23:25.547484+00:00",
+      "completed": "2026-12-25T13:23:25.547484+00:00",
+      "removed": null
+    },
+    {
+      "id": "d87ad8dae0c74d96ad4e56014adce91f",
+      "alias": null,
+      "label": "integrate-theme-menus",
+      "title": "Integrate theme menus, switcher and completions",
+      "notes": "Depends on c6c347d8a1ff4d08a452215af1029223, e71551c102f24e48ba784b23e1cc2da2.\n\nAll 17 switcher checks passed in disposable terminals, including FZF, Gum, review view changes, cancellation, Back and explicit Apply. Checking completion and launcher contracts next.\n\nAll 17 shortcut cases passed across the suite and targeted reruns, including actual Zsh Tab for Mocha and Dawn. All 18 picker checks passed across runs, including real FZF Alt-C and cancellation. Launcher map, six shell adapters, native alias retirement and 1,266 catalog contexts passed. A separate Fish 4.10.0 whch debug-binding test fails on both original and updated adapters and is unrelated to theme completion.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "Launcher reports and three-way switcher previews support cancellation, fallback review and explicit Apply.",
+        "Metadata, help, generated aliases and contextual completion agree across Bash, Zsh, Fish, PowerShell, Nushell and Xonsh."
+      ],
+      "created": "2026-12-25T11:58:34.408362+00:00",
+      "updated": "2026-12-25T13:23:30.657154+00:00",
+      "completed": "2026-12-25T13:23:30.657154+00:00",
+      "removed": null
+    },
+    {
+      "id": "8bc0341101314746886a2da25abc6775",
+      "alias": null,
+      "label": "verify-cross-platform",
+      "title": "Verify cross-platform behavior and synchronize documentation",
+      "notes": "Depends on 58a33481206542b3ba938d4830062c1e, 9ba42398c80046b68942e081c0c0ab59, c6c347d8a1ff4d08a452215af1029223, e71551c102f24e48ba784b23e1cc2da2, d87ad8dae0c74d96ad4e56014adce91f.\n\nCatalog validation passed for 351 commands. Rebuilt the local Wiki from canonical sources after a dry run, checked its health, and verified 1,968 relative links. File-color suite passed 13 checks, with one native Windows skip. Found and fixed a flavor completion conflict for rose-pine da, with the ZLE rerun pending.\n\nVerified the isolated installation and upgrade under 022 and 077 umasks, 40/80/120-column PTYs, 351 external commands, 1,968 links, local Wiki preview/build/check, syntax, ShellCheck and both git diff --check runs. Sequential and alternating engine timings are in plans/theme-color-views.md. Paired published medians changed from 0.872 to 0.829 s for Mocha and 0.821 to 0.720 s for Night. Separate native Linux/WSL Bash and Windows PowerShell 5.1/7 acceptance remains pending. Recorded the pre-existing Fish whch test failure. Setup already delivers the changes and first-use README guidance remains accurate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "6d4cd7c61e9f4df5bd51b353c76d6619",
+      "acceptance": [
+        "Record focused regression tests, 40/80/120-column light/dark and plain terminal checks, performance, metadata, platform evidence and outstanding native checks.",
+        "Update canonical documentation and Wiki, verify links and bootstrap delivery through existing theme setup, and record why the introductory README and installer components need no change."
+      ],
+      "created": "2026-12-25T11:58:40.467184+00:00",
+      "updated": "2026-12-25T13:24:01.020367+00:00",
+      "completed": "2026-12-25T13:24:01.020367+00:00",
       "removed": null
     }
   ]

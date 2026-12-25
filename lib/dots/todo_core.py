@@ -1,6 +1,7 @@
 """Project-scoped goal documents; inert reads and guarded journaled updates."""
 from copy import deepcopy
 from datetime import date, datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,16 +14,16 @@ LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB / 'files'))
 from file_platform import state_root, config_root, open_nofollow, check_object
 from transactions import Store, digest, parents_safe
+from profile_config import config_path
+from todo_labels import ALIAS, label_for, reusable_alias, validate_label
 
 STATUSES = ('open', 'doing', 'blocked', 'done')
 PRIORITIES = ('high', 'normal', 'low')
 FIELDS = {'id', 'title', 'notes', 'status', 'priority', 'tags', 'due', 'parent',
           'acceptance', 'created', 'updated', 'completed', 'removed'}
 LIMIT = 4 * 1024 * 1024
-SCHEMA = 2
-ALIAS = re.compile(r'[a-z][a-z0-9._-]{0,63}\Z')
-
-from profile_config import config_path
+SCHEMA = 2  # Public goal JSON and the minimum write schema
+LABEL_SCHEMA = 3
 
 
 def alias_selector(alias):
@@ -65,12 +66,14 @@ def project_tag(selected):
 
 
 def validate(doc):
-    if not isinstance(doc, dict) or set(doc) != {'schema', 'goals'} or type(doc['schema']) is not int or doc['schema'] not in (1, SCHEMA):
-        raise ValueError('todo document requires schema 1 or 2 and goals')
+    if not isinstance(doc, dict) or set(doc) != {'schema', 'goals'} or type(doc['schema']) is not int or doc['schema'] not in (1, SCHEMA, LABEL_SCHEMA):
+        raise ValueError('todo document requires schema 1, 2 or 3 and goals')
     if not isinstance(doc['goals'], list) or len(doc['goals']) > 10000:
         raise ValueError('invalid goal collection')
-    identities, aliases = {}, set()
-    fields = FIELDS | {'alias'} if doc['schema'] == SCHEMA else FIELDS
+    identities, selectors = {}, {}
+    fields = FIELDS | {'alias'} if doc['schema'] >= SCHEMA else FIELDS
+    if doc['schema'] == LABEL_SCHEMA:
+        fields = fields | {'label'}
     for goal in doc['goals']:
         if not isinstance(goal, dict) or set(goal) != fields:
             raise ValueError('invalid goal fields')
@@ -79,12 +82,14 @@ def validate(doc):
             raise ValueError('invalid or duplicate goal ID')
         identities[ident] = goal
         alias = goal.get('alias')
-        if alias is not None:
-            if not isinstance(alias, str) or not ALIAS.fullmatch(alias):
-                raise ValueError('alias must be 1-64 lowercase letters, digits, dots, underscores or hyphens, starting with a letter')
-            if alias in aliases:
-                raise ValueError('alias already belongs to a goal in this scope, including removed goals')
-            aliases.add(alias)
+        if alias is not None and (not isinstance(alias, str) or not ALIAS.fullmatch(alias)):
+            raise ValueError('alias must be 1-64 lowercase letters, digits, dots, underscores or hyphens, starting with a letter')
+        if goal.get('label') is not None:
+            validate_label(goal['label'])
+        for field in ('alias', 'label'):
+            name = goal.get(field)
+            if name and selectors.setdefault(name, ident) != ident:
+                raise ValueError(f'{name} already belongs to another goal in this scope, including removed goals')
         text(goal['title'], 'title', 256, False)
         text(goal['notes'], 'notes')
         if goal['status'] not in STATUSES or goal['priority'] not in PRIORITIES:
@@ -122,6 +127,17 @@ def validate(doc):
     if len((json.dumps(doc, indent=2, ensure_ascii=False) + '\n').encode('utf-8')) > LIMIT:
         raise ValueError('todo document exceeds 4 MiB')
     return doc
+
+
+def enable_labels(document):
+    if document['schema'] != LABEL_SCHEMA:
+        document['schema'] = LABEL_SCHEMA
+        for goal in document['goals']:
+            goal['label'] = None
+
+
+def reserved_names(goals):
+    return {g[key] for g in goals for key in ('alias', 'label') if g.get(key)}
 
 
 class Goals:
@@ -177,7 +193,7 @@ class Goals:
                 raise ValueError('hexadecimal goal aliases require the @ prefix')
             matches = [g for g in self.goals if g['id'].startswith(identity)]
         elif ALIAS.fullmatch(identity):
-            matches = [g for g in self.goals if g['alias'] == identity]
+            matches = [g for g in self.goals if g.get('label') == identity or g['alias'] == identity]
         else:
             raise ValueError('invalid goal selector')
         if len(matches) != 1:
@@ -204,6 +220,7 @@ class Goals:
 
     def selected(self, args):
         result = []
+        terms = (args.query or '').casefold().split()
         for goal in self.goals:
             if bool(goal['removed']) != bool(args.removed):
                 continue
@@ -217,15 +234,87 @@ class Goals:
                 continue
             if args.overdue and (not goal['due'] or goal['due'] >= date.today().isoformat() or goal['status'] == 'done'):
                 continue
-            haystack = ' '.join([goal['alias'] or '', goal['title'], goal['notes'], *goal['tags'], *goal['acceptance']]).casefold()
-            if not all(term in haystack for term in (args.query or '').casefold().split()):
-                continue
+            if terms:
+                haystack = ' '.join([goal.get('label') or '', goal['alias'] or '', goal['title'],
+                                     goal['notes'], *goal['tags'], *goal['acceptance']]).casefold()
+                if not all(term in haystack for term in terms):
+                    continue
             result.append(goal)
         return sorted(result, key=lambda g: (PRIORITIES.index(g['priority']), g['due'] or '9999-99-99', g['created'], g['id']))
+
+    def _write(self, action, document):
+        transaction = Store(state_root()).apply('todo-' + action,
+            [dict(path=str(self.path), text=json.dumps(document, indent=2, ensure_ascii=False) + '\n')],
+            {str(self.path): self.guard}, retain=True)
+        return transaction['id']
+
+    def _ensure_tags(self, goals):
+        tag = project_tag(self.scope)
+        missing = [item for item in goals if tag and tag not in item['tags']]
+        full = [item['id'] for item in missing if len(item['tags']) >= 256]
+        if full:
+            raise ValueError('project tag would exceed 256 tags for goals: ' + ', '.join(full))
+        for item in missing:
+            item['tags'].append(tag)
+        return missing
+
+    def labels(self, corrections=(), *, apply=False, expect=None):
+        """Plan missing labels against one snapshot. Never rename a stored label."""
+        proposed = deepcopy(self.document)
+        enable_labels(proposed)
+        goals = proposed['goals']
+        by_id = {g['id']: g for g in goals}
+        overrides = {}
+        for assignment in corrections:
+            ident, sep, label = assignment.partition('=')
+            if not sep or ident not in by_id or ident in overrides:
+                raise ValueError('use --set FULL_UUID=LABEL once per known goal in this scope')
+            if by_id[ident]['label'] not in (None, label):
+                raise ValueError('use edit --label to rename a saved label')
+            overrides[ident] = validate_label(label)
+
+        reserved = reserved_names(goals) | set(overrides.values())
+        suffixes, rows = {}, []
+        pending = 0
+        for g in goals:
+            ident = g['id']
+            source = 'saved'
+            if g['label'] is None:
+                pending += 1
+                if ident in overrides:
+                    g['label'], source = overrides[ident], 'override'
+                elif reusable_alias(g['alias']):
+                    g['label'], source = g['alias'], 'alias'
+                else:
+                    g['label'] = label_for(g['title'], reserved, next_suffix=suffixes)
+                    source = 'title'
+                reserved.add(g['label'])
+            rows.append(dict(id=ident, title=g['title'], status=g['status'], removed=bool(g['removed']),
+                             label=g['label'], alias=g['alias'], source=source))
+
+        repairs = self._ensure_tags(goals) if pending else []
+        if repairs:
+            stamp = now()
+            for item in repairs:
+                item['updated'] = stamp
+        validate(proposed)
+        review = hashlib.sha256(json.dumps([self.scope, self.guard, rows], sort_keys=True).encode()).hexdigest()[:24]
+        if expect is not None and expect != review:
+            raise ValueError('the label review changed. Preview labels again before saving')
+        result = dict(schema=1, scope=self.scope, action='labels', labels=rows, pending=pending,
+                      tag_repairs=[g['id'] for g in repairs], review=review,
+                      status='planned' if pending else 'unchanged', transaction=None)
+        if apply and pending:
+            result['transaction'] = self._write('labels', proposed)
+            result['status'] = 'complete'
+            self.document = proposed
+        return result
 
     def mutate(self, action, identity=None, *, dry_run=False, expected=None, **changes):
         if expected is not None and expected != self.guard:
             raise ValueError('goal changed since selection; reopen it')
+        if action == 'add' or changes.get('label') is not None:
+            enable_labels(self.document)
         original = deepcopy(self.document)
         stamp = now()
         recursive = changes.pop('recursive', False)
@@ -238,7 +327,10 @@ class Goals:
                 if parent_goal['status'] == 'done':
                     raise ValueError('reopen the parent before adding a subgoal')
                 changes['parent'] = parent_goal['id']
-            goal = dict(id=uuid.uuid4().hex, alias=None, title='', notes='', status='open', priority='normal',
+            text(changes.get('title'), 'title', 256, False)
+            if changes.get('label') is None:
+                changes['label'] = label_for(changes['title'], reserved_names(self.goals))
+            goal = dict(id=uuid.uuid4().hex, alias=None, label=None, title='', notes='', status='open', priority='normal',
                         tags=[], due=None, parent=None, acceptance=[], created=stamp, updated=stamp,
                         completed=None, removed=None)
             self.goals.append(goal)
@@ -272,7 +364,7 @@ class Goals:
                 if not ancestor['removed'] and ancestor['status'] == 'done':
                     raise ValueError('reopen the completed parent first')
             for key, value in changes.items():
-                if key not in ('title', 'alias', 'notes', 'status', 'priority', 'tags', 'due', 'parent', 'acceptance'):
+                if key not in ('title', 'alias', 'label', 'notes', 'status', 'priority', 'tags', 'due', 'parent', 'acceptance'):
                     raise ValueError('unsupported goal field')
                 goal[key] = value
             if goal['status'] == 'done' and goal['completed'] is None:
@@ -287,14 +379,7 @@ class Goals:
                 if item['parent'] and item['status'] != 'done' and self.find(item['parent'])['status'] == 'done':
                     raise ValueError('reopen the completed parent first')
         validate(self.document)
-        tag = project_tag(self.scope)
-        if tag is not None:
-            missing = [item for item in self.goals if tag not in item['tags']]
-            full = [item['id'] for item in missing if len(item['tags']) >= 256]
-            if full:
-                raise ValueError('project tag would exceed 256 tags for goals: ' + ', '.join(full))
-            for item in missing:
-                item['tags'].append(tag)
+        self._ensure_tags(self.goals)
         old_goals = {item['id']: item for item in original['goals']}
         affected_ids = {item['id'] for item in affected}
         for item in self.goals:
@@ -309,8 +394,5 @@ class Goals:
                       status='unchanged' if unchanged else 'planned' if dry_run else 'complete',
                       goals=deepcopy(affected), transaction=None)
         if not unchanged and not dry_run:
-            transaction = Store(state_root()).apply('todo-' + action,
-                [dict(path=str(self.path), text=json.dumps(self.document, indent=2, ensure_ascii=False) + '\n')],
-                {str(self.path): self.guard}, retain=True)
-            result['transaction'] = transaction['id']
+            result['transaction'] = self._write(action, self.document)
         return result

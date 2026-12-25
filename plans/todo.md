@@ -1,5 +1,57 @@
 # Project-aware todo
 
+## Edit a field or append a note with EDITOR
+
+**Implemented.** The dots-todo-maintenance family shares [field editing](../docs/todo.md#edit-in-your-editor)
+between `todo`, `dots todo` and both existing pickers. It supports `--editor`,
+`--no-editor` and direct `edit --field FIELD` selection. **Config update.** The boolean
+`todo.use_editor` defaults to false, inherits profile over parent over shared
+defaults and takes effect on the next invocation. **Menu update.** Edit opens
+the chosen value and Add note starts empty. New goals and filters keep the
+existing prompts. The editor owns its appearance and tmux uses the invoking client.
+
+**Verification.** Seven editor tests covered private buffers, literal arguments,
+cancellation, unchanged files, failure, stale writes, limits and noninteractive
+output. Real Neovim ran in isolated Termux terminals through the Bash and
+PowerShell launchers. Private two-client tmux tests covered both actions at
+40, 80 and 120 columns and the default Gum workflow. Seven shell tests and
+118 completion contexts passed. The Config browser, precedence, reset, local
+activation and sync controls passed isolated checks. Topic and reference docs
+and the local Wiki are synchronized.
+Existing launchers and profile storage cover delivery. No additional Windows
+destination, bootstrap prerequisite or introductory README change is needed.
+Native Windows PowerShell 5.1/7, Linux and WSL acceptance remains pending.
+
+## Persistent goal labels (2026-12-25)
+
+**Implemented.** Todo `ac367f35b98845028f849e80b568cf0e` tracks label generation
+and selection, reversible migration, shell completion, presentation and verification.
+New goals receive a short name from their title. The `--label` option chooses
+or renames it. The saved name is independent of title, UUID and legacy alias.
+Label assignment leaves Codex links, thread names and conflict baselines intact.
+The [review workflow](../docs/todo.md#assign-labels-to-existing-goals) covers the
+whole scope, including completed and removed work. Before live assignment, review
+the mapping and refresh any older sync worker separately.
+
+**Delivery.** The family owner remains dots-todo-maintenance. Update both goal
+pickers and existing Edit actions. Keep bulk review in the CLI so a popup selection
+cannot approve an entire project. No configuration integration change needed.
+Use existing Todo alias colors, field styles, checkboxes and completion preferences.
+Labels belong to individual goals. Update shared Bash and native PowerShell grammar,
+generated adapters, all six completion providers and canonical docs plus the Wiki.
+The existing launchers and installation paths cover the new route. No new package,
+Windows destination, bootstrap action or introductory README change is required.
+
+**Verification.** Owned Termux fixtures covered legacy scopes, removed-name
+collisions, title edits from either side, stale corrections, exact exports,
+interruption rollback and byte-exact undo. The 43 core, 6 generation, 7 label,
+27 reconciliation, 11 sync, 13 planning, 12 discovery, 15 service and 8 progress
+tests passed. The 12 popup, 6 tree and 7 shell tests passed, including separate
+40/80/120-column popup and styled fzf-tab checks. Bash, Zsh, Fish, PowerShell,
+Nushell and Xonsh ran locally. Static checks covered 117 Todo completion contexts,
+generated adapters, installation and skill lifecycle, relative links and the
+local Wiki. Native Windows PowerShell 5.1/7, Linux and WSL acceptance is pending.
+
 ## Footer progress and popup rows (2026-12-23)
 
 **Implemented.** Todo `c24a7717144649f99440845888ec61e8` covers the private
@@ -9,8 +61,9 @@ current Codex steps independently. Keep one fraction for equal counts and
 show labeled Todo and Steps when they differ. Only a verified active or
 completed goal supplies the single-unit fallback.
 
-**Menu update.** Both Todo goal pickers put the checkbox first and the
-nine-character ID last. Reserve the status and ID before clipping the title.
+**Menu update.** Both Todo goal pickers put the checkbox first. The later
+label update above replaces the trailing nine-character ID when a label or
+alias is available. Reserve the status and selector before clipping the title.
 Retain alias search, full previews and ancestor context. **Config update.**
 Add incomplete and complete glyphs with independent CLI styles. Reuse the
 existing footer field, icon, colors and layout. Ownership stays with

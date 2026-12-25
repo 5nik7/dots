@@ -108,11 +108,13 @@ $dotsCompleter = {
             return
         }
         $literalValues = $false
-        if ($words -ccontains 'www' -or $words -ccontains 'wiki' -or $words -ccontains 'wttr') {
+        if ($words -ccontains 'www' -or $words -ccontains 'wiki' -or $words -ccontains 'wttr' -or
+            $words -ccontains 'todo' -or $words -ccontains '__todo_standalone') {
             for ($index = 0; $index -lt $words.Count - 1; $index++) {
                 if ($words[$index] -ceq '--command-dir') { $index++; continue }
                 if ($words[$index] -cmatch '^--(color|icons)=' -or $words[$index] -cin @('--raw', '-r')) { continue }
-                $literalValues = $words[$index] -cin @('www', 'wttr') -or
+                # Bare @aliases are splatted as variables in PowerShell.
+                $literalValues = $words[$index] -cin @('www', 'wttr', 'todo', '__todo_standalone') -or
                     ($words[$index] -ceq 'wiki' -and $words[$index + 1] -ceq 'show')
                 break
             }
