@@ -14,6 +14,27 @@ FONTS = ('heading','label','identity','version','source','face','glyph')
 HELP = ('executable','command','subcommand','option','argument','heading','description','punctuation','tagline')
 CLIPBOARD = ('heading','label','identity','text','source','timestamp','pinned','error')
 THEME = ('title','border','name','value','label')
+# Config values in picker order. The index starts the row-colored span.
+# Multi-glyph presets end with a shadow stroke.
+# None paints two background cells instead of a foreground glyph.
+THEME_SWATCHES = {
+    '●': ('Default', 0),
+    '▕░▏': ('Framed shade', 1),
+    '▕█▏': ('Framed solid', 1),
+    '▐█▌': ('Thick frame', 1),
+    '▐██▌': ('Wide thick frame', 1),
+    '▐▌': ('Split', 0),
+    'solid-2': ('Solid 2 space', None),
+    '󰚍': ('Solid', 0),
+    'inset-solid': ('Inset solid', 1),
+    '': ('Square', 0),
+    '󰘷': ('Shadow', 0),
+    '󱓻': ('Rounded square', 0),
+    '󰿦': ('Texture box', 0),
+    '󰔌': ('Texture', 0),
+    '': ('Big dot', 0),
+    '󰝥': ('Circle', 0),
+}
 WIKI = ('heading','label','page','section','snippet','url')
 PKGS = ('heading','label','identity','manager','package','version','value','count','muted','skipped',
         'success','warning','error','progress','spinner','picker.description','preview.heading','preview.label',
@@ -124,8 +145,23 @@ COMPACTION_ICONS = {'': 'Restart', '󰦛': 'Restore', '': 'Font Awesome re
 AGENT_ICONS = {'subagents': SUBAGENT_ICONS, 'compactions': COMPACTION_ICONS}
 
 
+def swatch_glyphs(value):
+    """Plain display cells for the named blocks and literal glyphs."""
+    # Nerd Font solid can extend into the cell to its right.
+    return {'solid-2': '  ', 'inset-solid': '█󰚍 ▌'}.get(value, value)
+
+
+def swatch_padding(value):
+    """Trailing cells included in the block itself, before the configured gap."""
+    return 1 if len(value) == 1 or value in ('▐█▌', '▐██▌', 'inset-solid') else 0
+
+
 def icon_preset_label(key, value, *, completion=False):
     """Keep the inserted preset literal and show a static example in human views."""
+    if key.endswith('theme.swatch') and value in THEME_SWATCHES:
+        label, sample = THEME_SWATCHES[value]
+        example = '██' if sample is None else swatch_glyphs(value) + ' ' * swatch_padding(value)
+        return label if completion else f'{example} · {label}'
     if 'termux.title.' in key:
         kind = 'Text label' if value.isascii() else 'Android drawer glyph'
         return kind if completion else f'{value} · {kind}'
@@ -147,6 +183,9 @@ def icon_preset_label(key, value, *, completion=False):
 
 def constraints(group,name):
     parent, _, label = name.rpartition('.')
+    if group == 'icons' and name in ('theme.swatch', 'apps.theme.swatch', 'apps.cli.theme.swatch'):
+        return dict(type='string', presets=list(THEME_SWATCHES),
+                    syntax='Choose a color block or enter literal text. Empty hides the block.')
     if group == 'icons' and parent == 'apps.termux.title' and label in TITLE_LABELS:
         presets = {'codex':['codex', 'R', 'Codex', ''], 'nvim':['nvim', 'Neovim']}.get(label, [TITLE_LABELS[label], label])
         return dict(type='string', presets=presets, examples=presets,

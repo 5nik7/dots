@@ -199,7 +199,9 @@ printf '%s\\n' "$value"
         self.assertIn('--no-multi', args)
         self.assertIn('--no-height', args)
         self.assertIn('--layout=reverse', args)
-        self.assertIn('--preview-window=down\\,70%\\,nohidden', args)
+        self.assertIn('--preview-window=right\\,60%\\,nohidden\\,noinfo\\,border-none', args)
+        self.assertIn('--bind=resize:refresh-preview', args)
+        self.assertNotIn('alt-b:', args)
         self.assertIn('--color=never', args)
         self.assertIn('--color=bw', args)
         self.assertIn('--no-unicode', args)
@@ -319,6 +321,48 @@ printf '%s\\n' "$value"
         self.assertRegex(out, rb'\x1b\[[0-9;]*(?:38|34|94)[;m]')
         self.assertIn(b'Cancelled', out)
         self.assertFalse(self.state.exists())
+
+    @unittest.skipUnless(NATIVE_FZF, 'native FZF unavailable')
+    def test_preview_blocks_survive_view_switch_without_saving(self):
+        (self.fake / 'fzf').symlink_to(NATIVE_FZF)
+        old.fixture_swatch(self.repo, '●')
+        config = self.repo / 'default/config.json'
+        before = config.read_bytes()
+        env = dict(self.env, PICKER_TOOLS='fzf', DOTS_ICONS='always')
+        script = self.script.replace('dt_command switcher',
+                                     'dt_theme_ids() { printf "catppuccin-mocha\\n"; }; dt_command switcher')
+        out = self.terminal(script, width=80, timeout=60, env=env, code=130,
+                            steps=((b'1/16', b'\x1bb'), (b'Framed shade', b'\x1bc'),
+                                   (b'File types', b'\x1bc'), (b'Syntax preview', b'\x1bc'),
+                                   (b'Framed shade', b'\x1bb'), (b'Framed solid', b'\x1bb'),
+                                   (b'Thick frame', b'\x1bb'), (b'Wide thick frame', b'\x1bb'),
+                                   (b'Split', b'\x1bb'), (b'Solid 2 space', b'\x1bb'),
+                                   (b'8/16', b'\x1bb'), (b'Inset solid', b'\x03')))
+        self.assertIn('█󰚍 ▌  accent'.encode(), out)
+        self.assertIn('▐█▌  accent'.encode(), out)
+        self.assertIn('▐██▌  accent'.encode(), out)
+        self.assertIn('▕░▏'.encode(), out)
+        self.assertIn('▕█▏'.encode(), out)
+        self.assertEqual(config.read_bytes(), before)
+        self.assertFalse(self.state.exists())
+        self.assertFalse(list(self.root.glob('dots-theme-view.*')))
+
+    @unittest.skipUnless(NATIVE_FZF, 'native FZF unavailable')
+    def test_native_controller_block_cycle(self):
+        (self.fake / 'fzf').symlink_to(NATIVE_FZF)
+        old.fixture_swatch(self.repo, '▐█▌')
+        env = dict(self.env, DOTS_ICONS='always', DOTS_COLOR='always')
+        out = self.terminal('exec python3 -B "$DOTS/lib/dots/themes/theme_cli.py" switcher',
+                            width=80, timeout=50, env=env, code=130,
+                            steps=((b'Theme:', b'mocha'), (b'Catppuccin Mocha', b'\x1bb'),
+                                   (b'Wide thick frame', b'\x1bb'), (b'Split', b'\x1bb'),
+                                   (b'Solid 2 space', b'\x1bb'), (b'8/16', b'\x1bb'),
+                                   (b'Inset solid', b'\x03')))
+        self.assertIn(b'Alt-B blocks', out)
+        self.assertIn('▐██▌  accent'.encode(), ANSI.sub(b'', out))
+        self.assertIn('█󰚍 ▌  accent'.encode(), ANSI.sub(b'', out))
+        self.assertFalse(self.state.exists())
+        self.assertFalse(list(self.root.glob('dots-theme-picker-*')))
 
     @unittest.skipUnless(NATIVE_FZF, 'native FZF unavailable')
     def test_native_cycle_keeps_candidate(self):

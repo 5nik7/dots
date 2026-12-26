@@ -29,6 +29,25 @@ class Reports(unittest.TestCase):
     def native(self, *args, env=None):
         return self.run_command([sys.executable, '-B', str(self.lib/'theme_cli.py'), *args], env=env)
 
+    def test_native_table_stops_at_frame_in_tall_and_narrow_previews(self):
+        args = ('show', 'catppuccin-latte', '--native')
+        env = dict(self.env, DOTS_COLOR='always', DOTS_ICONS='never',
+                   FZF_PREVIEW_COLUMNS='80', FZF_PREVIEW_LINES='100')
+        table = self.dots('theme', *args, env=env).stdout
+        self.assertEqual(table, self.native(*args, env=env).stdout)
+        plain = re.sub(r'\x1b\[[0-9;:]*m', '', table).splitlines()
+        self.assertEqual(len(plain), 26 + 6)
+        self.assertIn('Catppuccin Latte', plain[1])
+        self.assertTrue(table.endswith('┘\x1b[0m\n'))
+        self.assertEqual({len(line) for line in plain}, {len(plain[0])})
+
+        env.update(DOTS_COLOR='never', FZF_PREVIEW_COLUMNS='14')
+        narrow = self.native(*args, env=env).stdout.splitlines()
+        self.assertEqual(narrow[:4], ['┌────────────┐', '│Catppuccin L│',
+                                     '│atte        │', '├──────┬─────┤'])
+        self.assertEqual({len(line) for line in narrow}, {14})
+        self.assertTrue(narrow[-1].endswith('┘'))
+
     def test_vectors(self):
         self.assertEqual(FORMATS, 'hex fg bg 24 8 rgb r g b hsl hsv cmyk lch lab'.split())
         self.assertEqual(formats('#89b4fa'), {
@@ -133,8 +152,118 @@ class Reports(unittest.TestCase):
 
 
 class Appearance(unittest.TestCase):
-    setUp = preferences.StyleConfig.setUp
     run_config = preferences.StyleConfig.run_config
+
+    def setUp(self):
+        preferences.StyleConfig.setUp(self)
+        fixtures.fixture_swatch(self.root, '●')
+
+    def render(self, theme='catppuccin-mocha', **extra):
+        env = dict(self.env, DOTS_COLOR='always', DOTS_ICONS='always')
+        return subprocess.run([sys.executable, '-B', str(self.root/'lib/dots/themes/theme_cli.py'),
+                               'show', theme], env={**env, **extra}, capture_output=True,
+                              text=True, check=True, timeout=25).stdout
+
+    def test_block_presets_config_and_preview(self):
+        import config_menu
+        from config_completion import value_candidates
+        key = 'theme.icons.swatch'
+        blocks = ['●', '▕░▏', '▕█▏', '▐█▌', '▐██▌', '▐▌', 'solid-2',
+                  '󰚍', 'inset-solid', '', '󰘷', '󱓻', '󰿦', '󰔌', '', '󰝥']
+        with patch.dict(os.environ, self.env, clear=True):
+            row = config_menu.Inventory(self.root, self.platform).find(key)
+            self.assertEqual(row.constraints['presets'], blocks)
+            self.assertEqual(value_candidates(self.root, key, '▕'),
+                             [('▕░▏', 'Framed shade'), ('▕█▏', 'Framed solid')])
+            self.assertEqual(value_candidates(self.root, key, '▐█'),
+                             [('▐█▌', 'Thick frame'), ('▐██▌', 'Wide thick frame')])
+            with patch.object(config_menu, 'select', return_value='▐▌') as select:
+                self.assertEqual(config_menu.input_value(row, row.value, None), '▐▌')
+                self.assertIn(('▐▌', '▐▌ · Split'), select.call_args.args[1])
+                self.assertIn(('●', '●  · Default'), select.call_args.args[1])
+                self.assertIn(('▐█▌', '▐█▌  · Thick frame'), select.call_args.args[1])
+                self.assertIn(('▐██▌', '▐██▌  · Wide thick frame'), select.call_args.args[1])
+                self.assertIn(('solid-2', '██ · Solid 2 space'), select.call_args.args[1])
+                self.assertIn(('inset-solid', '█󰚍 ▌  · Inset solid'), select.call_args.args[1])
+        for theme in ('catppuccin-mocha', 'catppuccin-latte'):
+            shutil.copytree(ROOT/'themes'/theme, self.root/'themes'/theme)
+        saved = self.run_config('set', key, '▕░▏', '--json')
+        self.assertEqual(json.loads(saved.stdout)['refresh']['consumers'],
+                         [dict(app='cli', status='next invocation')])
+        preview = dict(FZF_PREVIEW_COLUMNS='40', FZF_PREVIEW_LINES='100')
+        shade, accent = '\x1b[38;2;16;16;25m', '\x1b[38;2;203;166;247m'
+        samples = {
+            '▕░▏': shade + '▕' + accent + '░' + shade + '▏',
+            '▕█▏': shade + '▕' + accent + '█' + shade + '▏',
+            '▐█▌': shade + '▐' + accent + '█' + shade + '▌',
+            '▐██▌': shade + '▐' + accent + '██' + shade + '▌',
+            '▐▌': accent + '▐' + shade + '▌',
+            'solid-2': '\x1b[48;2;203;166;247m  ',
+            'inset-solid': shade + '█\x1b[48;2;16;16;25m' + accent + '󰚍 \x1b[48;2;30;30;46m' + shade + '▌',
+        }
+        latte = self.render('catppuccin-latte')
+        self.assertIn('\x1b[38;2;215;216;220m▕\x1b[38;2;30;102;245m░\x1b[38;2;215;216;220m▏', latte)
+        for step, glyph in enumerate(blocks[1:] + blocks[:2]):
+            with self.subTest(step=step, glyph=glyph):
+                out = self.render(**preview, _DOTS_THEME_BLOCK_STEP=str(step))
+                expected = samples.get(glyph, accent + glyph)
+                gap = '  ' if len(glyph) == 1 or glyph in ('▐█▌', '▐██▌', 'inset-solid') else ' '
+                self.assertIn(expected + '\x1b[0m\x1b[48;2;30;30;46m' + gap + '\x1b[1;', out.splitlines()[6])
+                plain = re.sub(r'\x1b\[[0-9;:]*m', '', out)
+                cells = {'solid-2': 2, 'inset-solid': 4}.get(glyph, len(glyph))
+                self.assertEqual({len(line) for line in plain.splitlines()}, {34 + cells + len(gap)})
+                self.assertTrue(out.endswith('┘\x1b[0m\n'))
+        plain = self.render(DOTS_COLOR='never')
+        self.assertIn('▕░▏ accent', plain)
+        self.assertNotIn('\x1b', plain)
+        self.assertNotIn('/16', plain)
+        narrow = self.render(DOTS_COLOR='never', FZF_PREVIEW_COLUMNS='21',
+                             FZF_PREVIEW_LINES='24', _DOTS_THEME_BLOCK_STEP='0')
+        self.assertIn('│▕░▏ accent │#cba6f7│', narrow)
+        self.assertEqual({len(line) for line in narrow.splitlines()}, {21})
+        wide = self.render(DOTS_COLOR='never', FZF_PREVIEW_COLUMNS='21',
+                           FZF_PREVIEW_LINES='24', _DOTS_THEME_BLOCK_STEP='3')
+        self.assertIn('│▐██▌  accen│#cba6f7│\n│      t    │       │', wide)
+        self.assertEqual({len(line) for line in wide.splitlines()}, {21})
+        disabled = self.render(**preview, DOTS_ICONS='never', _DOTS_THEME_BLOCK_STEP='3')
+        self.assertNotIn('▐██▌', disabled)
+        self.assertNotIn('/16', disabled)
+        self.assertEqual(self.run_config('get', key).stdout, '▕░▏\n')
+
+    def test_inset_solid_backing_and_plain_fallback(self):
+        shutil.copytree(ROOT/'themes/catppuccin-latte', self.root/'themes/catppuccin-latte')
+        self.run_config('set', 'theme.icons.swatch', 'inset-solid')
+        self.assertEqual(self.run_config('get', 'theme.icons.swatch').stdout, 'inset-solid\n')
+        table = self.render('catppuccin-latte')
+        self.assertIn('\x1b[38;2;215;216;220m█\x1b[48;2;215;216;220m\x1b[38;2;30;102;245m󰚍 '
+                      '\x1b[48;2;239;241;245m\x1b[38;2;215;216;220m▌\x1b[0m\x1b[48;2;239;241;245m  \x1b[1;', table)
+        plain = self.render('catppuccin-latte', DOTS_COLOR='never')
+        self.assertIn('│ █󰚍 ▌  accent ', plain)
+        self.assertEqual(re.sub(r'\x1b\[[0-9;:]*m', '', table), plain)
+        self.assertNotIn('󰚍', self.render('catppuccin-latte', DOTS_ICONS='never'))
+        self.run_config('set', 'theme.formatting.swatch_gap', '0')
+        self.assertIn('│ █󰚍 ▌ accent ', self.render('catppuccin-latte', DOTS_COLOR='never'))
+        narrow = self.render('catppuccin-latte', FZF_PREVIEW_COLUMNS='10',
+                             FZF_PREVIEW_LINES='24', _DOTS_THEME_BLOCK_STEP='0')
+        self.assertNotIn('󰚍', narrow)
+        self.assertTrue(narrow.endswith('┘\x1b[0m\n'))
+
+    def test_solid_background_and_block_padding_with_zero_gap(self):
+        shutil.copytree(ROOT/'themes/catppuccin-latte', self.root/'themes/catppuccin-latte')
+        self.run_config('set', 'theme.formatting.swatch_gap', '0')
+        single = self.render('catppuccin-latte', DOTS_COLOR='never')
+        self.assertIn('│ ● accent ', single)
+        for glyph in ('▐█▌', '▐██▌'):
+            self.run_config('set', 'theme.icons.swatch', glyph)
+            self.assertIn(f'│ {glyph} accent ', self.render('catppuccin-latte', DOTS_COLOR='never'))
+        self.run_config('set', 'theme.icons.swatch', 'solid-2', native=True)
+        self.assertEqual(self.run_config('get', 'theme.icons.swatch').stdout, 'solid-2\n')
+        solid = self.render('catppuccin-latte')
+        self.assertIn('\x1b[48;2;30;102;245m  \x1b[0m\x1b[48;2;239;241;245m\x1b[1;38;2;76;79;105maccent', solid)
+        plain = self.render('catppuccin-latte', DOTS_COLOR='never')
+        self.assertEqual(plain, single.replace('● ', '  '))
+        self.assertNotIn('solid-2', solid)
+        self.assertNotIn('\x1b[48;2;30;102;245m', self.render('catppuccin-latte', DOTS_ICONS='never'))
 
     def test_profile_controls_render_inherit_reset(self):
         from config_menu import Inventory
@@ -146,29 +275,26 @@ class Appearance(unittest.TestCase):
         child.mkdir(parents=True)
         (child/'profile.json').write_text(json.dumps(dict(schema=1,id='linux/example',extends=['linux'])))
         env = dict(self.env,DOTS_COLOR='always',DOTS_ICONS='always')
-        def render(**extra):
-            return subprocess.run([sys.executable,'-B',str(self.root/'lib/dots/themes/theme_cli.py'),
-                                    'show','catppuccin-mocha'],env={**env,**extra},capture_output=True,
-                                   text=True,check=True,timeout=25).stdout
         with patch.dict(os.environ,env,clear=True):
             keys={public_key(r.key) for r in Inventory(self.root,'linux/example').rows if 'theme.' in r.key}
             self.assertTrue({'theme.icons.swatch','theme.colors.name.bold','theme.formatting.indent'} <= keys)
             self.assertNotIn('theme.colors.swatch.fg',keys)
             self.assertIn('theme.icons.swatch', dict(key_candidates(self.root,'theme.icons.')))
-        self.run_config('set','theme.icons.swatch','●','--profile','linux')
-        self.assertEqual(self.run_config('get','theme.icons.swatch','--profile','linux/example').stdout,'●\n')
+        self.run_config('set','theme.icons.swatch','󰝥','--profile','linux')
+        self.assertEqual(self.run_config('get','theme.icons.swatch','--profile','linux/example').stdout,'󰝥\n')
         for key, value in [('theme.colors.name.fg','#123456'), ('theme.formatting.indent','3'),
                            ('theme.icons.swatch','*')]:
             response = json.loads(self.run_config('set',key,value,'--json').stdout)
             self.assertEqual(response['refresh']['consumers'],[dict(app='cli', status='next invocation')])
-        table=render()
+        table=self.render()
         self.assertIn('\x1b[38;2;203;166;247m*',table)
         self.assertIn('\x1b[1;38;2;18;52;86maccent', table)
-        self.assertIn('\n   ┌',re.sub(r'\x1b\[[0-9;]*m','',table))
+        self.assertTrue(table.startswith('   \x1b[48;2;'))
+        self.assertTrue(re.sub(r'\x1b\[[0-9;]*m', '', table).startswith('   ┌'))
         self.run_config('unset','theme.icons.swatch')
-        inherited='●' if self.platform in ('linux','wsl') else '󰝥'
-        self.assertIn(inherited,render())
-        self.assertNotIn(inherited,render(DOTS_ICONS='never'))
+        inherited='󰝥' if self.platform in ('linux','wsl') else '●'
+        self.assertIn(inherited,self.render())
+        self.assertNotIn(inherited,self.render(DOTS_ICONS='never'))
         self.run_config('set','theme.formatting.cell_padding','5',code=1)
         self.assertFalse((self.home/'state/dots/themes/current').exists())
 

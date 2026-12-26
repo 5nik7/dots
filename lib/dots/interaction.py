@@ -168,7 +168,8 @@ class RichSelector:
             info=None, bindings=(), initial_indices=None, navigation=None,
             navigation_keys=None, hscroll=True, preview_position=None, event_selection=False,
             focus_index=None, preview_lines=None, preview_wrap=False, wrap=False,
-            disabled=False, header_row=None, popup_resolved=False, sort=None, freeze_left=False):
+            disabled=False, header_row=None, popup_resolved=False, sort=None, freeze_left=False,
+            preview_frame=True):
         # Optional bindings are trusted controller code, never selected labels.
         indices = range(len(labels)) if initial_indices is None else list(initial_indices)
         if initial_indices is not None and (any(type(i) is not int or not 0 <= i < len(labels) for i in indices)
@@ -225,7 +226,8 @@ class RichSelector:
             flags += ['--preview=' + preview[0],
                       '--preview-window=' + (preview_position or ('down' if size[0] < 100 else 'right')) + ','
                       + (str(preview_lines) if preview_lines is not None else str(preview_size) + '%')
-                      + (',wrap' if preview_wrap else ''),
+                      + (',wrap' if preview_wrap else '')
+                      + ('' if preview_frame else ',noinfo,border-none'),
                       '--bind=alt-p:toggle-preview,alt-j:preview-down,alt-k:preview-up']
             if preview[1]:
                 flags += ['--bind=alt-c:execute-silent(' + preview[1] + ')+refresh-preview']

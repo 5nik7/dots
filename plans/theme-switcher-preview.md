@@ -6,13 +6,13 @@ Prefer FZF for `dots theme switcher` catalog browsing so hovering previews the p
 
 ## Presentation and acceptance
 
-Follow the [presentation contract](../docs/presentation.md#acceptance-gate). Use fullscreen FZF with the list at the top and an always-visible bottom preview occupying 70% of the height. Reuse `theme show` for semantic colors/swatches, with explicit preview color policy derived from the terminal; plain mode retains hex values. Inherited FZF options remain disabled; the current published `fzf.sh` supplies colors through the shared read-only literal parser, respecting color controls without executing shell code. Help and nonterminal behavior remain static. Empty catalogs, errors, cancellation, invalid choices and previews must not publish state.
+Follow the [presentation contract](../docs/presentation.md#acceptance-gate). Use fullscreen FZF with the list on the left and a right preview occupying 60% of the width. The [color block update](theme-color-views.md#color-blocks-and-switcher-2026-12-26) covers Alt-B preview cycling and the shared table renderer. Plain mode retains hex values. Keep inherited FZF options disabled and read the published `fzf.sh` through the shared literal parser. Help and nonterminal behavior remain static. Empty catalogs, errors, cancellation, invalid choices and previews must not publish state.
 
 - [x] Implement FZF-first browsing, independent review backend, and visible palette preview.
 - [x] Cover FZF/Gum/plain fallback, mixed-tool selection, errors, color policy, and native FZF preview/cancellation at 40/80/120 columns in isolated roots.
 - [x] Synchronize help, user/reference documentation and focused verification.
 
-## Verification
+## Original verification
 
 On native Termux, the picker suite passed 16 tests, the workflow suite 15, and the Bash dispatcher suite 23. Published-color fixtures additionally verify current-artifact precedence, NO_COLOR/explicit-color policy, and malformed-data refusal without executing shell code; publication still uses the same extracted literal parser. Native FZF PTYs verified hovered palette output without publication at 40/80/120 columns and forced-color preview with NO_COLOR; Gum fallback/review tests also passed. Bash syntax, focused ShellCheck and whitespace checks passed. Command routes/completion candidates are unchanged; dispatcher metadata tests cover the revised help summary.
 

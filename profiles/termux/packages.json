@@ -892,7 +892,7 @@
         },
         {
           "name": "imagemagick",
-          "observed_version": "7.1.2.38-1",
+          "observed_version": "7.1.2.39",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -1571,7 +1571,7 @@
         },
         {
           "name": "oh-my-posh",
-          "observed_version": "33.4.4",
+          "observed_version": "33.5.1",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3102,7 +3102,7 @@
         },
         {
           "name": "context-mode",
-          "observed_version": "2.2.24",
+          "observed_version": "2.2.25",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3193,7 +3193,7 @@
         },
         {
           "name": "@anthropic-ai/claude-code",
-          "observed_version": "2.1.112",
+          "observed_version": "2.1.358",
           "pin": null,
           "selection": "explicit",
           "enabled": true
@@ -3366,7 +3366,7 @@
         },
         {
           "name": "typer",
-          "observed_version": "0.29.5",
+          "observed_version": "0.30.0",
           "pin": null,
           "selection": "explicit",
           "enabled": true

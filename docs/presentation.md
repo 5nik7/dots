@@ -291,10 +291,22 @@ Mark cases that do not apply with a reason. Existing [presentation tests](testin
 
 ## Theme-family panels
 
-The [theme table](themes.md#color-tables) sizes both columns by terminal cells
-and wraps long fields without dropping values. Use the displayed theme’s background,
-selection borders, bold foreground title and names, dim foreground labels and
-regular foreground values. Color the glyph with each row’s exact value.
+The [theme table](themes.md#color-tables) starts flush left by default. Show the
+theme and flavor in bold accent in a single cell spanning both columns. Size
+fields by terminal cells and wrap long titles and values. Confine the displayed
+theme’s background to the frame, resetting immediately after each right border.
+Use selection borders, bold foreground names, dim foreground labels and regular
+foreground values. Use the exact row color for the sample and the displayed
+theme’s `darker_background` for shadow strokes on the [multi-glyph blocks](configuration.md#theme-color-tables).
+Use the terminal foreground for those strokes if a sparse native palette lacks the role.
+Count the trailing space on single-character blocks, the thick frames
+`▐█▌` and `▐██▌`, and `inset-solid` separately from the configured gap.
+For `solid-2`, paint exactly two space cells with the row background color, then restore
+the table background before the gap. For `inset-solid`, use `darker_background` for the
+`█` and `▌` edges and the backing under the row-colored `󰚍` and its following space.
+Keep these two middle cells together so the glyph has room to extend to the right.
+Restore the displayed theme’s background before drawing `▌`.
+Measure the entire block before laying out the name column.
 Honor icon and color policy independently. The [table controls](configuration.md#theme-color-tables)
 apply on the next invocation. Keep the syntax sample and file/Git rules in their
 own views. This applies to theme reports and switcher previews. Anodize keeps

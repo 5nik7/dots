@@ -32,6 +32,8 @@ Width/height default to `auto`; explicit `fit`/`fill`, percentages and cell coun
 
 The key browser opts into `info`, `initial_indices`, `navigation` and `navigation_keys` on `RichSelector.fzf`. The optional event map replaces the default Escape/F1 navigation events; query capture works even with an empty result set. Ctrl-C remains cancellation. Its [mode selector](../../../../lib/dots/keys/browser.py) closes the binding popup before opening a compact chooser, then restores the binding query. Numeric indices always refer to the original snapshot. `hscroll=False` anchors columns and `preview_position` keeps width budgeting consistent with pane placement. Other callers retain their defaults. The [browser tests](../../../../tools/test_keys_browser.py) cover mode navigation, previews and native terminal behavior.
 
+For content that draws its own frame, `RichSelector.fzf(..., preview_frame=False)` hides FZF’s preview border and line counter. The [theme picker](../../../../lib/dots/themes/picker_native.py) pairs this with `preview_position='right'` and a `resize:refresh-preview` binding to keep the table aligned. Other previews retain the FZF frame by default.
+
 ## Worked example: adding a menu with the shared library
 
 When menu entries use private selection identities, call `choose(..., list_shortcuts=False)`. Printed lists and missing-FZF fallbacks then show the visible labels and descriptions without presenting private IDs as user shortcuts. The bookmark picker uses this for scoped name and URL matches.

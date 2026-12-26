@@ -174,15 +174,36 @@ display options needs no theme publication or application reload.
 
 | Key | Effect |
 | --- | --- |
-| `theme.icons.swatch` | Glyph for each row, default `󰝥`. The row’s color determines its hue. |
-| `theme.colors.title`, `theme.colors.name` | Bold foreground by default |
+| `theme.icons.swatch` | Color block for each row. Choose Default for `●` or leave it empty to hide the block. |
+| `theme.colors.title` | Theme and flavor in bold accent by default |
+| `theme.colors.name` | Color names in bold foreground by default |
 | `theme.colors.border` | Selection color for box edges and dividers |
 | `theme.colors.label`, `theme.colors.value` | Dim foreground for labels, regular foreground for values |
-| `theme.formatting.indent`, `theme.formatting.cell_padding`, `theme.formatting.swatch_gap` | Outer indentation, inner padding and space after the glyph. Each accepts 0 to 4 cells and defaults to 1. |
+| `theme.formatting.indent` | Space before the left border, 0 to 4 cells, default 0 |
+| `theme.formatting.cell_padding`, `theme.formatting.swatch_gap` | Inner padding and space after the block. Each accepts 0 to 4 cells and defaults to 1. |
 
 Color roles take the usual `fg`, `bg` and style fields. Both `theme.colors.name.bold`
 and `colors.theme.name.bold` address the same field. Use `config unset` to return
 to the inherited value.
+
+Run `dots config set theme.icons.swatch` to choose a preset, search Nerd Fonts or enter custom text. Tab completion inserts the preset value. To save one directly, use `dots config set theme.icons.swatch '▕█▏'` or `dots config set theme.icons.swatch solid-2`. Try the presets without saving with **Alt-B** in the [theme switcher](themes.md#interactive-theme-switcher).
+
+| Block | Preset | Block | Preset |
+| --- | --- | --- | --- |
+| `●` | Default | `inset-solid` | Inset solid |
+| `▕░▏` | Framed shade | `` | Square |
+| `▕█▏` | Framed solid | `󰘷` | Shadow |
+| `▐█▌` | Thick frame | `󱓻` | Rounded square |
+| `▐██▌` | Wide thick frame | `󰿦` | Texture box |
+| `▐▌` | Split | `󰔌` | Texture |
+| `solid-2` | Solid 2 space | `` | Big dot |
+| `󰚍` | Solid | `󰝥` | Circle |
+
+Framed blocks use the row color across the entire center, including both middle cells of `▐██▌`. Split uses it on the left. The remaining strokes use the displayed theme’s `darker_background`. Solid 2 space paints the background of two spaces with the row color. Single glyphs and custom text use the row foreground color. The private-use glyphs require a compatible Nerd Font.
+
+**Inset solid** shows `█󰚍 ▌` with the row color on `󰚍`. The space after the icon leaves room for wide Nerd Font glyphs. Both edges and the backing behind the middle two cells use `darker_background`. Press **Alt-B** once from Solid to preview it, or run `dots config set theme.icons.swatch inset-solid` to save it.
+
+Single-character blocks, the thick frames `▐█▌` and `▐██▌`, and Inset solid include one trailing space before `swatch_gap`. With the default gap, two spaces separate these blocks from the color name. Setting the gap to zero leaves one space.
 
 ## Web bookmark icons
 

@@ -64,10 +64,14 @@ class Completion(unittest.TestCase):
                 self.assertEqual(records(shell, 'tmux', 'icons', 'co'), expected)
                 self.assertEqual(records(shell, 'icon', '--app', 'tmux', 'co'), expected)
 
-    def test_agent_footer_and_rod_spinner_choices_across_frontends(self):
+    def test_agent_footer_spinner_and_theme_block_choices_across_frontends(self):
         from native_completion import complete
         for shell in ('bash', 'zsh', 'fish', 'nu', 'xonsh', 'powershell'):
             for key, prefix, expected in (('cli.spinner','counting-', 'counting-rods'),
+                                          ('theme.icons.swatch','▕█','▕█▏'),
+                                          ('theme.icons.swatch','▐██','▐██▌'),
+                                          ('theme.icons.swatch','solid-', 'solid-2'),
+                                          ('theme.icons.swatch','inset-', 'inset-solid'),
                                           ('tmux.agents.context_label', 'counting-', 'counting-rods'),
                                           ('icons.tmux.agents.compactions','',''),
                                           ('icons.tmux.agents.subagents','','')):

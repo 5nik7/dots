@@ -292,8 +292,9 @@ For `dots git publish --all`, ignore rules exclude new files; already tracked
 files remain eligible even under ignored directories. Staging preserves registered
 submodule pointers and may leave partial index changes on failure; see [Git](git.md).
 
-`dots theme switcher` is an interactive-only route: fullscreen FZF selection with
-a live bottom palette preview and current published FZF colors, falling back to
+`dots theme switcher` uses fullscreen FZF with a live palette preview on the right
+and current published FZF colors. **Alt-B** cycles through color blocks in the
+preview without saving. **Alt-C** changes views. The switcher falls back to
 Gum or a numbered menu. Palette
 review and Back/Apply/Cancel use Gum when available, otherwise a numbered menu. It takes no
 arguments. Only Apply calls the existing publisher. Nonterminal input/output is
@@ -691,7 +692,13 @@ Bash/Zsh/Fish completion include operations, bundled/shared style keys, query
 formats and attribute flags. The `file-color-key` metadata provider reads those
 rule keys without executing a theme-family extension.
 
-`theme colors` and human `theme show ID` list the current source colors.
+`theme colors` and human `theme show ID` list the current source colors in a
+[table](themes.md#color-tables) with the theme and flavor above both columns.
+The displayed theme’s background stops at the table border. The
+[color block setting](configuration.md#theme-color-tables) accepts single glyphs,
+multi-glyph blocks, `inset-solid` for a backed `󰚍` between `█` and `▌`
+and `solid-2` for two background-colored spaces. Single glyphs, the thick frames
+`▐█▌` and `▐██▌`, and `inset-solid` include one space before the configured gap.
 `theme colors styles` and `theme show ID --styles` show file types, MIME,
 extension and Git rules. `theme colors syntax` and `theme show ID --syntax`
 show the sample. The Theme menu offers all three reports. Use Alt-C in the

@@ -19,6 +19,14 @@ ZSH = shutil.which('zsh')
 NVIM = shutil.which('nvim')
 
 
+def fixture_swatch(repo, glyph):
+    """Give the disposable checkout a known starting block for rendering and cycling."""
+    path = repo / 'default/config.json'
+    data = json.loads(path.read_text(encoding='utf-8'))
+    data['theme']['icons']['swatch'] = glyph
+    path.write_text(json.dumps(data), encoding='utf-8')
+
+
 class Themes(unittest.TestCase):
     def setUp(self):
         if os.name == 'nt' or not BASH:

@@ -265,9 +265,29 @@ def wrap_cells(text, limit):
     yield part
 
 
+def table_swatch(prefs, preview):
+    """The picker advances from the effective preference without changing it."""
+    from style_catalog import THEME_SWATCHES
+    mode = os.environ.get('DOTS_ICONS', 'auto')
+    if mode != 'always' and not (mode == 'auto' and sys.stdout.isatty() and os.environ.get('TERM', 'dumb') != 'dumb'):
+        return '', '', ''
+    glyph = display(prefs.icon('theme.swatch', app='cli') or '')
+    step = os.environ.get('_DOTS_THEME_BLOCK_STEP', '')
+    if not preview or not step.isdecimal() or len(step) > 10:
+        return glyph, '', ''
+    choices = list(THEME_SWATCHES)
+    if glyph not in THEME_SWATCHES:
+        choices.insert(0, glyph)
+    index = (choices.index(glyph) + int(step)) % len(choices)
+    glyph = choices[index]
+    name = THEME_SWATCHES[glyph][0] if glyph in THEME_SWATCHES else ('Custom' if glyph else 'Hidden')
+    return glyph, name, f'{index + 1}/{len(choices)} · '
+
+
 def render_report(palette, directory, title, action, group, fmt):
     from color_formats import metric
     from config_values import Controls
+    from style_catalog import THEME_SWATCHES, swatch_glyphs, swatch_padding
     from style_config import Styles
     if action == 'styles':
         from palette_native import styles
@@ -292,58 +312,84 @@ def render_report(palette, directory, title, action, group, fmt):
             return text
         return (escape(role) if role.startswith('#') else codes[role]) + text + view.reset + view.base
 
-    def line(text):
-        pad = ' ' * (view.columns - width(text)) if view.base else ''
-        print(view.base + text + pad + view.reset)
-        view.lines += 1
-
-    icons = os.environ.get('DOTS_ICONS', 'auto')
-    glyph = ''
-    if icons == 'always' or (icons == 'auto' and sys.stdout.isatty() and os.environ.get('TERM','dumb') != 'dumb'):
-        glyph = display(prefs.icon('theme.swatch', app='cli') or '')
+    choice, block_name, position = table_swatch(prefs, view.pane_height)
+    preset = THEME_SWATCHES.get(choice)
+    glyph = swatch_glyphs(choice)
     indent, padding = settings['indent'], settings['cell_padding']
-    gap = settings['swatch_gap'] if glyph else 0
+    gap = swatch_padding(choice) + settings['swatch_gap'] if glyph else 0
     cells = [(key, hexval, metric(hexval, fmt).replace('\x1b', r'\e')) for _, key, hexval in group]
     label = 'Hex' if fmt == 'hex' else fmt.upper()
-    if view.columns < 12 + indent + 4 * padding + width(glyph) + gap:
-        indent = padding = gap = 0
+    # Keep room for "accent", its hex value and three borders before padding.
+    if view.columns < 16 + indent + 4 * padding + width(glyph) + gap:
+        indent = padding = 0
     if width(glyph) + gap > view.columns - 7:
         glyph, gap = '', 0
     offset = width(glyph) + gap
     room = view.columns - 3 - indent - padding * 4
     left = max([5] + [offset + width(key) for key, _, _ in cells])
     right = max([width(label)] + [width(value) for _, _, value in cells])
+    # The title can use the space occupied by the padded column divider.
+    title = display(title)
+    divider_width = 1 + 2 * padding
+    left = max(left, min(room, width(title) - divider_width) - right)
     if left + right > room:
         right = min(right, max(room // 2, room - left))
         left = room - right
     if offset >= left:
         glyph, offset = '', 0
     space = ' ' * padding
+    prefix = ' ' * indent + view.base
+    border = codes.get('border', '')
     edge = paint('border', '│')
+    shade = view.colors.get('darker_background')
+    shadow = escape(shade) if view.base and shade else '\x1b[39m'
+    backing = escape(shade, bg=True) if choice == 'inset-solid' and view.base and shade else ''
+
+    def block(value):
+        if not view.base or len(glyph) == 1 or not preset:
+            return paint(value, glyph)
+        start = preset[1]
+        if start is None:
+            return escape(value, bg=True) + glyph + view.reset + view.base
+        before = shadow + glyph[:start] if start else ''
+        center = backing + escape(value) + glyph[start:-1]
+        if backing:
+            center += view.base
+        return before + center + shadow + glyph[-1] + view.reset + view.base
+
+    def line(*fields):
+        body = ''.join(edge + space + field + space for field in fields)
+        print(prefix + body + border + '│' + view.reset)
+
     def rule(chars):
         a, b, c = chars
-        border = a + '─' * (left + 2 * padding) + b + '─' * (right + 2 * padding) + c
-        line(' ' * indent + paint('border', border))
+        bar = a + '─' * (left + 2 * padding) + b + '─' * (right + 2 * padding) + c
+        print(prefix + border + bar + view.reset)
 
     def row(key, value, swatch=''):
         from itertools import zip_longest
         lead = offset if swatch else 0
         for index, (name, val) in enumerate(zip_longest(wrap_cells(key, max(1, left-lead)),
                                                        wrap_cells(value, right), fillvalue='')):
-            icon = paint(swatch, glyph) + ' ' * gap if lead and not index else ' ' * lead
+            icon = block(swatch) + ' ' * gap if lead and not index else ' ' * lead
             a = icon + paint('name' if swatch else 'label', name) + ' ' * (left - lead - width(name))
             b = paint('value' if swatch else 'label', val) + ' ' * (right - width(val))
-            line(' ' * indent + edge + space + a + space + edge + space + b + space + edge)
+            line(a, b)
 
-    for part in wrap_cells(display(title), view.columns):
-        line(paint('title', part))
-    rule('┌┬┐')
+    rule('┌─┐')
+    span = left + divider_width + right
+    block_label = position + block_name if width(position + block_name) <= span else block_name
+    for role, text in (('title', title), ('label', block_label)):
+        if not text:
+            continue
+        for part in wrap_cells(text, span):
+            line(paint(role, part) + ' ' * (span - width(part)))
+    rule('├┬┤')
     row('Color', label)
     rule('├┼┤')
     for key, hexval, value in cells:
         row(key, value, hexval)
     rule('└┴┘')
-    view.fill()
 
 
 def render_colors(doc, source, action=None, result=None, context=None, preview=False):

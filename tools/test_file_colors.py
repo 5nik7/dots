@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from test_themes import Themes, BASH, REPO
+from test_themes import Themes, BASH, REPO, fixture_swatch
 from public_fixture import copy_public_tree
 
 spec = importlib.util.spec_from_file_location('filecolors', REPO / 'lib/dots/themes/file-colors.py')
@@ -301,7 +301,7 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         self.assertEqual(plain, overview_plain)
         self.assertEqual(shown, self.dots('theme','catppuccin','mocha','show',env=env).stdout)
         self.assertEqual(shown, self.dots('theme',env=env).stdout)
-        self.assertTrue(plain.startswith('Catppuccin Mocha'))
+        self.assertEqual(plain.splitlines()[:2], ['┌' + '─' * 32 + '┐', '│ Catppuccin Mocha               │'])
         self.assertEqual(plain.count('#'), 74)
         for name, value in data.items():
             if isinstance(value, str) and value.startswith('#'):
@@ -372,8 +372,10 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
         import struct
         import termios
         import time
-        import unicodedata
-        for theme in ('catppuccin-mocha', 'catppuccin-latte'):
+        fixture_swatch(self.repo, '●')
+        for theme, flavor, accent, background in (
+                ('catppuccin-mocha', 'Mocha', '203;166;247', '30;30;46'),
+                ('catppuccin-latte', 'Latte', '30;102;245', '239;241;245')):
             for columns in (40, 80, 120):
                 with self.subTest(theme=theme, columns=columns):
                     master, slave = pty.openpty()
@@ -402,15 +404,26 @@ v.validate(t); assert(t.colors.type.dir == "#a6e3a1"); assert(t.styles.type.dir.
                         os.close(master)
                         if slave is not None: os.close(slave)
                     output = output.decode().replace('\r\n','\n')
-                    self.assertIn('\x1b[48;2;', output)
+                    lines = output.splitlines()
+                    self.assertIn(f'\x1b[1;38;2;{accent}mCatppuccin {flavor}\x1b[0m', lines[1])
                     self.assertNotIn('File types', output)
-                    self.assertIn('󰝥', output)
                     self.assertIn('selection_background', output)
                     self.assertEqual(output.count('#'), 74)
-                    for line in output.splitlines():
-                        self.assertTrue(line.endswith('\x1b[0m'))
-                        text = re.sub(r'\x1b\[[0-9;:]*m','',line)
-                        self.assertLessEqual(sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in text), columns)
+                    plain = re.sub(r'\x1b\[[0-9;:]*m', '', output).splitlines()
+                    self.assertEqual(plain[:5], [
+                        '┌───────────────────────────────────┐',
+                        f'│ Catppuccin {flavor}                  │',
+                        '├─────────────────────────┬─────────┤',
+                        '│ Color                   │ Hex     │',
+                        '├─────────────────────────┼─────────┤',
+                    ])
+                    self.assertEqual(plain[-1], '└─────────────────────────┴─────────┘')
+                    if flavor == 'Mocha':
+                        self.assertEqual(plain[5], '│ ●  accent               │ #cba6f7 │')
+                    for line, text in zip(lines, plain):
+                        self.assertEqual(len(text), 37)
+                        self.assertTrue(line.startswith(f'\x1b[48;2;{background}m'))
+                        self.assertTrue(line.endswith(text[-1] + '\x1b[0m'))
         for controls in ({'DOTS_COLOR':'never'}, {'DOTS_COLOR':'auto'},
                          {'DOTS_COLOR':'auto','NO_COLOR':'1'}, {'DOTS_COLOR':'auto','TERM':'dumb'}):
             output = self.dots('theme','colors','--theme','catppuccin-mocha',env={**self.env,**controls}).stdout

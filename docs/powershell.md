@@ -41,6 +41,7 @@ Native PowerShell accepts `files add -g`, `files link` / `ln` with positional or
 ## Theme reports and exports
 
 Native PowerShell uses the [theme color reports](themes.md#color-tables).
+The [theme switcher](themes.md#interactive-theme-switcher) shows the FZF preview on the right. Alt-B cycles color blocks in that preview without saving a preference.
 `theme catppuccin mocha --array | ConvertFrom-Json` reads ordered records.
 `--raw` writes prefixed assignments such as `$dots_color_blue` to keep automatic
 variables safe. Generated initialization exposes `$dots_colors.blue.bg` and

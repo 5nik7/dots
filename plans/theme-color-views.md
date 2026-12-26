@@ -30,6 +30,36 @@ Verify that path without a second installer component. Windows app destinations
 do not change. No root README change is needed because setup, first commands
 and navigation are unchanged. Preserve unrelated checkout and Wiki work.
 
+## Color blocks and switcher, 2026-12-26
+
+**Implemented.** The sixteen presets include fourteen literal glyph choices and two named blocks. `solid-2` fills the background of two spaces with the exact row color and restores the table background before the gap. `inset-solid` places a row-colored `󰚍` and an extra cell for its right overhang on a dark backing between `█` and `▌`. One-character blocks, the thick frames `▐█▌` and `▐██▌`, and `inset-solid` include a trailing space before the configured gap. The thick frames use the row color for the whole center. Shadow strokes use the displayed palette’s `darker_background`. Custom literals and hidden swatches remain available.
+
+- Config **update** adds named presets and completion to `theme.icons.swatch`, with `●` as the Default preset. Profile inheritance and next-invocation activation still apply. A visible value for `solid-2` makes it possible to identify and complete the two-space preset.
+- Menu **update** moves the theme preview to the right on both frontends. Alt-B cycles blocks for this preview only. The table draws its own frame and refreshes on resize. Alt-C, Back, Apply, cancellation and the separate wallpaper layout remain available.
+- No route, alias, installation, Windows destination or introductory README changes are needed. Existing setup ships the renderer, Config catalog and picker. The topic guides and local Wiki cover the new options.
+
+**Termux verification.** Eight color-view tests, two file-color cases, seven picker cases, three menu cases and a six-shell completion case passed. Isolated FZF sessions on both controllers retained the block across candidate changes, reflowed the table at 40, 80 and 120 columns, and restored the saved block on review. Tests covered all presets, exact Mocha and Latte foreground spans, custom icons, inheritance, plain output, disabled icons and cancellation. The [presentation gate](../docs/presentation.md#acceptance-gate) still needs native Linux, WSL and Windows PowerShell 5.1 and 7 host checks.
+
+**Spacing follow-up.** Seven focused checks passed across appearance, FZF, completion and terminal widths. Mocha and Latte now use a 37-cell table by default. All single-character presets include the extra cell. Setting the gap to zero still separates a single glyph from its name. The Config and Alt-B choices include Solid 2 space.
+
+**Thick frames.** Seven focused tests passed on Termux, including both FZF controllers, all six completion frontends and Config inheritance. The fixtures set their own starting block so a saved choice cannot change the expected sequence. Bash and Termux PowerShell printed identical tables for both frames. All 74 Mocha rows used the expected center and edge colors for each frame. Previews fit 21, 40, 80 and 120 columns.
+
+**Thick frame spacing.** Config samples, table rows and Alt-B previews use the same extra space. The stored glyphs and completion values stay unchanged. Four focused tests passed on Termux for default and zero gaps, narrow wrapping and both FZF controllers. Bash and Termux PowerShell matched on all 74 Mocha rows with each frame. The tables measure 39 and 40 cells with standard spacing. At 21 columns the wider frame wraps the name and keeps the hex value intact.
+
+**Inset solid.** The left margin is one dark cell. In the checkout’s Termux font, the solid glyph extends about two thirds of a cell beyond its advance, so the second middle cell stays on the same backing. The final half block uses the displayed theme’s background. Config **update** keeps the same preset value and updates its sample. Menu **update** uses the same spacing in Alt-B previews. Completion values and shortcuts are unchanged.
+
+Five focused tests passed on Termux for Config, plain and colored spacing, zero gap, narrow layouts and both FZF controllers. Private tmux captures confirmed the printed table and picker use the same backgrounds and spacing. Bash and Termux PowerShell matched on all 74 rows of Mocha and Latte. The Mocha preview fit 21, 40, 80 and 120 columns. Six-shell completion passed when the preset was added.
+
+## Table frame and title, 2026-12-26
+
+**Implemented.** The theme and flavor share a single top cell spanning both columns. Long titles wrap by display width. The background ends at the right and bottom borders, including in switcher previews.
+
+- Config **update** sets the shared defaults for `theme.formatting.indent` to 0 and `theme.colors.title.fg` to `accent`. Bold stays enabled. Profile overrides still apply field by field on the next invocation.
+- Menu **update** applies to the Colors preview through the shared renderer. Human reports and native-only tables use the same layout. Styles, Syntax and selector actions are unchanged.
+- Existing wrappers and setup deliver the renderer and defaults. No changes to command grammar, help, aliases, six-shell completion, Windows destinations or README navigation are needed.
+
+**Termux verification.** All seven color-view tests, three file-color cases and three picker cases passed. Mocha and Latte kept the 36-cell frame at 40, 80 and 120 columns. A native-only table ended after 32 lines in a 100-line preview. Checks covered plain output, profile settings, FZF cycling and cancellation. All 296 Catppuccin rows matched the ordered JSON export. Bash and Termux PowerShell printed identical bytes for Latte and Mocha. A long title with wide and combining characters fit 8-, 24- and 80-column previews. Native Linux, WSL and Windows PowerShell 5.1 and 7 terminal checks remain pending.
+
 ## Verification on Termux, 2026-12-25
 
 - The isolated theme suite passed all 36 cases, including publication failure

@@ -426,11 +426,16 @@ prints sourceable initialization. Theme IDs complete from local data on Tab.
 ## Interactive theme switcher
 
 `dots theme switcher` requires terminal input and output. It prefers fullscreen
-FZF with the prompt/list at the top and a visible live palette preview below,
-occupying 70% of the height. Press **Alt-C** to cycle from Colors through
-Styles and Syntax without moving the selection. Scroll the preview to inspect
-the entire table. Each preview uses the candidate’s current sources and fills
-unused space with its background when color is enabled.
+FZF with the theme list on the left and a live preview on the right, occupying
+60% of the width. Scroll the preview to inspect the entire table.
+
+- **Alt-B** cycles through [color blocks](configuration.md#theme-color-tables) without saving. The preview starts with your configured block and shows its name below the theme title. Alt-B returns to Colors from any view. The preview keeps the block as you move between themes. Disable icons to hide the blocks and this shortcut.
+- **Alt-C** cycles through Colors, Styles and Syntax without moving the selection.
+- **Enter** opens the review with your saved appearance settings. **Esc** cancels. Applying a theme leaves the block preference unchanged.
+
+Each preview uses the candidate’s current sources. The Colors
+preview keeps the candidate’s background inside the table. Styles and Syntax
+fill the preview pane when color is enabled.
 Browsing never applies a theme. Without FZF it uses `gum filter`, or a numbered
 menu when neither tool is available or `TERM=dumb`; these fallbacks show the palette
 after selection. Backends are chosen once per invocation; selector failures never
@@ -775,9 +780,13 @@ and upstream license text beside its metadata. Pywal16 has no fixed palette: see
 ## Color tables
 
 `theme`, `theme colors`, a terminal `theme show ID` and a shortcut with a flavor
-or `show` display the selected source files. The table starts with the 48 resolved
-shared colors, then any extra shared hex entries in declaration order. All native
-colors follow in their original order, including repeated names. Catppuccin
+or `show` display the selected source files. By default, the table starts at the
+left edge. The top cell spans both columns and shows the theme and flavor in
+bold using that theme’s accent color. The background ends at the right and bottom borders.
+
+The first 48 rows show resolved shared colors, followed by any extra shared
+hex entries in declaration order. Native colors follow in their original order,
+including repeated names. Catppuccin
 Mocha has 74 rows. A theme with only shared colors gets one set of rows.
 When a palette lacks enough information to resolve background and foreground,
 use `theme show ID --native`, `theme colors --native --theme ID` or the shortcut’s
@@ -787,7 +796,12 @@ use `theme show ID --native`, `theme colors --native --theme ID` or the shortcut
 on a shortcut to switch views. Choose one view at a time. Style and syntax
 views do not support color filters or exports. The table’s glyph, spacing and
 text styles are [Config preferences](configuration.md#theme-color-tables).
-Swatches always use the actual hex value when decoration is enabled.
+The sample in each block uses the row’s exact hex value when color is enabled.
+Single-character blocks, the thick frames `▐█▌` and `▐██▌`, and **Inset solid** include a trailing
+space before the configured gap. Choose **Solid 2 space**
+(`solid-2`) to use the row color as the background of two spaces. **Inset solid**
+(`inset-solid`) gives the row-colored `󰚍` two cells on a `darker_background`
+backing between `█` and `▌`.
 
 ## Color formats and exports
 

@@ -19,17 +19,17 @@
       }
     },
     "daylight": {
-      "day": {
-        "fg": "yellow"
-      },
-      "night": {
-        "fg": "blue"
-      },
       "sunrise": {
         "fg": "yellow"
       },
       "sunset": {
         "fg": "orange"
+      },
+      "night": {
+        "fg": "palette.lavender"
+      },
+      "day": {
+        "fg": "palette.rosewater"
       }
     },
     "status": {
@@ -1630,13 +1630,13 @@
   },
   "theme": {
     "formatting": {
-      "indent": 1,
+      "indent": 0,
       "cell_padding": 1,
       "swatch_gap": 1
     },
     "colors": {
       "title": {
-        "fg": "foreground",
+        "fg": "accent",
         "bold": true
       },
       "border": {
@@ -1655,7 +1655,7 @@
       }
     },
     "icons": {
-      "swatch": "󰝥"
+      "swatch": "󰚍"
     }
   },
   "menu": {
