@@ -482,3 +482,7 @@ and optional binary-plugin evidence separate; see [completion checks](../../docs
 For the optional Codex quota widget, run `tools/test_codex_status.py` and `tools/test_tmux_quota.py`, then the affected widget/Gitmux/status/Config suites sequentially. Use an owned procfs fixture for quota presence, synthetic aistat providers and owned credential metadata. Follow [quota acceptance](../../docs/testing.md#codex-quota-widget).
 
 For setup tests, use `--offline` or `--no-dependencies` in addition to owned paths unless using fake providers. Run `tools/test_setup_dependencies.py` and `tools/test_setup_stages.py` for refreshed mappings or acquisition logic. For startup timing use the isolated shell-readiness PTY runner serially with stable before/after inputs. For bootstrap acquisition keep Git transport local and use temporary homes. Use the [startup verification guide](../../docs/testing.md#platform-profiles-and-startup-bundles) for interactive first-use, installer migration and preview regressions.
+
+For [native Git status](../../docs/testing.md#native-git-status), use owned
+Git fixtures and private tmux clients. Run the paired timing harness alone.
+Keep fresh CLI costs separate from worker scheduling and edit visibility.

@@ -237,9 +237,9 @@ def reload_consumers(root, selected, state, generation, changed):
                 server.verify()
                 if socket_key(server.socket)!=key: raise ValueError('server identity changed')
                 previous=server.read('show-options','-gqv','@dots-window-order').strip()
-                # Old session-local headings store literal spaces. Upgrade them
-                # once, without applying a pending window sort on a color change.
-                legacy=not server.read('show-options','-gqv','@dots-project-active-before')
+                # Upgrade old inline labels once, leaving pending sorts alone.
+                legacy=not (server.read('show-options','-gqv','@dots-project-active-before')
+                            and server.read('show-options','-gqv','@dots-workspace-cell-version').strip() == '2')
                 result=subprocess.run(server.command('source-file',str(generation/'tmux.visual.conf')),capture_output=True,timeout=5)
                 if result.returncode: raise ValueError('tmux refresh failed')
                 order_changed=(previous in ('manual', 'hierarchy') and
@@ -298,7 +298,7 @@ def refresh(root=None, *, dry=False, before=None, retry=True):
     templates=[root/'default/themed'/name for name in ('tmux.conf.tpl','fzf.sh.tpl','gum_env.sh.tpl')]
     from config_values import Controls
     inputs=[*Controls(root,selected).paths,LIB/'preference_files.py',*NVIM_INPUTS,*style.paths,*[Path(x['root'])/'profile.json' for x in selected['layers']],*templates,
-            root/'config/tmux/tmux.conf',root/'default/config.json',LIB/'config_values.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',LIB/'harness_indicators.py',LIB/'codex_title.py',LIB/'config_keys.py',LIB/'fzf_config.py',LIB/'style_config.py',LIB/'style_catalog.py',LIB/'theme_styles.py',Path(__file__),root/'config/gitmux/gitmux.conf']
+            root/'config/tmux/tmux.conf',root/'default/config.json',LIB/'config_values.py',LIB/'tmux_config.py',LIB/'tmux_controls.py',LIB/'git/mux_view.py',LIB/'harness_indicators.py',LIB/'codex_title.py',LIB/'config_keys.py',LIB/'fzf_config.py',LIB/'style_config.py',LIB/'style_catalog.py',LIB/'theme_styles.py',Path(__file__),root/'config/gitmux/gitmux.conf']
     if '_selector' in selected: inputs.append(Path(selected['_selector']))
     guards={str(p):digest(p) for p in inputs}
     stamp=hashlib.sha256(json.dumps({str(p):guards[str(p)] for p in inputs if p not in style.paths and p.name!='profile.json'},sort_keys=True).encode()).hexdigest()

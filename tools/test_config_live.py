@@ -240,6 +240,87 @@ class ConfigLive(unittest.TestCase):
                       '@dots-marker-plan-idle','#111111','#222222','#333333','#666666',"'<'","'P'","'I'","'READY'"):
             self.assertIn(token,fragment)
 
+    def test_widget_submodule_name_and_branch_follow_focus(self):
+        import tomllib
+        from git.mux_view import options, render
+
+        active = dict(role='active', path='dots', branch='main', availability='available',
+                      modified=38, untracked=11, insertions=1153, deletions=258)
+        child = dict(role='child', path='dots/git-it', branch='topic', upstream='origin/topic',
+                     availability='available', modified=9, untracked=3)
+        data = dict(complete=True, repositories=[active, child])
+        colors = dict(cyan='#94e2d5', foreground='#eeeeee')
+        for flavor in ('mocha', 'macchiato', 'frappe', 'latte', None):
+            swatches = {}
+            if flavor:
+                path = ROOT/'themes'/('catppuccin-' + flavor)/'palette.toml'
+                swatches = tomllib.loads(path.read_text())
+            prefs = snapshot(dict(colors=colors, palette=swatches), self.root)['apps']['tmux']
+            opts = options(prefs)
+            status = render(data, opts, section='status')
+            expected = swatches.get('sapphire', colors['cyan'])
+            self.assertIn('#[fg=' + expected + ',nobold] git-it#[default]', status)
+            self.assertEqual(status.count(expected), 1)
+            self.assertEqual(render(data, opts, section='status', plain=True),
+                             '!38 ?11 +1153-258 ·  git-it !9 ?3')
+            self.assertNotIn('topic', render(data, opts, section='widget'))
+            self.assertIn('topic', render(data, opts, plain=True))
+
+        opts['child'] = dict(opts['child'], layout=['branch', 'remote-branch', 'remote'])
+        self.assertEqual(render(data, opts, section='widget', plain=True), 'main !38 ?11 +1153-258')
+        self.assertIn('origin/topic', render(data, opts, plain=True))
+        self.assertIn('topic', render(dict(data, repositories=[dict(child, role='active')]),
+                                      opts, section='identity', plain=True))
+        middle = dict(child, role='parent', relative_path='git-it')
+        root = dict(active, role='parent', relative_path='.')
+        nested = dict(active, path='dots/git-it/lib', branch='inner')
+        text = render(dict(data, repositories=[nested, middle, root]), opts, section='widget', plain=True)
+        self.assertIn('inner', text)
+        self.assertIn('main', text)
+        self.assertNotIn('topic', text)
+        self.assertIn('git-it !9 ?3', text)
+
+    def test_native_git_projection_and_reset(self):
+        from config_cli import ControlPlan
+        from git.mux_view import options, render, published
+        self.icon.write_text('[apps.tmux.git]\nbranch="B"\n')
+        self.color.write_text('[apps.tmux.git.child]\nfg="#ab0022"\nbold=true\n')
+        self.generation()
+        changes = {'placement':'row','provider':'gitmux','refresh_seconds':2,'relatives_seconds':8,
+                   'active.layout':['branch'], 'child.icon':'C',
+                   'overrides':[dict(root=str(self.root),path='lib/a',icon='S',bg='#abcd00',bold=False)]}
+        for reset in (False, True):
+            before = effective(self.root)
+            plan = ControlPlan(self.root,context(self.root))
+            for k,v in changes.items():
+                plan.edit('apps.tmux.git.'+k,None if reset else v,unset=reset)
+            plan.apply('unset' if reset else 'set')
+            self.assertEqual(after_save(self.root,before)['status'],'complete')
+            fragment = (active(self.state)/'tmux-controls.conf').read_text()
+            opts = options(published())
+            self.assertEqual(opts['provider'],'native' if reset else 'gitmux')
+            self.assertEqual(opts['refresh_seconds'],1 if reset else 2)
+            self.assertEqual(opts['relatives_seconds'],5 if reset else 8)
+            self.assertIn("@dots-git-placement '"+('auto' if reset else 'row')+"'",fragment)
+            self.assertIn("@dots-git-provider '"+opts['provider']+"'",fragment)
+            row = dict(role='active', path=str(self.root), project=str(self.root), branch='main',
+                       availability='available', relative_path='.', modified=1, conflict=0)
+            child = dict(row,role='child',path=str(self.root/'lib/a'),relative_path='lib/a')
+            data = dict(complete=True,repositories=[row,child])
+            plain = render(data,opts,plain=True)
+            self.assertIn('Bmain',plain)
+            self.assertIn('fg=#ab0022',render(data,opts))
+            if not reset:
+                self.assertIn('Bmain · S a',plain)
+                self.assertIn('bg=#abcd00',render(data,opts))
+                self.assertIn('nobold',render(data,opts))
+                child['project'] = str(self.root.parent)
+                self.assertIn('C a',render(data,opts,plain=True))
+        for key,value in [('refresh_seconds',0),('scope','all'),('child.layout',[]),
+                          ('overrides',[dict(root=str(self.root),path='../outside')])]:
+            with self.assertRaises(ValueError):
+                ControlPlan(self.root,context(self.root)).edit('apps.tmux.git.'+key,value)
+
     def test_independent_numbers_and_status_presets_publish_and_reset(self):
         from config_cli import ControlPlan
         self.icon.write_text('[apps.tmux.status]\nunnamed="UNNAMED"\n')
@@ -552,8 +633,9 @@ class ConfigLive(unittest.TestCase):
         with patch('config_refresh.tmux_servers',return_value=([(server,socket_key(socket))],[])):
             # Simulate a legacy layout with a deferred hierarchy sort. A style
             # refresh must update the heading without moving a window.
-            for previous in ('hierarchy', None):
-                run('set-option','-gu','@dots-project-active-before')
+            for previous, missing in (('hierarchy', '@dots-project-active-before'),
+                                      (None, '@dots-workspace-cell-version')):
+                run('set-option','-gu',missing)
                 if previous:
                     run('set-option','-g','@dots-window-order',previous)
                 else:

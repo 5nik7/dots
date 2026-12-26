@@ -289,10 +289,20 @@ def description(key):
                 'spinner.mode':'Adaptive animates with one live tab. Always can trigger background toasts.',
                 'spinner.preset':'Shared spinner style used only in the Termux drawer',
                 'spinner.interval_ms':'Minimum milliseconds between drawer frames'}.get(key[18:], 'Termux drawer titles')
+    if key.startswith('apps.tmux.git.'):
+        return {'placement':'Inline, dedicated row or automatic overflow',
+                'provider':'Git status provider for the active pane',
+                'scope':'Registered parents and descendants to inspect',
+                'overrides':'Style registered paths in a specific outermost checkout',
+                'layout':'Ordered Git status fields and literal separators',
+                'relatives_seconds':'Seconds between related worktree checks',
+                'refresh_seconds':'Seconds between active worktree checks',
+                'max_stale_seconds':'Retain the last successful Git reading for this many seconds',
+                'timeout_ms':'Deadline per Git worker in milliseconds'}.get(key.split('.')[-1], 'Native Git status in tmux')
     if key == 'apps.tmux.git_row':
         return 'Move Git to a separate left-aligned row in worktrees'
     if key == 'apps.tmux.session.repository_icon':
-        return 'Look up the remote host icon beside the Git branch. The session badge is independent'
+        return 'Show the repository or submodule icon before a workspace name, or the host before an ungrouped Git branch'
     if key == 'apps.tmux.session.repository_color':
         return 'Apply repository and host colors to eligible session labels and enabled Git host icons'
     if key == 'apps.tmux.codex_usage.enabled':
@@ -351,7 +361,13 @@ def description(key):
     if key in ('colors.apps.tmux.agents.current.bg', 'colors.apps.tmux.agents.sessions.bg'):
         return 'Background behind agent sections and their padding'
     if key == 'colors.apps.tmux.windows.project.parent.fg':
-        return 'Parent project foreground when a submodule is selected. Inherits the active project foreground'
+        return 'Parent icon and name when a submodule is selected. Use palette.sky for a theme swatch with cyan fallback'
+    if key == 'colors.apps.tmux.git.child.name.fg':
+        return 'Submodule icon and name in Git status. Use palette.sapphire for Catppuccin with cyan fallback'
+    if key == 'colors.apps.tmux.windows.submodule.active.fg':
+        return 'Selected submodule icon and name'
+    if key == 'colors.apps.tmux.windows.project.active.fg':
+        return 'Selected project or repository icon and name'
     if key == 'colors.apps.tmux.indicators.open.fg':
         return 'Override the idle harness foreground in both current and inactive windows'
     if key in ('colors.apps.tmux.indicators.open.active.fg', 'colors.apps.tmux.indicators.open.inactive.fg'):

@@ -24,7 +24,7 @@ def snapshot(palette, root=None, *, styles=None,controls=None):
             if app is None or app in consumers('icons', key):
                 target['icons'][key] = styles.icon(key, app=app)
         if app=='tmux':
-            from tmux_controls import ICONS
+            from tmux_controls import ICONS, component_style
             # A tmux foreground of "default" is the terminal text color. The
             # status adapters need the row background for matching cell edges.
             target['background'] = styles.color('background')
@@ -33,7 +33,7 @@ def snapshot(palette, root=None, *, styles=None,controls=None):
                 if resolved['source']:target['icons'][key]=resolved['value']
         for role in roles:
             if app is not None and not fields(role,app):continue
-            doc = styles.style(role, app=app)
+            doc = component_style(styles, role) if app == 'tmux' else styles.style(role, app=app)
             resolved = {k: styles.color(v) if k in ('fg', 'bg') else v for k,v in doc.items()
                         if app is None or k in fields(role, app)}
             if resolved: target['colors'][role] = resolved

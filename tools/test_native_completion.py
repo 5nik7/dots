@@ -52,6 +52,15 @@ class NativeCompletion(unittest.TestCase):
     def query(self, *words, shell='nu'):
         return completion.complete(self.repo, shell, list(words))
 
+    def test_git_mux_routes(self):
+        for shell in ('powershell','nu','xonsh'):
+            for route in (('dots','git','mux'),('dots','git','it','mux')):
+                with self.subTest(shell=shell,route=route):
+                    values = lambda *tail: {r['value'] for r in self.query(*route,*tail,shell=shell)}
+                    self.assertEqual(values('--scope',''), {'current','parents','children','both'})
+                    self.assertIn('--no-stats',values('--no'))
+                    self.assertIn('-C',values('-'))
+
     def wiki_heading_fixture(self):
         (self.repo/'.dots').mkdir(exist_ok=True)
         shutil.copy2(ROOT/'.dots/wiki.json', self.repo/'.dots/wiki.json')

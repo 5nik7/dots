@@ -674,9 +674,9 @@ class Markers(unittest.TestCase):
             for edge in (before, after):
                 self.assertEqual((edge['fg'], edge['bg']), ('#112233', bg))
         self.publish()
-        check('active','#aabbcc','#654321',True)
+        check('active','#00ffff','#654321',True)
         check('inactive','#888888','#223344',False)
-        check('parent','#aabbcc','#445566',False)
+        check('parent','#00ffff','#445566',False)
         profile.write_text('[apps.tmux.windows.project.active]\nfg="#123456"\nbold=false\n'
                            '[apps.tmux.windows.project.inactive]\nbg="#778899"\nbold=true\n')
         self.publish()
@@ -723,8 +723,10 @@ class Markers(unittest.TestCase):
                     cells = styled_cells(result)
                     for pos in (0,-1):
                         self.assertEqual(cells[pos][1]['fg'], '#112233')
+                    self.assertEqual(cells[1][1]['fg'], '#778899')
+                    self.assertTrue(cells[1][1]['bold'])
                     if 'attention' in flags:
-                        self.assertEqual(cells[1][1]['fg'], '#55ff55')
+                        self.assertEqual(cells[len(shown)+2][1]['fg'], '#55ff55')
 
     def test_attached_label_padding_and_count_at_narrow_widths(self):
         self.configure('*',modes=CLASSIC)

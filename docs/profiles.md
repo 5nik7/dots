@@ -477,6 +477,7 @@ The `apps` namespace provides overrides for `cli`, `tmux`, `yazi`, `fzf`, `gum`,
 | Dots human reports, resources, Git, Todo, menus, keys, weather detail icons and Bash utility presentation | Shared UI/status/file/Git/navigation roles; `cli` overrides | Next command invocation |
 | FZF and Gum templates | UI/status fg/bg, with their app overrides | Visual config save/refresh; existing shells follow at the next prompt |
 | tmux and Termux activity | [Codex indicator styles, icons and Plan detection](configuration.md#codex-indicators-in-tmux) | Visual Config saves or refreshes update verified tmux servers |
+| Native Git widget | [Tmux Git roles, glyphs, layouts and local overrides](configuration.md#tmux-git-status) | Published tmux preferences and current palette |
 | Gitmux adapter | Git symbols in generated config; existing Git color roles | Published generation used by next status read |
 | Yazi generated flavor and Dots plugin | File/Git icons and UI accent; existing file/Git colors | Visual config save/refresh and the existing Yazi notification |
 | Opted-in Starship/Blastoff theme plugin | Existing Git symbol fields, shared palette | Visual config save/refresh through the literal first-party adapter |

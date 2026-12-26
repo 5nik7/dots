@@ -4988,8 +4988,8 @@
       "id": "5a6de8bccbc349069f8e14fe2f47d41f",
       "alias": null,
       "title": "create new 'git-it/dots git *' subcommand(s)/opt(s)/flag(s) that will provide the same native functionality of gitmux, but faster and with more options. ",
-      "notes": "extended support for submodules. submodule(s) specific customizations: colors, icons, git status info recursed from parent, and vise versa\n\ndynamic positioning/rendering. example, if terminal width is wide enough to output on a specific line then it will, but as files are modified, added, removed, etc git status is also dynamic. when status info can np longer fit it will output elsewhere or output less/condensed. main priority is FAST!",
-      "status": "open",
+      "notes": "extended support for submodules. submodule(s) specific customizations: colors, icons, git status info recursed from parent, and vise versa\n\ndynamic positioning/rendering. example, if terminal width is wide enough to output on a specific line then it will, but as files are modified, added, removed, etc git status is also dynamic. when status info can np longer fit it will output elsewhere or output less/condensed. main priority is FAST!\n\nAgreed native Git mux. Use current directory across all three routes, typed snapshots and verified parents and descendants without siblings. Default to inline then dedicated placement, active 1s and relatives 5s. Gate the native default on faster full-widget refresh and visibility with Gitmux kept as an explicit option. No live installation, reload or publication.\n\nImplemented all three native Git mux routes with verified parent and descendant status, role and exact-path appearance, active-first asynchronous scheduling, per-client fitting and an explicit Gitmux option. Passed the Termux refresh and edit-visibility gates. Acceptance evidence and pending desktop Linux, WSL and native Windows checks are recorded in plans/git-mux.md. Updated the local Wiki and the separate git-it working tree. All six required children verified.",
+      "status": "done",
       "priority": "normal",
       "tags": [
         "dots",
@@ -5004,8 +5004,8 @@
       "parent": null,
       "acceptance": [],
       "created": "2026-12-23T23:20:28.226945+00:00",
-      "updated": "2026-12-24T08:27:28.204508+00:00",
-      "completed": null,
+      "updated": "2026-12-26T02:00:19.787048+00:00",
+      "completed": "2026-12-26T02:00:19.787048+00:00",
       "removed": null,
       "label": "new-git-it"
     },
@@ -5433,6 +5433,135 @@
       "created": "2026-12-25T11:58:40.467184+00:00",
       "updated": "2026-12-25T13:24:01.020367+00:00",
       "completed": "2026-12-25T13:24:01.020367+00:00",
+      "removed": null
+    },
+    {
+      "id": "467f71890bf64b6bbfda0950069883a1",
+      "alias": null,
+      "label": "establish-gitmux",
+      "title": "Establish Gitmux compatibility and performance baselines",
+      "notes": "Depends on no other package. See the agreed native Git mux plan.\n\nRecorded the pre-change Termux benchmark harness and observed clean legacy provider timings. Dirty, large and attached edit captures are running.\n\nIsolated Termux before changes. 30 warm samples each clean, dirty, 3000 untracked. Legacy host-enabled medians 411.78/377.71/366.71 ms and p95 693.57/534.12/546.92 ms. Seven traced Git commands from git-it. Three attached edits median 10056.72 ms. Two actual Gitmux field and styled metric tests passed.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "Isolated fixtures cover Gitmux fields, current host-enabled widget, cold and warm timings, process counts and edit-to-visible latency."
+      ],
+      "created": "2026-12-26T00:55:48.970364+00:00",
+      "updated": "2026-12-26T01:01:12.050048+00:00",
+      "completed": "2026-12-26T01:01:12.050048+00:00",
+      "removed": null
+    },
+    {
+      "id": "2dccf1b6abc84b60a1263570ae36208e",
+      "alias": null,
+      "label": "native-git-snapshot",
+      "title": "Implement the native Git snapshot engine and command routes",
+      "notes": "Depends on 467f71890bf64b6bbfda0950069883a1. See the agreed native Git mux plan.\n\nFive isolated mux tests passed. Bash and native controller, plugin forwarding and standalone invocations agree. Verified standalone install and uninstall in a test prefix, one-line output, redirected JSON, syntax and context errors.\n\nFinal Git mux suite passed 8/8 including forced decoration, Unicode, linked worktree, conflict and divergence, controls, bounded deadlines, route and package parity. Built-in without plugin passed both shell and Python frontends. Existing Git controller status, four Bash/native submodule regressions and optional git-it setup/forwarding passed. PowerShell runtime testing remains pending on native Windows.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "dots git mux, git-it mux and dots git it mux agree on current-directory inspection, options, safe tmux, plain and schema-1 JSON output.",
+        "Built-in Dots works without the plugin or Bash on Windows. Standalone mux uses standard-library Python without a build or Dots. Existing commands remain compatible."
+      ],
+      "created": "2026-12-26T00:55:54.515744+00:00",
+      "updated": "2026-12-26T01:57:41.310049+00:00",
+      "completed": "2026-12-26T01:57:41.310049+00:00",
+      "removed": null
+    },
+    {
+      "id": "72b880193eac4088923e6470562bc3d0",
+      "alias": null,
+      "label": "bidirectional-registered",
+      "title": "Implement bidirectional registered-submodule inspection",
+      "notes": "Depends on 2dccf1b6abc84b60a1263570ae36208e. See the agreed native Git mux plan.\n\nLocal nested, sibling and unregistered fixtures pass in tools/test_git_mux.py. Checked parent and descendant scope, dirty content, moved/staged/deleted pointers, unavailable and unsafe paths, repository limit and deadline. Files and gitlinks remain separate.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "Verify parent chains and registered descendants, omit siblings, separate file counts and pointer changes, and report named changes and incomplete coverage safely under bounds."
+      ],
+      "created": "2026-12-26T00:55:57.732190+00:00",
+      "updated": "2026-12-26T01:57:52.788912+00:00",
+      "completed": "2026-12-26T01:57:52.788912+00:00",
+      "removed": null
+    },
+    {
+      "id": "fefb964f79c14a3b80b3f5895a3154ac",
+      "alias": null,
+      "label": "integrate-native-status",
+      "title": "Integrate native status appearance and behavior with Config",
+      "notes": "Depends on 2dccf1b6abc84b60a1263570ae36208e, 72b880193eac4088923e6470562bc3d0. See the agreed native Git mux plan.\n\nConfigLive.test_native_git_projection_and_reset and GitItTest.test_mux_without_dots passed. Checked published layouts, exact checkout and path match versus nonmatch, foreground/background and font overrides, validation, reset, git-it hostAlias, symbols and styles.\n\nDry runs validated the public Config keys for role layouts, symbols, colors and exact overrides. Published Config projection and reset passed. All 14 explicit Gitmux and theme tests passed including the corrected selector fixture rerun.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "Verify roles, exact local checkout and registered path overrides, layout, timing and provider controls from Config through real consumers. Test validation, inheritance, reset, standalone settings and legacy Gitmux selection."
+      ],
+      "created": "2026-12-26T00:56:01.837859+00:00",
+      "updated": "2026-12-26T01:58:30.438547+00:00",
+      "completed": "2026-12-26T01:58:30.438547+00:00",
+      "removed": null
+    },
+    {
+      "id": "f4a30d309bbd4ab48462beb5870cd361",
+      "alias": null,
+      "label": "asynchronous-refresh",
+      "title": "Implement asynchronous refresh and adaptive tmux layout",
+      "notes": "Depends on 2dccf1b6abc84b60a1263570ae36208e, 72b880193eac4088923e6470562bc3d0, fefb964f79c14a3b80b3f5895a3154ac. See the agreed native Git mux plan.\n\nPrivate Termux clients passed 40/80/120 columns, forced and automatic placement, edits and shrink hysteresis, two clients, escaped branch, retention and expiry. Mocked warm redraw and resize reject any subprocess. One and five second schedules verified independently.\n\nFinal Termux runs passed five native mux tests including parent and child live changes, distinct 40 and 120 column views, preserved manual height and hidden component. Five bar controller tests, 21 layout tests and 23 widget tests passed in private fixtures. No real tmux reload.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "Private clients verify active and relative schedules, shared bounded cache, failure retention, dynamic inline and dedicated placement, per-client condensation and stable height across edits and resizes."
+      ],
+      "created": "2026-12-26T00:56:04.397843+00:00",
+      "updated": "2026-12-26T01:58:46.874886+00:00",
+      "completed": "2026-12-26T01:58:46.874886+00:00",
+      "removed": null
+    },
+    {
+      "id": "00767109d9144c99b5b3c7648aa43765",
+      "alias": null,
+      "label": "verify-performance",
+      "title": "Verify performance, switch defaults and complete delivery",
+      "notes": "Depends on 467f71890bf64b6bbfda0950069883a1, 2dccf1b6abc84b60a1263570ae36208e, 72b880193eac4088923e6470562bc3d0, fefb964f79c14a3b80b3f5895a3154ac, f4a30d309bbd4ab48462beb5870cd361. See the agreed native Git mux plan.\n\nPassed performance gate and selected native by default. Paired 30-sample host-enabled Termux worker medians native vs Gitmux (ms) clean 370.66 vs 578.34, dirty 371.20 vs 532.74, large 472.17 vs 578.11. All three p95 improved. Median visibility for three edits 1928.27 vs 10056.72 ms. Bare Gitmux remains faster in isolation. Metadata validated 353 commands. Six-shell provider checks passed.\n\nDelivery verified. The standalone Bash, Fish and Zsh adapters complete scope choices after installation. Built-in help and native completion tests passed with no plugin. Metadata, manual generation, mandoc, syntax, isolated lint, 952 relative links, three diff checks and full local Wiki build/check passed. ShellCheck used --extended-analysis=local after the unrestricted aggregate analysis grew past 3 GB on Termux. The current generator also carried pre-existing theme and Todo metadata drift into dots.1. Root README and menu decisions, existing bootstrap links, separate git-it helper installation and native platform checks are documented in plans/git-mux.md. No live reload, install, push or publication.",
+      "status": "done",
+      "priority": "normal",
+      "tags": [
+        "dots"
+      ],
+      "due": null,
+      "parent": "5a6de8bccbc349069f8e14fe2f47d41f",
+      "acceptance": [
+        "Faster median host-enabled refresh and edit-to-visible latency without material p95 regression on representative Termux fixtures. Zero Git on warm redraw or resize. Switch defaults only after passing and retain Gitmux selection.",
+        "Verify static help, metadata, Bash/Zsh/Fish/PowerShell/Nushell/Xonsh completion including aliases, scoped plugin packaging, plain and styled presentation at 40/80/120 and native coverage limitations.",
+        "Update existing Config browser without a separate status popup. Verify installation and bootstrap integration, canonical docs, generated Wiki, focused plan, standalone manual and README. Keep root README unchanged because setup and navigation are unchanged."
+      ],
+      "created": "2026-12-26T00:56:06.718542+00:00",
+      "updated": "2026-12-26T02:00:13.462431+00:00",
+      "completed": "2026-12-26T02:00:13.462431+00:00",
       "removed": null
     }
   ]

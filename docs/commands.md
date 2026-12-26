@@ -178,12 +178,14 @@ the published colors. See [Vivid and FSH](themes.md#vivid-and-fast-syntax-highli
 
 On Termux, Files mapping/registration commands accept `${PREFIX}/...` destination templates and absolute paths under the explicit Termux prefix. The token is unavailable on other platforms; missing/invalid roots retain the [catalog destination rules](files.md#ownership-and-formats). This extends existing target values without adding a route or option.
 
-The [Git reference](git.md) defines `dots git info|submodule|submodules|status|publish|sync`, recursive
+The [Git reference](git.md) defines `dots git mux|info|submodule|submodules|status|publish|sync`, recursive
 semantics, configuration, compact views and JSON. Git synchronization now belongs
 to `dots git sync`; the former proposed `dots repo pull` spelling is superseded.
 This remains distinct from future bootstrap and optional-source resolution.
 
 Run `dots git` for help, `dots git path` for the selected worktree root, and `dots git -R --https` for its HTTPS URL. Use `dots git it info` to inspect the caller’s worktree. Use `dots git it -s` for the complete status or `dots git it -R --https` for the HTTPS remote URL. See the [git-it plugin](plugins.md#git-it).
+
+`dots git mux [-C DIR] [--plain|--json] [--width N] [--scope current|parents|children|both] [--depth N] [--timeout-ms N] [--no-stats]` renders [local Git status](git.md#git-status-for-tmux). This leaf starts in the caller's directory. `--directory` is the long spelling of `-C`. The optional `dots git it mux` and `git-it mux` also accept `--config FILE` or `--no-config`.
 
 Implemented routes: `dots git info`, `dots git submodules`,
 `dots git submodules info`,
@@ -986,7 +988,7 @@ For schema-2 file compositions, `dots files edit --platform NAME` edits that bas
 
 `dots config get|set|unset|explain codex.alerts.{regular,finished,plan_ready}.toast.FIELD` and the sibling `vibrate.FIELD` manage [toast](configuration.md#codex-warning-toast) and [vibration](configuration.md#codex-vibration) settings in native TOML. The Config popup and completion expose the same fields. Explain identifies inherited finished values for `plan_ready`. Config saves retain journals and send no alerts.
 
-Use `dots config browse --query tmux.agents` for [agent rows and Codex title fields](configuration.md#tmux-agent-rows). `tmux.git_row` controls the worktree row. The [optional status title setup](tmux.md#agent-rows) adds `--status-title` to the existing Codex notification maintenance helper. Config edits alone leave Codex's native settings and hooks unchanged.
+Use `dots config browse --query tmux.agents` for [agent rows and Codex title fields](configuration.md#tmux-agent-rows). [Git placement and appearance](configuration.md#tmux-git-status) use `tmux.git`. The [optional status title setup](tmux.md#agent-rows) adds `--status-title` to the existing Codex notification maintenance helper. Config edits alone leave Codex's native settings and hooks unchanged.
 
 Use `dots config browse --query tmux.indicators` to edit [Codex indicators](configuration.md#codex-indicators-in-tmux), including Thinking, active and idle Plan mode and the implementation prompt. The `tmux.indicators.plan.enabled` setting controls visible Codex pane checks. Use `tmux.indicators.{copy,prefix,zoom}.enabled` to toggle each mode label separately. A green completion has its own `tmux.indicators.finished.text`. Human Config details and `dots config explain` show illustrative window markers without querying an account. Scalar and JSON values retain the stored preset. The [harness options](configuration.md#harness-icons-and-subagents) cover icon selection, foregrounds, counts, the selected-window flash duration and editor mode colors. Use `dots config set icons.tmux.harness.codex slice --profile termux` for a [weekly quota indicator](configuration.md#show-weekly-quota-in-the-harness-icon). Completion and the Config picker offer `slice` on each harness icon key. Use the [status presets](configuration.md#choose-a-status-icon) to choose which triggers replace it. Browse `dots config browse --query digits` for independent [number styles](configuration.md#choose-number-styles) on Termux tabs, tmux sessions, windows and agent counts.
 

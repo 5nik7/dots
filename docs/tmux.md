@@ -38,7 +38,7 @@ Each window shows one compact indicator for a foreground Codex, Claude Code or P
 
 | State | Example with shared defaults | Marker or alert color |
 | --- | --- | --- |
-| Codex idle or Ready, named or unnamed | `1 shell ` | Normal-weight `light_foreground` in the selected window and `dark_foreground` elsewhere |
+| Codex idle or Ready, named or unnamed | `1 shell ` | Bold `light_foreground` in the selected window and `dark_foreground` elsewhere |
 | Codex idle in Plan mode, named or unnamed | `1 shell ` | Normal-weight `magenta` without dimming |
 | Working or Thinking with two subagents | `1 shell  𝟸` | Bold `accent` |
 | Working or Thinking in Plan mode | `1 shell ` | Bold `magenta` |
@@ -84,13 +84,17 @@ Use Pi's `/reload` or open a new session. The Pi observer requires the interacti
 
 ### Status rows
 
-The session and window labels meet at `▕▏`, as in `▏dots▕▏1▕▏2 ▕▏3▕`. The `▏` and `▕` edges normally use the theme’s `background` as their foreground, including the first glyph on a row. While **Implement this plan?** is pending, both edges take the label’s Plan-ready color. Red questions and green completions keep the ordinary edge foreground. Each edge keeps its section’s fill.
+Adjacent cells meet at `▕▏`. In automatic workspaces the opening edge of an ordinary heading, window or Git cell uses the separator shade (`darker_background`). Its closing edge uses `background`. Each edge keeps the cell’s fill. While **Implement this plan?** is pending, both edges take the Plan-ready color. Red questions and green completions keep the ordinary alert edges.
 
 The [padding controls](configuration.md#tmux-status-dividers-and-padding) keep empty sides empty. Internal spaces and the extra cell after wide icons stay in place. The dots between quota and Git and between model and reasoning keep their own styles.
 
 On Termux the upper row shows the clock, Termux tab numbers when there are multiple tabs, and the battery. The lower row shows tmux sessions and windows. Linux and WSL start with the session and window row. COPY, PRFX and ZOOM stay on the right.
 
-The selected pane adds a left-aligned Git row in a worktree. A GitHub checkout might show `󰊤 main !1 ?2 +45-4`. Changing directories or switching windows removes the row outside Git. Set `tmux.git_row` to `false` for the earlier inline placement. Omitting Git from the visible component lists disables both placements. An existing local session override of tmux's status height takes precedence.
+The selected pane’s [native Git status](git.md#git-status-for-tmux) follows the windows. Dots measures the project labels, windows, padding, quota and mode indicators for each client. When the active branch and metrics fit, they share one cell. As changes accumulate, the metrics move to a second line first. If the branch alone is too long, it joins them below. Parent and changed child details use spare room, with a count for omitted repositories when it fits. A child shows its branch only when its checkout has focus.
+
+Tmux shares the row count across clients. A narrow client can open an extra row while a wider client keeps Git next to its windows. After the contents fit again, Dots releases the row after two polls with four cells to spare, or three polls for a closer fit. Leaving a worktree clears Git. A local session height takes precedence.
+
+Use [`tmux.git.placement`](configuration.md#tmux-git-status) to force `row` or `inline`. Omitting Git from the visible component lists disables both placements. An explicit `tmux.git_row` remains effective for previously configured layouts. Choose `tmux.git.provider=gitmux` to keep the external Gitmux widget and its YAML.
 
 ### Agent rows
 
@@ -156,30 +160,42 @@ Use [agent row settings](configuration.md#tmux-agent-rows) to change the preset,
 
 In automatic workspaces the lower row follows the selected pane’s directory in each window. Dots sorts the **actual tmux windows** from parent to child. Within each directory, hidden names come first, then other names. Both sets use alphabetical order, with projects and ordinary directories together. Changing directory or selecting another pane can change the window number. The same window and pane stay selected. Alt+number, Prefix+number, next and previous follow the row.
 
-For example, opening two windows in `home` gives `▏home▕▏1▕▏2▕`. A single leaf keeps its name beside its number. A directory gets a heading when several windows share it or when it has ordinary child windows. Projects start their own groups. Each heading selects the first window in its group.
+Each project or directory heading comes before its window cells. Click a heading to select its first window. With just one window, its number disappears and any activity marker keeps its own cell. The window marker uses a small padding space after ``. The footer has a separate `icons.tmux.agents.codex` badge.
 
 ```text
-▏1 .config▕▏2 dots▕
-▏home▕▏1▕▏.config▕▏2▕▏3▕▏4 dots▕
-▏termux▕▏1▕▏2 home▕▏dots▕▏3▕▏4▕▏5 config▕▏6 nvim▕
-▏dots▕▏1▕▏2▕▏3▕▏config▕▏4▕▏5▕
+▏󰊤 dots▕▏ ▕▏main▕
+▏󰊤 dots▕▏ git-it▕▏ ▕▏main▕
+▏󰊤 dots▕▏1▕▏ git-it▕▏2▕▏3▕▏main !9 ?3 +123-11▕
 ```
 
-- A single window shows `home`, `dots` or `▏dots▕▏config▕`. A standalone indicator has its own edges, as in `▏dots▕▏▕`. Dots reserves space for it before shortening the name.
+In the middle example, only the submodule has a window. Its direct Git parent has its own cell with the same styling as an open parent. This heading has no window number or click target. In the last example the parent has window 1. Windows 2 and 3 belong to the submodule. When the metrics no longer fit, the same three windows can look like this.
+
+```text
+▏󰊤 dots▕▏1▕▏ git-it▕▏2▕▏3▕▏main▕
+▏!9 ?3 +123-11▕
+```
+
+With the parent focused, Git status can show a changed submodule alongside the parent’s counts. Here the second ` git-it` uses Catppuccin sapphire or the theme’s cyan. The change counts keep their own colors.
+
+```text
+▏󰊤 dots▕▏1▕▏2▕▏ git-it▕▏3▕▏main▕
+▏!38 ?11 +1153-258 ·  git-it !9 ?3▕
+```
+
 - Aliases share their resolved directory. Equal basenames get enough parent names to distinguish them. The Termux app directory `/data/data/com.termux` reads `termux`. Custom window names stay visible.
-- The selected directory is bold blue on `selection`. The selected project is bold `hint` on `selection`, including while you work in a subdirectory. In `▏dots▕▏3▕▏4▕▏5 config▕`, selecting 5 highlights both `dots` and `config`.
-- Inactive names use regular `muted` on `dark_background`. When you select a Git submodule, its open direct Git parent uses the active project foreground at regular weight on `lighter_background`. An ordinary ancestor or a separate nested repository gets no special treatment. Alerts take priority over the window’s text and fill colors.
+- The selected directory is bold blue on `selection`. Selected projects and submodules are bold cyan. Selecting window 2 in `▏󰊤 dots▕▏1▕▏config▕▏2▕` highlights both `dots` and `config`.
+- Inactive names use regular `muted` on `dark_background`. The selected submodule’s direct Git parent uses regular text on `lighter_background`, with Catppuccin sky or a cyan fallback. A separate nested repository keeps its own heading. [Choose individual colors](configuration.md#tmux-git-status) for the project, submodule and parent. Alerts retain priority in the window cell.
 - Windows in the same directory keep their relative order. **Alt+Shift+Left/Right** moves a window within that directory. Set `tmux.windows.order` to `manual` in Dots Config to keep your own order across directories. Separate runs of the same location then get their own labels. Set it back to `hierarchy` to sort again. A native bell, activity or silence flag can postpone a move until the alert clears.
 
-The number before a project name identifies an attached session. With one attached Dots session and three windows, the row starts with `▏dots▕▏1▕▏2▕▏3▕`. Attach a second session for the same project and the labels become `1 dots` and `2 dots` in creation order. Detaching either session removes the number from the other label. Two tabs viewing the same session count once. Detached sessions remain available in the [session browser](#browse-sessions). Window indexes stay independent.
+The number before a project name identifies an attached session. With one attached Dots session and three windows, the row starts with `▏󰊤 dots▕▏1▕▏2▕▏3▕` for a GitHub remote. Attach a second session for the same project and the labels become `1 󰊤 dots` and `2 󰊤 dots` in creation order. Detaching either session removes the number from the other label. Two tabs viewing the same session count once. Detached sessions remain available in the [session browser](#browse-sessions). Window indexes stay independent.
 
-The same rule applies to sessions sharing an exact logical label outside a project. Automatic multi-project sessions keep their `multi-*` identity and picker grouping. Manually named and unmanaged sessions keep the ordinary list. Published window numbers use bold `cyan` on `selection_background` when selected and bold, dimmed `light_foreground` otherwise. Custom window names retain their window styles.
+The same rule applies to sessions sharing an exact logical label outside a project. Automatic multi-project sessions keep their `multi-*` identity and picker grouping. Manually named and unmanaged sessions keep the ordinary list. Published window numbers use bold `cyan` on `selection_background` when selected and bold `dark_foreground` otherwise. An alert keeps its own marker, name and edge colors. The unfocused number stays bold and undimmed.
 
 Foreground harness windows use their own attention state. Native tmux bells, activity and silence flags remain visible as red warnings on other windows. In the optional session list, a warning from a separate shell window can still turn the session label red.
 
 Current Termux tab numbers use bold `bright_foreground` on `selection_background`. Other tabs use bold `dark_foreground` on `dark_background`, without dimming or underlining. The three mode indicators can appear together. Shared Config labels are `C` while the pane is in a tmux mode, `PRFX` during a client prefix and `ZOOM` while the window is zoomed. The native fallback spells out `COPY` and `PREFIX`. Each label uses bold `darker_background` on green, with an accent fill for the prefix. Disable one with `tmux.indicators.{copy,prefix,zoom}.enabled` or set its text to empty to remove the entire box. The main configuration owns the layout and the generated theme supplies colors. A Nerd Font is needed for the icons. See [tmux theme integration](themes.md#tmux).
 
-Gitmux prefixes the active pane’s branch with its remote host icon, including in multi-project sessions. The glyph uses the theme accent by default. With a GitHub remote, the Git segment reads `󰊤 main`; a local repository without a remote shows `main`. The icon uses optional `git-it` host discovery and a Nerd Font. With `tmux.session.repository_icon=false` Dots skips the host lookup and keeps branch status. Git and host metadata share a worktree cache keyed by the icon setting. Stashes use cyan, while a stale `~` or an unavailable `?` uses the warning color. When space is tight, the branch takes priority over the host icon.
+Automatic project headings show a host icon before the name, with `` for local projects and `` for a submodule. Set `tmux.session.repository_icon=false` to hide them. Workspace reconciliation reads local Git metadata. Without a managed project heading the native Git cell can still show the host beside the branch. The explicit external Gitmux adapter also omits the repeated host when the workspace already supplies a heading.
 
 The Termux upper row has battery and a daylight-colored clock; Wi-Fi/data and all other device-status indicators are disabled. The clock uses theme yellow during daylight, blue at night and the default foreground when no retained sun schedule is usable. Its optional attached-client worker may refresh location quietly; ordinary background weather requests still use a configured default or cached city. No weather widget is enabled. See [retained widget readings](#retained-widget-readings) and [clock activation](wttr.md#termux-upper-row); the live server is not reloaded automatically.
 
@@ -223,14 +239,14 @@ Use Config's `tmux`, `formatting.tmux`, `colors.tmux` and `icons.tmux` branches.
 | Clock (Termux) | `tmux.clock.icon_mode`: `none` (default), `fixed`, `daylight`. Icons: `icons.tmux.clock.{fixed,day,night,unknown}`. `formatting.tmux.clock.format` is a strftime format. Independent `clock.icon`, `clock.text`, `clock.surround`, `clock.spacer` styles. |
 | Termux tabs | Use `tabs.{active,inactive,alert,finished,plan_ready}` for numbers and surrounds. The selected ordinary tab suppresses the marker. Only inactive and alert states have icon and marker spacer overrides. Generic span styles provide defaults. Before/after surrounds, alert surrounds, separator and marker spacer live under `formatting.tmux.tabs`. Zero/one-tab suppression includes all upper-row attention badges and overflow; current-client identity remains intact. |
 | Battery (Termux) | `tmux.battery.critical`/`.low` are nullable percentage thresholds; null inherits the battery tool. When both are set, critical must be lower. `charging_style` is false by default. Icons use `icons.tmux.battery.{critical,low,normal,charging,unknown}`; absent icons inherit the provider. Icon/text colors and attributes are separate, including state overrides. Formatting provides surrounds, spacer and percentage slot width. The default `after` surround is empty and percentage `width` is 3; a two-digit percentage has only the reserved stale-marker space after `%`, followed by the existing outside margin. `100%` expands naturally without truncation. |
-| Sessions | `tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The existing `repository_icon` switch controls the automatic host icon beside the Git branch. `icons.tmux.session.default` sets an independent session badge, including an empty badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.tmux`. |
+| Sessions | `tmux.session.name_source` is `workspace` (default), `session`, or `repository`. `show_number` and `show_name` control the label. `repository_color` controls repository coloring. The `repository_icon` switch controls automatic project and submodule symbols. A nonempty `icons.tmux.session.default` replaces the automatic icon in the single-session badge. Styles include `session`, `session.repository`, number/icon/name/surround/spacer and active/inactive/alert variants. Host colors may override `hosts.github`, `hosts.gitlab`, `hosts.bitbucket` under `colors.tmux`. |
 | Multiple sessions | Empty session bodies omit the frame and separator. A single window keeps exactly one activity marker even if the session component is absent or lists several sessions. A list entry with an alert and no visible label shows `!`. `tmux.session.multiple` defaults false. When enabled, a display-only list uses cached workspace metadata and one session inventory, retains the current session within the width budget, and indicates overflow. It never switches sessions. Automatic multi-project sessions are omitted, and the entire list is hidden when the current session is such a workspace. An explicitly configured session badge appears in this list. |
 | Window order | `tmux.windows.order` defaults to `hierarchy`. Choose `manual` to retain the current order. |
 | Number styles | `tmux.tabs.digits`, `tmux.session.digits` and `tmux.windows.digits` default to `decimal`. All three and `tmux.indicators.subagents.digits` independently accept the [same 17 styles](configuration.md#choose-number-styles). Native targets keep their decimal numbers. |
-| Project headings | `colors.tmux.windows.project.active` and `.inactive` control the foreground, background and attributes. `.parent` styles the direct parent of a selected Git submodule. |
+| Project headings | `colors.tmux.windows.project.active` and `.inactive` control the foreground, background and attributes. `.parent` styles the direct Git parent. `colors.tmux.windows.submodule.active` and `.inactive` style the child. |
 | Directory labels | `colors.tmux.windows.directory.active` and `.inactive` control the foreground, background and attributes for directories including project subdirectories. |
 | Windows | `windows.{active,inactive,alert}` and number/icon/name/surround/spacer spans; an optional `icons.tmux.window.default`; literal per-span and whole-label surrounds. Existing singleton suppression, native window scrolling and mouse ranges remain. |
-| Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Gitmux retains ownership of branch and metric content/styles. |
+| Git | `colors.tmux.git.bg` and `git.surround` styles; before/after text under `formatting.tmux.git`. Native branch and metric styles use `colors.tmux.git`. The related submodule icon and name use `colors.tmux.git.child.name`. Gitmux uses its own YAML when selected. |
 | Indicators | `tmux.indicators.STATE.text` changes literal text for `copy`, `prefix`, `zoom`, `open`, `working`, `thinking`, `plan`, `plan_idle`, `waiting`, `question`, `attention`, `finished` and `plan_ready`. Use `colors.tmux.indicators.STATE` for style and `formatting.tmux.indicators.STATE` for surrounds and spacing. |
 | Harness icons | Set `icons.tmux.harness.{codex,claude,pi}`. Choose [`slice`](#harness-usage-slices) for weekly quota. An empty value hides the identity and keeps triggered icons, optional suffixes and counts. Set per-harness state colors with `colors.tmux.harness.HARNESS.STATE`. |
 | Subagents | `tmux.indicators.subagents.enabled` toggles positive counts. `.digits` defaults to `mono`. `.format` defaults to `none` for a bare number. In a template such as `a:*`, each `*` inserts the number and `'*'` prints a literal star. `colors.tmux.indicators.subagents` styles it. |
@@ -301,9 +317,9 @@ terminal acceptance is separate from the isolated Termux checks.
 
 ## Retained widget readings
 
-Each attached client shares one harness scan across the lower row’s window markers and quota check. One Git read supplies the host icon and branch together. An alert change requests a fresh inventory and Termux tab strip without forcing every pending widget to restart. While a provider is still running, the row can keep showing its last result. A completed check can still clear a marker, for example when an agent exits.
+Each attached client shares one harness scan across the lower row’s window markers and quota check. The native widget shares worktree readings across clients. An alert change requests a fresh inventory and Termux tab strip without forcing every pending widget to restart. While a provider is still running, the row can keep showing its last result. A completed check can still clear a marker, for example when an agent exits.
 
-Clock, battery and Git status read private snapshots immediately and schedule bounded one-shot workers when due. A separate per-server controller checks row visibility and advances the Codex spinner. It retries if both a status update and its connection check time out. If a working Codex window keeps showing a quota slice instead of rotating frames, **Prefix q** reloads the tmux configuration and starts the controller if needed. Refresh failures preserve recent successful data; malformed provider text never reaches tmux. The top row budgets tabs after the clock and battery, including configured padding. Git uses the full row width by default. Its inline fallback reserves space for mode indicators.
+Clock, battery and Git status read private snapshots immediately and schedule bounded one-shot workers when due. A separate per-server controller checks row visibility and advances the Codex spinner. It retries if both a status update and its connection check time out. If a working Codex window keeps showing a quota slice instead of rotating frames, **Prefix q** reloads the tmux configuration and starts the controller if needed. Refresh failures preserve recent successful data; malformed provider text never reaches tmux. The top row budgets tabs after the clock and battery, including configured padding. Inline Git reserves space for mode indicators. A dedicated Git row uses the client width.
 
 The Termux clock retains validated sunrise/sunset schedules independently of weather freshness. It prefers today's forecast, then reuses the most recent earlier schedule for up to seven days, recalculating day/night on each render. Missing/expired data uses the neutral foreground. Known location/timezone changes invalidate incompatible schedules. Sunrise and sunset follow the existing local-time assumption; retained earlier dates are approximate.
 
@@ -317,7 +333,7 @@ Config uses the existing profile > parent > shared-default precedence and publis
 
 Battery polls every 30 seconds with a five-second deadline. Failed refreshes retain the reading with `~` for five minutes, then show the unknown battery slot. The marker has reserved space, including at 100%. Missing Python leaves a visible unknown slot without an unbounded provider call. Existing battery thresholds, glyphs, colors and box padding still apply.
 
-Git polls every five seconds with a three-second deadline. Failed Git-status or overall refreshes retain the last result with a leading `~` for 30 seconds, then show ` ?` in a confirmed repository. A confirmed non-repository directory clears it. Snapshots are scoped to directory/worktree identity, HEAD and Gitmux configuration; host icons and Git statistics fail independently. Healthy refresh timing and host-icon-only failures do not mark Git status stale. The dedicated Git row starts on the left with a `▏` edge. Inline Git stays before mode indicators on the right with the default component order. Literal branch names remain escaped. No Git network operation is performed.
+Native Git schedules the active worktree every second and related repositories independently every five seconds. Each worker has a three-second deadline. A failed refresh retains the last active reading with `~` for up to 30 seconds, then shows ` ?`. Missing or pending relatives show `…N`. Width changes reuse the same snapshot. Gitmux polls every five seconds when explicitly selected. Cache keys include physical worktree identity, HEAD and relevant settings. Host lookup failures leave healthy status intact. Neither provider fetches Git data over the network.
 
 Snapshots live under `${XDG_CACHE_HOME:-$HOME/.cache}/dots/tmux-widgets` in private directories/files. Atomic replacement, nonblocking per-key locks and expiring worker reservations prevent partial reads and duplicate work across clients. These disposable caches are separate from managed file journals. Removing a cache causes an initial unknown reading followed by recovery on refresh. Source helper updates affect the next invocation; updated row formats and published preferences require the normal explicit Config refresh/tmux reload.
 
@@ -339,7 +355,7 @@ Core setup provides the standalone launcher on POSIX and native PowerShell. You 
 
 When `aistat` is available, the weekly quota appears across your local tmux servers while a Codex client is running under your user account. An interactive session, a client connected to a remote server, or a headless task such as `codex exec` counts. The client can run outside tmux, in the background, or suspended. After the last client exits, the next status update hides the widget and its separator, even if `codex app-server` is still running.
 
-With `tmux.git_row=false`, the earlier combined row can show ` 10% · 󰊤 main !32 ?1 +558-83`. A wrapped client with visible [agent rows](#agent-rows) suppresses inline quota for that client. Other clients retain the ordinary widget. Native Windows has no tmux consumer.
+The standard native layout keeps quota on the right and Git next to the window list. A custom layout placing Git immediately after quota can show ` 10% ·▏main !32 ?1 +558-83▕`. A wrapped client with visible [agent rows](#agent-rows) suppresses inline quota for that client. Other clients retain the ordinary widget. Native Windows has no tmux consumer.
 
 A detached worker invokes `aistat usage codex`, parses the single `active: true` account's `limits.seven_day.remaining_percent`, and rounds down for display. It never substitutes five-hour, code-review or inactive-account limits. Missing aistat, a disabled widget or placement outside the displayed rows prevents the numeric widget from requesting usage. Missing or ambiguous data displays muted `?%`. A valid zero is `0%`.
 
@@ -353,8 +369,8 @@ Rendering uses a private local snapshot without waiting for aistat. Refreshes ru
 | `colors.tmux.codex_usage.{icon,text,surround,spacer}` | Independent foreground/background and attributes. Unset values inherit the base/state; each span restores the containing style. |
 | `icons.tmux.codex_usage` | Inherits the [Codex identity](configuration.md#application-identities), including `tmux.icons.codex`. An empty string hides the quota icon and its spacer. |
 | `formatting.tmux.codex_usage` | `before="▏"`, `after=""`, `spacer=" "`, `width=0` (natural percentage width; maximum 20), `alignment="right"` (`left`, `center`, `right`). |
-| `formatting.tmux.codex_usage.git_separator` | `" ·"`; Gitmux’s leading edge completes `72% ·▏󰊤 main` for a GitHub remote. Empty text hides it. It appears only when both widgets are visible and quota immediately precedes Gitmux on the same side of a row. |
+| `formatting.tmux.codex_usage.git_separator` | `" ·"`; Git’s leading edge completes `72% ·▏󰊤 main` for a GitHub remote. Empty text hides it. It appears only when both widgets are visible and quota immediately precedes Git on the same side of a row. |
 | `colors.tmux.codex_usage.git_separator` | Foreground defaults to theme `muted`; background inherits the row, with normal weight. Foreground/background and attributes are independently configurable. |
-| `formatting.tmux.main_right` | Shared default `["codex_usage", "git", "indicators"]`; main left defaults to session/windows. Explicit layout overrides are retained; saved copies of the old default layout omit quota. Inline Git placement applies when the separate Git row is disabled. `codex_usage` is also available in custom component lists. |
+| `formatting.tmux.main_right` | Shared default `["codex_usage", "git", "indicators"]`; main left defaults to session/windows. Explicit layout overrides are retained; saved copies of the old default layout omit quota. In the standard layout native Git follows the windows and external Gitmux follows quota. Custom component lists select the inline position. `codex_usage` is also available in custom component lists. |
 
 Use `dots config browse --query codex_usage` or the normal Config get/set/explain commands. Profile > parent > shared-default precedence, null reset, previews, completion and published preference refresh are shared with other widgets. Changing the refresh interval does not bypass aistat's own cache. Styling and placement use normal Config publication; loading the updated base tmux configuration is explicit. The optional executable is not a bootstrap dependency.

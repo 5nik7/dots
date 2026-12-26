@@ -288,23 +288,6 @@
     },
     "icon": "󰉋"
   },
-  "theme": {
-    "icons": {
-      "swatch": "󰝥"
-    },
-    "colors": {
-      "title": {"fg": "foreground", "bold": true},
-      "border": {"fg": "selection"},
-      "label": {"fg": "foreground", "dim": true},
-      "name": {"fg": "foreground", "bold": true},
-      "value": {"fg": "foreground"}
-    },
-    "formatting": {
-      "indent": 1,
-      "cell_padding": 1,
-      "swatch_gap": 1
-    }
-  },
   "wiki": {
     "settings": {
       "list_details": "summary",
@@ -772,6 +755,54 @@
         "orange_at": 10
       },
       "git_row": true,
+      "git": {
+        "provider": "native",
+        "placement": "auto",
+        "scope": "both",
+        "depth": 8,
+        "max_repositories": 64,
+        "timeout_ms": 3000,
+        "refresh_seconds": 1,
+        "relatives_seconds": 5,
+        "max_stale_seconds": 30,
+        "branch_max_len": 24,
+        "branch_trim": "right",
+        "ellipsis": "…",
+        "hide_clean": true,
+        "swap_divergence": true,
+        "divergence_space": false,
+        "flags_without_count": false,
+        "separator": " · ",
+        "overrides": [],
+        "active": {
+          "icon": "",
+          "layout": [
+            "host",
+            "branch",
+            "divergence",
+            "flags",
+            "stats"
+          ]
+        },
+        "parent": {
+          "icon": "↑",
+          "layout": [
+            "name",
+            "branch",
+            "divergence",
+            "flags"
+          ]
+        },
+        "child": {
+          "icon": "",
+          "layout": [
+            "name",
+            "branch",
+            "divergence",
+            "flags"
+          ]
+        }
+      },
       "agents": {
         "enabled": true,
         "current": true,
@@ -1067,7 +1098,7 @@
           "dim": false
         },
         "open": {
-          "bold": false,
+          "bold": true,
           "dim": false,
           "active": {
             "fg": "light_foreground"
@@ -1132,7 +1163,7 @@
         },
         "project": {
           "active": {
-            "fg": "hint",
+            "fg": "cyan",
             "bg": "selection",
             "bold": true
           },
@@ -1143,7 +1174,8 @@
           },
           "parent": {
             "bg": "lighter_background",
-            "bold": false
+            "bold": false,
+            "fg": "palette.sky"
           }
         },
         "active": {
@@ -1167,8 +1199,21 @@
           "bg": "dark_background",
           "fg": "light_foreground",
           "number": {
-            "fg": "light_foreground",
-            "dim": true
+            "fg": "dark_foreground",
+            "dim": false,
+            "bold": true
+          }
+        },
+        "submodule": {
+          "active": {
+            "fg": "cyan",
+            "bg": "selection",
+            "bold": true
+          },
+          "inactive": {
+            "fg": "muted",
+            "bg": "dark_background",
+            "bold": false
           }
         }
       },
@@ -1268,6 +1313,20 @@
       "ui": {
         "separator": {
           "bg": "darker_background"
+        }
+      },
+      "git": {
+        "bg": "lighter_background",
+        "child": {
+          "name": {
+            "fg": "palette.sapphire"
+          }
+        },
+        "modified": {
+          "bold": false
+        },
+        "untracked": {
+          "bold": false
         }
       }
     },
@@ -1567,6 +1626,36 @@
           "fg": "muted"
         }
       }
+    }
+  },
+  "theme": {
+    "formatting": {
+      "indent": 1,
+      "cell_padding": 1,
+      "swatch_gap": 1
+    },
+    "colors": {
+      "title": {
+        "fg": "foreground",
+        "bold": true
+      },
+      "border": {
+        "fg": "selection"
+      },
+      "label": {
+        "fg": "foreground",
+        "dim": true
+      },
+      "name": {
+        "fg": "foreground",
+        "bold": true
+      },
+      "value": {
+        "fg": "foreground"
+      }
+    },
+    "icons": {
+      "swatch": "󰝥"
     }
   },
   "menu": {

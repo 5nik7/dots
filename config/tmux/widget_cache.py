@@ -100,7 +100,7 @@ class Cache:
             row = json.loads(read(self.path))
             if not isinstance(row, dict) or row.get('schema') != 1 or not isinstance(row.get('value', {}), dict):
                 return {}
-            for key in ('updated', 'written', 'lease', 'next_at'):
+            for key in ('updated', 'written', 'lease', 'next_at', 'requested'):
                 if type(row.get(key, 0)) not in (int, float) or not math.isfinite(row.get(key, 0)):
                     return {}
             if age(row.get('written')) == float('inf'):
@@ -158,7 +158,7 @@ class Cache:
                 if now < row.get('lease', 0) or not ready:
                     return True
                 token = secrets.token_hex(16)
-                row.update(token=token, lease=now+timeout+10)
+                row.update(token=token, lease=now+timeout+10, requested=now)
                 self.write(row)
                 try:
                     CHILDREN[:]=[child for child in CHILDREN if child.poll() is None]

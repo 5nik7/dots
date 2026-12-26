@@ -1,5 +1,15 @@
 # Tmux battery status and named sessions
 
+## Project cells and Git overflow (2026-12-26)
+
+**Implemented.** The [workspace row](../docs/tmux.md#project-headings-and-window-numbers) puts the project symbol first, the location before its window cells and active Git after the window list. The [native Git widget](git-mux.md) gives the branch priority over metrics and shows related repositories when space permits.
+
+**Updated layout.** A verified parent has its own cell even without a window. Unfocused numbers use bold `dark_foreground`, including attention states. The widget keeps child metrics visible without their branch until focus moves into that checkout. Catppuccin sapphire colors just the Git status child icon and name, with a cyan fallback.
+
+**Delivery.** Update Config through the existing project, submodule, parent and inactive number styles. Add `colors.tmux.git.child.name` for the Git status label. Host symbols and the child icon use existing preferences. No new command, completion, menu, popup, package, bootstrap or README change is needed because this changes the linked status renderer and its existing Config entry points. Termux, native Linux and WSL share the tmux source. Native Windows has no tmux consumer or new destination.
+
+**Verification.** Private Termux clients covered the [presentation gate](../docs/presentation.md#acceptance-gate), including exact cell order and weights, independent parent color with and without a native sky swatch, real linked submodules, window selection, marker padding, quota changes, overflow and resizing at 32, 40, 80 and 120 columns. Theme snapshots verified all four Catppuccin flavors and the Gruvbox Dark fallback. Desktop Linux and WSL, live activation and physical font rendering remain separate checks.
+
 ## Visual yank through the private display (2026-12-24)
 
 **Implemented.** Todo `bc406505af88421192615c6f23bc8fd3` restores [system clipboard delivery](../docs/tmux.md#copy-text-to-the-system-clipboard). The workspace already saved the selected text. The private display used tmux’s `external` default and dropped the workspace’s OSC 52 write. New displays accept those writes, keep one automatic buffer and disable clipboard queries where supported. Reattach to pick up the change. Workspace bindings, history and direct attachments are unchanged.

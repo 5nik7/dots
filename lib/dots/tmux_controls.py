@@ -1,6 +1,7 @@
 """Compile literal component preferences into owned tmux options."""
 import re
 from codex_title import TITLE_ITEMS
+from git.mux_view import HOSTS, SYMBOLS, COLORS, ROLES as GIT_ROLES, cells
 from harness_indicators import (CODEX_GENERIC, HARNESSES, MODES, WHOLE_NUMERALS, marker_gap, marker_segments,
                                 numeral_mapping, replacement_wait, template_parts, working_layer)
 
@@ -8,9 +9,10 @@ ATTRS={'bold':'bold','dim':'dim','italic':'italics','underline':'underscore','re
 STATES=('active','inactive','alert','finished','plan_ready')
 SPANS=('number','icon','name','surround','spacer')
 ROLES={'session','session.repository','clock.icon','clock.text','clock.surround','clock.spacer','git.surround','agents'}
-HEADINGS=('project','directory')
+HEADINGS=('project','submodule','directory')
+ROLES.update('git.' + key for key in (*GIT_ROLES, *COLORS, 'literal', 'spacer'))
 ROLES.update('window.'+kind+'.'+state for kind in HEADINGS for state in ('active','inactive'))
-ROLES.add('window.project.parent')
+ROLES.update(('window.project.parent', 'git.child.name'))
 ROLES.update('battery.'+part for part in ('icon','text','surround','spacer'))
 ROLES.update('battery.'+state+'.'+part for state in ('critical','low','normal','charging','unknown') for part in ('icon','text'))
 for component,states,spans in (('tabs',STATES,('number','icon','surround','spacer')),
@@ -24,6 +26,7 @@ ROLES.update('hosts.'+host for host in ('github','gitlab','bitbucket'))
 ROLES.update('codex_usage'+suffix for suffix in ('', '.good', '.medium', '.low', '.critical', '.unknown', '.icon', '.text', '.surround', '.spacer', '.git_separator'))
 ICONS={'codex_usage','clock.fixed','clock.day','clock.night','clock.unknown','session.default','window.default','status.open','status.question'}
 ICONS.update(('status.thinking','status.plan','status.plan_idle','status.plan_ready'))
+ICONS.update('git.' + key for key in SYMBOLS)
 ICONS.update(('status.check','status.question_suffix','status.edit','status.unnamed'))
 ICONS.update('editor.'+mode for mode in MODES)
 ICONS.update('battery.'+state for state in ('critical','low','normal','charging','unknown'))
@@ -73,9 +76,19 @@ def tmux_color(styles,value,background=False):
     return {'foreground':'default','background':'default','reset':'default','muted':'brightblack','bright_foreground':'brightwhite'}.get(value,value.replace('bright_','bright'))
 
 
+def component_style(styles, role):
+    """Resolve optional native swatches against the component's own foreground."""
+    fallback = None
+    if role == 'window.project.parent':
+        fallback = {'fg': styles.style('window.project.active', app='tmux').get('fg', 'cyan')}
+    elif role == 'git.child.name':
+        fallback = {'fg': 'cyan'}
+    return styles.style(role, fallback, app='tmux')
+
+
 def style(styles,role,fallback='',fields=None):
     result=[]
-    for field,value in styles.style(role,app='tmux').items():
+    for field,value in component_style(styles,role).items():
         if fields is not None and field not in fields:continue
         if field in ('fg','bg'):result.append(field+'='+tmux_color(styles,value,field=='bg'))
         elif field in ATTRS:result.append(('' if value else 'no')+ATTRS[field])
@@ -86,25 +99,40 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     from config_values import Controls
     from style_config import Styles
     styles=styles or Styles(root,selected)
-    values=Controls(root,selected).values
+    controls=Controls(root,selected)
+    values=controls.values
     cfg=values.get('apps',{}).get('tmux',{})
     fmt=values.get('formatting',{}).get('apps',{}).get('tmux',{})
     original={m[1]:m[2] for line in source.splitlines() if (m:=re.fullmatch(r"\s*set -g ([^ ]+) '(.*)'",line))}
     options={}
     options['@dots-agent-spinner']='1' if cfg.get('agents',{}).get('spinner',True) else '0'
     options['@dots-git-row']='1' if cfg.get('git_row',True) else '0'
+    git=cfg.get('git',{})
+    options['@dots-git-provider']=git.get('provider','native')
+    placement=git.get('placement','auto')
+    # Honor an explicit legacy boolean, but do not treat the original shipped
+    # true default as a request to force the dedicated row.
+    for source, layer in controls.layers:
+        saved=layer.get('apps',{}).get('tmux',{})
+        if 'placement' in saved.get('git',{}) and source.parent!=root/'default':
+            placement=saved['git']['placement']
+        elif 'git_row' in saved and (source.parent!=root/'default' or not saved['git_row']):
+            placement='row' if saved['git_row'] else 'inline'
+    options['@dots-git-placement']=placement
+    options['@dots-git-padding']=str(sum(cells(fmt.get('git',{}).get(k,'▏')) for k in ('before','after')))
     # These source-owned predicates also need visual-only refresh on existing
     # servers, without sourcing bindings, hooks or starting workers.
-    for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-snapshot','@dots-termux-numbers',
+    for key in ('@dots-codex-job','@dots-codex-snapshot','@dots-git-legacy','@dots-git-snapshot','@dots-termux-numbers',
                 '@dots-termux-battery','@dots-row-edge','@dots-termux-tabs-space',
                 '@dots-window-spinning','@dots-agent-wrapped','@dots-gitmux-inline-width',
                 '@dots-codex-usage-segment','@dots-gitmux-space','@dots-gitmux-width','@dots-gitmux-body','@dots-gitmux-clipped',
                 '@dots-window-marker-before','@dots-window-marker-after','@dots-window-styled-marker',
+                '@dots-cell-leading','@dots-repo-labelled','@dots-native-enabled','@dots-native-ready','@dots-native-segment','@dots-gitmux-row',
                 '@dots-grouped','@dots-group-window','@dots-group-list','@dots-main-row',
                 '@dots-solo','@dots-session-location','@dots-session-display-name',
                 '@dots-location-default','@dots-inline-label','@dots-window-location-style',
                 '@dots-session-multi','@dots-session-project','@dots-session-default-style','@dots-session-label',
-                '@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
+                '@dots-workspace-cell-version','@dots-window-label','@dots-window-name','@dots-flat-window-name','@dots-windows-visible',
                 '@dots-window-codex-question','@dots-window-native-alert','@dots-window-codex-finished',
                 '@dots-window-alert','@dots-window-alert-style','@dots-window-alert-edge',
                 '@dots-window-claude','@dots-window-pi','@dots-window-other-harness','@dots-window-blocked',
@@ -167,6 +195,8 @@ def compile_options(root,selected,source,styles=None,*,native=True):
             if not value:
                 return ''
             result = paint if value == glyph else base
+            if side == 'before' and value == glyph and roles[0] in ('session.surround','window.surround','git.surround'):
+                result = paint.replace('#{@dots-termux-bg}', '#{E:@dots-cell-leading}', 1)
             for role in roles:
                 result = style(styles, role, result)
             return result + lit(value)
@@ -315,7 +345,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     todo_label='#{m:*|#{window_id}:todo_label|*,#{E:@dots-codex-snapshot}}'
     plain_name='#{q/h:window_name}'
     display_name=stored('#{?'+todo_label+',#{?#{!=:#{E:@dots-window-marker},},,'+plain_name+'},'+plain_name+'}')
-    for key in ('@dots-window-name','@dots-flat-window-name'):
+    for key in ('@dots-workspace-cell-version','@dots-window-label','@dots-window-name','@dots-flat-window-name'):
         options[key]=options[key].replace(plain_name,display_name)
     clock=cfg.get('clock',{});mode=clock.get('icon_mode','none');icon=''
     if mode=='fixed':icon=lit(styles.icon('clock.fixed','',app='tmux'))
@@ -343,14 +373,20 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         options[key]=style(styles,'window.'+state,original.get(key,''),fields=ATTRS)
     options['@dots-window-finished-style']=style(styles,'window.finished','#{E:@dots-window-regular-style}')
     options['@dots-window-plan-ready-style']=style(styles,'window.plan_ready','#{E:@dots-window-finished-style}')
+    session = cfg.get('session', {})
+    for name, fallback in {**HOSTS, 'submodule': ''}.items():
+        role = 'git.repository' if name == 'repository' else 'hosts.' + name
+        glyph = git.get('child', {}).get('icon', fallback) if name == 'submodule' else styles.icon(role, fallback, app='tmux')
+        if not session.get('repository_icon', True):
+            glyph = ''
+        options['@dots-symbol-' + name] = literal(glyph)
+        options['@dots-badge-' + name] = '#{@dots-symbol-' + name + '} ' if glyph else ''
     heading_bg = {}
     for kind in HEADINGS:
         for state in ('active','inactive','parent') if kind=='project' else ('active','inactive'):
             key='@dots-'+kind+'-'+state
             role='window.'+kind+'.'+state
             base=original.get(key+'-style','')
-            if state=='parent':
-                base=style(styles,'window.project.active',base,fields=('fg',))
             options[key+'-style']=style(styles,role,base)
             bg=background(role,'#{@dots-project-'+state+'-bg}')
             heading_bg[kind,state]=bg
@@ -380,7 +416,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     if window_icon:label=part('windows','icon',lit(window_icon),windowbase)+spacer+label
     options['@dots-window-styled-label']=label
     alertlabel='#{?#{!=:#{E:@dots-window-label},},#{E:@dots-window-styled-label},#{q/h:window_name}}'
-    # Preserve the uniform attention label until a span is explicitly customized.
+    # Keep attention text and markers together while styling the number independently.
     if not any(styles.style('window.'+state+'.'+part,app='tmux') or styles.style('window.'+part,app='tmux') for state in ('attention','finished','plan_ready') for part in SPANS) and not window_icon:
         alertlabel='#{?#{!=:#{E:@dots-window-label},},#{?#{E:@dots-window-codex-attention},#{E:@dots-window-label},#{E:@dots-window-styled-label}},#{q/h:window_name}}'
     # Choose the outer style and surrounds together. Re-evaluating the alert
@@ -400,7 +436,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
         plain=style(styles,'window.inactive',
             '#[fg=#{E:@dots-window-inactive-fg},bg=#{E:@dots-window-inactive-bg},nobold,nounderscore,noreverse,nodim]',
             fields=ATTRS)
-        number=style(styles,'window.number','#[fg=#{@dots-window-number-inactive-fg}]#[bold]')
+        number=style(styles,'window.number','#[fg=#{@dots-window-number-inactive-fg}]#[bold nodim]')
         number=style(styles,'window.inactive.number',number)+number_text+plain
         gap=span('window.spacer','#{E:@dots-label-separator}',plain) if fmt.get('windows',{}).get('spacer',' ')==' ' else spacer
         def inactive_window(name,location):
@@ -438,7 +474,7 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     if separator:
         base = '#[fg=#{@dots-separator-fg},bg=#{@dots-separator-bg},nobold,nounderscore,noreverse,nodim]'
         options['window-status-separator'] = state_style('window.spacer',base)+separator+'#[default]'
-    session=cfg.get('session',{});sessionbase='#{E:@dots-session-style}'
+    sessionbase='#{E:@dots-session-style}'
     options['@dots-session-style']=style(styles,'session.active',style(styles,'session',original.get('@dots-session-style','')))
     session_bg=choice('#{E:@dots-session-project}',heading_bg['project','active'],
                       choice('#{E:@dots-solo}',heading_bg['directory','active'],'#{@dots-termux-current-bg}'))
@@ -464,10 +500,10 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     if session.get('repository_color',False):repo_style=choice('#{!=:#{@dots-workspace-repository-name},}',repo_style,sessionbase)
     options['@dots-session-name']=name
     session_icon=styles.icon('session.default','',app='tmux')
-    options['@dots-session-icon']=lit(session_icon) if session_icon else ''
+    options['@dots-session-icon']=lit(session_icon) if session_icon else original.get('@dots-session-icon', '')
     session_number=part('session','number','#{E:@dots-session-visible-number}',sessionbase)
     text=original.get('@dots-session-full-text','').replace('#{E:@dots-session-number}',session_number)
-    badge=stored(repo_style+part('session','icon','#{E:@dots-session-icon}',repo_style)+sessionbase) if session_icon else ''
+    badge=stored(repo_style+part('session','icon','#{E:@dots-session-icon}',repo_style)+sessionbase) if session_icon else '#{E:@dots-session-icon}'
     text=text.replace('#{E:@dots-session-icon}',badge,1)
     spacer=span('session.spacer',lit(fmt.get('session',{}).get('spacer',' ')),sessionbase)
     session_name=part('session','name','#{E:@dots-session-name}',repo_style)
@@ -518,12 +554,21 @@ def compile_options(root,selected,source,styles=None,*,native=True):
     git_content=gitbase+'#[push-default]'+content+'#[pop-default]#[default]'
     # The Git presence check also gates the divider. Custom layouts place the
     # divider themselves when the preceding component is quota.
-    options['@dots-gitmux-row']='#[align=left default]'+choice(git_visible,git_content)
+    def native_cell(source):
+        text='#{E:@dots-native-'+source+'}'
+        cell=surround('git',text,gitbase or '#[default]',
+                      background('git','#{@dots-termux-bg}'),'git.surround')
+        return choice('#{!=:'+text+',}',gitbase+'#[push-default]'+cell+'#[pop-default]#[default]')
+    options['@dots-native-inline']='#[norange default]'+native_cell('git')
+    options['@dots-native-row']='#[align=left default]'+native_cell('extra')
+    options['@dots-legacy-row']='#[align=left default]'+choice(git_visible,git_content)
     options['@dots-gitmux-segment']='#[nolist align=right norange default]'+choice(
         '@dots-git-visible','',choice(git_visible,'#{E:@dots-codex-git-separator}'+git_content))
-    options['@dots-gitmux-content']=choice('@dots-git-visible','','#[nolist norange default]'+choice(git_visible,git_content))
+    legacy=choice('@dots-git-visible','','#[nolist norange default]'+choice(git_visible,git_content))
+    options['@dots-gitmux-content']=choice('#{E:@dots-native-ready}','#{E:@dots-native-inline}',legacy)
     if not any('git' in fmt.get(side,[]) for side in visible_sides):
         options['@dots-git-row']='0'
+        options['@dots-git-provider']='off'
     return options
 
 
@@ -533,7 +578,7 @@ def fragment(root,selected,source,styles=None,*,native=True):
     # server. Leave explicit snapshot overrides (including empty ones) alone.
     legacy={
         '@dots-codex-snapshot':'#{m:*codex-status.py*,#{@dots-codex-snapshot}}',
-        '@dots-git-snapshot':'#{m:*gitmux-status.py*--snapshot *,#{@dots-git-snapshot}}',
+        '@dots-git-snapshot':'#{m:*gitmux-status.py*--*,#{@dots-git-snapshot}}',
         '@dots-termux-numbers':'#{m:*termux-status.py*,#{@dots-termux-numbers}}',
         '@dots-termux-battery':'#{m:*battery-status.sh*--slot *,#{@dots-termux-battery}}',
     }

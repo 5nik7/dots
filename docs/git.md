@@ -12,6 +12,49 @@ initialized by inspection or publication.
 
 Use `dots git -s` for status or `dots git status -s` for the short view. The root also accepts `-o/--owner`, `-H/--host`, `-r/--repo`, `-p/--protocol`, and `-R/--url` as scalar queries. Add `--https` to project a supported SSH fetch URL to HTTPS. `--remote NAME` selects the inspection remote. `dots git path` prints the repository root and supports the same `--get`, `--format` and `--list-fields` queries as git-it.
 
+## Git status for tmux
+
+Use `dots git mux` for a fresh snapshot of the **caller's directory**. It works
+with local Git and Python, including from PowerShell. `git-it mux` and
+`dots git it mux` provide the same view through the optional Bash plugin.
+The [tmux widget](tmux.md#status-rows) follows the active pane in the background.
+
+```sh
+dots git mux
+dots git mux --plain --width 40
+dots git mux -C ./plugins/git-it --scope parents --json
+dots git mux --scope children --depth 2 --timeout-ms 2000 --no-stats
+```
+
+The default output is a single escaped tmux segment, for example
+`󰊤 main !1 ?2 +45-4 ·  git-it main +1` in a plain preview. The first
+checkout has one modified file, two untracked files and an unstaged diff of
+45 insertions and four deletions. The child has one staged file. `--plain`
+removes markup. `--width N` limits either view in display cells. `--json`
+returns the [full snapshot](specification.md#git-mux-snapshot), including
+clean repositories, independent of display width. Use one output option.
+
+The active checkout leads. `--scope both` follows the registered parent chain
+and walks descendants of the active checkout breadth first. Choose `parents`,
+`children` or `current` to restrict it. `--depth N` applies independently in
+each direction (0–32, default 8). Zero selects the current worktree alone.
+Unrelated enclosing repositories, siblings and the associated Wiki stay out.
+Each edge needs an unambiguous local registration and an indexed Git link.
+Inspection never initializes a checkout or fetches remote data.
+
+Parents supply context. Changed children appear by name. The [tmux widget](tmux.md#project-headings-and-window-numbers) shows a submodule’s branch only while it has focus. The command preview follows the configured layout. `↕` counts changed
+links in the parent, independently of its files or the child's file counts.
+`…N` summarizes pending, unavailable or condensed entries. The default
+limits are 64 repositories and 3000 ms. `--no-stats` skips unstaged tracked
+line counts. The [Config controls](configuration.md#tmux-git-status) set
+layout, colors, icons, bounds and placement.
+
+Exit 0 includes a directory outside Git, which gives empty text or an empty
+JSON snapshot. Exit 1 means incomplete inspection. Read `complete` and the
+reported reasons before using the result. Exit 2 covers usage, conflicting
+Git context variables and invalid settings. Exit 3 covers a missing dependency
+or directory. Diagnostics go to stderr.
+
 ## Output views
 
 Git help and human reports start with one blank line. In a repository tree, a single

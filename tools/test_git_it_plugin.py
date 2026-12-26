@@ -62,6 +62,23 @@ class GitItPlugin(unittest.TestCase):
     def call(self, cmd, cwd=None):
         return subprocess.run(cmd, cwd=cwd or self.home, env=self.env, capture_output=True, timeout=40)
 
+    def test_builtin_mux_without_plugin(self):
+        self.assertFalse(self.plugin.exists())
+        work = self.home/'mux work ü'
+        work.mkdir()
+        self.git(work,'init','-b','main')
+        frontends = [[sys.executable,'-B',self.repo/'lib/dots/cli.py']]
+        if os.name != 'nt':
+            frontends.append([self.repo/'bin/dots'])
+        for cmd in frontends:
+            result = self.call([*cmd,'git','mux','--json'],cwd=work)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(json.loads(result.stdout)['active'],str(work.resolve()))
+            help_view = self.call([*cmd,'git','it','mux','--help'])
+            self.assertEqual(help_view.returncode,0,help_view.stderr)
+            self.assertIn(b'--scope',help_view.stdout)
+            self.assertEqual(self.call([*cmd,'git','it','mux'],cwd=work).returncode,3)
+
     @unittest.skipUnless(os.name != 'nt' and (fixture.ROOT/'plugins/git-it/.git').exists(),
                          'requires the initialized git-it submodule and POSIX Bash')
     def test_real_plugin_in_relocated_checkout(self):
@@ -238,6 +255,9 @@ class GitItPlugin(unittest.TestCase):
             self.assertIn('dots git it status', output.getvalue())
             self.assertEqual(bundled_apps.run_git_it(self.repo, ['status']), 3)
             self.assertIn('requires Bash 5', diagnostic.getvalue())
+            self.assertEqual(bundled_apps.run_git_it(self.repo, ['mux','--help']), 0)
+            self.assertIn('dots git it mux', output.getvalue())
+            self.assertEqual(bundled_apps.run_git_it(self.repo, ['mux']), 3)
             runtime.execve.assert_not_called()
 
 

@@ -15,10 +15,11 @@ dots git it
 dots git it -R --https
 dots git it -o
 dots git it -s --verbose
+dots git it mux --plain --width 40
 dots git it -C ~/repos/project status --json
 ```
 
-`dots git it` and `git-it` show usage in the caller’s worktree. Outside a worktree they print a warning and usage to stderr and exit 3. Use `git-it --help` anywhere. Run `git-it info` for the repository summary or `git-it -s` for its status tree. The same Git commands under `dots git` default to the Dots checkout. Zsh tabs use the active Dots completion colors and group headings when the Dots shell integration is loaded.
+`dots git it` and `git-it` show usage in the caller’s worktree. Outside a worktree they print a warning and usage to stderr and exit 3. Use `git-it --help` anywhere. Run `git-it info` for the repository summary or `git-it -s` for its status tree. The same Git commands under `dots git` default to the Dots checkout except for [mux](git.md#git-status-for-tmux), which follows the caller and requires Python 3. Zsh tabs use the active Dots completion colors and group headings when the Dots shell integration is loaded.
 The plugin reads git-it’s own owner rules and uses the active Dots profile for
 human presentation. `dots help git it` and contextual completion read local
 metadata even in a checkout without the submodule. Native Windows PowerShell

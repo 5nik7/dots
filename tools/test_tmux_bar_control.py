@@ -62,6 +62,20 @@ class Bars(unittest.TestCase):
                                         ['set-option', '-ot', '$1', 'status', '3'],
                                         ['set-option', '-t', '$1', '@dots-git-visible', '1']])
 
+    def test_native_inspection_requires_a_visible_attached_client(self):
+        inventory = (b'G $1 101 80 40 10 5\n'
+                     b'$1 1 off 0 0 1 @0 %0 14 0 0 0\t/tmp/hidden\n'
+                     b'$2 0 3 1 0 1 @1 %1 15 0 0 0\t/tmp/detached\n'
+                     b'$3 1 2 0 0 1 @2 %2 16 0 0 0\t/tmp/no-client\n')
+        with patch.object(bars,'display',bars.native.Display()), patch.object(bars.status,'query') as query, \
+                patch.object(bars.native,'observe') as probe, patch.object(bars.gitmux,'repository') as legacy:
+            for provider in (b'native', b'off'):
+                query.return_value = b'2\n@dots-git-provider '+provider+b'\n'+inventory
+                commands, _ = bars.changes('fixture', time.monotonic()+1)
+                self.assertIn(['set-option','-ut','$2','status'],commands)
+                probe.assert_not_called()
+                legacy.assert_not_called()
+
     @unittest.skipUnless(fixtures.TMUX, 'tmux required')
     def test_spinner_resumes_after_poll_and_liveness_timeout(self):
         _, command = self.fixture.server('busy')

@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-COMMANDS = ('info', 'path', 'status', 'sync', 'publish', 'submodule', 'submodules', 'wiki', 'it')
-VALUES = ('-C', '--directory', '--config', '--get', '-f', '--format', '--view', '--depth', '-m', '--message')
+COMMANDS = ('info', 'path', 'mux', 'status', 'sync', 'publish', 'submodule', 'submodules', 'wiki', 'it')
+VALUES = ('-C', '--directory', '--config', '--get', '-f', '--format', '--view', '--depth', '--width', '--scope', '--timeout-ms', '-m', '--message')
 
 
 def dispatch(args, native):

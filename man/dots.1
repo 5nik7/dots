@@ -5278,6 +5278,40 @@ Select the human output view
 .TP
 .B "\-\-short, \-s"
 Show compact output
+.SS "dots git it mux"
+Render local Git status for tmux, including registered parents and descendants
+.PP
+.B "dots git it mux [OPTIONS]"
+.TP
+.B "\-\-directory, \-C VALUE"
+Inspect this directory (default is the caller's directory)
+.TP
+.B "\-\-json"
+Print the complete schema\-1 snapshot
+.TP
+.B "\-\-plain"
+Print one unstyled line
+.TP
+.B "\-\-width VALUE"
+Fit a positive number of display cells
+.TP
+.B "\-\-scope current,parents,children,both"
+Choose related repositories (default both)
+.TP
+.B "\-\-depth VALUE"
+Limit levels in each direction (zero selects the active repository)
+.TP
+.B "\-\-no\-stats"
+Skip line totals
+.TP
+.B "\-\-timeout\-ms VALUE"
+Limit collection in milliseconds
+.TP
+.B "\-\-config VALUE"
+Read an explicit git\-it configuration
+.TP
+.B "\-\-no\-config"
+Skip git\-it configuration
 .SS "dots git it path"
 Show the worktree path and verified ancestry
 .PP
@@ -5927,6 +5961,34 @@ Disable terminal colors
 .TP
 .B "\-\-no\-progress"
 Disable terminal progress
+.SS "dots git mux"
+Render local Git status for tmux, including registered parents and descendants
+.PP
+.B "dots git mux [OPTIONS]"
+.TP
+.B "\-\-directory, \-C VALUE"
+Inspect this directory (default is the caller's directory)
+.TP
+.B "\-\-json"
+Print the complete schema\-1 snapshot
+.TP
+.B "\-\-plain"
+Print one unstyled line
+.TP
+.B "\-\-width VALUE"
+Fit a positive number of display cells
+.TP
+.B "\-\-scope current,parents,children,both"
+Choose related repositories (default both)
+.TP
+.B "\-\-depth VALUE"
+Limit levels in each direction (zero selects the active repository)
+.TP
+.B "\-\-no\-stats"
+Skip line totals
+.TP
+.B "\-\-timeout\-ms VALUE"
+Limit collection in milliseconds
 .SS "dots git path"
 Show the repository root and verified submodule ancestry
 .PP
@@ -8807,9 +8869,12 @@ Color name
 .B "Argument 2 (color\-format)"
 Output format
 .SS "dots theme colors"
-Query, edit and export theme file and Git styles
+List theme colors, preview syntax and manage file and Git styles
 .PP
-.B "dots theme colors [type|mime|extension|git|match|parse|export|set|reset] [ARGS]"
+.B "dots theme colors [styles|syntax|type|mime|extension|git|match|parse|export|set|reset] [ARGS]"
+.TP
+.B "\-\-native"
+List only the native palette
 .TP
 .B "\-\-theme VALUE"
 Inspect a theme or edit its overrides
@@ -8874,7 +8939,7 @@ Set hidden attribute
 .B "\-\-crossed true,false"
 Set crossed attribute
 .TP
-.B "Argument 1 (choice:type,mime,extension,git,match,parse,export,set,reset)"
+.B "Argument 1 (choice:styles,syntax,type,mime,extension,git,match,parse,export,set,reset)"
 Color operation
 .TP
 .B "Argument 2 (file\-color\-key)"
@@ -9075,9 +9140,15 @@ Apply a theme background
 .B "Argument 1 (theme\-id)"
 Theme identifier
 .SS "dots theme show"
-Preview theme colors and file styles
+Inspect theme colors, styles or syntax
 .PP
-.B "dots theme show [ID] [\-\-native]"
+.B "dots theme show [ID] [\-\-native|\-\-styles|\-\-syntax]"
+.TP
+.B "\-\-styles"
+Show file types, MIME rules, extension rules and Git styles
+.TP
+.B "\-\-syntax"
+Show a syntax sample
 .TP
 .B "\-\-native"
 Show upstream palette colors
@@ -9142,6 +9213,12 @@ Select removed goals
 .B "\-\-list\-type tree,regular"
 Human list layout; tree includes read\-only ancestors
 .TP
+.B "\-\-editor"
+Use $EDITOR for interactive field edits and new notes
+.TP
+.B "\-\-no\-editor"
+Use built\-in prompts even when todo.use_editor is enabled
+.TP
 .B "\-\-print"
 Print goals without browsing
 .TP
@@ -9174,8 +9251,11 @@ Color mode
 .B "\-\-icons auto,always,never"
 Icon mode
 .TP
+.B "\-\-label VALUE"
+Set a unique label (defaults to a short name from the title on add)
+.TP
 .B "\-\-alias VALUE"
-Explicit unique name for this goal
+Explicit unique alias for this goal
 .TP
 .B "\-\-notes VALUE"
 Goal notes
@@ -9193,7 +9273,7 @@ Due date in YYYY\-MM\-DD format
 Acceptance criterion; repeat for several
 .TP
 .B "\-\-parent VALUE"
-Parent goal ID for a new subgoal
+Parent label, alias or UUID for a new subgoal
 .TP
 .B "\-\-dry\-run"
 Preview without changing storage
@@ -9210,7 +9290,7 @@ dots todo add \(dqA new goal\(dq
 .SS "dots todo brief"
 Print a read\-only /plan brief for the goal and its subtree
 .PP
-.B "dots todo brief ID [OPTIONS]"
+.B "dots todo brief LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9225,7 +9305,7 @@ Color mode
 Icon mode
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo brief \-\-help
@@ -9271,6 +9351,12 @@ Select removed goals
 .B "\-\-list\-type tree,regular"
 Human list layout; tree includes read\-only ancestors
 .TP
+.B "\-\-editor"
+Use $EDITOR for interactive field edits and new notes
+.TP
+.B "\-\-no\-editor"
+Use built\-in prompts even when todo.use_editor is enabled
+.TP
 .B "\-\-print"
 Print goals without browsing
 .TP
@@ -9289,7 +9375,7 @@ dots todo browse \-\-help
 .SS "dots todo codex"
 Browse Codex threads, goals and plans
 .PP
-.B "dots todo codex [ID | \-\-thread THREAD] [OPTIONS]"
+.B "dots todo codex [LABEL | \-\-thread THREAD] [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9334,7 +9420,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo codex \-\-help
@@ -9342,7 +9428,7 @@ dots todo codex \-\-help
 .SS "dots todo conflicts"
 Review or resolve synchronization conflicts
 .PP
-.B "dots todo conflicts [ID] [OPTIONS]"
+.B "dots todo conflicts [LABEL] [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9369,7 +9455,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo conflicts \-\-help
@@ -9377,7 +9463,7 @@ dots todo conflicts \-\-help
 .SS "dots todo done"
 Complete a goal
 .PP
-.B "dots todo done ID [OPTIONS]"
+.B "dots todo done LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9398,7 +9484,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo done \-\-help
@@ -9406,7 +9492,7 @@ dots todo done \-\-help
 .SS "dots todo edit"
 Edit goal fields
 .PP
-.B "dots todo edit ID [OPTIONS]"
+.B "dots todo edit LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9420,11 +9506,23 @@ Color mode
 .B "\-\-icons auto,always,never"
 Icon mode
 .TP
+.B "\-\-field title,label,alias,notes,status,priority,tags,due,acceptance"
+Open one field directly, for example \-\-field notes \-\-editor
+.TP
+.B "\-\-editor"
+Use $EDITOR for interactive field edits and new notes
+.TP
+.B "\-\-no\-editor"
+Use built\-in prompts even when todo.use_editor is enabled
+.TP
 .B "\-\-title VALUE"
 Replacement goal title
 .TP
+.B "\-\-label VALUE"
+Set a unique label (defaults to a short name from the title on add)
+.TP
 .B "\-\-alias VALUE"
-Explicit unique name for this goal
+Explicit unique alias for this goal
 .TP
 .B "\-\-notes VALUE"
 Goal notes
@@ -9454,15 +9552,50 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo edit \-\-help
 .fi
+.SS "dots todo labels"
+Review or save missing labels for all goals in this scope
+.PP
+.B "dots todo labels [OPTIONS]"
+.TP
+.B "\-\-global"
+Use global goals (standalone todo only)
+.TP
+.B "\-\-project VALUE"
+Use this project directory (standalone todo only)
+.TP
+.B "\-\-color auto,always,never,none"
+Color mode
+.TP
+.B "\-\-icons auto,always,never"
+Icon mode
+.TP
+.B "\-\-set VALUE"
+Correct a proposed label with FULL_UUID=LABEL, repeatable
+.TP
+.B "\-\-expect VALUE"
+Require the exact review token from a previous labels preview
+.TP
+.B "\-\-dry\-run"
+Preview without changing storage
+.TP
+.B "\-\-json"
+Print versioned JSON without interaction
+.TP
+.B "\-\-yes"
+Confirm the requested change without prompting
+.PP
+.nf
+dots todo labels \-\-help
+.fi
 .SS "dots todo link"
 Link a Todo goal to a Codex thread
 .PP
-.B "dots todo link ID \-\-thread THREAD [OPTIONS]"
+.B "dots todo link LABEL \-\-thread THREAD [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9486,7 +9619,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo link \-\-help
@@ -9588,7 +9721,7 @@ dots todo next \-\-help
 .SS "dots todo note"
 Append details to goal notes
 .PP
-.B "dots todo note ID [TEXT] [OPTIONS]"
+.B "dots todo note LABEL [TEXT] [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9602,6 +9735,12 @@ Color mode
 .B "\-\-icons auto,always,never"
 Icon mode
 .TP
+.B "\-\-editor"
+Use $EDITOR for interactive field edits and new notes
+.TP
+.B "\-\-no\-editor"
+Use built\-in prompts even when todo.use_editor is enabled
+.TP
 .B "\-\-dry\-run"
 Preview without changing storage
 .TP
@@ -9609,7 +9748,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .TP
 .B "Argument 2 (string)"
 Text to append
@@ -9640,7 +9779,7 @@ dots todo path \-\-help
 .SS "dots todo pause"
 Pause the linked Codex goal
 .PP
-.B "dots todo pause ID [OPTIONS]"
+.B "dots todo pause LABEL [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9658,7 +9797,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo pause \-\-help
@@ -9666,7 +9805,7 @@ dots todo pause \-\-help
 .SS "dots todo plan"
 Open the goal and its subtree in Codex Plan Mode
 .PP
-.B "dots todo plan ID [OPTIONS]"
+.B "dots todo plan LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9687,7 +9826,7 @@ Create a new linked Codex thread; retain the previous conversation
 Preview without changing storage
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo plan \-\-help
@@ -9695,7 +9834,7 @@ dots todo plan \-\-help
 .SS "dots todo remove"
 Reversibly remove a goal
 .PP
-.B "dots todo remove ID [OPTIONS]"
+.B "dots todo remove LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9722,7 +9861,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo remove \-\-help
@@ -9730,7 +9869,7 @@ dots todo remove \-\-help
 .SS "dots todo reopen"
 Reopen a completed or blocked goal
 .PP
-.B "dots todo reopen ID [OPTIONS]"
+.B "dots todo reopen LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9751,7 +9890,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo reopen \-\-help
@@ -9759,7 +9898,7 @@ dots todo reopen \-\-help
 .SS "dots todo restore"
 Restore a removed goal
 .PP
-.B "dots todo restore ID [OPTIONS]"
+.B "dots todo restore LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9783,7 +9922,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo restore \-\-help
@@ -9791,7 +9930,7 @@ dots todo restore \-\-help
 .SS "dots todo run"
 Start or resume the linked Codex goal
 .PP
-.B "dots todo run ID [OPTIONS]"
+.B "dots todo run LABEL [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9815,7 +9954,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo run \-\-help
@@ -9849,7 +9988,7 @@ dots todo service \-\-help
 .SS "dots todo show"
 Show a goal and its subgoals
 .PP
-.B "dots todo show ID [OPTIONS]"
+.B "dots todo show LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9870,7 +10009,7 @@ Print versioned JSON without interaction
 Export readable Markdown
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo show \-\-help
@@ -9878,7 +10017,7 @@ dots todo show \-\-help
 .SS "dots todo start"
 Mark a goal in progress
 .PP
-.B "dots todo start ID [OPTIONS]"
+.B "dots todo start LABEL [OPTIONS]"
 .TP
 .B "\-\-global"
 Use global goals (standalone todo only)
@@ -9899,7 +10038,7 @@ Preview without changing storage
 Print versioned JSON without interaction
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo start \-\-help
@@ -9933,7 +10072,7 @@ dots todo sync \-\-help
 .SS "dots todo unlink"
 Detach the Codex thread without deleting it
 .PP
-.B "dots todo unlink ID [OPTIONS]"
+.B "dots todo unlink LABEL [OPTIONS]"
 .TP
 .B "\-\-color auto,always,never,none"
 Color mode
@@ -9951,7 +10090,7 @@ Print versioned JSON without interaction
 Confirm the requested change without prompting
 .TP
 .B "Argument 1 (todo\-id)"
-Goal UUID, prefix or alias
+Goal label, alias, UUID or unique prefix
 .PP
 .nf
 dots todo unlink \-\-help

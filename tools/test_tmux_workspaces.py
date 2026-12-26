@@ -106,8 +106,12 @@ class WorkspacesTest(unittest.TestCase):
     def test_sustained_two_client_rows_and_independent_numbering(self):
         self.inner('respawn-pane', '-k', '-t', '$0:', 'sleep 300')
         self.config()
+        self.inner('set-option', '-g', '@dots-git-provider', 'gitmux')
         # A deterministic asynchronous provider isolates rendering from Git I/O.
-        # The host icon precedes the branch, independently of the project label.
+        # A managed heading owns the icon even with the external provider.
+        for project in (self.alpha, self.beta):
+            subprocess.run(['git', '-C', str(project), 'remote', 'add', 'origin',
+                            'https://github.com/example/project'], env=self.fx.env, check=True)
         provider_output = ('import sys\nprint("󰊤" if "--icon" in sys.argv else '
                            '"󰊤|#[fg=#{@dots-gitmux-branch}]main#[default]")\n')
         (self.fx.tmux_config / 'gitmux-status.py').write_text(provider_output)
@@ -137,7 +141,7 @@ class WorkspacesTest(unittest.TestCase):
                 outer('resize-window', '-t', 'view' + str(index), '-x', str(width), '-y', '24')
             for index in range(2):
                 self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                    len(rows) > 1 and f'▏{index + 1}▕' in rows[0] and '80%' in rows[0] and '󰊤 main' in rows[1])
+                    len(rows) > 1 and f'▏{index + 1}▕' in rows[0] and '80%' in rows[0] and 'main' in rows[1])
             for sample in range(45):
                 for index in range(2):
                     rows = frame(index)
@@ -146,8 +150,9 @@ class WorkspacesTest(unittest.TestCase):
                     if 'main' not in rows[1]:
                         self.fail(repr(rows[1])+'; '+self.inner('display-message','-p','-c',terminals[index],
                             '#{client_width}|#{E:@dots-git-snapshot}|#{E:@dots-gitmux-segment}|#{E:@dots-gitmux-width}'))
-                    self.assertTrue(rows[1].startswith('▏' + ('alpha', 'beta')[index] + '▕'), repr(rows[1]))
-                    self.assertEqual(rows[1].count('󰊤 main'), 1)
+                    self.assertTrue(rows[1].startswith('▏󰊤 ' + ('alpha', 'beta')[index] + '▕'), repr(rows[1]))
+                    self.assertEqual(rows[1].count('󰊤'), 1)
+                    self.assertEqual(rows[1].count('main'), 1)
                     self.assertNotIn(workspace_ids[index], rows[1])
                 time.sleep(.04)
         # Only a second attached alpha workspace should number the group.
@@ -156,12 +161,12 @@ class WorkspacesTest(unittest.TestCase):
         self.inner('switch-client', '-c', terminals[1], '-t', duplicate)
         for index in range(2):
             self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                len(rows) > 1 and rows[1].startswith(f'▏{index + 1} alpha▕'))
+                len(rows) > 1 and rows[1].startswith(f'▏{index + 1} 󰊤 alpha▕'))
         # Both tabs now view one workspace. Neither should display a number.
         self.inner('switch-client', '-c', terminals[1], '-t', first)
         for index in range(2):
             self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                len(rows) > 1 and rows[1].startswith('▏alpha▕') and 'main' in rows[1])
+                len(rows) > 1 and rows[1].startswith('▏󰊤 alpha▕') and 'main' in rows[1])
         # Slow provider refreshes retain the last successful result in each client.
         provider = self.fx.tmux_config / 'gitmux-status.py'
         observed = self.fx.home / 'slow-provider'
@@ -177,18 +182,18 @@ class WorkspacesTest(unittest.TestCase):
                 rows = frame(index)
                 self.assertIn('main', rows[1],self.inner('display-message','-p','-c',terminals[index],
                     '#{client_width}|#{E:@dots-git-snapshot}|#{E:@dots-gitmux-segment}'))
-                self.assertTrue(rows[1].startswith('▏alpha▕'))
+                self.assertTrue(rows[1].startswith('▏󰊤 alpha▕'))
             time.sleep(.04)
         provider.write_text('print("|")\n')
         for index in range(2):
             self.fx.await_screen(outer, 'view' + str(index), lambda rows:
-                len(rows) > 1 and rows[1].startswith('▏alpha▕') and '' not in rows[1])
+                len(rows) > 1 and rows[1].startswith('▏󰊤 alpha▕') and '' not in rows[1])
         self.inner('kill-session', '-t', duplicate)
-        self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith('▏alpha▕'))
+        self.fx.await_screen(outer, 'view0', lambda rows: len(rows) > 1 and rows[1].startswith('▏󰊤 alpha▕'))
         outer('kill-session', '-t', 'view1')
         self.fx.snapshot([terminals[0]])
         self.fx.await_screen(outer, 'view0', lambda rows:
-            len(rows) > 1 and rows[1].startswith('▏alpha▕') and '▏1▕' not in rows[0])
+            len(rows) > 1 and rows[1].startswith('▏󰊤 alpha▕') and '▏1▕' not in rows[0])
         # Failed background hooks open a tmux output pager; even a readable
         # status row must not hide that lifecycle failure.
         self.assertEqual(set(self.inner('list-panes', '-a', '-F', '#{pane_in_mode}').splitlines()), {'0'})
@@ -201,12 +206,12 @@ class WorkspacesTest(unittest.TestCase):
             self.inner('new-window', '-d', '-t', current, '-c', str(self.alpha), '-n', 'alpha', 'sleep 120')
         self.w.reconcile(session=current)
         outer, terminals = self.viewers((current, older))
-        self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏2 alpha▕▏1▕▏2▕▏3▕'))
+        self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏2  alpha▕▏1▕▏2▕▏3▕'))
         self.inner('detach-client', '-t', terminals[1])
         self.wait(lambda: self.w.option(older, '@dots-session-number') == '')
         for width in (40, 80, 120):
             outer('resize-window', '-t', 'view0', '-x', str(width), '-y', '24')
-            self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏alpha▕▏1▕▏2▕▏3▕'))
+            self.fx.await_screen(outer, 'view0', lambda rows: rows[1].startswith('▏ alpha▕▏1▕▏2▕▏3▕'))
         self.assertEqual(self.w.option(current, '@dots-session-number'), '')
         self.assertIn(older, self.w.sessions())
 
@@ -381,9 +386,9 @@ class WorkspacesTest(unittest.TestCase):
         self.assertEqual(identity(), before)
         self.assertEqual(self.inner('list-windows', '-t', session, '-F', '#I/#{window_name}').splitlines(),
                          ['0/alpha', '2/alpha', '3/config', '4/beta', '5/beta'])
-        self.assertEqual(render(), '* alpha │0│2│3│ beta │4│5')
+        self.assertEqual(render(), '* alpha │0│2│ config │3│ beta │4│5')
         self.inner('select-window', '-t', target + '4')
-        self.assertEqual(render(), ' alpha │0│2│3│* beta │4│5')
+        self.assertEqual(render(), ' alpha │0│2│ config │3│* beta │4│5')
         self.w.reconcile(session=session)
         before = identity()
         signature = self.w.option(session, '@dots-workspace-group-signature')
@@ -420,18 +425,18 @@ class WorkspacesTest(unittest.TestCase):
         self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), self.fx.home.name + '/alpha')
         self.assertEqual(self.w.option(session, '@dots-workspace-group-label-1'), 'elsewhere/alpha')
         self.assertEqual(self.inner('display-message', '-p', '-t', split, '#{E:@dots-workspace-group-name}'), 'alpha')
-        def inline_styles():
-            return ''.join(self.w.option(session, '@dots-workspace-group-style-' + index) for index in ('0', '2'))
-        groups = inline_styles()
+        def headings():
+            return ''.join(self.w.option(session, '@dots-workspace-group-before-' + index) for index in ('0', '2'))
+        groups = headings()
         self.assertEqual(groups.count('@dots-project-active-style'), 1)
         self.assertEqual(groups.count('@dots-directory-active-style'), 1)
         # A configured project may have the same basename as a Git root.
         # Refresh just the headings without changing the session identity.
         with patch('tmux_workspaces.configured_projects', return_value=[outside]):
             self.w.backfill_groups(session)
-        self.assertEqual(inline_styles().count('@dots-project-active-style'), 2)
+        self.assertEqual(headings().count('@dots-project-active-style'), 2)
         self.w.backfill_groups(session)
-        self.assertEqual(inline_styles(), groups)
+        self.assertEqual(headings(), groups)
         self.assertEqual(self.w.metadata(session), before)
         signature = '#{W:#{window_index}/#{window_id}/#{pane_id}|}'
         recorded = self.w.option(session, '@dots-workspace-group-signature')
@@ -439,7 +444,7 @@ class WorkspacesTest(unittest.TestCase):
         self.inner('select-pane', '-t', other)
         self.assertNotEqual(self.inner('display-message', '-p', '-t', target, signature), recorded)
         self.w.reconcile(pane=other)
-        self.assertFalse(inline_styles())
+        self.assertEqual(headings().count('@dots-project-active-style'), 1)
         self.assertEqual(self.w.option(session, '@dots-workspace-group-label-0'), 'alpha')
         self.assertFalse(self.w.option(session, '@dots-workspace-group-label-1'))
         self.assertEqual(self.w.metadata(session), before)

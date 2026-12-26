@@ -573,6 +573,7 @@ def main(argv=None):
         else: raise ValueError('extension has no native Windows entry point: ' + stem)
         return subprocess.call([*command, *rest])
     parts = stem.split('-')
+    if stem == 'git-mux': return controller('git/mux.py', rest)
     if parts == ['git'] and rest:
         return controller('git/front.py', ['native', *rest])
     if parts in (['git'], ['theme', 'plugins']):

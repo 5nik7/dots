@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- [Native Git mux](git-mux.md) — local status, submodules and adaptive tmux layout.
 - [PowerShell startup, palettes and named profiles](powershell-dots-profiles.md) — Windows setup, native palette access and checkout-specific profile overrides.
 
 - [Termux integration](termux-integration.md) — Android tools, drawer titles and compact Codex toasts.

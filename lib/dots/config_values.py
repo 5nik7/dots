@@ -160,6 +160,9 @@ TITLE_BOUNDS = {'max_chars': (12, 128), 'interval_ms': (200, 4000)}
 
 
 def enum_choices(path):
+    if path[:3] == ('apps','tmux','git'):
+        from git.mux_view import ENUMS as mux_choices
+        return mux_choices.get(path[-1], ())
     if path[:3] == TITLE:
         if path[3:] == ('spinner', 'preset'):
             from cli_preferences import preset_choices
@@ -195,6 +198,12 @@ def enum_choices(path):
 def validate_value(defaults,path,value):
     if not recognized(defaults,path):raise ValueError('unknown configuration key: '+name(path))
     if value is None:return
+    if path[:3] == ('apps','tmux','git'):
+        from git.mux_view import validate
+        for field in reversed(path[3:]):
+            value = {field:value}
+        validate(value)
+        return
     if path[:3] == TITLE:
         if path[-1] in TITLE_BOUNDS:
             low, high = TITLE_BOUNDS[path[-1]]
@@ -409,6 +418,16 @@ def validate_groups(root,data,defaults=None):
 def constraints(defaults, key):
     from config_keys import internal
     key=internal(key)
+    if key.startswith('apps.tmux.git.'):
+        from git.mux_view import BOUNDS
+        field = key.split('.')[-1]
+        if field in BOUNDS:
+            lo, hi = BOUNDS[field]
+            return dict(type='integer', syntax=f'Integer {lo}..{hi}')
+        if field == 'overrides':
+            return dict(type='array', syntax='Objects with absolute root, registered relative path and optional icon, layout, fg, bg and attributes')
+        if field == 'layout':
+            return dict(type='array', syntax='Ordered host, name, branch, remote-branch, divergence, remote, flags, stats or literal text')
     if key.startswith('apps.termux.title.'):
         field = key.split('.')[-1]
         if field in TITLE_BOUNDS:

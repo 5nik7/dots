@@ -26,6 +26,8 @@ def adapter(name):
 
 status = adapter('codex-status')
 gitmux = adapter('gitmux-status')
+native = adapter('git-native')
+display = native.Display()
 FRAME = .20
 POLL = 1.0
 ERRORS = (OSError, ValueError, subprocess.SubprocessError)
@@ -33,8 +35,20 @@ FOCUSED = '#{&&:#{window_active},#{pane_active}}'
 ROW = ('#{session_id} #{session_attached} #{status} #{?#{==:#{@dots-git-visible},1},1,0} '
        '#{pane_dead} ' + FOCUSED + ' ' + status.DISPLAY_INVENTORY +
        '\t#{?' + FOCUSED + ',' + status.PANE_PATH + ',}')
+# Measure the complete list without tmux's hidden overflow arrows. The old
+# half-width cap belongs to the external Gitmux provider only.
+WINDOWS = '#{W:#{E:@dots-group-window}#{?loop_last_flag,,#{E:window-status-separator}}}'
+LEFT = ('#{?#{E:@dots-grouped},#{E:@dots-workspace-groups},'
+        '#{E:status-left}#{?#{E:@dots-windows-visible},' + WINDOWS + ',}}')
+CLIENT = ('G #{session_id} #{client_pid} #{client_width} #{w:' + LEFT + '} '
+          '#{w:#{E:status-right}#{E:@dots-codex-usage}} '
+          '#{?#{E:@dots-repo-labelled},1,0}')
 INSPECT = ['show-options', '-gv', 'status', ';', 'show-options', '-gq', '@dots-git-row', ';',
            'show-options', '-gq', '@dots-agent-spinner', ';', 'show-options', '-gq', '@dots-codex-frame', ';',
+           'show-options','-gq','@dots-git-provider',';',
+           'show-options','-gq','@dots-git-placement',';',
+           'show-options','-gq','@dots-git-padding',';',
+           'list-clients','-f','#{E:@dots-native-enabled}','-F',CLIENT,';',
            'list-panes', '-a', '-f', '#{||:#{session_attached},#{@dots-git-visible}}', '-F', ROW]
 
 
@@ -42,25 +56,47 @@ def changes(socket, deadline, proc_root=Path('/proc'), drawer=None):
     """Batch global flags, selected directories and activity flags into one read."""
     lines = status.query(socket, deadline, INSPECT + (drawer.inspect if drawer else [])).splitlines()
     base = {b'on': 1, b'2': 2}.get(lines.pop(0) if lines else b'')
-    git = base and b'@dots-git-row 1' in lines
+    enabled = bool(base and b'@dots-git-provider native' in lines)
+    git = enabled or (base and b'@dots-git-row 1' in lines and b'@dots-git-provider off' not in lines)
+    mode = next((v for v in ('row','inline') if ('@dots-git-placement '+v).encode() in lines), 'auto')
+    padding = next((int(l.split()[1]) for l in lines if re.fullmatch(rb'@dots-git-padding [0-9]+',l)),2)
+    clients = {}
+    labelled = set()
+    if enabled:
+        try:
+            opts = native.options(native.published())
+        except native.ERRORS:
+            opts = native.options()
+        for line in lines:
+            if not re.fullmatch(rb'G \$[0-9]+ [0-9]+ [0-9]+ -?[0-9]+ [0-9]+ [0-9]+',line):
+                continue
+            _, sid, pid, width, left, right, project = line.decode().split()
+            if project == '1':
+                labelled.add(sid)
+            space = int(width) - int(left) - int(right) - padding
+            clients.setdefault(sid, []).append((pid, int(width), max(0, space)))
     spinner = base and b'@dots-agent-spinner 1' in lines
     has_frame = any(line.startswith(b'@dots-codex-frame ') for line in lines)
     sessions, work = {}, {}
     for line in lines:
-        if line.startswith((b'@', b'C ')):
+        if line.startswith((b'@', b'C ', b'G ')):
             continue
         fields, cwd = line.split(b'\t')
         session, attached, actual, owned, dead, focused, activity = fields.split(b' ', 6)
         if not re.fullmatch(rb'\$[0-9]+', session):
             raise ValueError('invalid session')
         if focused == b'1':
-            path = os.fsdecode(cwd) if git and attached != b'0' and dead == b'0' and cwd.startswith(b'/') else ''
+            path = os.fsdecode(cwd) if (git and actual != b'off' and attached != b'0'
+                                        and dead == b'0' and cwd.startswith(b'/')) else ''
             sessions[session.decode()] = actual, owned == b'1', path
         if spinner and attached != b'0' and dead == b'0':
             (window, pid, state, pane), = status.parse_inventory(activity)
             if state in ('working', 'thinking'):
                 work[pane] = dict(window=window, pane=pane, pid=pid, harness='')
 
+    for sid in display.frames.keys()-sessions.keys():
+        display.frames.pop(sid,None)
+        display.fits.pop(sid,None)
     candidates = set(work)
     records = {}
     if drawer:
@@ -79,15 +115,30 @@ def changes(socket, deadline, proc_root=Path('/proc'), drawer=None):
             work.clear()
     moving = any(pane in candidates and row['harness'] == 'codex' for pane, row in work.items())
 
-    commands, add, repositories = [], [], {}
+    commands, add, repositories, layouts = [], [], {}, {}
     for session, (actual, owned, path) in sessions.items():
         status.remaining(deadline)
+        if enabled and session not in clients:
+            path = ''
         if path and path not in repositories:
             try:
-                repositories[path] = gitmux.repository(path) is not None
+                repositories[path] = native.observe(path,opts) if enabled else gitmux.repository(path) is not None
             except (OSError, ValueError, RuntimeError):
                 repositories[path] = False
         visible = repositories.get(path, False)
+        if enabled:
+            attached = clients.get(session,[])
+            data = repositories.get(path)
+            if data and session in labelled:
+                # Other sessions may be displaying this same snapshot without
+                # a managed project heading. Leave the shared result intact.
+                active, *others = data['repositories']
+                data = dict(data, repositories=[dict(active, host=None), *others])
+            visible = display.place(session,attached,data,opts,mode,owned)
+            layouts[session] = attached, data, visible
+        elif session in display.frames:
+            display.frames.pop(session,None)
+            display.fits.pop(session,None)
         if owned and (not visible or actual not in (b'2', b'3')):
             commands.append(['set-option', '-uqt', session, '@dots-git-visible'])
             if actual in (b'2', b'3'):
@@ -96,6 +147,7 @@ def changes(socket, deadline, proc_root=Path('/proc'), drawer=None):
             commands.append(['set-option', '-t', session, 'status', str(base + 1)])
         elif visible and not owned:
             add.append(session)
+    protected = set()
     if add:
         # A local status can equal the inherited value. Query only on entry,
         # and let -o guard a concurrent override before claiming ownership.
@@ -106,6 +158,10 @@ def changes(socket, deadline, proc_root=Path('/proc'), drawer=None):
             if session not in protected:
                 commands.extend([['set-option', '-ot', session, 'status', str(base + 1)],
                                  ['set-option', '-t', session, '@dots-git-visible', '1']])
+    for session, (attached, data, visible) in layouts.items():
+        # A local height prevents an extra row. Condense to the actual inline
+        # budget even when the user normally prefers a dedicated row.
+        commands.extend(display.render(session,attached,data,opts,visible and session not in protected,padding,mode))
     if has_frame and not moving:
         commands.append(['set-option', '-guq', '@dots-codex-frame'])
     if drawer:
@@ -162,6 +218,7 @@ def watch(socket):
                 if commands and status.socket_key(socket) == key:
                     status.query(socket, deadline, batch(commands))
             except ERRORS:
+                display.frames.clear()
                 moving = False
                 next_poll = now + POLL
                 if drawer:

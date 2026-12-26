@@ -53,14 +53,43 @@ def group_labels(locations):
         yield ''.join('?' if unicodedata.category(c).startswith('C') else c for c in label)
 
 
-def group_options(windows, roots, parents, *, edges=True):
+def repository_host(root):
+    """Keep just the provider category in tmux. Never publish a remote URL."""
+    from git.mux import Unavailable, check_environment, host, locate
+
+    try:
+        check_environment()
+        found = locate(root)
+        if found and found[0] == root:
+            with (found[1] / 'HEAD').open('rb') as stream:
+                head = stream.read(4096).strip()
+            prefix = b'ref: refs/heads/'
+            branch = os.fsdecode(head.removeprefix(prefix)) if head.startswith(prefix) else None
+            return host(root, branch, time.monotonic() + .25, {}) or 'repository'
+    except (OSError, Unavailable, ValueError, subprocess.SubprocessError):
+        pass
+    return 'repository'
+
+
+def group_options(windows, roots, parents, *, edges=True, hosts=None):
     """Build one native window loop. Paths live in literal data options only."""
     if not windows:
         return {}
     windows = sorted(windows)
-    if len(windows) == 1:
-        _, _, pane, cwd = windows[0]
-        root = roots[cwd]
+    hosts = {} if hosts is None else hosts
+
+    def badge(path):
+        if path in parents:
+            name = 'submodule'
+        else:
+            if path not in hosts:
+                hosts[path] = repository_host(path)
+            name = hosts[path]
+        return '#{E:@dots-badge-' + name + '}'
+
+    _, _, pane, cwd = windows[0]
+    root = roots[cwd]
+    if len(windows) == 1 and (not edges or not root or (root == cwd and root not in parents)):
         return {PREFIX + 'solo-pane': pane,
                 PREFIX + 'solo-label': next(group_labels([root or cwd])),
                 PREFIX + 'solo-base': display_name(cwd),
@@ -71,10 +100,8 @@ def group_options(windows, roots, parents, *, edges=True):
     # fresh run when the same project or directory occurs again after a gap.
     members = {}
     children = {}
-    ordinary_parents = set()
     for _, window, _, cwd in windows:
         root = roots[cwd]
-        ordinary_parents.update(path for path in cwd.parents if path in roots and roots[path] == root)
         if root:
             if root != cwd:
                 members.setdefault(root, []).append(window)
@@ -84,7 +111,11 @@ def group_options(windows, roots, parents, *, edges=True):
 
     options = {}
     titles = {}
-    for i, (path, label) in enumerate(zip(members, group_labels(members))):
+    locations = {roots[cwd] or cwd for _, _, _, cwd in windows}
+    labels = dict.fromkeys(members)
+    if edges:
+        labels.update(dict.fromkeys(children))
+    for i, (path, label) in enumerate(zip(labels, group_labels(labels))):
         key = PREFIX + 'group-label-' + str(i)
         options[key] = label
         titles[path] = '#{q/h:' + key + '}'
@@ -94,58 +125,64 @@ def group_options(windows, roots, parents, *, edges=True):
         # Use the active branch of a nested loop only for shared headings.
         return '#{m:*|#{W:,#{window_id}}|*,|' + '|'.join(ids) + '|}'
 
-    def styled(path, title=None):
-        kind = 'project' if roots.get(path, path) == path else 'directory'
-        active = 'window_active' if len(members[path]) == 1 else selected(members[path])
+    def styled(path, title):
+        project = roots.get(path, path) == path
+        parent = parents.get(path) if project and edges else None
+        kind = 'submodule' if parent else 'project' if project else 'directory'
+        label = (badge(path) if edges and project else '') + titles[path]
+
         def render(state):
-            option = '#{E:@dots-' + kind + '-' + state
-            if title is None:
-                return option + '-style}'
-            if not edges:  # Keep legacy servers readable until their visual refresh.
-                return option + '-style} ' + title + ' '
-            return option + '-before}' + title + option + '-after}'
+            option = '#{E:@dots-' + ('project' if state == 'parent' else kind) + '-' + state
+            if not edges:
+                return option + '-style} ' + title + label + ' '
+            return option + '-before}' + title + label + option + '-after}'
         inactive = render('inactive')
-        if path in children and kind == 'project':
+        if path in children and project:
+            if len(locations) == 1 and path not in members:
+                return render('parent')
             inactive = '#{?' + selected(children[path]) + ',' + render('parent') + ',' + inactive + '}'
+        if path not in members:
+            return inactive
+        active = 'window_active' if len(members[path]) == 1 else selected(members[path])
         return '#{?' + active + ',' + render('active') + ',' + inactive + '}'
 
     # A single project retains its session number even when several of
     # its subdirectories also have headings.
-    locations = {roots[cwd] or cwd for _, _, _, cwd in windows}
     separator = '#{E:window-status-separator}'
 
-    def heading(path, index):
+    def heading(path, index, parent=None):
         number = ''
         if len(locations) == 1 and index == windows[0][0] and path in locations:
             number = ('#{?#{&&:#{e|<:#{@dots-workspace-project-count},2},'
                       '#{!=:#{E:@dots-session-visible-number},}},#{E:@dots-session-visible-number} ,}')
-        return ('#[range=window|' + str(index) + ']' + styled(path, number + titles[path])
+        # An unopened parent owns its edges, but has no window click target.
+        prefix = ''
+        if parent:
+            prefix = '#[norange default]' + styled(parent, number) + '#[norange default]' + separator
+            number = ''
+        return (prefix + '#[range=window|' + str(index) + ']' + styled(path, number)
                 + '#[norange default]' + separator)
 
     # Group keys are numeric and scoped to this session. The outer signature
     # protects against stale indices after a link, close or active pane change.
+    previous_parent = None
     for root, block in groupby(windows, lambda row: roots[row[3]]):
         rows = list(block)
         first = rows[0][0]
-        project_heading = root and any(row[3] != root for row in rows)
-        if project_heading:
-            options[PREFIX + 'group-before-' + str(first)] = heading(root, first)
+        parent = parents.get(root) if edges else None
+        show_parent = parent if parent != previous_parent and parent not in locations else None
+        previous_parent = parent
+        if root:
+            options[PREFIX + 'group-before-' + str(first)] = heading(root, first, show_parent)
         for cwd, run in groupby(rows, lambda row: row[3]):
             same = list(run)
             start = same[0][0]
             key = PREFIX + 'group-before-' + str(start)
             for index, _, _, _ in same:
                 options[PREFIX + 'group-base-' + str(index)] = display_name(cwd)
-            if project_heading and cwd == root:
+            if cwd == root:
                 continue
-            header = heading(cwd, start)
-            if len(same) > 1 or cwd in ordinary_parents:
-                options[key] = options.get(key, '') + header
-            else:
-                # A custom window name needs its own place next to the location.
-                options[key] = options.get(key, '') + '#{?#{E:@dots-location-default},,' + header + '}'
-                options[PREFIX + 'group-inline-' + str(start)] = titles[cwd]
-                options[PREFIX + 'group-style-' + str(start)] = styled(cwd)
+            options[key] = options.get(key, '') + heading(cwd, start)
     # Restrict the two manual swap keys to neighbours at the same location.
     # The signature also protects these keys while a pane move is pending.
     for direction, delta in (('left', -1), ('right', 1)):
@@ -407,7 +444,7 @@ class Workspaces:
                 windows.append((index, window, pane, cwd))
         return sorted(projects), windows, roots, parents
 
-    def arrange(self, session, observation):
+    def arrange(self, session, observation, hosts=None):
         """Order the live links before publishing labels for their final slots."""
         from tmux_window_order import reorder
         _, windows, roots, parents = observation
@@ -428,7 +465,7 @@ class Workspaces:
                     or tuple(row[1:]) not in by_id for row in rows):
                 raise ValueError('workspace changed during ordering')
             windows = [(int(i), w, p, by_id[w, p]) for i, w, p in rows]
-        desired = group_options(windows, roots, parents, edges=edges == '1')
+        desired = group_options(windows, roots, parents, edges=edges == '1', hosts=hosts)
         if ordered is None:
             desired[PREFIX + 'order-pending'] = '1'
         return self.group_changes(session, desired)
@@ -493,24 +530,18 @@ class Workspaces:
         expected = name_prefix(label or 'termux') + '-' + data['id'] if data['auto'] else actual
         if expected != actual and any(self.name(other) == expected for other in self.sessions() if other != session):
             raise ValueError('workspace name is occupied by another session')
-        changes = self.arrange(session, observation) if data['auto'] else self.group_changes(session, {})
-        if (not renamed and projects == data.get('projects') and 'repository' in data and expected == actual
-                and self.option(session, PREFIX + 'label') == label
+        hosts = {}
+        changes = self.arrange(session, observation, hosts) if data['auto'] else self.group_changes(session, {})
+        repository = {}
+        if len(projects) == 1:
+            root = Path(projects[0])
+            category = hosts.get(root) or repository_host(root)
+            repository = dict(name=display_name(root), host=category)
+        if (not renamed and projects == data.get('projects') and repository == data.get('repository')
+                and expected == actual and self.option(session, PREFIX + 'label') == label
                 and self.option(session, PREFIX + 'project-count') == str(len(projects))):
             self.batch(changes)
             return False
-        repository={}
-        if len(projects)==1:
-            repository['name']=display_name(projects[0])
-            # Event-time local metadata only. Status rendering reads this cache.
-            from git_identity import url_host
-            try:
-                env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}
-                result=subprocess.run(['git','-C',projects[0],'config','--no-includes','--get','remote.origin.url'],
-                    env=dict(env,GIT_OPTIONAL_LOCKS='0',GIT_TERMINAL_PROMPT='0'),capture_output=True,text=True,timeout=self.remaining(.25))
-                host=url_host(result.stdout.strip()) if result.returncode==0 and len(result.stdout)<4096 else ''
-                repository['host']=host.split('.')[0] if host in ('github.com','gitlab.com','bitbucket.org') else ''
-            except (OSError,subprocess.SubprocessError):pass
         data.update(projects=projects, expected=expected,repository=repository)
         self.store(session, data, label, expected if expected != actual else None, changes)
         return True

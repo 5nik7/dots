@@ -358,15 +358,79 @@ Piping or redirecting List keeps the usual plain output. Request `--tree` explic
 
 The [status rows](tmux.md#status-rows) join adjacent sections directly at `▕▏`. Each component’s `before` and `after` settings control the outer padding. Defaults use `▏` and `▕` where padding exists. Battery and quota have an empty `after`. Internal gaps use `spacer`.
 
-The foreground of both edge glyphs defaults to theme `background` across all rows. Each edge keeps the section’s fill. For **Implement this plan?**, the `alert.before` and `alert.after` edges inherit the component’s `plan_ready.fg` (default `yellow`). This applies to window labels, session labels, Termux tabs and compact alert badges. Explicit `surround` styles take precedence. Red and green alerts keep the ordinary edge color.
+The edge foreground defaults to theme `background`. In automatic workspaces, ordinary headings, windows and Git cells use `colors.tmux.ui.separator.bg` on the opening edge. Each edge keeps the section’s fill. For **Implement this plan?**, the `alert.before` and `alert.after` edges inherit the component’s `plan_ready.fg` (default `yellow`). This applies to window labels, session labels, Termux tabs and compact alert badges. Explicit `surround` styles take precedence. Red and green alerts keep the ordinary edge color.
 
 To add a glyph between components, set `icons.tmux.navigation.separator`. Under `formatting.tmux`, set `session.separator` for the optional session list, `windows.separator` for windows or `tabs.separator` for Termux tabs. All four default to empty strings. The agent rows use the complete `agents.separator` string `▕▏`. The dots between model and reasoning and between quota and Git are independent.
 
 Run `dots config browse --query colors.tmux.ui.separator` to style optional divider text. The foreground defaults to `background` and the background to `darker_background`. A more specific style such as `colors.tmux.agents.separator` can override them.
 
+## Tmux Git status
+
+Run `dots config browse --query tmux.git` to customize the active pane’s
+[Git status](tmux.md#status-rows). The same published controls supply defaults
+for [`dots git mux`](git.md#git-status-for-tmux). Flags on a command take precedence.
+
+```sh
+dots config set tmux.git.placement inline
+dots config set tmux.git.scope both
+dots config set tmux.git.child.layout '["name","branch","flags","stats"]' --json-value
+dots config set icons.tmux.git.modified '!'
+dots config set colors.tmux.git.child.name.fg palette.sapphire
+dots config unset tmux.git.placement
+```
+
+In the [standard workspace row](tmux.md#project-headings-and-window-numbers), the project, submodule and direct parent have independent foregrounds for both symbol and name. The selected project and submodule use cyan. The parent uses the active flavor’s sky swatch and the submodule icon and name in Git status use sapphire. Both fall back to cyan on themes without those swatches. The defaults below keep the Git status label independent of its counts and the workspace heading.
+
+```sh
+dots config set colors.tmux.windows.project.active.fg cyan
+dots config set colors.tmux.windows.submodule.active.fg cyan
+dots config set colors.tmux.windows.project.parent.fg palette.sky
+dots config set colors.tmux.windows.inactive.number.fg dark_foreground
+dots config set colors.tmux.windows.inactive.number.bold true
+dots config set colors.tmux.git.child.name.fg palette.sapphire
+```
+
+Use `tmux.git.child.icon` for the submodule symbol, `icons.tmux.hosts.github` for GitHub, and `icons.tmux.git.repository` for the generic symbol. `colors.tmux.git.bg` defaults to `lighter_background`. With automatic placement, the active metrics move below the window list before the branch. Related Git details use remaining cells. The widget hides a related submodule’s branch until you focus that checkout.
+
+| Key under `tmux.git` | Values and default |
+| --- | --- |
+| `provider` | `native` by default. Choose `gitmux` for the optional external provider and its own YAML. |
+| `placement` | `auto`, `inline` or `row`. An explicit legacy `tmux.git_row` still forces row or inline unless a placement at the same or a more specific layer wins. The external provider uses `git_row`. |
+| `scope`, `depth`, `max_repositories` | `both` (also `parents`, `children`, `current`), 8 levels (0–32), 64 repositories (1–128). |
+| `refresh_seconds`, `relatives_seconds` | 1 and 5 seconds respectively (1–3600). |
+| `timeout_ms`, `max_stale_seconds` | 3000 ms (1–60000) and 30 seconds (1–86400). |
+| `active.layout` | `["host","branch","divergence","flags","stats"]`. The active icon is initially empty. |
+| `parent.layout`, `child.layout` | `["name","branch","divergence","flags"]`. Set `parent.icon` and `child.icon` independently. |
+| `branch_max_len`, `branch_trim`, `ellipsis` | 24 cells (0 disables, maximum 1024), `right` (also `center` or `left`) and `…`. |
+| `hide_clean`, `swap_divergence` | Both true. Hide the clean check and put ahead before behind. |
+| `divergence_space`, `flags_without_count` | Both false. Toggle a gap between arrows or hide numeric file and stash counts. |
+| `separator` | ` · ` between repositories. |
+
+A layout accepts 1–32 fields. `remote-branch` shows the upstream and
+`remote` combines it with divergence. Other strings are literal text.
+Use `icons.tmux.git` for symbols, `colors.tmux.git` for metric and role
+styles and `formatting.tmux.git` for outer edges. Foreground, background
+and font attributes inherit independently. `tmux.session.repository_icon`
+controls the workspace symbols and Git status host lookup. An explicit role style such as `colors.tmux.git.child.fg` applies across that repository, including the label. To recolor just the related submodule icon and name, leave the role foreground unset and use `colors.tmux.git.child.name.fg`.
+
+`tmux.git.overrides` takes an array of exact local matches. This example
+styles one submodule when it is active or shown under its parent. Replace
+the example root with the physical outermost checkout. Paths use `/`.
+Optional fields are `icon`, `layout`, `fg`, `bg`, `bold`, `dim`, `italic`,
+`underline`, `reverse` and `strikethrough`. Use literal terminal colors or
+hexadecimal RGB in overrides. Remote URLs never select a style.
+
+```json
+[{"root":"/home/me/dots","path":"plugins/git-it","icon":"G","fg":"#33cc99","bold":true,"layout":["name","branch","flags"]}]
+```
+
+Unset a control to inherit the parent profile or the shared default.
+A published generation supplies Config changes to the widget. Replacing
+the controller itself requires the usual explicit reload.
+
 ## Tmux agent rows
 
-Run `dots config browse --query tmux.agents` to customize [the two bottom rows](tmux.md#agent-rows). Set `tmux.git_row` separately to control the left-aligned worktree row. These options inherit from the selected profile, its parents and shared defaults. The example commands are independent.
+Run `dots config browse --query tmux.agents` to customize [the two bottom rows](tmux.md#agent-rows). Choose [Git placement](#tmux-git-status) separately. These options inherit from the selected profile, its parents and shared defaults. The example commands are independent.
 
 ```sh
 dots config set tmux.agents.preset codex
@@ -456,9 +520,13 @@ Codex, Claude Code and Pi share the same [status rules](tmux.md#attention-and-st
 | `tmux.indicators.subagents.enabled` | Show positive counts by default |
 | `tmux.indicators.subagents.format` | `none` for bare digits, `a*`, `a:*`, `sa*`, `sa:*`, ` *` or up to 64 printable characters |
 | `tmux.windows.order` | `hierarchy` sorts real windows by the selected pane’s directory. `manual` keeps your order. |
-| `colors.tmux.windows.project.active` | Bold `hint` on `selection` for the selected [project heading](tmux.md#project-headings-and-window-numbers) |
+| `colors.tmux.windows.project.active` | Bold `cyan` on `selection` for the selected [project heading](tmux.md#project-headings-and-window-numbers) |
 | `colors.tmux.windows.project.inactive` | Regular `muted` on `dark_background` for inactive projects |
-| `colors.tmux.windows.project.parent` | The active project foreground at regular weight on `lighter_background` for the direct parent of a selected Git submodule |
+| `colors.tmux.windows.project.parent` | Regular `palette.sky` with cyan fallback on `lighter_background` in a separate cell, even when the parent has no window. |
+| `colors.tmux.windows.submodule.active` | Bold cyan on `selection` for the selected submodule icon and name |
+| `colors.tmux.windows.inactive.number` | Bold, undimmed `dark_foreground` for unfocused window numbers |
+| `colors.tmux.git.child.name` | Submodule icon and name in Git status, using `palette.sapphire` with a cyan fallback |
+| `colors.tmux.windows.submodule.inactive` | Regular `muted` on `dark_background` for inactive submodules |
 | `colors.tmux.windows.directory.active` | Bold `blue` on `selection` for the selected directory, including a project subdirectory |
 | `colors.tmux.windows.directory.inactive` | Regular `muted` on `dark_background` for other directories, including ordinary parents |
 | `colors.tmux.indicators.subagents.fg` | Override the count color on windows, borrowed session markers and tabs. Unset to use the shared Codex count color or the marker color for other harnesses. |

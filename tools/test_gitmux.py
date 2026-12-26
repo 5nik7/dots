@@ -163,6 +163,8 @@ class Gitmux(unittest.TestCase):
         inner, base = self.fixture.server('git-inner', termux=termux)
         self.fixture.write_theme()
         cfg = self.fixture.write_config(workspace_hooks=workspace_hooks)
+        with cfg.open('a') as out:
+            out.write('\nset -g @dots-git-provider gitmux\n')
         inner('source-file', str(cfg))
         inner('respawn-pane', '-k', '-c', str(self.repo), 'sleep 120')
         inner('set-option', '-gw', 'automatic-rename', 'off')
@@ -337,7 +339,8 @@ class Gitmux(unittest.TestCase):
         self.git('branch', '-m', 'main|#{@bad}')
         self.view(workspace_hooks=False)
         self.inner('set-option', '-g', '@bad', 'EXPANDED')
-        self.assertIn('--row', self.inner('show-option', '-gqv', '@dots-git-snapshot'))
+        self.assertIn('#{E:@dots-git-legacy}',self.inner('show-option','-gqv','@dots-git-snapshot'))
+        self.assertIn('--row', self.inner('show-option', '-gqv', '@dots-git-legacy'))
         self.assertNotIn('#(', self.inner('show-option', '-gqv', '@dots-remote-icon'))
         row = self.await_row(lambda row: icon + ' main|#{@bad}' in row)
         self.assertEqual(self.fixture.colors_at(row, icon)['fg'], (18, 52, 86))

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# dots:summary=Render local Git status for tmux, including registered parents and descendants
+# dots:usage=[OPTIONS]
+# dots:option=--directory|-C|directory|Inspect this directory (default is the caller's directory)
+# dots:option=--json||flag|Print the complete schema-1 snapshot
+# dots:option=--plain||flag|Print one unstyled line
+# dots:option=--width||string|Fit a positive number of display cells
+# dots:option=--scope||choice:current,parents,children,both|Choose related repositories (default both)
+# dots:option=--depth||string|Limit levels in each direction (zero selects the active repository)
+# dots:option=--no-stats||flag|Skip line totals
+# dots:option=--timeout-ms||string|Limit collection in milliseconds
+exec python3 -B "${BASH_SOURCE[0]%/*}/../lib/dots/git/mux.py" "$@"

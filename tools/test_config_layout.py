@@ -200,7 +200,7 @@ class Layout(unittest.TestCase):
         tmux('set', '-g', '@dots-termux-numbers', tabs.replace(revision, ''))
         tmux('set', '-g', '@dots-codex-snapshot', read('codex-job').replace(revision, ''))
         tmux('set', '-gu', '@dots-codex-job')
-        tmux('set', '-g', '@dots-git-snapshot', git.replace('--row ', '--snapshot '))
+        tmux('set', '-g', '@dots-git-snapshot', read('git-legacy').replace('--row ', '--snapshot '))
         self.publish(tmux)
         self.assertIn('codex-status.py', read('codex-job'))
         self.assertIn(revision, read('codex-job'))
@@ -399,8 +399,8 @@ class Layout(unittest.TestCase):
 
 class GeneratedStatus(fixtures.TmuxStatus):
     active_number_fg = (0, 255, 255)
-    inactive_number_fg = (204, 221, 238)
-    inactive_number_dim = True
+    inactive_number_fg = (119, 136, 153)
+    inactive_number_dim = False
     waiting_tab = '▏2 ▕'
 
     def setUp(self):
@@ -475,7 +475,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
                         self.assertEqual(self.colors_at(row,'▏1 agent \u00a0▕',offset),
                                          dict(fg=tuple(bytes.fromhex(background[1:])),bg=self.colors_at(row,'agent')['bg']))
                     self.assertEqual(self.colors_at(row,'')['bg'],self.colors_at(row,'agent')['bg'])
-                    self.assertFalse(self.bold_at(row,''));self.assertFalse(self.dim_at(row,''))
+                    self.assertTrue(self.bold_at(row,''));self.assertFalse(self.dim_at(row,''))
                 inner('set-option','-w','-t',pane,'@dots-window-alert','1')
                 rows=self.await_screen(outer,'view',lambda rows:'▏1 agent \u00a0▕' in self.plain(rows[1]) and self.colors_at(rows[1],'')['fg']==(255,85,85),styled=True)
                 self.assertEqual(self.colors_at(rows[1],'')['fg'],(255,85,85))
@@ -531,6 +531,7 @@ class GeneratedStatus(fixtures.TmuxStatus):
                         if alert:
                             for offset in range(len(expected)):
                                 fg = tuple(bytes.fromhex(background[1:])) if expected[offset] in '▏▕' else color
+                                if offset == 1: fg = self.inactive_number_fg
                                 self.assertEqual(self.colors_at(row,expected,offset)['fg'],fg)
                                 self.assertTrue(self.bold_at(row,expected,offset))
                         if glyph.startswith('󰘥'):self.assertTrue(self.bold_at(row,glyph))

@@ -118,11 +118,18 @@ class NativeNumerals(unittest.TestCase):
             self.fx.await_screen(outer, 'view', lambda rows: len(rows)>1 and '▏𝟣▕▏𝟤▕' in rows[0]
                                  and session in rows[1] and '󱂑\u00a0 ai H a:󱫀\u00a0' in rows[1]
                                  and self.inner('list-clients', '-F', '#{client_width}') == str(width))
-        query = '#{@dots-session-number} #I #{E:@dots-window-agents} #{E:@dots-window-number} #{E:@dots-agent-count}'
-        self.assertEqual(self.inner('display-message', '-p', query), '10 10 5 󱂑\u00a0 a:󱫀\u00a0')
+        def check_numbers(expected, count):
+            query = '#{@dots-session-number} #I #{E:@dots-window-agents} #{E:@dots-window-number}|#{E:@dots-agent-count}'
+            numbers, badge = self.inner('display-message', '-p', '-t', self.window, query).split('|')
+            self.assertEqual(numbers, expected)
+            self.assertEqual(plain(badge), count)
+            for _, style in styled_cells(badge):
+                self.assertEqual(style['fg'], '#5555ff')
+                self.assertTrue(style['bold'])
+        check_numbers('10 10 5 󱂑\u00a0', 'a:󱫀\u00a0')
         self.inner('move-window', '-s', self.window, '-t', ':11')
         self.snapshot('working', 'agents6')
-        self.assertEqual(self.inner('display-message', '-p', '-t', self.window, query), '10 11 6 11 a:6')
+        check_numbers('10 11 6 11', 'a:6')
 
 
 if __name__ == '__main__':

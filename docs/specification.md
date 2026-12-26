@@ -10,6 +10,36 @@ The checkout's `bookmarks.json` holds global bookmarks. The active profile direc
 
 `url` is an HTTPS address. Both `name` and `icon` are optional strings. The `icon` field stores up to 64 printable characters and supports Nerd Font private-use glyphs. Clearing the override removes the field, so the URL and the current `icons.www` preferences select the icon again. Each scope enforces unique URLs and names. Reads combine both scopes and keep their identities distinct. A direct lookup matching both scopes requires `--global` or `--profile`. Edits preserve the entry's scope and position and use guarded file transactions. [Bookmark commands](shell-utils.md#web-links-and-bookmarks)
 
+## Git mux snapshot
+
+`dots git mux --json` emits one schema-1 object with `command` equal to
+`mux`, `active` (physical root or null), `complete`, `repositories` and `links`.
+An incomplete result can include `reason`. An empty complete result means
+the directory is outside a worktree. Display width never truncates JSON.
+
+Repository entries include `path`, `role` (active, parent or child) and
+`availability`. An unavailable entry includes `reason`. Available entries
+have `branch`, `oid`, `upstream`, `ahead`, `behind`, `operation`, `host`,
+`project`, `relative_path` and numeric `staged`, `modified`, `untracked`,
+`conflict` and `stashed`. Absent identities, tracking or skipped
+`insertions` and `deletions` are null. The host is a provider category.
+Raw remotes and filenames stay out. A host lookup failure can set
+`host_unavailable`. `link` counts changed pointers and `pointer_changed`
+marks a changed incoming link when known.
+
+Link entries carry `parent`, `relative_path`, `registered`, `recorded`
+(HEAD tree), `index`, `head` (child checkout), `staged` and `moved`.
+Unknown revisions and unobserved movement are null. File counts exclude
+gitlinks. A conflicted file counts once. A path with staged and unstaged
+changes can contribute to both fields.
+
+Native [Git controls](configuration.md#tmux-git-status) live under schema-3
+`tmux.settings.git`. They use normal profile inheritance. The published
+tmux application options, icons and colors provide the runtime projection.
+An exact override uses the physical outermost checkout root and registered
+slash-separated path. Its fields override the role, which overrides individual
+metric styles. Null style attributes inherit. Duplicate matches are invalid.
+
 ## Human Git and progress preferences
 
 Schema 3 stores `cli.spinner` and `cli.progress_bar` under `cli.settings`.
@@ -200,9 +230,9 @@ Reconciliation and the session picker’s pane lookup include live user panes, i
 
 `tmux.windows.order` defaults to `hierarchy`. Automatic workspaces sort real session links by the canonical directory of each window’s selected live pane. Compare components from the root down, parents first, hidden names first, then case-folded text with literal spelling as the tie-breaker. Equal paths keep native relative order. The existing base index and renumber setting apply. `manual` preserves native order and groups consecutive runs only. Grouped tmux sessions and sessions with duplicate links to one window keep their own order.
 
-A project boundary is the deepest Git worktree or configured root. Repeated paths and parents with ordinary descendants in the same project boundary get headings. Single leaves use inline labels. A project heading also introduces its subdirectories. Each heading targets its first native index. A single window omits its index. Exact duplicate names disappear and equal basenames use distinct path suffixes. Session-local `@dots-workspace-solo-*`, `@dots-workspace-group-*` and `@dots-workspace-groups` describe the layout independently of picker membership and session numbering. Directory, active pane, link and window changes refresh the layout. A stale index, window ID or pane ID falls back to the ordinary list.
+A project boundary is the deepest Git worktree or configured root. Each contiguous run of a location gets a heading before the window numbers and markers, including single leaves. A project heading also introduces its subdirectories. Each heading targets its first native index. A single window omits its index. Exact duplicate names disappear and equal basenames use distinct path suffixes. Session-local `@dots-workspace-solo-*`, `@dots-workspace-group-*` and `@dots-workspace-groups` describe the layout independently of picker membership and session numbering. Directory, active pane, link and window changes refresh the layout. A stale index, window ID or pane ID falls back to the ordinary list.
 
-`colors.tmux.windows.project.{active,inactive}` applies to projects. `colors.tmux.windows.directory.{active,inactive}` applies to ordinary directories and project subdirectories. Both affect headings and inline names. `colors.tmux.windows.project.parent` applies only to the open direct superproject reported by Git for the selected submodule. Its foreground inherits the active project foreground unless explicitly set.
+`colors.tmux.windows.project.{active,inactive}`, `colors.tmux.windows.submodule.{active,inactive}` and `colors.tmux.windows.directory.{active,inactive}` style the respective headings. The direct Git superproject has a separate heading even without a window. It takes `colors.tmux.windows.project.parent` when the child is active. Inactive window numbers default to bold, undimmed `dark_foreground`. The parent foreground uses `palette.sky` with the active project foreground as fallback. The related Git status icon and name use `colors.tmux.git.child.name.fg` (`palette.sapphire` with cyan fallback). The widget suppresses local and remote branch names on related submodules, preserving operation state, divergence and file counts. Native Git removes its host field when the workspace supplies the symbol. The widget measures the full visible list and right-side fields in cells, then places the active branch, metrics and optional relatives in priority order. CLI layouts and JSON remain independent of these placement decisions.
 
 `tmux.tabs.digits`, `tmux.session.digits` and `tmux.windows.digits` default to `decimal`. `tmux.indicators.subagents.digits` defaults to `mono`. Each independently accepts the [number presets](configuration.md#choose-number-styles). Roman replaces whole values 1–10 and tally replaces 1–5. Other values retain decimal digits for those two presets. All other presets translate individual digits. The translation applies only to displayed numbers, including every count placeholder. Numeric identifiers, navigation, alert events and machine output retain their existing representations.
 

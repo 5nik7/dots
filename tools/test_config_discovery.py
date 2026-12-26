@@ -520,11 +520,13 @@ class Discovery(unittest.TestCase):
         with self.assertRaises(ValueError):
             Draft(inventory,order).prepare('alphabetical')
         parent = 'colors.tmux.windows.project.parent.'
-        for field,expected in (('fg',None),('bg','lighter_background'),('bold',False)):
+        for field,expected in (('fg','palette.sky'),('bg','lighter_background'),('bold',False)):
             self.assertEqual(inventory.find(parent+field).value,expected)
             self.assertIn(parent+field,{k for k,_ in key_candidates(self.root,parent+field)})
         self.assertEqual(Draft(inventory,inventory.find(parent+'fg')).prepare('#123456').proposed,'#123456')
         self.assertIsNone(inventory.find('colors.tmux.windows.directory.parent.fg'))
+        self.assertEqual(inventory.find('colors.tmux.git.child.name.fg').value,'palette.sapphire')
+        self.assertEqual(inventory.find('colors.tmux.windows.inactive.number.fg').value,'dark_foreground')
         for native in (False,True):
             info = json.loads(self.run_config('explain',key,'--json',native=native).stdout)
             self.assertEqual(info['constraints']['choices'],['hierarchy','manual'])

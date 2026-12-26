@@ -405,7 +405,9 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         self.assertNotIn('%', left)
         self.assertLess(config.index('source-file -q -F'), config.index(left))
         self.assertIn('set -g status-interval 5', config)
-        self.assertIn('set -g detach-on-destroy on', config.split("if-shell -F '#{!=:#{TERMUX_VERSION},}'")[1])
+        # Title and status configuration have separate Termux gates.
+        self.assertIn("if-shell -F '#{!=:#{TERMUX_VERSION},}' {\n"
+                      "  set -g detach-on-destroy on\n  set -g status 2", config)
         template = (REPO / 'default/themed/tmux.conf.tpl').read_text()
         for option in ['status-right', 'set -g status-left ', 'set -g status-format', 'set -g status 2']:
             self.assertNotIn(option, template)
@@ -491,7 +493,7 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
         self.assertEqual(tmux('show-option', '-gqv', '@dots-window-name-current-bg'), 'brightblack')
         self.assertEqual(tmux('show-option', '-gqv', '@dots-window-name-inactive-fg'), 'brightblack')
         self.assertEqual(tmux('show-option', '-gqv', '@dots-window-name-codex-fg'), 'white')
-        self.assertEqual(tmux('show-option', '-gqv', '@dots-window-number-codex-fg'), 'magenta')
+        self.assertEqual(tmux('show-option', '-gqv', '@dots-window-number-codex-fg'), 'brightblack')
         self.assertEqual(tmux('show-option', '-gqv', '@dots-window-number-inactive-fg'), 'brightblack')
         self.assertIn('#[fg=black,bg=green,bold]', tmux('display-message', '-p', '#{E:status-right}'))
         rows = tmux('show-option', '-g', 'status-format')
@@ -830,6 +832,8 @@ printf '{"percentage":%s,"status":"%s","plugged":"UNPLUGGED","health":"GOOD","pr
                 for offset in (0, len('▏1 shell▕')-1):
                     self.assertEqual(self.colors_at(rows[1], '▏1 shell▕', offset),
                                      {'fg': (17, 34, 51), 'bg': (1, 2, 3)})
+                self.assertTrue(self.bold_at(rows[1], '▏1 shell▕', 1))
+                self.assertEqual(self.colors_at(rows[1], '▏1 shell▕', 1)['fg'], self.inactive_number_fg)
                 self.assertTrue(self.bold_at(rows[1], '▏1 shell▕'))
                 self.assertFalse(self.underline_at(rows[1], '▏1 shell▕'))
                 for offset in (2,):
